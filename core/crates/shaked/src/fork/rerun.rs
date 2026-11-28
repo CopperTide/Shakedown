@@ -342,7 +342,7 @@ pub async fn start_world(
         .await
         .map_err(start_error)?;
     let ready = async {
-        catch_up_saved(&world, rerun).await?;
+        catch_up_saved(&world, events, rerun).await?;
         replay_parts(&world, events, rerun).await
     };
     if let Err(e) = ready.await {
@@ -353,12 +353,14 @@ pub async fn start_world(
 }
 
 /// Moves every part restored from a save to the start point's clock (a save holds the clock of
-/// its step, and what the part reports on the way was recorded before the start point).
-async fn catch_up_saved(world: &World, rerun: &Rerun) -> Result<(), ForkError> {
+/// its step; what the part reports on the way was recorded before the start point, but for what
+/// is due there after it, which is held).
+async fn catch_up_saved(world: &World, events: &[Event], rerun: &Rerun) -> Result<(), ForkError> {
     let saved = rerun.parts.iter().filter(|p| matches!(p.how, How::Save(_)));
     for p in saved {
         let caught_up = world.advance_part(&p.part, rerun.clock_ms).await;
-        caught_up.map_err(|e| ForkError::Internal(e.into()))?;
+        let reported = caught_up.map_err(|e| ForkError::Internal(e.into()))?;
+        hold_due(world, events, rerun, &p.part, reported);
     }
     Ok(())
 }
@@ -367,11 +369,26 @@ async fn catch_up_saved(world: &World, rerun: &Rerun) -> Result<(), ForkError> {
 async fn replay_parts(world: &World, events: &[Event], rerun: &Rerun) -> Result<(), ForkError> {
     for p in replayed(&rerun.parts) {
         let inputs = replay::inputs(events, &p.part, &p.tools, rerun.world_until);
-        replay::replay(world, &p.part, &inputs, rerun.clock_ms)
+        let reported = replay::replay(world, &p.part, &inputs, rerun.clock_ms)
             .await
             .map_err(|e| replay_error(&p.part, e))?;
+        hold_due(world, events, rerun, &p.part, reported);
     }
     Ok(())
+}
+
+/// Holds what `part` `reported` on its move to the fork point that is due there and not yet in
+/// the fork's record ([`super::due`]), for the fork to report.
+fn hold_due(
+    world: &World,
+    events: &[Event],
+    rerun: &Rerun,
+    part: &str,
+    reported: Vec<parts::proto::WorldEvent>,
+) {
+    let (until, clock) = (rerun.world_until, rerun.clock_ms);
+    let due = super::due::due_at_fork(events, part, until, clock, reported);
+    world.hold(part, due, clock);
 }
 
 /// One part of a restore plan, as the rerun panel shows it.

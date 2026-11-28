@@ -6,6 +6,8 @@
 
 use serde_json::Value;
 
+use parts::proto::WorldEvent;
+
 use crate::{
     exec::outcome_of,
     model::{Event, EventKind},
@@ -90,13 +92,13 @@ pub fn estimate_seconds(events: &[Event], part: &str, tools: &[String], before_s
 }
 
 /// Replays `inputs` on `part` of a world that started it fresh, then advances it to `until_ms`
-/// (the fork point's clock).
+/// (the fork point's clock): what the part reported on that last move.
 pub async fn replay(
     world: &World,
     part: &str,
     inputs: &[Input],
     until_ms: i64,
-) -> Result<(), ReplayError> {
+) -> Result<Vec<WorldEvent>, ReplayError> {
     for i in inputs {
         world.advance_part(part, i.clock_ms).await?;
         let out = world
@@ -106,8 +108,7 @@ pub async fn replay(
             return Err(ReplayError::Diverged { seq: i.seq });
         }
     }
-    world.advance_part(part, until_ms).await?;
-    Ok(())
+    Ok(world.advance_part(part, until_ms).await?)
 }
 
 #[cfg(test)]

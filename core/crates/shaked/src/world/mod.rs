@@ -161,6 +161,9 @@ struct Track {
     advanced_to: i64,
     advanced: bool,
     stopped: bool,
+    /// Events a fork's part reported as it was moved to the fork point that the fork has not
+    /// recorded yet: the next `advance_all` reports them first.
+    held: Vec<clocked::PartEvent>,
 }
 
 pub struct World {
