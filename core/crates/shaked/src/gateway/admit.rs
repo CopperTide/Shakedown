@@ -35,7 +35,7 @@ pub(super) async fn let_through(
     route: &Route,
 ) -> Result<(CallFor, Option<String>), Box<Response>> {
     let (target, provider) = target::resolve(state, headers, route).await?;
-    if let Some(refused) = target.held_back(state).await {
+    if let Some(refused) = target.held_back(state, &route.agent).await {
         return Err(Box::new(refused));
     }
     // A world's call is made inside a tool call or the scoring, which hold the branch: no save

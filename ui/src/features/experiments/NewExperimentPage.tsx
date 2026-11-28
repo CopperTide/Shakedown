@@ -115,7 +115,7 @@ function useNewExperiment(health: Health | null) {
   return { tasks, tasksError, teams, drafts, task, setTaskId, name, setName, runs, setRuns, scenario, built, problem, body, keep };
 }
 
-/** What keeps a setup's team from running: a CLI or provider missing, or an HTTP agent under a dispatching lead. */
+/** What keeps a setup's team from running: a CLI or provider missing, or a Codex agent under a dispatching lead. */
 function setupMissing(t: Team, health: Health | null): string[] {
   if (t.connection) return [];
   const runner = runnerProblem(t, t.runner ?? 'chain');

@@ -15,9 +15,7 @@ pub enum TeamError {
     External,
     #[error("mark at most one agent as the lead")]
     TwoLeads,
-    #[error("agent {0:?} is an http agent, which answers one run at a time and can't take turns: a dispatch run needs Claude Code or shaked's own loop (open)")]
-    HttpInDispatch(String),
-    #[error("agent {0:?} is a Codex agent, which can't keep a session across turns yet: a dispatch run needs Claude Code or shaked's own loop (open)")]
+    #[error("agent {0:?} is a Codex agent, which can't keep a session across turns yet: a dispatch run needs Claude Code, shaked's own loop (open) or an http agent")]
     CodexInDispatch(String),
     #[error("agent id {0:?} must match ^[a-z0-9_-]+$")]
     BadId(String),
@@ -42,7 +40,7 @@ pub fn validate(providers: &ProviderConfig, team: &Team) -> Result<(), TeamError
 }
 
 /// Ok when shaked can run the team itself under `runner`: some agents, each valid, none
-/// external; in a dispatch run at most one lead, and only agents that keep a session.
+/// external; in a dispatch run at most one lead, and only agents that take turns.
 pub fn validate_builtin(
     providers: &ProviderConfig,
     team: &Team,
@@ -58,13 +56,11 @@ pub fn validate_builtin(
     }
 }
 
-/// Refused when two agents are marked `lead`, or an agent can't stay alive across turns.
+/// Refused when two agents are marked `lead`, or an agent can't take turns (an http agent takes
+/// each as its own request, `agents::http_session`).
 fn validate_dispatch(team: &Team) -> Result<(), TeamError> {
     if team.agents.iter().filter(|a| a.lead).count() > 1 {
         return Err(TeamError::TwoLeads);
-    }
-    if let Some(a) = team.agents.iter().find(|a| a.kind == AgentKind::Http) {
-        return Err(TeamError::HttpInDispatch(a.id.clone()));
     }
     if let Some(a) = team.agents.iter().find(|a| a.kind == AgentKind::Codex) {
         return Err(TeamError::CodexInDispatch(a.id.clone()));

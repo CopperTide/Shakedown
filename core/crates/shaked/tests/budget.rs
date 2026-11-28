@@ -253,3 +253,109 @@ fn a_local_infra_failure_stays_infra_error_over_its_estimate() {
         assert_eq!(b.status, BranchStatus::InfraError, "{:?}", b.error);
     });
 }
+
+/// The providers: only `local:pod`, the fake server at `base`, at USD 1,000 per million tokens
+/// (one call of the fake's 876 tokens costs about USD 0.88).
+fn rated_pod(base: &str) -> shaked::providers::ProviderConfig {
+    use shaked::providers::{Endpoint, LocalEndpoint, ProviderConfig, Rate};
+    let mut providers = ProviderConfig::default();
+    let rate = Some(Rate {
+        input_per_mtok: 1000.0,
+        output_per_mtok: 1000.0,
+    });
+    let endpoint = Endpoint::new(base, None);
+    providers.locals.push(LocalEndpoint {
+        name: "pod".into(),
+        endpoint,
+        rate,
+    });
+    providers.default = "local:pod".into();
+    providers
+}
+
+type Statuses = Arc<std::sync::Mutex<Vec<u16>>>;
+
+/// An `http` agent whose own loop calls its model through `gateway_url` with its token, up to
+/// five times, until a call is refused, then says it failed: the statuses its calls got.
+async fn gateway_caller(statuses: Statuses) -> String {
+    let app = Router::new().route(
+        "/run",
+        post(move |Json(body): Json<Value>| {
+            let statuses = statuses.clone();
+            async move {
+                let url = format!("{}/chat/completions", body["gateway_url"].as_str().unwrap());
+                let call = json!({"model": "m", "messages": [{"role": "user", "content": "go"}]});
+                for _ in 0..5 {
+                    let req = reqwest::Client::new()
+                        .post(&url)
+                        .bearer_auth(body["token"].as_str().unwrap());
+                    let status = req.json(&call).send().await.unwrap().status().as_u16();
+                    statuses.lock().unwrap().push(status);
+                    if status != 200 {
+                        return Json(
+                            json!({"ok": false, "error": format!("model call answered {status}")}),
+                        );
+                    }
+                }
+                Json(json!({"ok": true}))
+            }
+        }),
+    );
+    let (listener, base) = app::bind().await;
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("{base}/run")
+}
+
+/// One run of the `gateway_caller` agent on `runner`, limited to USD 0.5: the ended branch, its
+/// events and the statuses the agent's model calls got.
+async fn capped_run(fx: &support::AppFx, runner: &str) -> (Branch, Vec<Event>, Vec<u16>) {
+    let statuses = Statuses::default();
+    let url = gateway_caller(statuses.clone()).await;
+    let team = json!({"id": "t", "name": "T", "agents": [
+        {"id": "remote", "name": "Remote", "kind": "http", "url": url}]});
+    let body = json!({"task_id": "27", "team": team, "runner": runner, "max_cost_usd": 0.5});
+    let (st, v) = fx.post("/api/runs", body).await;
+    assert_eq!(st, 200, "{v}");
+    let id = v["branch_id"].as_str().unwrap();
+    let b = live::ended(&fx.state, id).await;
+    let evs = records(&fx.state.store).events(id).await.unwrap();
+    let got = statuses.lock().unwrap().clone();
+    (b, evs, got)
+}
+
+/// The spend limit holds an `http` agent's own model calls through the gateway, on every runner
+/// that runs it (a dispatch run is the one a stepped clock needs): the call that passes the limit
+/// goes through, the next is refused 402 without reaching the provider, the refusal is recorded
+/// once, and the run ends `budget_exceeded`, scored as it stood.
+#[test]
+fn an_http_agents_gateway_calls_are_held_to_the_run_limit() {
+    use support::fake_llm::{fake_llm, gpt_oss};
+    run(async {
+        let llm = fake_llm(vec![(200, gpt_oss("t", Some("ok")))]).await;
+        let fx = support::AppFx::idle("budget", "gateway")
+            .providers(rated_pod(&llm.base))
+            .start()
+            .await;
+        for (i, runner) in ["chain", "dispatch"].into_iter().enumerate() {
+            let (b, evs, statuses) = capped_run(&fx, runner).await;
+            assert_eq!(
+                b.status,
+                BranchStatus::BudgetExceeded,
+                "{runner}: {:?}",
+                b.error
+            );
+            let why = b.error.unwrap();
+            assert!(
+                why.contains("passed its limit of USD 0.50"),
+                "{runner}: {why}"
+            );
+            assert_eq!(statuses[..2], [200, 402], "{runner}");
+            let upstream = llm.seen.lock().unwrap().len();
+            assert_eq!(upstream, i + 1, "{runner}: a refused call never left");
+            let reached = |e: &&Event| e.payload["kind"] == "limit_reached";
+            assert_eq!(evs.iter().filter(reached).count(), 1, "{runner}");
+            let scored = evs.iter().any(|e| e.kind == EventKind::Check);
+            assert!(scored, "{runner}: scored as it stood");
+        }
+    });
+}

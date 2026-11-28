@@ -8,13 +8,16 @@ use tokio::{
 
 use super::board::Input;
 use crate::{
-    agents::{session::Session, AgentResult},
+    agents::{
+        session::{Session, TurnInput},
+        AgentResult,
+    },
     model::TokenUsage,
 };
 
 /// One agent's session, running on its own task.
 pub(super) struct Slot {
-    pub(super) inputs: mpsc::UnboundedSender<String>,
+    pub(super) inputs: mpsc::UnboundedSender<TurnInput>,
     pub(super) task: JoinHandle<()>,
 }
 
@@ -40,7 +43,7 @@ impl Slot {
 async fn serve(
     mut session: Box<dyn Session>,
     agent: String,
-    mut inputs: mpsc::UnboundedReceiver<String>,
+    mut inputs: mpsc::UnboundedReceiver<TurnInput>,
     turns: mpsc::UnboundedSender<Input>,
     ends: mpsc::UnboundedSender<(String, AgentResult)>,
     mut stop: watch::Receiver<bool>,

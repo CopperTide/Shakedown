@@ -7,9 +7,14 @@
 //!   `{ok, error, usage: {input_tokens, output_tokens}, cost_usd}`. The token stops working once
 //!   shaked stops waiting.
 //! - **Hello.** `POST {protocol, type: "hello"}`: any 2xx is a handshake, `{name}` optional.
+//! - **Turns.** In a dispatch run (the runner of a stepped clock) each turn is one `run` POST with
+//!   a `turn` object added (`{n, reason, lead, mail, clock}`) and a token good for that turn only;
+//!   the answer may say `text`, what the agent says at the turn's end (see `http_session`).
 //!
 //! No answer by the deadline, or `ok: false`, is a failed run (the agent's doing); an agent that
-//! can't be reached or answers an error status is an infrastructure error.
+//! can't be reached or answers an error status is an infrastructure error. Once the gateway
+//! refused one of the run's model calls for its spend limit, shaked stops waiting: the run is over
+//! its limit.
 
 use std::{
     future::Future,
@@ -22,9 +27,11 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{AgentResult, AgentRun, Driver, FailureKind};
+use super::{session, AgentResult, AgentRun, Driver, FailureKind};
 use crate::{
     app::AppState,
+    budget::Budget,
+    exec::BranchCtx,
     layer::Policy,
     model::{AgentSpec, TokenUsage},
     store::Store,
@@ -35,7 +42,10 @@ pub const PROTOCOL: &str = "shakedown-agent/1";
 pub const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 /// How an agent's own cost is labelled.
 pub const COST_SOURCE: &str = "agent_reported";
+/// How often a turn in flight looks whether the gateway refused a call for the spend limit.
+const LIMIT_POLL: Duration = Duration::from_millis(250);
 
+#[derive(Clone)]
 pub struct HttpDriver {
     // Weak: `AppState` owns the drivers, so a strong reference would be a cycle.
     state: Weak<AppState>,
@@ -128,6 +138,9 @@ struct Done {
     usage: Usage,
     #[serde(default)]
     cost_usd: Option<f64>,
+    /// What the agent says at the end of a turn (a dispatch run passes it on to the lead).
+    #[serde(default)]
+    text: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -165,6 +178,64 @@ fn done(body: &str) -> AgentResult {
         cost_source: d.cost_usd.map(|_| COST_SOURCE.into()),
         seconds: 0.0,
         failure: None,
+    }
+}
+
+/// What a 2xx answer says the agent said at the end of its turn (empty when it says nothing).
+fn said(status: u16, body: &str) -> String {
+    let d: Done = match (200..300).contains(&status) {
+        true => serde_json::from_str(body).unwrap_or_default(),
+        false => Done::default(),
+    };
+    d.text.unwrap_or_default()
+}
+
+/// `r` once the run is over its spend limit: a budget failure, unless it is an infrastructure
+/// failure of its own the gateway's refusal had no part in.
+fn held_to_limit(budget: &Budget, r: AgentResult) -> AgentResult {
+    let Some(why) = budget.over() else {
+        return r;
+    };
+    if !(r.ok || r.failure.is_some() || budget.refused()) {
+        return r;
+    }
+    AgentResult {
+        ok: false,
+        error: Some(why),
+        failure: Some(FailureKind::Budget),
+        ..r
+    }
+}
+
+/// Resolves once the gateway refused one of the run's model calls for its spend limit.
+async fn refused_for_limit(budget: &Budget) {
+    while !budget.refused() {
+        tokio::time::sleep(LIMIT_POLL).await;
+    }
+}
+
+/// A token for one agent's request, taken back when it is dropped (the agent answered, or the
+/// run stopped waiting).
+struct Lent<'a> {
+    branch: &'a BranchCtx,
+    agent: &'a str,
+    token: String,
+}
+
+impl<'a> Lent<'a> {
+    fn issue(branch: &'a BranchCtx, agent: &'a str) -> Lent<'a> {
+        let token = branch.roster.issue_token(agent, branch.token_ttl());
+        Lent {
+            branch,
+            agent,
+            token,
+        }
+    }
+}
+
+impl Drop for Lent<'_> {
+    fn drop(&mut self) {
+        self.branch.roster.revoke_token(self.agent);
     }
 }
 
@@ -285,13 +356,19 @@ impl HttpDriver {
         if run.resume.is_some() {
             return AgentResult::failed("an http agent can't resume in the middle of its run");
         }
-        let token = run
-            .branch
-            .roster
-            .issue_token(&run.spec.id, run.branch.token_ttl());
-        let result = self.call(run, &token).await;
-        run.branch.roster.revoke_token(&run.spec.id);
-        result
+        self.request(run, None).await.0
+    }
+
+    /// One `run` POST for `run` (a turn of a dispatch run with `turn`), with a token good until
+    /// it is answered: its result, held to the run's spend limit, and what the agent said.
+    pub(super) async fn request(
+        &self,
+        run: &AgentRun,
+        turn: Option<&Value>,
+    ) -> (AgentResult, String) {
+        let lent = Lent::issue(&run.branch, &run.spec.id);
+        let (r, text) = self.call(run, &lent.token, turn).await;
+        (held_to_limit(&run.branch.budget, r), text)
     }
 
     /// The credential the agent's `auth` stands for, read now for the caller the run is for.
@@ -325,32 +402,50 @@ impl HttpDriver {
         run.branch.flow.timeout(self.timeout, post).await
     }
 
-    async fn call(&self, run: &AgentRun, token: &str) -> AgentResult {
-        let body = match self.run_body(run, token).await {
+    /// The POST and its answer: no answer by the deadline is the agent's failure; a refusal
+    /// of one of the run's model calls for its spend limit stops the wait (a budget failure).
+    async fn call(
+        &self,
+        run: &AgentRun,
+        token: &str,
+        turn: Option<&Value>,
+    ) -> (AgentResult, String) {
+        let mut body = match self.run_body(run, token).await {
             Ok(b) => b,
-            Err(e) => return AgentResult::failed(format!("{e:#}")),
+            Err(e) => return (AgentResult::failed(format!("{e:#}")), String::new()),
         };
+        if let Some(t) = turn {
+            body["turn"] = t.clone();
+        }
         let host = host_of(run.spec.url.as_deref().unwrap_or_default());
         let started = std::time::Instant::now();
-        let waited = self.send_run(run, &body).await;
-        let mut r = match waited {
-            None => {
+        let waited = tokio::select! {
+            w = self.send_run(run, &body) => Some(w),
+            () = refused_for_limit(&run.branch.budget) => None,
+        };
+        let (mut r, text) = match waited {
+            None => (AgentResult::failed("over the spend limit"), String::new()),
+            Some(None) => {
                 let secs = self.timeout.as_secs();
-                agent_failed(format!(
-                    "the agent at {host} did not answer within {secs} s"
-                ))
+                let why = format!("the agent at {host} did not answer within {secs} s");
+                (agent_failed(why), String::new())
             }
-            Some(Err(e)) => AgentResult::failed(e),
-            Some(Ok((status, text))) => answered(&host, status, &text),
+            Some(Some(Err(e))) => (AgentResult::failed(e), String::new()),
+            Some(Some(Ok((status, text)))) => (answered(&host, status, &text), said(status, &text)),
         };
         r.seconds = started.elapsed().as_secs_f64();
-        r
+        (r, text)
     }
 }
 
 impl Driver for HttpDriver {
     fn run<'a>(&'a self, run: AgentRun) -> Pin<Box<dyn Future<Output = AgentResult> + Send + 'a>> {
         Box::pin(async move { self.run_agent(&run).await })
+    }
+
+    fn session(&self, start: session::SessionStart) -> session::Started<'_> {
+        let s = super::http_session::HttpSession::new(self.clone(), start);
+        Box::pin(async move { Ok::<Box<dyn session::Session>, String>(Box::new(s)) })
     }
 }
 

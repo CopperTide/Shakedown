@@ -151,7 +151,7 @@ only.
 with `{"ok": true, "usage": {"input_tokens": n, "output_tokens": n}, "cost_usd": x}`, which the run records as
 the agent's tokens and cost (labelled `agent_reported`). An answer without them leaves the agent's model calls
 through `gateway_url` to count: their tokens, and the cost the provider reported for each. `{"ok": false, "error":
-"…"}` says it failed. There is no `finish` tool: one request, one result, no extra tool in the agent's list, and an
+"…"}` says it failed. In a chain or concurrent run there is no `finish` tool: one request, one result, no extra tool in the agent's list, and an
 error status means what it says. The cost is that the request stays open while the agent works (up to 15 minutes, the `deadline`), so a
 gateway in front of the agent with a shorter timeout (AWS API Gateway cuts at 29 s) needs a direct URL.
 
@@ -164,8 +164,62 @@ gateway in front of the agent with a shorter timeout (AWS API Gateway cuts at 29
 | No answer by the deadline | `failed` | `the agent at <host> did not answer within 900 s` |
 | An error status | `infra_error` | `the agent at <host> answered HTTP 502: <start of its body>` |
 | Not reachable | `infra_error` | `could not reach the agent at <host>: …` |
+| Over the run's spend limit | `budget_exceeded` | `the run's model spend estimate, USD …, passed its limit of USD …` |
 
 Time the branch spends paused doesn't count. Once shaked stops waiting, the token no longer opens the endpoint.
+
+**Spend limit.** The run's limit (`max_cost_usd`, an experiment's `budget.per_run_usd`, else
+`SHAKEDOWN_MAX_COST_USD`) holds the agent's own model calls through `gateway_url`: each is priced into the run's
+estimate as it is answered, and once the estimate is past the limit the gateway answers further calls `402
+{error}` without sending them on, records `budget/limit_reached` once, and shaked stops waiting for the agent:
+the run ends `budget_exceeded`, scored as the world stood. A 2xx answer that comes back with the estimate past
+the limit ends the same way. Model calls the agent makes elsewhere are counted only by the `cost_usd` it reports.
+
+**Turns (dispatch runs and the stepped clock).** An HTTP agent can be a member or the lead of a
+[dispatch team](concepts.md#dispatch-runs), the runner a [stepped clock](concepts.md#stepped-clock) needs. Each
+turn is one `run` POST as above, with a token good for that turn only, and one field added:
+
+```json
+{
+  "protocol": "shakedown-agent/1",
+  "type": "run",
+  "task": "<the agent's prompt, then what woke it, in words>",
+  "token": "<good until this turn is answered>",
+  "…": "the other run fields as above",
+  "turn": {
+    "n": 2,
+    "reason": "mail",
+    "lead": true,
+    "mail": [{"seq": 41, "from": "inbox", "kind": "alert", "text": "Signature request DS-118 expired"}],
+    "clock": {"ms": 3600000, "stepped": true, "horizon_ms": 36000000,
+              "world_time": "2026-03-10T07:00:00", "utc_offset_min": 60}
+  }
+}
+```
+
+- `n` counts the agent's turns in this branch from 1 (a fork starts a new session at 1). `reason` is why it was
+  woken: `start` (the lead's first turn), `mail`, `look` (the lead's look after a quiet `epoch`), `idle` (the
+  team waited with nothing to do) or `resume` (it was working at a fork point). `lead` says whether it leads.
+- `mail` is what woke it, oldest first: `kind` `delegation`, `report` or `message` from another agent (`from` its
+  id), `alert` from a part (`from` the part; on a stepped clock a part's `alert` events are the lead's mail), or
+  `notice` from `shakedown` (an agent failed). `seq` is the step it was recorded at. It is exactly what the `task`
+  says in words, never more: other world events wake no one and are not sent.
+- `clock` is the world clock at the wake: `ms` on the branch clock, `stepped`, the run's `horizon_ms` when it has
+  one, and `world_time` (local, with `utc_offset_min`) when the task keeps its own calendar.
+- `task` repeats the agent's prompt each turn; the first turn also has the ticket, the instructions, how the
+  run works and, on a fork, the agent's history before the fork point. An agent that keeps no state reads the
+  world again each turn; the world is the state that forks and rewinds keep.
+
+The MCP endpoint offers the dispatch talk tools with the world's: the lead's `delegate` and `finish`, a member's
+`report` (and `message`). The answer ends the turn, as any 2xx did, and may say `text`: what the agent says at the
+turn's end, recorded on its `idle` and passed on to the lead as a member's report when it did not `report`. On a
+stepped clock world time stands still while the agent works and moves only by what its tool calls cost; once
+every agent has answered, the world moves on to the next thing that happens and the agent is woken with it. To
+wait, answer: nothing it waits for can happen before. A lead's `finish` ends the team's watch; with a horizon the
+world runs on to it and is scored there. `usage` and `cost_usd` count per turn and add up over the session.
+
+An agent built before turns works unchanged: it ignores `turn` and takes each POST as a run whose `task` says
+what to do.
 
 **Hello.** **Test connection** (`POST /api/agents/check`) sends `{"protocol": "shakedown-agent/1", "type": "hello"}`
 with the same headers and waits up to 10 s; any 2xx is a handshake, and `{"name": "…"}` names the agent.

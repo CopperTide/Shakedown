@@ -28,7 +28,10 @@ use session::{lost, Slot};
 pub use stepped::{next_point, run_to_horizon, run_to_team_start};
 
 use crate::{
-    agents::{session::SessionStart, AgentResult},
+    agents::{
+        session::{SessionStart, TurnInput},
+        AgentResult,
+    },
     app::AppState,
     exec::{BranchCtx, Said},
     model::*,
@@ -326,8 +329,9 @@ impl Crew {
         if agent == self.board.lead_id() {
             self.last_look_ms = self.ctx.clock.now_ms();
         }
-        let input = self.wake_input(agent, reason, mail);
-        self.record(agent, &wake_payload(reason, mail, &input))
+        let text = self.wake_input(agent, reason, mail);
+        let wake = self.wake_data(agent, reason, mail);
+        self.record(agent, &wake_payload(reason, mail, &text))
             .await?;
         self.working.insert(agent.to_string());
         if !self.slots.contains_key(agent) {
@@ -336,7 +340,7 @@ impl Crew {
                 return Ok(());
             }
         }
-        let _ = self.slots[agent].inputs.send(input);
+        let _ = self.slots[agent].inputs.send(TurnInput { text, wake });
         Ok(())
     }
 
@@ -432,16 +436,13 @@ fn board_of(ctx: &BranchCtx, ids: &[String], limits: Limits) -> Board {
 /// A wake's payload: `{reason, mail, idle_wake?, input}` (`mail`: the seqs of the recorded
 /// mail it delivers; Shakedown's own notices are in the input only).
 fn wake_payload(reason: Reason, mail: &[Mail], input: &str) -> WakePayload {
-    let (word, idle_wake) = match reason {
-        Reason::Start => ("start", None),
-        Reason::Mail => ("mail", None),
-        Reason::Idle(n) => ("idle", Some(n)),
-        Reason::Resume => ("resume", None),
-        Reason::Look => ("look", None),
+    let idle_wake = match reason {
+        Reason::Idle(n) => Some(n),
+        _ => None,
     };
     let recorded = mail.iter().filter(|m| m.kind != board::MailKind::Notice);
     WakePayload {
-        reason: word.to_string(),
+        reason: reason.word().to_string(),
         mail: recorded.map(|m| m.seq).collect(),
         input: input.to_string(),
         idle_wake,

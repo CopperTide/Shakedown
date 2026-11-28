@@ -292,7 +292,9 @@ that ends a turn without reporting has what it said last passed on to the lead a
 `turn_end: true`). Agents keep their context across turns: Claude Code runs as one long-lived headless process
 (`-p` with `stream-json` in and out, with the same isolation as in the other runners; each model call its stream
 shows is recorded as a `model_call` reported by the client), and an API-mode agent keeps its conversation in
-shaked's loop. Codex can't keep a session yet, so a dispatch team refuses it.
+shaked's loop. An HTTP agent takes each turn as one request with a `turn` object (why it was woken, its mail, the
+world clock; see [agents.md](agents.md#turns-dispatch-runs-and-the-stepped-clock)), its state its own. Codex can't
+keep a session yet, so a dispatch team refuses it.
 
 An API-mode agent's turn makes at most 40 model calls (`SHAKEDOWN_AGENT_MAX_MODEL_CALLS`). A turn that reaches the limit ends like any other turn,
 with `note: "turn ended at the model-call limit"` on its `idle`, instead of failing the agent (a chain or concurrent
@@ -396,7 +398,9 @@ a restore mode.
   its reports and messages, and how its turns ended). The agents that were working at the fork point (woken, their
   turn not ended) carry on at once; mail recorded before the fork point that no turn of its agent had taken is
   delivered (on a stepped clock, so is a world's alert the lead had not been woken with: a fork at the wake an
-  alert gave the lead wakes it with that alert again, with the fork's changes); the others wait for work; the
+  alert gave the lead wakes it with that alert again, with the fork's changes, and a fork at the alert itself, or at
+any step inside the world move that brought it, has the world raise what came after the fork point at that clock
+again); the others wait for work; the
   lead's idle wakes so far still count. Shakedown's own notices to the lead
   (an agent failed) are in the input of the turn that got them, not recorded on their own. A fork of an
   `external` run starts where asked: how its agents resume is its design's choice
@@ -472,8 +476,11 @@ work, not after:
   agent is stopped, and the run ends `budget_exceeded`, scored as the world stood: a failure, counted in suites as a
   scored run. An agent stopped mid-turn records its live estimate as its cost (label `list_price_estimate`, or
   `api_equivalent_estimate+list_price_estimate` with its earlier turns'), so the run's cost is known.
-- Agents whose usage shaked sees only at a turn's end (`claude -p` in a chain or concurrent run, Codex, `http`
-  agents) are checked when that turn ends. A fork starts its own estimate from zero under the same limit.
+- Agents whose usage shaked sees only at a turn's end (`claude -p` in a chain or concurrent run, Codex, the cost
+  an `http` agent reports) are checked when that turn ends. An `http` agent's own model calls through the gateway
+  are held to the limit as they are made: past it the gateway refuses the next call (402, recorded once as
+  `budget/limit_reached`) and shaked stops waiting for the agent, on every runner. A fork starts its own estimate
+  from zero under the same limit.
 - A run an external system drives (or a Code connection's driver) keeps its limit too: once the estimate is past
   it, the gateway answers each further model call 402 `{error}` without sending it upstream, and the first refusal
   is recorded as the world event `budget/limit_reached`. The run goes on (its driver decides to stop) and is scored

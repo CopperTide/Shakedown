@@ -102,6 +102,11 @@ impl Budget {
         !self.refused.swap(true, Ordering::SeqCst)
     }
 
+    /// True once a model call was refused for the limit.
+    pub fn refused(&self) -> bool {
+        self.refused.load(Ordering::SeqCst)
+    }
+
     /// Why the run is over its limit by another estimate's word (the control box's, for a
     /// sandbox's run), when it was told so ([`Budget::force_over`]).
     pub fn forced(&self) -> Option<String> {

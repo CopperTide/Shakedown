@@ -336,6 +336,8 @@ fn a_check_that_fails_says_why() {
     });
 }
 
+/// An http agent with a bad URL or a stale header reference is refused (a dispatch team takes
+/// one now: each turn is its own request, see `world_time.rs`).
 #[test]
 fn teams_with_an_http_agent_are_refused_where_it_cannot_run() {
     run(async {
@@ -347,8 +349,6 @@ fn teams_with_an_http_agent_are_refused_where_it_cannot_run() {
                 json!({"task_id": "27", "team": team, "runner": runner}),
             )
         };
-        let (st, v) = start(json!([fx.member("/ok")]), "dispatch").await;
-        assert_eq!(st, 400, "{v}");
         let bad_url = json!([{"id": "a", "name": "A", "kind": "http", "url": "ftp://x"}]);
         assert_eq!(start(bad_url, "chain").await.0, 400);
         let stale = json!([{"id": "a", "name": "A", "kind": "http", "url": fx.agent,

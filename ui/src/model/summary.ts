@@ -39,10 +39,10 @@ export function missingFor(team: Team, h: Health | null): string[] {
   return [...cli, ...providers.filter((p): p is string => !!p), ...external];
 }
 
-/** Why the team can't run this way, or null: shaked gives no HTTP agent a lead's work. */
+/** Why the team can't run this way, or null: a lead dispatching needs agents that take turns, which Codex can't yet. */
 export function runnerProblem(team: Team, runner: Runner): string | null {
-  return runner === 'dispatch' && team.agents.some((a) => a.kind === 'http')
-    ? "An HTTP agent can't run with a lead dispatching: pick one after another or all at once."
+  return runner === 'dispatch' && team.agents.some((a) => a.kind === 'codex')
+    ? "A Codex agent can't run with a lead dispatching yet: pick one after another or all at once."
     : null;
 }
 

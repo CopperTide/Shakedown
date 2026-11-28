@@ -25,6 +25,13 @@
 
 ### Added
 
+- **HTTP agents on the stepped clock.** An `http` agent (`shakedown-agent/1`) can now be a member or the lead of
+  a dispatch team, so a scenario on the stepped clock runs it. Each turn is one `run` POST, as before, with a
+  token for that turn only and a new `turn` object: `{n, reason, lead, mail, clock}` (why it was woken, its mail
+  with a world's alerts, the world clock). The answer may say `text`, what the agent says at the turn's end. The
+  world waits while the agent works and moves on once it answers; forks and rewinds start a new session from
+  the fork point. Additive: an agent that ignores `turn` works as before ([agents.md](docs/agents.md#turns-dispatch-runs-and-the-stepped-clock)).
+
 - **Start from an example.** `project.example` (`POST /api/project/example`, MCP `project_example`) adds one small,
   real example to the project: a world on the built-in `retail` benchmark, a scenario (one customer ticket), an
   agent setup on the caller's newest working model key and a one-setup experiment ready to deploy. It works in a
@@ -164,6 +171,14 @@
   gains a folded Configuration under the checks: seed, world time window, spend cap and each setup's agents.
 
 ### Fixed
+
+- **An `http` agent's own model calls are held to the run's spend limit.** Its calls through the gateway were
+  priced into the estimate but never refused, so it could spend past `max_cost_usd` (or
+  `SHAKEDOWN_MAX_COST_USD`) until its run ended. Now the gateway refuses its next call (402, recorded once as
+  `budget/limit_reached`) and the run ends `budget_exceeded`, scored, on every runner.
+- **A fork inside a stepped world's move keeps what was due at its clock.** A fork at an alert (or between a
+  `clock/advance` and the events it brought) dropped the events due exactly at the fork clock, so the alert never
+  woke the fork's lead. The fork now raises them again.
 
 - **An HTTP agent that answers without its own figures is costed from its gateway calls.** Its tokens and cost
   used to show as zero and unknown ("tokens only") though every model call through its `gateway_url` was

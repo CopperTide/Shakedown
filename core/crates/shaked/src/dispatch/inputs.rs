@@ -2,6 +2,8 @@
 //! the benchmark's instructions and how a dispatch run works (with its history, on a fork); then
 //! the mail that woke it, or the state of the team when the lead is woken for an idle team.
 
+use serde_json::{json, Value};
+
 use super::{
     board::{Mail, MailKind, Reason, State, Status},
     Crew,
@@ -31,6 +33,31 @@ impl Crew {
             input.push_str(&c.now_line(self.ctx.clock.now_ms()));
         }
         input
+    }
+
+    /// Why `agent` is woken, as data, for an agent that takes it so (an http agent's `turn`):
+    /// the reason, whether it leads, its mail (a world's alerts included) and the world clock.
+    /// The same as the input's words, never more.
+    pub(super) fn wake_data(&self, agent: &str, reason: Reason, mail: &[Mail]) -> Value {
+        let mail: Vec<Value> = mail.iter().map(mail_data).collect();
+        json!({"reason": reason.word(), "lead": agent == self.board.lead_id(), "mail": mail,
+               "clock": self.clock_data()})
+    }
+
+    /// The world clock now: the branch clock in ms, whether it is stepped (and its horizon), and
+    /// the world's local time when the task keeps its own calendar.
+    fn clock_data(&self) -> Value {
+        let now = self.ctx.clock.now_ms();
+        let stepped = self.ctx.rules.stepped.as_ref();
+        let mut c = json!({"ms": now, "stepped": stepped.is_some()});
+        if let Some(h) = stepped.and_then(|s| s.horizon_ms) {
+            c["horizon_ms"] = json!(h);
+        }
+        if let Some(w) = self.brief.clock {
+            c["world_time"] = json!(w.at(now).format("%Y-%m-%dT%H:%M:%S").to_string());
+            c["utc_offset_min"] = json!(w.utc_offset_min);
+        }
+        c
     }
 
     /// What opens `agent`'s first turn: the brief (with the world clock), how the run works (and
@@ -98,6 +125,12 @@ fn heading(team: &Team, m: &Mail) -> String {
         MailKind::Notice => "Notice from Shakedown".to_string(),
         MailKind::Alert => format!("Alert from {from}, step {}", m.seq),
     }
+}
+
+/// One piece of mail as data: `{seq, from, kind, text}` (`from` a part for an alert,
+/// `shakedown` for Shakedown's own notice).
+fn mail_data(m: &Mail) -> Value {
+    json!({"seq": m.seq, "from": m.from, "kind": m.kind.word(), "text": m.text})
 }
 
 /// The mail that woke an agent, oldest first.

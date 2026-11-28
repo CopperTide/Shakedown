@@ -118,22 +118,30 @@ pub(crate) fn live_agent(
     Ok((ctx, provider))
 }
 
-/// Why the call can't go on once the live branch lets it: 409 when the branch stopped (a paused
-/// one holds the call until it resumes, a wait that is no part of the gateway's), 402 past the
-/// spend limit of a run an external system drives.
-pub(super) async fn held_back(ctx: &BranchCtx) -> Option<Response> {
+/// Why `agent`'s call can't go on once the live branch lets it: 409 when the branch stopped (a
+/// paused one holds the call until it resumes, a wait that is no part of the gateway's), 402 past
+/// the spend limit when the gateway holds the agent to it ([`held_here`]).
+pub(super) async fn held_back(ctx: &BranchCtx, agent: &str) -> Option<Response> {
     if ctx.flow.go().await.is_err() {
         return Some(error_response(StatusCode::CONFLICT, crate::flow::STOPPED));
     }
-    let why = over_the_limit(ctx).await?;
+    let why = over_the_limit(ctx, agent).await?;
     Some(error_response(StatusCode::PAYMENT_REQUIRED, why))
 }
 
-/// Why a run an external system drives may make no more model calls: its spend estimate passed
-/// its limit (shaked's own runners end such a run themselves). The first refusal is recorded as
-/// `budget/limit_reached`; nothing is sent upstream.
-async fn over_the_limit(ctx: &BranchCtx) -> Option<String> {
-    if ctx.rules.runner != Runner::External {
+/// True when the gateway itself holds `agent` to its run's spend limit: shaked's own loops stop
+/// at it themselves, but an agent whose loop is its own code (every agent of a run an external
+/// system drives, an http agent in any run) can only be stopped here.
+fn held_here(ctx: &BranchCtx, agent: &str) -> bool {
+    let own_loop = |a: AgentSpec| matches!(a.kind, AgentKind::Http | AgentKind::External);
+    ctx.rules.runner == Runner::External || ctx.roster.agent(agent).is_some_and(own_loop)
+}
+
+/// Why `agent` may make no more model calls: its run's spend estimate passed its limit and the
+/// gateway holds it to it. The first refusal is recorded as `budget/limit_reached`; nothing is
+/// sent upstream.
+async fn over_the_limit(ctx: &BranchCtx, agent: &str) -> Option<String> {
+    if !held_here(ctx, agent) {
         return None;
     }
     let why = ctx.budget.over()?;
@@ -171,11 +179,11 @@ impl CallFor {
         }
     }
 
-    /// Why the call can't go on: the branch's pause, stop or spend limit (a live branch's pause
-    /// holds the call until it resumes; a linked one's is refused).
-    pub(super) async fn held_back(&self, state: &Arc<AppState>) -> Option<Response> {
+    /// Why `agent`'s call can't go on: the branch's pause, stop or spend limit (a live branch's
+    /// pause holds the call until it resumes; a linked one's is refused).
+    pub(super) async fn held_back(&self, state: &Arc<AppState>, agent: &str) -> Option<Response> {
         match self {
-            CallFor::Live(ctx) => held_back(ctx).await,
+            CallFor::Live(ctx) => held_back(ctx, agent).await,
             CallFor::Linked(l) => l.held_back(state).await,
         }
     }

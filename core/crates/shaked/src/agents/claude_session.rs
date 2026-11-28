@@ -20,7 +20,7 @@ use tokio::{
 
 use super::{
     jail::{confine, Container, Jail},
-    session::{end_error, BoxFuture, Session, SessionStart, Turn},
+    session::{end_error, BoxFuture, Session, SessionStart, Turn, TurnInput},
     tail,
     usage::UsageMeter,
     AgentResult, Mcp, ModelRoute, CLI_TIMEOUT_SECS,
@@ -406,8 +406,8 @@ impl Drop for ClaudeSession {
 }
 
 impl Session for ClaudeSession {
-    fn turn<'a>(&'a mut self, input: String) -> BoxFuture<'a, Turn> {
-        Box::pin(self.run_turn(input))
+    fn turn<'a>(&'a mut self, input: TurnInput) -> BoxFuture<'a, Turn> {
+        Box::pin(self.run_turn(input.text))
     }
 
     fn end(self: Box<Self>, cut: bool) -> BoxFuture<'static, AgentResult> {

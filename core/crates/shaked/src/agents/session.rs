@@ -5,6 +5,8 @@
 
 use std::{future::Future, pin::Pin, sync::Arc};
 
+use serde_json::Value;
+
 use super::{AgentResult, FailureKind};
 use crate::{exec::BranchCtx, model::AgentSpec};
 
@@ -48,6 +50,23 @@ impl Turn {
     }
 }
 
+/// What a turn starts with: the user's message, and why the agent was woken as data (`{reason,
+/// mail, clock, lead}`, see `crate::dispatch`), which an http agent is sent as its `turn`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TurnInput {
+    pub text: String,
+    pub wake: Value,
+}
+
+impl From<&str> for TurnInput {
+    fn from(text: &str) -> TurnInput {
+        TurnInput {
+            text: text.to_string(),
+            wake: Value::Null,
+        }
+    }
+}
+
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// A session being started: the session, or why it can't be.
@@ -55,9 +74,9 @@ pub type Started<'a> = BoxFuture<'a, Result<Box<dyn Session>, String>>;
 
 /// One agent alive across turns.
 pub trait Session: Send {
-    /// Runs one turn with `input` as the user's message; resolves when the agent ends the turn.
-    /// Dropping the future cuts the turn off; the session can still be ended.
-    fn turn<'a>(&'a mut self, input: String) -> BoxFuture<'a, Turn>;
+    /// Runs one turn with `input.text` as the user's message; resolves when the agent ends the
+    /// turn. Dropping the future cuts the turn off; the session can still be ended.
+    fn turn<'a>(&'a mut self, input: TurnInput) -> BoxFuture<'a, Turn>;
 
     /// Ends the session: the agent's tokens and cost over every turn, and the time it spent in
     /// them. `cut` says a turn was cut off when the run ended.

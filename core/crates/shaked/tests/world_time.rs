@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
 use shaked::model::*;
-use support::{packages, run, AppFx};
+use support::{live, packages, run, AppFx};
 
 /// An app over a toy clock part `box` that logs its `start`s and `advance`s, and a live external
 /// run of task `t1` with the agent `planner`.
@@ -889,5 +889,212 @@ fn a_late_team_start_runs_the_world_alone_until_then() {
             evs.iter().any(|e| e.kind == EventKind::Check),
             "scored at the horizon"
         );
+    })
+}
+
+/// The run POSTs an `http` agent (`shakedown-agent/1`) was sent, in order.
+type Sent = std::sync::Arc<std::sync::Mutex<Vec<Value>>>;
+
+/// A JSON-RPC call to the MCP endpoint `url` with `token`: its status.
+async fn mcp_call(url: &str, token: &str, method: &str, params: Value) -> u16 {
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+    let req = reqwest::Client::new()
+        .post(url)
+        .bearer_auth(token)
+        .json(&body);
+    support::app::send(req).await.0
+}
+
+/// `body` with `old_token`: the status of an MCP call made now with the token of `last`.
+async fn with_old_token_status(mut body: Value, last: Option<&Value>) -> Value {
+    let old = last.and_then(|b| b["token"].as_str()).unwrap_or("");
+    let url = body["mcp_url"].as_str().unwrap().to_string();
+    body["old_token"] = json!(mcp_call(&url, old, "tools/list", json!({})).await);
+    body
+}
+
+/// An `http` agent that takes turns: on its first turn of a run it pokes the toy (a write, which
+/// moves the stepped clock on), on any other it only tries its last turn's token (the status is
+/// kept with the body as `old_token`); it answers what it did as its `text`.
+/// It decides nothing and calls no model: it checks the protocol, not an agent.
+async fn turn_taker(sent: Sent) -> String {
+    use axum::{routing::post, Json, Router};
+    let app = Router::new().route(
+        "/turn",
+        post(move |Json(body): Json<Value>| {
+            let sent = sent.clone();
+            async move {
+                let last = sent.lock().unwrap().last().cloned();
+                if body["turn"]["n"] != 1 {
+                    let kept = with_old_token_status(body, last.as_ref()).await;
+                    sent.lock().unwrap().push(kept);
+                    return Json(json!({"ok": true, "text": "Seen."}));
+                }
+                sent.lock().unwrap().push(body.clone());
+                let (url, token) = (body["mcp_url"].as_str(), body["token"].as_str());
+                let poke = json!({"name": "poke", "arguments": {}});
+                let status = mcp_call(url.unwrap(), token.unwrap(), "tools/call", poke).await;
+                assert_eq!(status, 200);
+                Json(json!({"ok": true, "text": "Poked; waiting."}))
+            }
+        }),
+    );
+    let (listener, base) = support::app::bind().await;
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("{base}/turn")
+}
+
+/// A dispatch run of the toy world on a stepped clock whose lead is the `turn_taker` agent: the
+/// app, the ended branch's events and the POSTs the agent was sent.
+async fn stepped_http_run(
+    tag: &str,
+    part_args: &[&str],
+    clock: Value,
+) -> (AppFx, Vec<Event>, Sent) {
+    let root = packages::toy_world(tag, part_args, &["--clock-start", "2026-03-10T06:00:00"]);
+    let fx = AppFx::idle("stepped", tag)
+        .root(root)
+        .bench("toybench")
+        .start()
+        .await;
+    let sent = Sent::default();
+    let url = turn_taker(sent.clone()).await;
+    let lead = json!({"id": "lead", "name": "Lead", "kind": "http", "url": url, "lead": true});
+    let team = json!({"id": "t", "name": "T", "agents": [lead]});
+    let scenario = json!({"disruptions": [], "clock": clock});
+    let body = json!({"task_id": "t1", "team": team, "runner": "dispatch", "scenario": scenario});
+    let (status, v) = fx.post("/api/runs", body).await;
+    assert_eq!(status, 200, "{v}");
+    let evs = ended(&fx, v["branch_id"].as_str().unwrap()).await;
+    (fx, evs, sent)
+}
+
+fn alert_of(evs: &[Event]) -> &Event {
+    let alert = |e: &&Event| e.kind == EventKind::WorldEvent && e.payload["kind"] == "alert";
+    evs.iter().find(alert).expect("an alert")
+}
+
+/// The turns the agent was sent: the first at the start, the second with the alert as its mail,
+/// each with the world clock at its wake.
+fn assert_turns(evs: &[Event], sent: &[Value]) {
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    let world_clock = |ms: i64, at: &str| {
+        json!({"ms": ms, "stepped": true, "horizon_ms": 3 * HOUR, "world_time": at,
+               "utc_offset_min": null})
+    };
+    assert!(sent.iter().all(|b| b["type"] == "run"));
+    let first = json!({"n": 1, "reason": "start", "lead": true, "mail": [],
+                       "clock": world_clock(0, "2026-03-10T06:00:00")});
+    assert_eq!(sent[0]["turn"], first);
+    let alert = alert_of(evs);
+    let mail = json!([{"seq": alert.seq, "from": alert.payload["part"], "kind": "alert",
+                       "text": "the toy needs a look"}]);
+    let second = json!({"n": 2, "reason": "mail", "lead": true, "mail": mail,
+                        "clock": world_clock(HOUR, "2026-03-10T07:00:00")});
+    assert_eq!(sent[1]["turn"], second);
+    let task = sent[1]["task"].as_str().unwrap();
+    assert!(
+        task.contains("the toy needs a look"),
+        "the words say it too"
+    );
+}
+
+/// An `http` agent takes turns on a stepped clock as a built-in agent does: each turn is one
+/// `run` POST with a `turn` (why it was woken, its mail, the world clock) and a token for that
+/// turn only; the world waits while it works and moves on once it answers, to the alert that
+/// wakes it again, then to the horizon.
+#[test]
+fn an_http_agent_takes_turns_on_a_stepped_clock() {
+    run(async {
+        let clock = json!({"write_ms": 120_000, "horizon_ms": 3 * HOUR});
+        let part = ["--uses-clock", "--alert-at", "3600000"];
+        let (_fx, evs, sent) = stepped_http_run("http-turns", &part, clock).await;
+        assert_eq!(wake_reasons(&evs), ["start", "mail"]);
+        let want = [
+            ("wake".to_string(), HOUR),
+            ("horizon".to_string(), 3 * HOUR),
+        ];
+        assert_eq!(moves(&evs), want);
+        let calls = live::calls_by(&evs, "lead");
+        let clocks: Vec<&Value> = calls.iter().map(|c| &c.payload["clock_ms"]).collect();
+        assert_eq!(
+            clocks,
+            [&json!(0)],
+            "one poke, at the clock before its charge"
+        );
+        let sent = sent.lock().unwrap().clone();
+        assert_turns(&evs, &sent);
+        // Each turn has its own token, and a turn's token dies with it.
+        assert_ne!(sent[0]["token"], sent[1]["token"]);
+        assert_eq!(sent[1]["old_token"], 401, "turn 1's token, tried in turn 2");
+        let idle = evs.iter().find(|e| e.kind == EventKind::Idle).unwrap();
+        assert_eq!(idle.payload["text"], "Poked; waiting.");
+        let scored = evs.iter().any(|e| e.kind == EventKind::Check);
+        assert!(scored, "scored at the horizon");
+    })
+}
+
+/// The first POST the agent was sent in branch `id`.
+fn first_turn_in(sent: &Sent, id: &str) -> Value {
+    let sent = sent.lock().unwrap();
+    let turn = sent.iter().find(|b| b["branch_id"] == id);
+    turn.expect("a turn in the branch").clone()
+}
+
+/// Rewinding an `http` agent's stepped run: a fork at the wake an alert gave it starts a new
+/// session whose first turn carries the alert again and the agent's history.
+#[test]
+fn a_fork_of_an_http_agents_stepped_run_wakes_it_with_the_alert_again() {
+    run(async {
+        let clock = json!({"write_ms": 120_000, "horizon_ms": 3 * HOUR});
+        let part = ["--uses-clock", "--alert-at", "3600000"];
+        let (fx, evs, sent) = stepped_http_run("http-fork", &part, clock).await;
+        let mut wakes = evs.iter().filter(|e| e.kind == EventKind::Wake);
+        let alerted = wakes.nth(1).unwrap();
+        let at = json!({"at_seq": alerted.seq});
+        let (status, f) = fx.fork(&alerted.branch_id, at).await;
+        assert_eq!(status, 200, "{f}");
+        let fork_id = f["branch_id"].as_str().unwrap();
+        let fork = ended(&fx, fork_id).await;
+        let mut own = fork.iter().filter(|e| e.seq >= alerted.seq);
+        let again = own.find(|e| e.kind == EventKind::Wake).unwrap();
+        assert_eq!(again.payload["mail"], alerted.payload["mail"]);
+        let turn = first_turn_in(&sent, fork_id);
+        let t = &turn["turn"];
+        assert_eq!((&t["n"], &t["reason"]), (&json!(1), &json!("mail")));
+        assert_eq!(
+            (&t["mail"][0]["kind"], &t["clock"]["ms"]),
+            (&json!("alert"), &json!(HOUR))
+        );
+        let task = turn["task"].as_str().unwrap();
+        assert!(task.contains("# Your work so far"), "{turn}");
+    })
+}
+
+/// A fork at an alert itself (inside the move that brought it) raises the alert again in the
+/// fork, which wakes the lead with it: the part's move to the fork clock no longer drops what is
+/// due exactly then.
+#[test]
+fn a_fork_at_an_alert_raises_it_again() {
+    run(async {
+        let clock = json!({"write_ms": 120_000, "horizon_ms": 3 * HOUR});
+        let part = ["--uses-clock", "--alert-at", "3600000"];
+        let (fx, evs, _sent) = stepped_http_run("alert-at-fork", &part, clock).await;
+        let alert = alert_of(&evs);
+        let (status, f) = fx
+            .fork(&alert.branch_id, json!({"at_seq": alert.seq}))
+            .await;
+        assert_eq!(status, 200, "{f}");
+        let fork = ended(&fx, f["branch_id"].as_str().unwrap()).await;
+        let own: Vec<Event> = fork.into_iter().filter(|e| e.seq >= alert.seq).collect();
+        let again = alert_of(&own);
+        assert_eq!(again.payload["clock_ms"], HOUR);
+        let wake = own
+            .iter()
+            .find(|e| e.kind == EventKind::Wake)
+            .expect("the lead is woken");
+        assert_eq!(wake.payload["mail"], json!([again.seq]));
+        let alerts = own.iter().filter(|e| e.payload["kind"] == "alert").count();
+        assert_eq!(alerts, 1, "raised once");
     })
 }

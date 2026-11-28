@@ -138,10 +138,11 @@ describe('connected agents elsewhere in the UI', () => {
     expect(modelProblem('key:openrouter', '', listed)).toBe('Name a model for the openrouter key');
     expect(providerOptions(listed, 'key:openrouter').at(-1)).toEqual({ id: 'key:openrouter', text: 'openrouter key', disabled: false });
   });
-  it('an HTTP agent cannot run with a lead dispatching', () => {
-    expect(runnerProblem(team(http()), 'dispatch')).toContain("HTTP agent can't run with a lead dispatching");
+  it('an HTTP agent runs with a lead dispatching; a Codex agent does not yet', () => {
+    expect(runnerProblem(team(http()), 'dispatch')).toBeNull();
     expect(runnerProblem(team(http()), 'chain')).toBeNull();
     expect(runnerProblem(team(bedrock()), 'dispatch')).toBeNull();
+    expect(runnerProblem(team({ ...http(), kind: 'codex', model: null }), 'dispatch')).toContain("Codex agent can't run with a lead dispatching");
   });
 });
 

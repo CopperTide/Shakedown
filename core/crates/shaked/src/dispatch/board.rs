@@ -71,6 +71,18 @@ pub enum MailKind {
     Alert,
 }
 
+impl MailKind {
+    pub fn word(self) -> &'static str {
+        match self {
+            MailKind::Delegation => "delegation",
+            MailKind::Report => "report",
+            MailKind::Message => "message",
+            MailKind::Notice => "notice",
+            MailKind::Alert => "alert",
+        }
+    }
+}
+
 /// One piece of mail: what was said (at step `seq`), by whom, and its text.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mail {
@@ -93,6 +105,19 @@ pub enum Reason {
     Resume,
     /// A stepped world went its epoch without an alert: the lead gets a look.
     Look,
+}
+
+impl Reason {
+    /// The reason a `wake` records.
+    pub fn word(self) -> &'static str {
+        match self {
+            Reason::Start => "start",
+            Reason::Mail => "mail",
+            Reason::Idle(_) => "idle",
+            Reason::Resume => "resume",
+            Reason::Look => "look",
+        }
+    }
 }
 
 /// Why a stepped world was moved on.

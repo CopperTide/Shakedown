@@ -112,7 +112,7 @@ impl Onward<'_> {
                 return self.answered(answer).await;
             }
             tokio::time::sleep(PAUSE_POLL).await;
-            if let Some(refused) = target::held_back(self.ctx).await {
+            if let Some(refused) = target::held_back(self.ctx, &self.route.agent).await {
                 return refused;
             }
         }

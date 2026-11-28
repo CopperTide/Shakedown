@@ -8,7 +8,7 @@ use std::{
 use serde_json::{json, Value};
 
 use super::{
-    session::{end_error, BoxFuture, Session, SessionStart, Started, Turn},
+    session::{end_error, BoxFuture, Session, SessionStart, Started, Turn, TurnInput},
     AgentResult, AgentRun, Driver, FailureKind,
 };
 use crate::{
@@ -171,8 +171,8 @@ impl OpenSession {
 }
 
 impl Session for OpenSession {
-    fn turn<'a>(&'a mut self, input: String) -> BoxFuture<'a, Turn> {
-        Box::pin(self.run_turn(input))
+    fn turn<'a>(&'a mut self, input: TurnInput) -> BoxFuture<'a, Turn> {
+        Box::pin(self.run_turn(input.text))
     }
 
     fn end(self: Box<Self>, cut: bool) -> BoxFuture<'static, AgentResult> {
