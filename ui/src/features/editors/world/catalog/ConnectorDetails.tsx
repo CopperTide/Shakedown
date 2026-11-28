@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import AddConnector from '../AddConnector';
+import ConnectAccount from './ConnectAccount';
 import { ExternalLink, Cable, Code2 } from 'lucide-react';
 import type { Connector } from '@/model/project';
 import { Button } from '@/components/ui/button';
@@ -8,7 +11,7 @@ import type { CatalogEntry } from './catalog';
 
 function Configuration({ connector: c }: { connector: Connector }) {
   const fields = [['Identifier', c.id], ['Run mode', c.mode], ['Product', c.product], ['MCP server', c.mcp], ['OpenAPI specification', c.openapi], ['Credential reference', c.auth?.key ? `Key store: ${c.auth.key}` : c.auth?.env ? `Environment: ${c.auth.env}` : 'None']];
-  return <section className="grid gap-3"><h3 className="font-semibold"><Hint hint="Saved with the world. Connectivity is not verified and live server tools are not listed.">Saved configuration</Hint></h3><dl className="grid gap-3 text-sm">
+  return <section className="grid gap-3"><h3 className="font-semibold"><Hint hint="Saved with the world. Saved endpoint and credential reference. Use Connect and inspect to check advertised operations now.">Saved configuration</Hint></h3><dl className="grid gap-3 text-sm">
     {fields.filter(([, v]) => v).map(([label, value]) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 break-all font-mono text-xs">{value}</dd></div>)}
   </dl></section>;
 }
@@ -17,7 +20,15 @@ function DetailHeader({ entry, connector }: { entry?: CatalogEntry; connector?: 
   return <header className="flex items-center gap-3"><ConnectorBrand entry={entry} name={connector?.label} /><div><h2 className="text-lg font-semibold">{connector?.label ?? entry?.name}</h2><p className="text-xs text-muted">{entry?.vendor ?? 'Custom connector'} · {entry?.category ?? 'API & MCP'}</p></div></header>;
 }
 
-export default function ConnectorDetails({ entry, connector, onChoose }: { entry?: CatalogEntry; connector?: Connector; onChoose?: () => void }) {
+function EditConnection({ connector: c, onUpdate }: { connector: Connector; onUpdate: (c: Connector) => string | void }) {
+  const [editing, setEditing] = useState(false);
+  const { id, label, mode, product = '', mcp = '', openapi = '', auth = {} } = c;
+  const { key = '', env = '' } = auth;
+  return <><Button onClick={() => setEditing(!editing)}>{editing ? 'Close editor' : 'Edit connection'}</Button>{editing && <AddConnector key={id} initial={{ id, label, mode, product, mcp, openapi, key, env }} submitLabel="Update connector" onAdd={(next) => { const error = onUpdate(next); if (!error) setEditing(false); return error; }} />}</>;
+}
+
+export default function ConnectorDetails({ entry, connector, onChoose, onUpdate }: { entry?: CatalogEntry; connector?: Connector; onChoose?: () => void; onUpdate?: (c: Connector) => string | void }) {
+
   return <div className="flex min-w-0 flex-col gap-6 p-5">
     <DetailHeader entry={entry} connector={connector} />
     {entry && <>
@@ -28,6 +39,9 @@ export default function ConnectorDetails({ entry, connector, onChoose }: { entry
       <a href={entry.docs} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-accent underline">Vendor API documentation<ExternalLink className="size-3" /></a>
     </>}
     {connector && <Configuration connector={connector} />}
+    {connector?.mcp && <ConnectAccount url={connector.mcp} protocol="mcp" keyName={connector.auth?.key} />}
+    {connector?.openapi && <ConnectAccount url={connector.openapi} protocol="openapi" keyName={connector.auth?.key} />}
+    {connector && onUpdate && <EditConnection connector={connector} onUpdate={onUpdate} />}
     <SchemaInspector />
     {onChoose && <Button onClick={onChoose}>Use configuration template</Button>}
   </div>;

@@ -3,6 +3,7 @@
 //! so the buttons, the API, the assistant and any agent can do the same things.
 
 mod analytics_ops;
+mod connector_ops;
 mod data_ops;
 mod delete_ops;
 mod deploy;
@@ -139,6 +140,7 @@ pub fn all() -> &'static [Operation] {
         ops.extend(item_ops::ops());
         ops.extend(history_ops::ops());
         ops.extend(data_ops::ops());
+        ops.extend(connector_ops::ops());
         ops.extend(group_ops::ops());
         ops.extend(restore_ops::ops());
         ops.extend(deploy_ops::ops());

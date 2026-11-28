@@ -9,6 +9,7 @@ pub mod budget;
 pub mod cli;
 pub mod clock;
 pub mod compare;
+pub mod connectors;
 pub mod dispatch;
 pub mod docs_at;
 pub mod driver;

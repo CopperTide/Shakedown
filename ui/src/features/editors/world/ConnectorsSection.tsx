@@ -37,6 +37,9 @@ export default function ConnectorsSection({ world, onChange }: { world: WorldBod
     </Card>
     <AddConnector onAdd={add} runtime={world.package} />
     <ConnectorCatalog open={catalog} onClose={() => setCatalog(false)} onAdd={add} />
-    <Dialog open={!!inspect} onOpenChange={(open) => { if (!open) setInspect(null); }}><DialogContent title="Connector details" className="overflow-y-auto">{inspect && <ConnectorDetails connector={inspect} entry={catalogEntry(inspect.product, inspect.label)} />}</DialogContent></Dialog>
+    <Dialog open={!!inspect} onOpenChange={(open) => { if (!open) setInspect(null); }}><DialogContent title="Connector details" className="overflow-y-auto">{inspect && <ConnectorDetails connector={inspect} entry={catalogEntry(inspect.product, inspect.label)} onUpdate={(c) => {
+      if (list.some((item) => item.id === c.id && item.id !== inspect.id)) return 'That connector id is already in this world.';
+      onChange({ ...world, connectors: list.map((item) => item.id === inspect.id ? c : item) }); setInspect(c);
+    }} />}</DialogContent></Dialog>
   </div>;
 }

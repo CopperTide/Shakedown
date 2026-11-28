@@ -1,3 +1,5 @@
+import VendorConnectionHelp from './catalog/VendorConnectionHelp';
+import ConnectAccount from './catalog/ConnectAccount';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -27,7 +29,7 @@ export function connectorOf(f: Record<string, string>): Connector {
   return c;
 }
 
-export default function AddConnector({ onAdd, initial = {}, runtime }: { onAdd: (c: Connector) => string | void; initial?: Record<string, string>; runtime?: string }) {
+export default function AddConnector({ onAdd, initial = {}, runtime, submitLabel = 'Add connector' }: { onAdd: (c: Connector) => string | void; initial?: Record<string, string>; runtime?: string; submitLabel?: string }) {
   const [f, setF] = useState<Record<string, string>>({ mode: 'real', ...initial });
   const [error, setError] = useState('');
   const field = (k: string) => ({ value: f[k] ?? '', onChange: (v: string) => setF({ ...f, [k]: v }) });
@@ -40,12 +42,17 @@ export default function AddConnector({ onAdd, initial = {}, runtime }: { onAdd: 
         <ChoiceField label="How runs use it" hint={modesHint(runtime)} value={(f.mode ?? 'real') as Connector['mode']} options={MODES} onChange={(v) => setF({ ...f, mode: v })} />
         <TextField label="Product" hint="The product identifier." placeholder="sap-s4hana" {...field('product')} />
         <TextField label="MCP server URL" mono placeholder="https://…/mcp" {...field('mcp')} />
-        <TextField label="OpenAPI spec file" mono placeholder="carrier-rates.openapi.yaml" {...field('openapi')} />
+        <TextField label="OpenAPI URL or spec file" mono placeholder="https://…/openapi.json" {...field('openapi')} />
         <TextField label="Key-store name" mono hint={KEY_HINT} placeholder="carrier-key" {...field('key')} />
         <TextField label="Or environment variable" mono placeholder="CARRIER_TOKEN" {...field('env')} />
       </div>
+      <div className="grid gap-3 px-[18px] pb-4">
+        <VendorConnectionHelp product={f.product} onUrl={(openapi) => setF((prev) => ({ ...prev, openapi }))} />
+        {f.mcp && <ConnectAccount url={f.mcp.trim()} protocol="mcp" keyName={f.key} onKey={(key) => setF((prev) => ({ ...prev, key }))} />}
+        {f.openapi && <ConnectAccount url={f.openapi.trim()} protocol="openapi" keyName={f.key} onKey={(key) => setF((prev) => ({ ...prev, key }))} />}
+      </div>
       <div className="flex justify-end border-t border-line px-[18px] py-2.5">
-        <Button disabled={!f.id?.trim() || !f.label?.trim()} onClick={() => { const problem = onAdd(connectorOf(f)); setError(problem || ''); if (!problem) setF({ mode: 'real', ...initial }); }}>Add connector</Button>
+        <Button disabled={!f.id?.trim() || !f.label?.trim()} onClick={() => { const problem = onAdd(connectorOf(f)); setError(problem || ''); if (!problem) setF({ mode: 'real', ...initial }); }}>{submitLabel}</Button>
       </div>
     </Card>
   );
