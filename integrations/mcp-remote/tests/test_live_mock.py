@@ -11,7 +11,7 @@ from mcp_remote.part import RemoteMcp
 @pytest.mark.skipif(os.environ.get("SHAKEDOWN_TEST_STRIPE_MOCK") != "1", reason="start Stripe mock fixture first")
 def test_official_stripe_mock_through_part():
     part = RemoteMcp()
-    config = json.loads(Path("examples/stripe-mock.json").read_text())
+    config = json.loads((Path(__file__).resolve().parents[1] / "examples/stripe-mock.json").read_text())
     try:
         part.start("contract_test", config, 0, 0)
         catalog = part.call_tool("contract_test", "mcp_list", {"server": "stripe_mock"}, 0)

@@ -57,7 +57,7 @@ Alternatively use `token_env`; shaked sanitizes subprocess environments, so expl
 variable through its documented `SHAKEDOWN_RUN_MCP_REMOTE` override. The UI's discovery vault keys are
 **not automatically resolved by this package**. OAuth consent/refresh is not implemented here.
 Never put tokens directly in configuration. HTTPS is required except for loopback fixtures; URL user
-info/query credentials and redirects are rejected. No shell commands or stdio servers are launched.
+info/query credentials and redirects are rejected. Local stdio commands are supported only as explicit argument arrays in this trusted local package; no shell is used.
 
 Agent tools:
 
@@ -83,7 +83,8 @@ when a world needs exact state forks.
 
 Transport supports the 2025-11-25, 2025-06-18 and 2025-03-26 initialization flow, session headers,
 JSON and SSE results, bounded pagination and 2 MiB responses. No server-to-client sampling,
-elicitation, reconnect/resumption, OAuth refresh, legacy SSE, stdio or newer stateless protocol.
+elicitation, reconnect/resumption, OAuth refresh, legacy SSE or newer stateless protocol.
+Local stdio uses bounded newline-delimited JSON, deadlines and process-group cleanup.
 Responses remain vendor-provided data in the run; use test data appropriate for the project.
 
 ## Verified
@@ -120,3 +121,34 @@ the older per-resource tool names. `examples/stripe.json` restricts writes to cu
 
 The temporary sandbox key worked but Stripe warned that restricted keys stop working with MCP on
 2027-01-11; use an agent API key or OAuth for durable setups. No production transaction was made.
+
+## Additional official MCP presets
+
+`uv run python -m mcp_remote.setup --list` lists endpoints, authentication requirements and source links.
+The registry includes Linear (also its read-only endpoint), Notion, Atlassian Jira/Confluence, HubSpot,
+Slack and Salesforce sandbox SObjects. These presets require customer test accounts and authorization;
+they have not been verified against those accounts. Slack requires an approved internal/Marketplace
+app; HubSpot needs an MCP auth app with PKCE; Salesforce requires server activation and an External
+Client App, and Hosted MCP entitlement/billing differs from free Developer Edition access.
+
+Inspect and generate a config, enabling only the tools you choose:
+
+```bash
+uv run python -m mcp_remote.setup --preset linear --token-file /private/linear-test-token
+uv run python -m mcp_remote.setup --preset microsoft-learn --read microsoft_docs_search --output learn.json
+```
+
+No OAuth consent screen or token refresh is implemented by this package. Supply an access token from
+the vendor's authorized setup flow; a normal REST integration token may not work for its MCP service.
+The setup command refuses to overwrite an existing output. Example generated files contain credential
+paths only. Inspect schemas and add argument constraints before enabling account-specific writes.
+
+Account-free presets: `microsoft-learn`, `deepwiki`, and local `shopify-dev` (pinned official npm
+package 1.19.1). The `mcp-public-docs` benchmark exercises all three. Shopify developer tools are for
+documentation/schema guidance; they do not implement a merchant's order/inventory integration.
+Intuit Developer MCP similarly helps onboarding and does not implement accounting workflows.
+
+For another trusted local MCP, configure `command: ["executable", "arg"]` instead of a URL, plus
+optional `environment_files: {"VENDOR_API_KEY": "/private/token"}`. Only basic process environment and
+explicit credential variables are passed to that child. Its entire process group is stopped on close.
+Do not use arbitrary commands from an untrusted world or run this package as a shared hosted executor.

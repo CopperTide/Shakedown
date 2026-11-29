@@ -1,12 +1,14 @@
 """Trusted local package configuration; secrets never belong in world JSON."""
 import os
+import json
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from shakedown_part.errors import invalid
 
-PRESETS = {"github": "https://api.githubcopilot.com/mcp/", "stripe": "https://mcp.stripe.com"}
+CATALOG = json.loads(Path(__file__).with_name("presets.json").read_text())
+PRESETS = {entry["id"]: entry.get("url") for entry in CATALOG}
 
 
 def endpoint(config):
@@ -59,3 +61,25 @@ def servers(config):
         if set(entry.get("read_tools", [])) & set(entry.get("write_tools", [])):
             raise invalid("A tool cannot be both read and write")
     return entries
+
+
+def make_transport(config, factory):
+    from .stdio import StdioTransport
+    preset = next((p for p in CATALOG if p["id"] == config.get("preset")), {})
+    command = config.get("command") or preset.get("command")
+    if command is None:
+        return factory(endpoint(config), credential(config))
+    if config.get("url") or any(config.get(k) for k in ("token", "token_env", "token_file")):
+        raise invalid("Local MCP uses command and environment_files, not URL/bearer credentials")
+    if not isinstance(command, list) or not command or any(not isinstance(x, str) or not x for x in command):
+        raise invalid("command must be a nonempty argument array; shell strings are not supported")
+    files = config.get("environment_files", {})
+    if not isinstance(files, dict) or any(not re.fullmatch(r"[A-Z][A-Z0-9_]*", k) for k in files):
+        raise invalid("environment_files must map environment variable names to private token files")
+    if set(files) & {"PATH", "HOME", "LD_PRELOAD", "LD_LIBRARY_PATH", "PYTHONPATH", "NODE_OPTIONS"}:
+        raise invalid("environment_files cannot override process configuration")
+    env = {name: credential({"token_file": path}) for name, path in files.items()}
+    try:
+        return StdioTransport(command, env)
+    except OSError:
+        raise invalid("Cannot launch local MCP command; install its pinned executable first") from None

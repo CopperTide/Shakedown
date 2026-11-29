@@ -5,7 +5,7 @@ import jsonschema
 from shakedown_part import Part, cant_restore, unknown
 from shakedown_part.errors import invalid
 
-from .config import credential, endpoint, servers
+from .config import make_transport, servers
 from .transport import McpFailure, Transport
 
 
@@ -40,7 +40,7 @@ class Server:
 
 
 def connect(config, factory):
-    transport = factory(endpoint(config), credential(config))
+    transport = make_transport(config, factory)
     try:
         transport.initialize()
         tools = transport.tools()
