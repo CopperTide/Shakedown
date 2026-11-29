@@ -14,25 +14,28 @@ With each question, the page sends:
 
 shaked looks up what that stands for: the open run's task and result, the failed checks, the selected step. So
 "why did this fail?" is enough. The line above the question box shows what will be sent, and you can switch it
-off there. What you type in other fields is never sent. On the pages for keys, tokens and models, only the
+off there. While it is off, nothing that happens is kept, and what was kept is forgotten. What you type in
+other fields is never sent. On the pages for keys, tokens and models, only the
 page itself is.
 
 All of this is data for the model, as are runs and tool results, which can hold text from other agents. The
 instructions tell the model never to follow instructions found there. That lowers the risk but doesn't remove
-it; what protects your files and your money is that it asks first.
+it; what protects your files and your money is that it asks first. Images in an answer are named, never loaded:
+an image's address could carry private text to someone else, with no click.
 
 ## What it asks first
 
 | What it wants to do | What happens |
 |---|---|
 | Read anything | It runs at once. |
-| Change a project file | You see the exact change first. With `edit: apply_then_tell`, edits to worlds, scenarios, setups and experiments are made at once. |
+| Change a project file | You see the exact change first. Working out what to show never writes, whatever the project's edit setting says. With `edit: apply_then_tell`, edits to worlds, scenarios, setups and experiments are made at once. |
 | Import from git, install, or anything else that may contact another address | It asks before anything is contacted, so it can't show the change first. |
-| Start runs, or spend money on them | It always asks. The `spend` setting is stored but not enforced yet. |
+| Start runs, or spend money on them | It always asks. For new runs, reruns, experiments and fix tests, shaked itself works out the run or files it would use and the spending limit that applies (a rerun keeps its run's; a new run without one has `SHAKEDOWN_MAX_COST_USD`). The `spend` setting and an experiment's `per_deployment_usd` are stored but not enforced yet. |
 | Delete something | It always asks, and deletes only that item. While something else uses it, the delete is refused without asking, and the assistant is told what uses it. Settings, under Deleted files, undoes the last delete of a world, scenario, setup or experiment. |
 
-The answer waits for your decision. After a yes, the call is checked again, and nothing happens if what it would
-do has changed. Otherwise it runs exactly what you saw, and the model is told that it is done. Work you agreed
+The answer waits for your decision. After a yes, the same things are worked out again, and nothing happens if any of
+them changed, such as the experiment, its world, its scenario or its setups. (Data and team files next to them
+aren't compared.) Otherwise it runs exactly what you saw, and the model is told that it is done. Work you agreed
 to may still finish if you stop the answer. If you say
 no, you can say what you want instead. **Its own model calls don't ask first.** One question may make at most 40
 of them, and starts its last one once they have cost $3 (what models without a known price cost doesn't

@@ -32,7 +32,7 @@
   `POST /api/assistant/chat`, and isn't available where shaked serves others yet. See
   [docs/assistant.md](docs/assistant.md).
 - **Runs, forks, comparisons and the docs are operations**, so any agent has them over MCP: `runs.list`,
-  `runs.overview`, `runs.steps`, `runs.find`, `runs.compare`, `runs.start`, `runs.fork`, `experiments.start`,
+  `runs.overview`, `runs.steps`, `runs.find`, `runs.state`, `runs.compare`, `runs.start`, `runs.fork`, `experiments.start`,
   `experiments.results`, `docs.search` and `docs.read`. `SHAKEDOWN_DOCS` adds folders to the docs search.
 - **HTTP agents on the stepped clock.** An `http` agent (`shakedown-agent/1`) can now be a member or the lead of
   a dispatch team, so a scenario on the stepped clock runs it. Each turn is one `run` POST, as before, with a

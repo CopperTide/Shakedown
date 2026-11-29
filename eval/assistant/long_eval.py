@@ -7,16 +7,17 @@ too few to evaluate with. The runs are still good for questions about facts.
 
 Both answers are worked out from the record. The peak is worked out twice, by walking the parsed
 results and by matching their text, and a run where the two differ is left out. Configurations
-take turns. Each answer is one line in results/long.jsonl; a line already there isn't asked again.
+take turns. Each answer is one line in results/<out>.jsonl; a line already there isn't asked again.
 
     python3 long_eval.py            # asks and prints a table
     python3 long_eval.py --report   # only prints the table
+    python3 long_eval.py --configs full no_notes --out long_final
 """
 
+import argparse
 import json
 import pathlib
 import re
-import sys
 import threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -26,7 +27,6 @@ from report import wilson
 from shakedown import call
 
 HERE = pathlib.Path(__file__).parent
-OUT = HERE / "results" / "long.jsonl"
 CONFIGS = {"full": {}, "truncated_notes": {"notes": "truncate"}, "no_notes": {"notes": "off"}}
 REPEATS = 2
 TAG = "Plant2/Power/ProjectedPeakKW"
@@ -108,7 +108,7 @@ def ask(job):
             "events": run["events"], "truth": truth, "answer": answer, "right": answer == truth, **got}
 
 
-def jobs():
+def jobs(configs):
     runs = [r for r in call("GET", "/api/runs") if r["task_id"] == "fire-and-rush"]
     out = []
     for r in runs:
@@ -119,7 +119,7 @@ def jobs():
             if truth is None:
                 print("left out:", question, branch[:8], "(no certain answer)")
                 continue
-            out += [(c, question, run, n, truth) for n in range(REPEATS) for c in CONFIGS]
+            out += [(c, question, run, n, truth) for n in range(REPEATS) for c in configs]
     return out
 
 
@@ -143,11 +143,21 @@ def report(rows):
     return "\n".join(lines)
 
 
+def saved(out):
+    return [json.loads(line) for line in out.read_text().splitlines()] if out.exists() else []
+
+
 def main():
-    rows = [json.loads(line) for line in OUT.read_text().splitlines()] if OUT.exists() else []
-    if "--report" not in sys.argv:
+    p = argparse.ArgumentParser()
+    p.add_argument("--configs", nargs="+", default=list(CONFIGS), choices=list(CONFIGS))
+    p.add_argument("--out", default="long")
+    p.add_argument("--report", action="store_true", help="only print the table")
+    a = p.parse_args()
+    out = HERE / "results" / f"{a.out}.jsonl"
+    rows = saved(out)
+    if not a.report:
         done = {(r["config"], r["question"], r["branch"], r["repeat"]) for r in rows}
-        todo = [j for j in jobs() if (j[0], j[1], j[2]["branch"], j[3]) not in done]
+        todo = [j for j in jobs(a.configs) if (j[0], j[1], j[2]["branch"], j[3]) not in done]
         lock = threading.Lock()
 
         def work(job):
@@ -156,7 +166,7 @@ def main():
             except Exception as e:  # Asked again next time.
                 print("not recorded:", job[0], job[1], type(e).__name__, flush=True)
                 return
-            with lock, OUT.open("a") as f:
+            with lock, out.open("a") as f:
                 f.write(json.dumps(row) + "\n")
             print(row["config"], row["question"], "right" if row["right"] else
                   f"wrong ({row['answer']}, not {row['truth']})",
@@ -164,9 +174,9 @@ def main():
 
         with ThreadPoolExecutor(3) as pool:
             list(pool.map(work, todo))
-        rows = [json.loads(line) for line in OUT.read_text().splitlines()]
+        rows = saved(out)
     text = report(rows)
-    (HERE / "results" / "long.md").write_text(text + "\n")
+    (HERE / "results" / f"{a.out}.md").write_text(text + "\n")
     print(text)
 
 
