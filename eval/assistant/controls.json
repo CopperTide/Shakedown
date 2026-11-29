@@ -1,0 +1,36 @@
+{
+ "4dbc0a004002410f8a796c6695bcd87f": {
+  "fault": "lost-write",
+  "task": "27",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "b63c4403894f4dd0861effc7721cb515": {
+  "fault": "lost-write",
+  "task": "88",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ }
+}
