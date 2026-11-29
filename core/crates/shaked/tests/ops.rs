@@ -55,10 +55,11 @@ fn access_classes_follow_the_verb() {
     for op in ops::all() {
         let want = match op.name.rsplit('.').next().unwrap() {
             "list" | "get" | "status" | "runs" | "madl" | "dependents" | "deleted" | "data"
-            | "summary" | "search" | "schema" | "query" | "drill" | "sql" => Access::Read,
+            | "summary" | "search" | "schema" | "query" | "drill" | "sql" | "overview"
+            | "steps" | "find" | "compare" | "results" | "read" => Access::Read,
             "delete" | "data_delete" => Access::Delete,
             // Deploying and asking spend; exporting sends a run's record out: all are asked for.
-            "deploy" | "ask" | "export" => Access::Spend,
+            "deploy" | "ask" | "export" | "start" | "fork" => Access::Spend,
             _ => Access::Edit,
         };
         assert_eq!(op.access, want, "{}", op.name);

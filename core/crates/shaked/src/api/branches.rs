@@ -120,17 +120,21 @@ async fn forkable(state: &AppState, caller: &Caller, id: &str) -> Result<Branch,
 }
 
 /// A fork of a run a Code connection drove starts its driver again: 415/403 for a request a web
-/// page could make (`connections::guard_launch`).
+/// page could make (`connections::guard_launch`), and 400 for an operation, which has no request
+/// to judge.
 async fn guard_code_fork(
     state: &AppState,
     caller: &Caller,
-    headers: &HeaderMap,
+    headers: Option<&HeaderMap>,
     id: &str,
 ) -> Result<(), ApiError> {
     let events = state.store.at(caller).events(id).await?;
-    match crate::recorded::rules(&events).connection {
-        Some(_) => connections::guard_launch(state, headers),
-        None => Ok(()),
+    match (crate::recorded::rules(&events).connection, headers) {
+        (Some(_), Some(headers)) => connections::guard_launch(state, headers),
+        (Some(_), None) => Err(ApiError::bad(
+            "a run with a Code connection is forked from its page",
+        )),
+        (None, _) => Ok(()),
     }
 }
 
@@ -161,9 +165,34 @@ async fn fork_branch(
     headers: HeaderMap,
     JsonBody(req): JsonBody<ForkReq>,
 ) -> ApiResult<fork::ForkResponse> {
-    crate::layer::admit(&state.store, &caller, Costly::Fork { branch: &id }).await?;
+    Ok(Json(
+        fork_metered(&state, &caller, id, permit, Some(&headers), req).await?,
+    ))
+}
+
+/// The fork `body` asks for (as the route's), for an operation.
+pub(crate) async fn fork_for(
+    state: &Arc<AppState>,
+    caller: &Arc<Caller>,
+    id: &str,
+    body: Value,
+) -> Result<fork::ForkResponse, ApiError> {
+    let req = serde_json::from_value(body).map_err(|e| ApiError::bad(e.to_string()))?;
+    let permit = StartPermit::take(state)?;
+    fork_metered(state, caller, id.to_string(), permit, None, req).await
+}
+
+async fn fork_metered(
+    state: &Arc<AppState>,
+    caller: &Arc<Caller>,
+    id: String,
+    permit: StartPermit,
+    headers: Option<&HeaderMap>,
+    req: ForkReq,
+) -> Result<fork::ForkResponse, ApiError> {
+    crate::layer::admit(&state.store, caller, Costly::Fork { branch: &id }).await?;
     let (st, who) = (state.clone(), caller.clone());
-    let Json(resp) = fork_admitted(st, who, id, permit, headers, req).await?;
+    let resp = fork_admitted(st, who, id, permit, headers, req).await?;
     let usage = Usage {
         meter: Meter::Runs,
         quantity: 1,
@@ -172,8 +201,8 @@ async fn fork_branch(
         branch: Some(&resp.branch_id),
         paid_by: KeySource::Environment,
     };
-    crate::layer::meter(&state.store, &caller, usage).await;
-    Ok(Json(resp))
+    crate::layer::meter(&state.store, caller, usage).await;
+    Ok(resp)
 }
 
 async fn fork_admitted(
@@ -181,11 +210,11 @@ async fn fork_admitted(
     caller: Arc<Caller>,
     id: String,
     permit: StartPermit,
-    headers: HeaderMap,
+    headers: Option<&HeaderMap>,
     mut req: ForkReq,
-) -> ApiResult<fork::ForkResponse> {
+) -> Result<fork::ForkResponse, ApiError> {
     let parent = forkable(&state, &caller, &id).await?;
-    guard_code_fork(&state, &caller, &headers, &id).await?;
+    guard_code_fork(&state, &caller, headers, &id).await?;
     fork::settle_changes(&parent.team, &mut req.changes, &state.config.providers);
     let providers = providers_of(&state, &caller).await;
     check_fork_team(&providers, &parent.team, &req.changes)?;
@@ -201,12 +230,11 @@ async fn fork_admitted(
         team: req.team,
         disruptions: req.disruptions,
     };
-    let resp = detached(async move {
+    detached(async move {
         let _permit = permit;
         Ok(fork::fork_with(&state, &caller, &id, req).await?)
     })
-    .await?;
-    Ok(Json(resp))
+    .await
 }
 
 /// `restore=exact|approximate|none` (default exact).

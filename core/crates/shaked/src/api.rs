@@ -23,7 +23,7 @@ use crate::{
 pub use crate::app::on_path;
 
 mod assistant;
-mod branches;
+pub(crate) mod branches;
 mod compare;
 mod connect;
 mod connections;
@@ -40,7 +40,7 @@ mod recording;
 mod review;
 pub mod routes;
 mod rows;
-mod runs;
+pub(crate) mod runs;
 mod sandbox;
 mod stream;
 mod suites;

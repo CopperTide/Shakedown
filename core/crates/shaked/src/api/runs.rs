@@ -185,6 +185,26 @@ async fn create_run(
     start_run(state, caller, permit, headers, req).await
 }
 
+/// The run `body` asks for (as `POST /api/runs` takes it), for an operation. It has no web
+/// request to judge, so it starts no driver, and only runs on shaked's own runners.
+pub(crate) async fn start_for(
+    state: &Arc<AppState>,
+    caller: &Arc<Caller>,
+    body: Value,
+) -> Result<Value, ApiError> {
+    let req: NewRun = serde_json::from_value(body).map_err(|e| ApiError::bad(e.to_string()))?;
+    if req.connection.is_some() || req.runner == Runner::External {
+        return Err(ApiError::bad(
+            "a run your own code drives is started from its page or the API",
+        ));
+    }
+    crate::layer::admit(&state.store, caller, Costly::StartRun).await?;
+    let permit = StartPermit::take(state)?;
+    let Json(started) =
+        start_run(state.clone(), caller.clone(), permit, HeaderMap::new(), req).await?;
+    Ok(started)
+}
+
 /// The connection a run names must be one the caller may use; then the run is read, and started
 /// by its connection's driver, for an external system, or on shaked's own runner.
 async fn start_run(

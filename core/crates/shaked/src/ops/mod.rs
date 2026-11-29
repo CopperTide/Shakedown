@@ -7,6 +7,7 @@ mod data_ops;
 mod delete_ops;
 mod deploy;
 mod deploy_ops;
+mod docs_ops;
 mod error;
 mod example_ops;
 mod explore_ops;
@@ -22,9 +23,11 @@ mod migrate;
 mod observability_ops;
 mod project_ops;
 mod restore_ops;
+mod run_ops;
 mod runtime_ops;
 pub mod stdio;
 mod step_ops;
+mod trial_ops;
 mod view;
 
 use std::ops::ControlFlow;
@@ -148,6 +151,9 @@ pub fn all() -> &'static [Operation] {
         ops.extend(import_git_ops::ops());
         ops.extend(runtime_ops::ops());
         ops.extend(step_ops::ops());
+        ops.extend(run_ops::ops());
+        ops.extend(trial_ops::ops());
+        ops.extend(docs_ops::ops());
         ops.extend(observability_ops::ops());
         ops.extend(analytics_ops::ops());
         ops.extend(explore_ops::ops());
@@ -187,6 +193,17 @@ fn flag<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
         Flag::Text(t) => Err(serde::de::Error::custom(format!(
             "expected true or false, got {t:?}"
         ))),
+    }
+}
+
+/// An optional whole number, as a JSON number or, from a query string, its text.
+fn number<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
+    match <Option<Value> as serde::Deserialize>::deserialize(d)? {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(t)) if t.trim().is_empty() => Ok(None),
+        Some(Value::String(t)) => t.trim().parse().map(Some).map_err(serde::de::Error::custom),
+        Some(v) => (v.as_i64().map(Some))
+            .ok_or_else(|| serde::de::Error::custom(format!("expected a whole number, got {v}"))),
     }
 }
 

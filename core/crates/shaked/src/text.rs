@@ -49,6 +49,28 @@ pub fn last_bytes(s: &str, max: usize) -> &str {
     &s[i..]
 }
 
+/// About `max` bytes of `s` around the first place `query` is found (any case), on one line;
+/// `None` when it isn't there.
+pub fn around(s: &str, query: &str, max: usize) -> Option<String> {
+    let query = query.trim().to_lowercase();
+    if query.is_empty() {
+        return None;
+    }
+    // Lower case can change a character's length, so the place is found on the characters.
+    let lower: Vec<(usize, char)> = (s.char_indices())
+        .flat_map(|(i, c)| c.to_lowercase().map(move |l| (i, l)))
+        .collect();
+    let wanted: Vec<char> = query.chars().collect();
+    let found =
+        (lower.windows(wanted.len())).find(|w| w.iter().map(|x| x.1).eq(wanted.iter().copied()));
+    let at = found?.first()?.0;
+    let start = (0..=at.saturating_sub(max / 2))
+        .rev()
+        .find(|i| s.is_char_boundary(*i))?;
+    let before = if start > 0 { "…" } else { "" };
+    Some(format!("{before}{}", one_line(&s[start..], max)))
+}
+
 /// The last `n` characters of `s`.
 pub fn last_chars(s: &str, n: usize) -> &str {
     let count = s.chars().count();

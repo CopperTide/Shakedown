@@ -3,6 +3,7 @@
 //! spends money or deletes comes back as a card the person confirms. Nothing it proposes is
 //! applied without a person.
 
+pub mod llm;
 mod prompt;
 mod tools;
 
