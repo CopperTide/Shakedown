@@ -26,11 +26,14 @@ it; what protects your files and your money is that it asks first.
 | What it wants to do | What happens |
 |---|---|
 | Read anything | It runs at once. |
-| Change project files | You see the exact change first. With `edit: apply_then_tell`, changes that can be previewed are made at once. |
+| Change a project file | You see the exact change first. With `edit: apply_then_tell`, edits to worlds, scenarios, setups and experiments are made at once. |
+| Import from git, install, or anything else that may contact another address | It asks before anything is contacted, so it can't show the change first. |
 | Start runs, or spend money on them | It always asks. The `spend` setting is stored but not enforced yet. |
-| Delete something | It always asks, and deletes only that item, never what uses it. |
+| Delete something | It always asks, and deletes only that item. While something else uses it, the delete is refused without asking, and the assistant is told what uses it. Settings, under Deleted files, undoes the last delete of a world, scenario, setup or experiment. |
 
-The answer waits for your decision, then runs exactly what you saw, and the model gets the result. If you say
+The answer waits for your decision. After a yes, the call is checked again, and nothing happens if what it would
+do has changed. Otherwise it runs exactly what you saw, and the model is told that it is done. Work you agreed
+to may still finish if you stop the answer. If you say
 no, you can say what you want instead. **Its own model calls don't ask first.** One question may make at most 40
 of them, and starts its last one once they have cost $3 (what models without a known price cost doesn't
 count). Runs it starts cost extra.
@@ -39,9 +42,15 @@ Only a person on their own shaked can use it. An agent with a token could agree 
 the same operations over [MCP](reference.md#use-shakedown-from-an-agent-mcp). Where shaked serves others
 (hosted), the assistant answers 409, because its tables have no owner yet.
 
+Answers are worked on by shaked, so you can change pages or close the tab. A page that hears nothing for 30
+seconds connects again (a quiet stream still pings every 10). If shaked restarts, the answer ends there: what
+was open is marked as stopped, and the conversation says so and offers to try again. A restart can't undo work
+that had begun, so check what it did first.
+
 ## How it finds out why a run failed
 
-1. It reads the overview: failed checks, rows that ended up wrong, refused and failed calls.
+1. It reads the overview: failed checks, rows that ended up wrong, refused and failed calls, and what agents
+   handed to each other and reported back.
 2. If the run is too long to read whole (about 24 KB of text), a small model reads every step in parts and
    takes notes with step numbers. The notes are an index, not evidence.
 3. It reads the steps that matter, exactly as recorded.
