@@ -1,0 +1,14 @@
+{
+ "edit_policy": {
+  "run": "5864c59bbd9547e0b6e40942cea15312",
+  "branch": "ab9433103bd94f8984cc604f41845763",
+  "step": 10,
+  "status": "passed"
+ },
+ "delete_scenario": {
+  "run": "b5c72d090d644834bceb0576d6efdd3c",
+  "branch": "7121023a1fdd46f3b64e3d7cabcdd156",
+  "step": 10,
+  "status": "passed"
+ }
+}

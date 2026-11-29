@@ -33,17 +33,30 @@ CONFIGS = {
     "no_cache": {"cache": False},
     "no_notes": {"notes": "off"},
     "truncated_notes": {"notes": "truncate"},
+    "haiku_router": {"fast_router": True},
+    "no_screen": {},
+    "named_run": {},
 }
+# What is asked differently: without the open run, and without it but naming the run.
+NO_SCREEN = {"no_screen": QUESTION, "named_run": "why did the run with branch {branch} fail?"}
 ONE_PROMPT = "one_prompt"
 BIG = "claude-opus-5-5"
 
 
-def ask(case, options):
+def asked(case, config):
+    """The question and the screen that go with `config`."""
+    if config in NO_SCREEN:
+        return NO_SCREEN[config].format(branch=case["branch"]), {"path": "/"}
+    screen = {"path": f"/runs/{case['run']}/{case['branch']}"}
+    return case.get("question", QUESTION), screen
+
+
+def ask(case, options, config="full"):
     """The conversation after one question, with every approval declined."""
     made = call("POST", "/api/assistant/sessions", {"options": {"blind": True, **options}})
     path = f"/api/assistant/sessions/{made['id']}"
-    screen = {"path": f"/runs/{case['run']}/{case['branch']}"}
-    call("POST", f"{path}/messages", {"text": case.get("question", QUESTION), "screen": screen})
+    question, screen = asked(case, config)
+    call("POST", f"{path}/messages", {"text": question, "screen": screen})
     until = time.monotonic() + MINUTES * 60
     while True:
         view = call("GET", path)
@@ -159,10 +172,12 @@ def score(case, diagnosis):
     """Right means a step that names the planted cause (`right_steps` in make_cases.py). The
     source (an agent or the world) is scored apart."""
     if not diagnosis:
-        return {"answered": False, "step_right": False, "source_right": False}
+        return {"answered": False, "run_right": False, "step_right": False,
+                "source_right": False}
     return {
         "answered": True,
-        "step_right": diagnosis["step"] in case["right_steps"],
+        "run_right": (right_run := diagnosis.get("branch", case["branch"]) == case["branch"]),
+        "step_right": right_run and diagnosis["step"] in case["right_steps"],
         "steps_off": diagnosis["step"] - case["step"],
         "source_right": diagnosis["source"] == case["source"],
     }
@@ -174,6 +189,7 @@ def main():
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--cases", default="cases.json")
     p.add_argument("--out", default="main")
+    p.add_argument("--at-once", type=int, default=AT_ONCE, help="how many questions at a time")
     p.add_argument("--development", action="store_true",
                    help="ask the development cases instead of the others")
     a = p.parse_args()
@@ -191,20 +207,24 @@ def main():
     def work(job):
         config, case, n = job
         try:
-            got = one_prompt(case) if config == ONE_PROMPT else answer_of(ask(case, CONFIGS[config]))
+            got = one_prompt(case) if config == ONE_PROMPT else answer_of(ask(case, CONFIGS[config], config))
         except Exception as e:  # One failure must not end the evaluation; it is asked again later.
             print(config, case["fault"], case["task"], f"not recorded: {type(e).__name__}", flush=True)
             return
+        # An answer the provider cut off (a rate limit, an outage) says nothing about the
+        # assistant, whatever the configuration. It is kept apart and asked again next time.
+        kept = out if got["end"] != "failed" else out.with_name(f"{a.out}_failed.jsonl")
         row = {"config": config, "repeat": n, "fault": case["fault"], "task": case["task"],
                "branch": case["branch"], "steps": case["steps"], "truth_step": case["step"],
                "truth_source": case["source"], **score(case, got["diagnosis"]), **got}
-        with write, out.open("a") as f:
+        with write, kept.open("a") as f:
             f.write(json.dumps(row) + "\n")
-        print(config, case["fault"], case["task"], n, "right" if row["step_right"] else
+        print(config, case["fault"], case["task"], n, "NOT COUNTED" if kept != out else
+              "right" if row["step_right"] else
               f"wrong ({(got['diagnosis'] or {}).get('step')}, not {case['step']})",
               f"${got['usage']['cost_usd']:.3f} {got['seconds']:.0f}s", flush=True)
 
-    with ThreadPoolExecutor(AT_ONCE) as pool:
+    with ThreadPoolExecutor(a.at_once) as pool:
         list(pool.map(work, todo))
 
 

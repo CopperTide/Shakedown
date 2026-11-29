@@ -72,7 +72,9 @@ from their own first step. `experiments.start` measures a change with more runs,
 With a Claude key (or an OpenRouter key and no model set), three tiers share the work: Haiku 5.5 for small
 questions and for reading long runs, Sonnet 5.5 for most questions, and Opus 5.5 for the hardest. A Claude
 model picked in Project settings is the strongest one used. Any other model picked there does all the work
-itself. If Claude's own API fails and there is an OpenRouter key, the answer goes on there and says so.
+itself. If Claude's own API fails and there is an OpenRouter key, the answer goes on there and says so. On
+OpenRouter, Claude goes to Anthropic, Google Vertex or Azure first: some other hosts don't hold tool calls
+to their schema, which breaks diagnoses.
 
 With an OpenRouter key, a small open-weight model (gpt-oss-120b, then DeepSeek V4.1 Flash) first picks the tier
 and what to read before the first call. Without that key, Haiku does. Each may take 2.5 seconds. If none

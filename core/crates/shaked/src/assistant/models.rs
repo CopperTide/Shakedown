@@ -22,6 +22,11 @@ const CLAUDE: [(&str, &str); 3] = [
     ("claude-opus-5-5", "anthropic/claude-opus-5.5"),
 ];
 
+/// The hosts behind OpenRouter that hold a Claude tool call to its schema, tried in this order.
+/// Others (Amazon's) don't: the model's own tool syntax then ends up inside the JSON. One host
+/// first also keeps the prompt cache warm.
+const CLAUDE_HOSTS: &[&str] = &["anthropic", "google-vertex", "azure"];
+
 /// Small open-weight models that route a question in about a second, best first, and the hosts
 /// that serve each fastest. Measured in `eval/assistant`.
 const ROUTERS: [(&str, &[&str]); 2] = [
@@ -99,7 +104,10 @@ impl Models {
             }
             .to_string(),
             effort,
-            hosts: &[],
+            hosts: match id {
+                OPENROUTER => CLAUDE_HOSTS,
+                _ => &[],
+            },
         };
         Some(Models {
             fast: tier(0, "low"),
@@ -125,6 +133,14 @@ impl Models {
             routers: vec![],
             backup: None,
         }
+    }
+
+    /// These models, with the fastest one as the only router when `fast`.
+    pub fn routed_by(mut self, fast: bool) -> Models {
+        if fast {
+            self.routers = vec![self.fast.clone()];
+        }
+        self
     }
 
     pub fn at(&self, tier: Tier) -> &Model {
@@ -196,6 +212,30 @@ mod tests {
         let backup = m.backup.unwrap();
         assert_eq!(backup.at(Tier::Deep).name, "anthropic/claude-opus-5.5");
         assert!(backup.backup.is_none());
+    }
+
+    /// Hosts that don't hold a tool call to its schema break the diagnosis, also in the backup.
+    #[test]
+    fn claude_on_openrouter_goes_to_hosts_that_keep_to_a_schema() {
+        let routed = Models::choose(&config(false, true), None).unwrap();
+        let direct = Models::choose(&config(true, true), None).unwrap();
+        let backup = direct.backup.as_ref().unwrap();
+        for tier in [Tier::Fast, Tier::Main, Tier::Deep] {
+            assert_eq!(routed.at(tier).hosts, CLAUDE_HOSTS);
+            assert_eq!(backup.at(tier).hosts, CLAUDE_HOSTS);
+            assert!(direct.at(tier).hosts.is_empty());
+        }
+        assert!(!CLAUDE_HOSTS
+            .iter()
+            .any(|h| h.contains("bedrock") || h.contains("aws")));
+    }
+
+    #[test]
+    fn the_fastest_tier_can_be_made_the_router() {
+        let models = || Models::choose(&config(false, true), None).unwrap();
+        let name = |m: Models| m.routers[0].name.clone();
+        assert_eq!(name(models().routed_by(false)), "openai/gpt-oss-120b");
+        assert_eq!(name(models().routed_by(true)), "anthropic/claude-haiku-5.5");
     }
 
     /// Picking a cheaper model in settings is a spending decision: nothing stronger is used.

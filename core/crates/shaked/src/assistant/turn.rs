@@ -183,6 +183,7 @@ impl Turn {
         let Some(models) = Models::of(&self.state, &self.caller).await else {
             return self.fail(NO_MODEL, false);
         };
+        let models = models.routed_by(self.options.fast_router);
         let tools = Toolbox {
             state: self.state.clone(),
             caller: self.caller.clone(),

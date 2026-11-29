@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields)]
 pub struct Options {
     pub routing: Routing,
+    /// Let the fastest tier route, also when there are models made for routing.
+    pub fast_router: bool,
     /// Mark prompts for the provider's cache.
     pub cache: bool,
     pub notes: NotesMode,
@@ -21,6 +23,7 @@ impl Default for Options {
     fn default() -> Options {
         Options {
             routing: Routing::Question,
+            fast_router: false,
             cache: true,
             notes: NotesMode::Helpers,
             tier: None,
