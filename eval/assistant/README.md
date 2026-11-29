@@ -184,7 +184,7 @@ Code's estimates at API prices.
 ## On OpenRouter: screen context, Haiku as the router, planted instructions, warming the cache
 
 These ran last, on an OpenRouter key alone (the Anthropic budget was nearly used up), so don't compare their
-numbers with the ones above. In total they used about $3.40 there: results, set-aside answers and tests while a
+numbers with the ones above. In total they used $3.50 there: results, set-aside answers and tests while a
 bug was found. The build was the final one, with a fix made in between: through OpenRouter, Claude could land
 on hosts that don't hold a tool call to its schema (Amazon Bedrock, Claude Platform on AWS). Diagnosis calls
 then came with the model's own tool syntax inside the JSON and were sent again. In 3 answers before the fix, each had at least
