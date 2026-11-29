@@ -10,6 +10,7 @@ pub mod step;
 
 use serde_json::{json, Value};
 
+use crate::text::one_line;
 use crate::{
     exec::SETUP_ACTOR,
     model::{Branch, Event, EventKind, RunStartPayload},
@@ -26,6 +27,9 @@ const MAX_OVERVIEW: usize = 16_000;
 /// The bound on one page of steps, in bytes as JSON. It is well below what a tool result may
 /// hold, so a page is never cut there, where the steps it lost would go unnoticed.
 pub const MAX_PAGE: usize = 24_000;
+/// How many delegations and reports an overview lists, and how long each may be, in bytes.
+const MAX_DELEGATIONS: usize = 30;
+const MAX_DELEGATION: usize = 180;
 /// The most matches a search in a branch lists.
 const MAX_HITS: usize = 30;
 
@@ -109,9 +113,23 @@ impl Trace {
         };
         let digest = serde_json::to_value(digest(&record, MAX_OVERVIEW));
         let mut out = digest.unwrap_or_else(|_| json!({}));
+        out["delegations_and_reports"] = self.delegations();
         out["run_id"] = json!(self.branch.run_id);
         out["page"] = json!(self.page(None));
         out
+    }
+
+    /// Who gave whom work and who reported what, in order, each cut to a line: how the agents of
+    /// a dispatch run worked together. A long list ends with how many were left out.
+    fn delegations(&self) -> Value {
+        let kinds = [EventKind::Delegation, EventKind::Report];
+        let all: Vec<&Event> = (self.steps().filter(|e| kinds.contains(&e.kind))).collect();
+        let line = |e: &&Event| one_line(&step::render(e, Detail::Brief), MAX_DELEGATION);
+        let mut out: Vec<String> = all.iter().take(MAX_DELEGATIONS).map(line).collect();
+        if let Some(more) = all.len().checked_sub(MAX_DELEGATIONS).filter(|n| *n > 0) {
+            out.push(format!("[{more} more: find them with runs_find]"));
+        }
+        json!(out)
     }
 
     /// The app's page of the branch, at step `seq` when given.
@@ -326,6 +344,26 @@ mod tests {
             at = next;
         }
         assert_eq!(seen, whole);
+    }
+
+    #[test]
+    fn an_overview_says_who_gave_whom_work() {
+        let mut t = trace(1);
+        for seq in 10..50 {
+            let work = json!({"to": "energy", "task": "Check the peak load."});
+            let e = testkit::event(seq, Some("lead"), EventKind::Delegation, work);
+            t.events.push(e);
+        }
+        let listed = t.delegations();
+        assert_eq!(
+            listed[0],
+            "#10 [lead] delegated to energy: Check the peak load."
+        );
+        assert_eq!(listed.as_array().unwrap().len(), MAX_DELEGATIONS + 1);
+        assert!(listed[MAX_DELEGATIONS]
+            .as_str()
+            .unwrap()
+            .contains("10 more"));
     }
 
     #[test]

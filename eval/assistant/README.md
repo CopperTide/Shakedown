@@ -20,6 +20,8 @@ python3 run.py --configs full no_router router_each_step always_big no_cache --o
 ANTHROPIC_API_KEY=... uv run --no-project --with anthropic python run.py --configs one_prompt --out one_prompt
 uv run --no-project --with matplotlib python report.py main one_prompt
 python3 docs_eval.py                                         # docs search, no model
+python3 make_long_cases.py && python3 long_eval.py           # long runs (needs plant-floor)
+python3 notes_reuse.py <branch> <step>                       # what a fork reuses of its parent's notes
 ```
 
 `make_cases.py` adds its rows to `cases.json` and `attempts.json`, so start without those files for a new
@@ -86,6 +88,33 @@ Each changes one thing about the default (`full`).
 | `no_cache` | No cache breakpoints. The provider may still cache on its own. |
 | `no_notes`, `truncated_notes` | No `read_run` tool; or only the start and end of a long run. These matter only for runs over about 24 KB. |
 | `one_prompt` | Baseline without an agent: Opus 5.5 gets the overview and all steps in one prompt, with what a blind conversation can't read filtered out. It can't look at what a system really held. It must always name a step; the assistant may say that it can't tell. |
+
+## Long runs: are the notes worth it?
+
+`long_eval.py` asks two questions about seven plant-floor runs (145 to 214 events), each with notes, without
+them, and with only the start and end of the run. The right answers are worked out from the record. The
+results are in `results/long.md`.
+
+- **The notes didn't help here.** All three got the highest value and its first step right every time. For
+  the steps where the lead delegated work, search alone got 13 of 14 right, notes 11, and only the start and
+  end 9. The ranges overlap, so this doesn't show that notes are worse, only that they didn't pay off. For
+  exact facts, searching the record is at least as good. Not tested: finding causes in long runs, where
+  notes might help, and runs too long to page through.
+- **Afterwards, two things changed and weren't measured again:** a run's overview lists delegations and
+  reports, and the prompt says to search for exact facts. Both were suggested by these results, so measure
+  them on new questions.
+- **The first version had wrong answers.** Its two checks only knew the format of one of the two tools that
+  read the value, so they agreed on wrong results. A rough earlier search showed it. Before anything was
+  asked again, every reading was checked by hand. No answer from before the fix was kept.
+- **What these runs were made for failed.** `make_long_cases.py` planted a false claim in one agent's first
+  report or message, but only one of six attempts made it (`long_attempts.json`). That is too few for an
+  evaluation, so they are used only for questions about facts. One more run has the same team without the
+  planted line or the added working rules.
+
+`notes_reuse.py` forks one of them (179 events) at step 140 and reads both. The fork took 3 of its 5 parts
+from its parent's notes, and reading it cost $0.0043 for the helper calls instead of $0.0088
+(`results/notes_reuse.json`). This is one fork. How much is reused depends on where the fork starts. The
+parent's own first reading reused one part too, since notes were already kept from earlier questions.
 
 ## Limits
 

@@ -1,0 +1,28 @@
+{
+ "parent_events": 179,
+ "forked_at": 140,
+ "fork_events": 180,
+ "fork_status": "failed",
+ "answers": [
+  {
+   "branch": "975bdfb05416485582741e39d0e2cfe8",
+   "helpers_cost_usd": 0.008753045,
+   "reads": [
+    [
+     "Read 179 steps in 5 parts, 1 from earlier notes",
+     7.2
+    ]
+   ]
+  },
+  {
+   "branch": "3b36f40dc8674356bb59f6840191f33b",
+   "helpers_cost_usd": 0.00426146,
+   "reads": [
+    [
+     "Read 180 steps in 5 parts, 3 from earlier notes",
+     8.3
+    ]
+   ]
+  }
+ ]
+}
