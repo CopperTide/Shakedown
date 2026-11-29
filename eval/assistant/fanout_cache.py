@@ -2,7 +2,7 @@
 
 Helpers that read parts of a long run share a long prefix and run at the same time. A cached
 prefix can only be read once it has been written, so calls that start together may all miss it.
-Here six calls share about 12,000 tokens and differ only at the end. They start all at once, or
+Here six calls share about 17,000 tokens and differ only at the end. They start all at once, or
 one goes first and the other five start once its answer is complete. Every group gets a new
 prefix, so nothing is cached before it. Haiku 5.5 through OpenRouter, on Anthropic's own host.
 
@@ -31,34 +31,40 @@ def prefix():
     return f"Group {uuid.uuid4()}. The text to read:\n\n{text[:48_000]}"
 
 
-def one(shared, part):
+def stream(messages):
     """One streamed call: its tokens, cost, and the wait for its first word and its end."""
     body = {
         "model": MODEL, "max_tokens": 60, "stream": True, "usage": {"include": True},
-        "provider": {"order": ["anthropic"], "allow_fallbacks": False},
-        "messages": [
-            {"role": "system", "content": [{"type": "text", "text": shared,
-                                            "cache_control": {"type": "ephemeral"}}]},
-            {"role": "user", "content": f"Part {part}: in one short sentence, what is this text about?"},
-        ],
+        "provider": {"order": ["anthropic"], "allow_fallbacks": False}, "messages": messages,
     }
     headers = {"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}",
                "Content-Type": "application/json"}
     request = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions",
                                      json.dumps(body).encode(), headers)
-    started, first, usage = time.monotonic(), None, {}
+    started, first, usage, text = time.monotonic(), None, {}, ""
     with urllib.request.urlopen(request, timeout=120) as reply:
         for line in reply:
             if not line.startswith(b"data: {"):
                 continue
             event = json.loads(line[6:])
             choices = event.get("choices") or [{}]
-            if first is None and choices[0].get("delta", {}).get("content"):
+            said = choices[0].get("delta", {}).get("content") or ""
+            if first is None and said:
                 first = time.monotonic() - started
+            text += said
             usage = event.get("usage") or usage
     details = usage.get("prompt_tokens_details") or {}
     return {"first": first, "seconds": time.monotonic() - started, "cost": usage.get("cost"),
-            "prompt": usage.get("prompt_tokens"), "cached": details.get("cached_tokens", 0)}
+            "prompt": usage.get("prompt_tokens"), "cached": details.get("cached_tokens", 0),
+            "text": text}
+
+
+def one(shared, part):
+    """One of the parallel calls: the shared prefix, then a question of its own."""
+    marked = {"type": "text", "text": shared, "cache_control": {"type": "ephemeral"}}
+    ask = f"Part {part}: in one short sentence, what is this text about?"
+    got = stream([{"role": "system", "content": [marked]}, {"role": "user", "content": ask}])
+    return {k: v for k, v in got.items() if k != "text"}
 
 
 def together(shared):

@@ -26,8 +26,8 @@ const MAX_RUNS: usize = 5;
 
 pub(super) fn spec() -> Value {
     let about = "Tests a fix for a failed run: rerun it from a step with the change, and the same number \
-of times without it as a control. Waits for the results. Costs money, so the person is asked first. It is \
-cheap evidence that a fix can work. To measure how often, use experiments_start.";
+of times without it as a control. Waits for the results. Costs money, so the person is asked first. Every \
+rerun keeps the run's spending limit, if it has one. It is cheap evidence that a fix can work. To measure how often, use experiments_start.";
     let change = serde_json::to_value(schemars::schema_for!(AgentChange)).unwrap_or_default();
     let properties = json!({
         "branch": {"type": "string", "description": "The finished branch to rerun."},

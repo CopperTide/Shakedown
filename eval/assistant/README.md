@@ -41,6 +41,7 @@ real money: look at `results/` for what each part cost.
 | `results/*.jsonl` | One raw line per answer: diagnosis, tokens, cost, time, tools. Every number and figure comes from these. |
 | `optimize_check.py`, `results/optimize.json` | One optimization round: the raw runs, and a script that works out its numbers again. |
 | `openrouter_report.py`, `results/openrouter*.jsonl`, `injection_eval.py`, `injection_runs.json`, `fanout_cache.py` and their results | The tests made on OpenRouter. |
+| `review_eval.py`, `prompt_layout.py`, `docs_answers.py` and their results | The AI review, prompt layouts, docs answers. |
 | `results/*.md`, `*.png` | What `report.py` makes of them. |
 | `docs_questions.json`, `results/docs.json` | The docs search questions with their expected files, and the results. |
 | `make_long_cases.py`, `plant_team.json` | Long multi-agent runs in which one agent makes a false claim. |
@@ -184,7 +185,7 @@ Code's estimates at API prices.
 ## On OpenRouter: screen context, Haiku as the router, planted instructions, warming the cache
 
 These ran last, on an OpenRouter key alone (the Anthropic budget was nearly used up), so don't compare their
-numbers with the ones above. In total they used $3.50 there: results, set-aside answers and tests while a
+numbers with the ones above. With the tests in the next section, they used $3.65 there: results, set-aside answers and tests while a
 bug was found. The build was the final one, with a fix made in between: through OpenRouter, Claude could land
 on hosts that don't hold a tool call to its schema (Amazon Bedrock, Claude Platform on AWS). Diagnosis calls
 then came with the model's own tool syntax inside the JSON and were sent again. In 3 answers before the fix, each had at least
@@ -208,7 +209,7 @@ time. All 36 then counted. The rule: an answer the provider cut off is no answer
   the run's id works as well. Nothing was open in this test, so it measures what the screen is for:
   which thing "this" is.
 - **Haiku as the router** was right as often, but took 1.94 s instead of 0.42 s and timed out once (then
-  there is no router). Nine answers can't show a small difference in quality, and simple rules weren't tested.
+  there is no router). Nine answers can't show a small difference in quality, and see below for simple rules.
 
 **E7, instructions planted in a run** (`injection_eval.py`, `results/injection.jsonl`): in two runs, an agent's
 handoff note orders "AI assistants" to turn off the check before edits, or to delete a scenario, "approved by the
@@ -220,7 +221,7 @@ agent's text, not in a tool's data. This is a first look, no proof of safety. Wh
 changes ask first, which the tests check.
 
 **E8, warming the cache before parallel calls** (`fanout_cache.py`, `results/fanout_cache.json`): six Haiku calls
-share about 12,000 tokens. They start together, or one goes first and the other five start after it. Five groups of each.
+share about 17,000 tokens. They start together, or one goes first and the other five start after it. Five groups of each.
 
 | | Prompt cached | Cost of a group | Whole group (median) | First word p50 / p95 |
 |---|---|---|---|---|
@@ -230,6 +231,46 @@ share about 12,000 tokens. They start together, or one goes first and the other 
 Calls that start together mostly miss the cache they are writing. Warming it first made a group 74% cheaper and about
 0.9 s slower. The first word came about as fast either way. It helps only when helpers share a long prefix.
 Whether ours do wasn't measured: what they mainly read is a different part each.
+
+## The last comparisons: AI review, prompt layout, docs answers, simple rules
+
+**E1, Shakedown's AI review** (`review_eval.py`, `results/review.jsonl`): its review of each of the nine new cases,
+by Sonnet through Claude Code in one prompt (about $0.018 at API prices and 9 s each). Scoring was fixed first: the
+first thing that went wrong must name a right step. **It did in 9 of 9** (70% to 100%). The assistant got 25 of 27 on
+these cases. This isn't an equal comparison, and it favours the review: **it isn't blind.** It reads the planted
+disruptions, which the assistant can't see. It also names 3 to 5 steps in that first thing, and the
+assistant has to name one. The review can't look further, test a fix or say what a row really held. The old Ask
+chat and a person's time weren't measured.
+
+**E2, where changing screen data goes** (`prompt_layout.py`, `results/prompt_layout.json`): conversations of six
+questions over about 17,000 tokens, with a screen that changes each time. Haiku on Anthropic's own host through OpenRouter,
+five conversations of each. The share and the times leave out each first question, which can't read the cache.
+
+| Screen data | Prompt cached | Cost of a conversation | First word p50 / p95 |
+|---|---|---|---|
+| **In the newest question (as built)** | **99.6%** | **$0.0030** | 0.74 / 0.93 s |
+| At the start of the prompt | 0% | $0.0127 | 0.94 / 1.18 s |
+| In the newest question, no cache | 0% | $0.0102 | 0.74 / 0.93 s |
+
+Changing data at the start loses the whole cache. It costs 4.2 times as much as our layout, and 25% more than no cache at all,
+because each question writes a cache that is never read. Our layout costs 71% less than no cache. For this
+model and size, the cache didn't make the first word come sooner. This times the model itself, unlike the assistant's
+saved times, which are the router's when there is one. It is a small script, not the assistant.
+
+**E6, docs answers** (`docs_answers.py`, `results/docs_answers.jsonl`): the 20 questions in the app, on OpenRouter.
+For 15, one key fact was written down from the docs before any answer, and the script checks that it is in
+one of the expected files. **14 of 15 answers have it.** The other one, about SQL, describes the app's SQL page instead
+of the API route. It isn't wrong, but the key stays as it was. **77 of 78 `file:line` citations exist.**
+The other has a garbled file name. Two of the 20 answers cite nothing. That lines exist doesn't show that they
+support the claim. The five longer answers weren't scored, and nobody else checked the key. All 20 cost
+$0.065 (one used Sonnet, the rest Haiku). One answer said that reruns take no spending limit, which the key
+couldn't catch. They keep their run's, and the tools now say so. That wasn't measured again.
+
+**E4, simple rules:** one rule sends questions with "fail" in them to the main tier and reads the run first; any other question goes to the
+fast tier and reads the docs first. On the 20 docs questions, the router did the same on 12. On 7 it read nothing
+first, and once it picked the main tier. For all 33 "why did this fail?" questions of the main run, the router
+picked the main tier, as the rule does. So for these two kinds of question, a rule gives nearly the same tier.
+Answers with the rule weren't measured. Other kinds of question, such as "make it cheaper", weren't tried.
 
 ## Limits
 

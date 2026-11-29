@@ -47,7 +47,8 @@ def asked(case, config):
     """The question and the screen that go with `config`."""
     if config in NO_SCREEN:
         return NO_SCREEN[config].format(branch=case["branch"]), {"path": "/"}
-    screen = {"path": f"/runs/{case['run']}/{case['branch']}"}
+    page = f"/runs/{case['run']}/{case['branch']}" if case["branch"] else "/"
+    screen = {"path": page}
     return case.get("question", QUESTION), screen
 
 
