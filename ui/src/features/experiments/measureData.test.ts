@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RunOutcome, RunRow, SetupReport } from '@/model/report';
 import type { NamedCheck } from '@/model/types';
-import { dodge, measureRows, measureText, position } from './measures';
+import { dodge, measureRows, measureText, position } from './measureData';
 
 const OEE = { label: 'Line 2 OEE', unit: '%', better: 'higher' as const, target: 85, reference: { label: 'Random search, 30 simulations', value: 77.2 } };
 

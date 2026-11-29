@@ -2,7 +2,7 @@
 // returns (the check's named checks and what they measured, the metrics, the events and the last
 // view of the twin). The rows are the ones any branch has: no world's figures are built in. Two
 // branches (A and B) or any number side by side.
-import { measureText } from '@/features/experiments/measures';
+import { measureText } from '@/features/experiments/measureData';
 import { costLabel } from '@/features/run/timeline';
 import { usd as dollars } from '@/lib/format';
 import { viewsFromEvents } from '@/features/world/twin';

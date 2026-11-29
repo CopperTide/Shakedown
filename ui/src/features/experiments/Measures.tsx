@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
-import { type MeasureRow, measureText, position } from './measures';
+import { type MeasureRow, measureText, position } from './measureData';
 
 /** A dot per scored run on the row's shared scale, with the target as a solid tick and the reference as a dashed one. */
 function Dots({ row, i }: { row: MeasureRow; i: number }) {

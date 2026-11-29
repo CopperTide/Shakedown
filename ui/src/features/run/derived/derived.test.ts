@@ -2,7 +2,7 @@
 // the agents coordinated.
 import { describe, expect, it } from 'vitest';
 import type { Event } from '@/model/types';
-import { coordination } from './coordination';
+import { coordination } from './coordinationData';
 import { needsAHuman } from './humans';
 
 let seq = 0;

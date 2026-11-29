@@ -3,7 +3,7 @@ import { ev, events, runStart, team } from '@/model/fixtures';
 import { buildLanes, spanOf } from '@/model/lanes';
 import { checkMark, runStats, safetyLine } from './runStats';
 import { layoutTimeline, shapeOf, shortLabel, stepOrder, ticksOf } from './timelineLayout';
-import { spanLength, traceOf, turnsOf } from './waterfall';
+import { spanLength, traceOf, turnsOf } from './traceSpans';
 
 describe('timeline layout', () => {
   const lanes = buildLanes(events, team);

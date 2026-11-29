@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import type { Event } from '@/model/types';
 
-import { exchangesOf } from './coordination';
+import { exchangesOf } from './coordinationData';
 
 export default function CoordinationMessages({ events, onSelect }: { events: Event[]; onSelect: (seq: number) => void }) {
   const [query, setQuery] = useState('');

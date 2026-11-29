@@ -2,7 +2,7 @@
 import { Hint } from '@/components/ui/hint';
 import type { Event } from '@/model/types';
 import CoordinationMessages from './CoordinationMessages';
-import { coordination } from './coordination';
+import { coordination } from './coordinationData';
 
 export default function Coordination({ events, onSelect }: { events: Event[]; onSelect: (seq: number) => void }) {
   const { agents, links } = coordination(events);

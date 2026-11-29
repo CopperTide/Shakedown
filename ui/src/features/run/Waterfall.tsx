@@ -1,7 +1,7 @@
 import { EmptyState } from '@/components/ui/state';
 import { cn } from '@/lib/cn';
 import type { Event } from '@/model/types';
-import { type Trace, type TraceSpan, spanLength, traceOf } from './waterfall';
+import { type Trace, type TraceSpan, spanLength, traceOf } from './traceSpans';
 
 /** A bar's fill: the turn neutral, a step in the alarm colour when abnormal, writes darker than reads, Shakedown's own work lightest. */
 function barClass(s: TraceSpan): string {

@@ -5,7 +5,7 @@ import { Tag } from '@/components/ui/status';
 import { cn } from '@/lib/cn';
 import type { SetupReport } from '@/model/report';
 import { MeasureFigure, MeasureLegend } from './Measures';
-import type { MeasureRow } from './measures';
+import type { MeasureRow } from './measureData';
 import { type CheckCell, type CheckRow, type Column, METRICS, type Metric, SAFETY_METRICS, bestOf, checkLabel, checkMatrix, safetyQuiet } from './model';
 import PassRate from './PassRate';
 import RunStrip from './RunStrip';

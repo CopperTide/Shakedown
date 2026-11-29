@@ -15,7 +15,7 @@ import { experimentMark } from '@/lib/mark';
 import { track } from '@/lib/productAnalytics';
 import type { Experiment } from '@/model/experiment';
 import ExperimentConfig from './ExperimentConfig';
-import { measureRows } from './measures';
+import { measureRows } from './measureData';
 import { columnOf } from './model';
 import { Checks, Setups } from './Results';
 
