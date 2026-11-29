@@ -1,0 +1,73 @@
+//! How a conversation is worked on. People use the defaults; the evaluation
+//! (`eval/assistant`) turns one part off at a time to measure what it is worth.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Options {
+    pub routing: Routing,
+    /// Mark prompts for the provider's cache.
+    pub cache: bool,
+    pub notes: NotesMode,
+    /// The tier to always use, instead of what routing picks.
+    pub tier: Option<Tier>,
+    /// Hide what a run's record says about its planted disruptions, so an evaluation asks for
+    /// the cause of a failure and not for its label.
+    pub blind: bool,
+}
+
+impl Default for Options {
+    fn default() -> Options {
+        Options {
+            routing: Routing::Question,
+            cache: true,
+            notes: NotesMode::Helpers,
+            tier: None,
+            blind: false,
+        }
+    }
+}
+
+/// When a small, fast model decides how to work on a question.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Routing {
+    /// Never: the main tier answers, and nothing is read first.
+    Off,
+    /// Once, before the first model call. The model then stays, and so does its prompt cache.
+    Question,
+    /// Before every model call. Each model has its own prompt cache, so a switch starts cold.
+    Step,
+}
+
+/// How a run too long to read at once is made short.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NotesMode {
+    /// Helpers read all of it and take notes with step numbers.
+    Helpers,
+    /// Its start and its end, as plain truncation gives them.
+    Truncate,
+    /// Not at all: the model pages through the steps itself.
+    Off,
+}
+
+/// How strong a model a question gets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tier {
+    Fast,
+    Main,
+    Deep,
+}
+
+impl Tier {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Tier::Fast => "fast",
+            Tier::Main => "main",
+            Tier::Deep => "deep",
+        }
+    }
+}

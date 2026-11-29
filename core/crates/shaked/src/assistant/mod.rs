@@ -1,101 +1,165 @@
-//! The assistant: a chat on the user's own model that can do anything the operation registry
-//! offers. Reads run right away; edits come back as diffs to apply; anything that starts runs,
-//! spends money or deletes comes back as a card the person confirms. Nothing it proposes is
-//! applied without a person.
+//! The assistant: an agent in the app, on the user's own model keys, that sets things up, starts
+//! and compares runs, reads them step by step to find out why they failed, and tests fixes.
+//!
+//! - [`turn`]: the loop that works on a question.
+//! - [`session`], [`transcript`]: the conversation, as the model is sent it and as it is shown.
+//! - [`screen`]: what the person is looking at, so their question can leave it out.
+//! - [`router`], [`models`]: how strong a model a question needs, and what to read first.
+//! - [`tools`]: what it can do. Operations of the registry, and a few tools of its own.
+//! - [`notes`], [`compact`]: making a long run, and a long conversation, short enough to read.
+//! - [`llm`]: streaming model calls laid out for the provider's prompt cache.
+//!
+//! Reads run right away. Whatever changes files, starts runs, spends money or deletes waits for
+//! the person's decision inside the answer, then runs exactly as shown, and the model sees what
+//! came of it.
+//!
+//! Conversations are kept in the database for the person at this machine. Their table names no
+//! owner, so a shaked that serves others has no assistant yet ([`available`]).
 
+mod compact;
 pub mod llm;
+mod models;
+mod notes;
+pub mod options;
 mod prompt;
+mod router;
+pub mod screen;
+pub mod session;
 mod tools;
+mod transcript;
+mod turn;
 
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, MutexGuard},
+};
 
-use crate::ops::{OpCtx, OpError};
-use crate::providers::Provider;
+use crate::{
+    app::AppState,
+    auth::{Caller, CallerKind},
+    ops::OpError,
+};
 
-pub use tools::Card;
+pub use models::{Models, NO_MODEL};
+use options::Options;
+use session::{Decision, Refused, Session};
+pub use turn::Question;
 
-/// The most model turns one question may take.
-pub const MAX_TURNS: usize = 8;
+/// The longest question, in bytes.
+pub const MAX_QUESTION: usize = 100_000;
 
-/// A question: the conversation so far (`{role, content}`) and the page it was asked on.
-#[derive(Debug, Deserialize)]
-pub struct ChatRequest {
-    pub messages: Vec<Value>,
-    #[serde(default)]
-    pub page: Option<String>,
-}
+/// The conversations that are open, by id. Others are in the database.
+#[derive(Default)]
+pub struct Sessions(Mutex<HashMap<String, Arc<Session>>>);
 
-/// A tool the assistant used, for the collapsed list under its answer.
-#[derive(Debug, Serialize)]
-pub struct ToolUse {
-    pub name: String,
-    pub summary: String,
-}
-
-/// The answer: the reply, the conversation to send next time, the tools used and the cards.
-#[derive(Debug, Default, Serialize)]
-pub struct ChatAnswer {
-    pub reply: String,
-    pub messages: Vec<Value>,
-    pub tools: Vec<ToolUse>,
-    pub cards: Vec<Card>,
-}
-
-/// Answers `req` with `model` on `provider`, using the registry's operations as tools.
-pub async fn run_chat(
-    ctx: &OpCtx<'_>,
-    provider: &Provider,
-    http: &reqwest::Client,
-    model: &str,
-    req: ChatRequest,
-) -> Result<ChatAnswer, OpError> {
-    let mut convo = vec![prompt::system(ctx, req.page.as_deref()).await];
-    convo.extend(req.messages);
-    let mut answer = ChatAnswer::default();
-    for _ in 0..MAX_TURNS {
-        let message = one_turn(provider, http, model, &convo).await?;
-        convo.push(message.clone());
-        let calls = message["tool_calls"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default();
-        if calls.is_empty() {
-            answer.reply = message["content"].as_str().unwrap_or_default().to_string();
-            return Ok(finish(answer, convo));
-        }
-        for call in &calls {
-            convo.push(tools::dispatch(ctx, call, &mut answer).await);
-        }
+impl Sessions {
+    fn open(&self) -> MutexGuard<'_, HashMap<String, Arc<Session>>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
-    answer.reply =
-        format!("Stopped after {MAX_TURNS} steps without an answer. Ask again more narrowly.");
-    Ok(finish(answer, convo))
 }
 
-/// The conversation without the system prompt, for the next question.
-fn finish(mut answer: ChatAnswer, convo: Vec<Value>) -> ChatAnswer {
-    answer.messages = convo.into_iter().skip(1).collect();
-    answer
-}
-
-/// One model call: the assistant's next message.
-async fn one_turn(
-    provider: &Provider,
-    http: &reqwest::Client,
-    model: &str,
-    convo: &[Value],
-) -> Result<Value, OpError> {
-    let request = json!({ "model": model, "messages": convo, "tools": tools::specs() });
-    let failed = |why: String| {
-        OpError::new(
-            axum::http::StatusCode::BAD_GATEWAY,
-            format!("the model call failed: {why}"),
-        )
-    };
-    let up = provider.send(http, &request).await.map_err(failed)?;
-    if !(200..300).contains(&up.status) {
-        return Err(failed(format!("{} {}", up.status, up.response)));
+/// 403 unless the caller is a person on a shaked of their own. An agent with a token has the
+/// same operations over MCP; here it could agree to its own calls.
+pub fn available(state: &AppState, caller: &Caller) -> Result<(), OpError> {
+    if caller.kind != CallerKind::Person {
+        return Err(OpError::forbidden(
+            "the assistant is for people; agents use /mcp",
+        ));
     }
-    Ok(up.response["choices"][0]["message"].clone())
+    match state.store.layer().policy().serves_others {
+        true => Err(OpError::conflict(
+            "The assistant isn't available on hosted Shakedown yet",
+        )),
+        false => Ok(()),
+    }
+}
+
+/// A new, empty conversation. It is saved with its first question.
+pub fn create(state: &AppState, options: Options) -> Arc<Session> {
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let session = Arc::new(Session::new(id.clone(), options));
+    state.assistant.open().insert(id, session.clone());
+    session
+}
+
+/// The conversation `id`; 404 when there is none.
+pub async fn find(state: &AppState, caller: &Caller, id: &str) -> Result<Arc<Session>, OpError> {
+    if let Some(session) = state.assistant.open().get(id) {
+        return Ok(session.clone());
+    }
+    let records = state.store.at(caller);
+    let doc = records.assistant_session(id).await?;
+    let doc = doc.ok_or_else(|| OpError::missing("conversation", id))?;
+    let title = records.assistant_sessions().await?;
+    let title = title.into_iter().find(|s| s.id == id).map(|s| s.title);
+    let title = title.unwrap_or_else(|| "Earlier chat".into());
+    let session = Arc::new(Session::open(id, &title, &doc)?);
+    // Another request may have opened it meanwhile: everyone uses the first.
+    let mut open = state.assistant.open();
+    Ok(open.entry(id.to_string()).or_insert(session).clone())
+}
+
+/// Deletes a conversation, stopping what it is working on first; 404 when there is none.
+pub async fn delete(state: &AppState, caller: &Caller, id: &str) -> Result<(), OpError> {
+    let open = state.assistant.open().remove(id);
+    if let Some(session) = &open {
+        session.stop();
+        session.forget();
+    }
+    let saved = state.store.at(caller).delete_assistant_session(id).await?;
+    match saved || open.is_some() {
+        true => Ok(()),
+        false => Err(OpError::missing("conversation", id)),
+    }
+}
+
+/// Starts working on a question. It goes on whether or not anyone follows it.
+pub fn ask(
+    state: &Arc<AppState>,
+    caller: &Arc<Caller>,
+    session: &Arc<Session>,
+    question: Question,
+) -> Result<(), OpError> {
+    if question.text.trim().is_empty() {
+        return Err(OpError::bad_request("the question is empty"));
+    }
+    if question.text.len() > MAX_QUESTION {
+        return Err(OpError::bad_request("the question is too long"));
+    }
+    let stopped = session.begin(&question.text).map_err(refused)?;
+    tokio::spawn(turn::run(
+        state.clone(),
+        caller.clone(),
+        session.clone(),
+        question,
+        stopped,
+    ));
+    Ok(())
+}
+
+/// Passes on the person's decision on a call that waits.
+pub fn decide(session: &Session, item: u64, decision: Decision) -> Result<(), OpError> {
+    session.decide(item, decision).map_err(refused)
+}
+
+fn refused(why: Refused) -> OpError {
+    OpError::conflict(match why {
+        Refused::Busy => "Still working on your last question. Wait for it or stop it first.",
+        Refused::NotWaiting => "This was already decided, or the answer was stopped.",
+    })
+}
+
+/// Saves a conversation. A failure is logged, and the next save has everything.
+async fn save(state: &AppState, caller: &Caller, session: &Session) {
+    if session.is_forgotten() {
+        return;
+    }
+    let (title, doc) = session.document();
+    let records = state.store.at(caller);
+    if let Err(e) = records
+        .save_assistant_session(&session.id, &title, &doc)
+        .await
+    {
+        eprintln!("shaked: a conversation was not saved: {e:#}");
+    }
 }

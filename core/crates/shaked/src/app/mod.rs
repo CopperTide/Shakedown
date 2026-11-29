@@ -245,6 +245,8 @@ pub struct AppState {
     pub objects: Option<Arc<crate::objects::ObjectStores>>,
     /// The branches workers in sandboxes run for this control box, and their tickets.
     pub links: crate::worker::Links,
+    /// The assistant's open conversations.
+    pub assistant: crate::assistant::Sessions,
     /// Set once, at start: new runs' branches run in sandboxes from it. Unset (personal use),
     /// they run here.
     pub hosting: OnceLock<Arc<crate::hosting::Hosting>>,
@@ -314,6 +316,7 @@ impl AppState {
             vault: OnceLock::new(),
             objects: None,
             links: Default::default(),
+            assistant: Default::default(),
             hosting: OnceLock::new(),
         }
     }

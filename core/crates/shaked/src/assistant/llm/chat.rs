@@ -33,19 +33,18 @@ fn body(call: &Call<'_>) -> Value {
     if breakpoints {
         mark(&mut messages);
     }
-    let limit = match call.model.provider.kind {
-        ProviderKind::OpenAi => "max_completion_tokens",
-        _ => "max_tokens",
-    };
     let mut out = json!({
         "model": call.model.name,
         "messages": messages,
         "stream": true,
-        limit: call.max_tokens,
+        limit_field(call.model.provider.kind): call.max_tokens,
     });
     match openrouter {
         true => out["usage"] = json!({"include": true}),
         false => out["stream_options"] = json!({"include_usage": true}),
+    }
+    if openrouter && !call.model.hosts.is_empty() {
+        out["provider"] = json!({"order": call.model.hosts, "require_parameters": true});
     }
     if !call.tools.is_empty() {
         out["tools"] = call.tools.iter().map(function).collect();
@@ -55,6 +54,14 @@ fn body(call: &Call<'_>) -> Value {
             "json_schema": {"name": "answer", "strict": true, "schema": schema}});
     }
     out
+}
+
+/// What a provider calls the most tokens an answer may have.
+fn limit_field(kind: ProviderKind) -> &'static str {
+    match kind {
+        ProviderKind::OpenAi => "max_completion_tokens",
+        _ => "max_tokens",
+    }
 }
 
 /// Breakpoints on the system prompt and the last message that is plain text or a tool result.
@@ -70,8 +77,12 @@ fn mark(messages: &mut [Value]) {
 }
 
 fn function(tool: &Value) -> Value {
-    json!({"type": "function", "function": {"name": tool["name"],
-        "description": tool["description"], "parameters": tool["input_schema"]}})
+    let mut f = json!({"name": tool["name"], "description": tool["description"],
+        "parameters": tool["input_schema"]});
+    if tool["strict"] == true {
+        f["strict"] = json!(true);
+    }
+    json!({"type": "function", "function": f})
 }
 
 /// One turn as chat messages: a user turn's tool results come first, each its own message.

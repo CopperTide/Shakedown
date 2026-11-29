@@ -112,6 +112,62 @@ async fn answer(State(s): State<Script>, headers: HeaderMap, Json(body): Json<Va
     }
 }
 
+/// [`fake_llm`] for a client that streams: a 200 answer is sent as server-sent events, its text
+/// in two pieces, its tool calls whole, then its finish reason and usage.
+pub async fn fake_streaming_llm(answers: Vec<(u16, Value)>) -> FakeLlm {
+    let seen = Arc::new(Mutex::new(vec![]));
+    let script = Script {
+        answers: Arc::new(answers),
+        seen: seen.clone(),
+    };
+    let app = Router::new()
+        .route("/v1/chat/completions", post(stream_answer))
+        .with_state(script);
+    serve(app, seen).await
+}
+
+async fn stream_answer(
+    State(s): State<Script>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    let n = s.seen.lock().unwrap().len();
+    let (status, answer) = s.answers[n.min(s.answers.len() - 1)].clone();
+    if status != 200 {
+        return self::answer(State(s), headers, Json(body)).await;
+    }
+    s.seen.lock().unwrap().push(Seen {
+        path: "/v1/chat/completions".into(),
+        authorization: None,
+        body,
+    });
+    let events = pieces(&answer)
+        .into_iter()
+        .map(|e| format!("data: {e}\n\n"));
+    let text: String = events.chain(["data: [DONE]\n\n".to_string()]).collect();
+    ([("content-type", "text/event-stream")], text).into_response()
+}
+
+/// A whole chat completion as the chunks it would stream in.
+fn pieces(answer: &Value) -> Vec<Value> {
+    let choice = &answer["choices"][0];
+    let message = &choice["message"];
+    let chunk = |delta: Value| json!({"choices": [{"index": 0, "delta": delta}]});
+    let text: Vec<char> = (message["content"].as_str().unwrap_or_default().chars()).collect();
+    let (a, b) = text.split_at(text.len() / 2);
+    let mut out: Vec<Value> = [a, b]
+        .map(|part| chunk(json!({"content": part.iter().collect::<String>()})))
+        .to_vec();
+    for (i, call) in (message["tool_calls"].as_array().into_iter().flatten()).enumerate() {
+        let mut call = call.clone();
+        call["index"] = json!(i);
+        out.push(chunk(json!({ "tool_calls": [call] })));
+    }
+    out.push(json!({"choices": [{"delta": {}, "finish_reason": choice["finish_reason"]}]}));
+    out.push(json!({"choices": [], "usage": answer["usage"]}));
+    out
+}
+
 /// A gpt-oss answer as vLLM v0.32.0 gives it: one `shell` tool call, or `content` when given,
 /// with `reasoning` and usage 812/64 (768 cached).
 pub fn gpt_oss(reasoning: &str, content: Option<&str>) -> Value {

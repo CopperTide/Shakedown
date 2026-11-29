@@ -20,6 +20,7 @@ use crate::{
 
 mod analytics;
 mod api_tokens;
+mod assistant;
 mod call_usage;
 mod connections;
 mod control;
@@ -47,6 +48,7 @@ pub use analytics::{
     BoardRow, GroupPoint, Options, Pending, SeriesPoint, StatsRecord, Summary, Totals,
 };
 pub use api_tokens::ApiTokenRow;
+pub use assistant::SessionRow;
 pub use connections::{is_secret, Connection, NewConnection, REDACTED};
 pub use control::Controlled;
 pub(crate) use events::with_overhead;

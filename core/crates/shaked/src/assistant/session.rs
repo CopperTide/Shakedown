@@ -1,0 +1,412 @@
+//! A conversation: what it shows, what the model is sent, and the answer being worked on.
+//!
+//! An answer is worked on by shaked, not by the page that asked: closing the page or losing the
+//! connection changes nothing, and any page can follow along. A page that subscribes gets the
+//! whole conversation and then each change, with nothing missed in between.
+
+use std::{
+    collections::HashMap,
+    sync::{Mutex, MutexGuard},
+};
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tokio::sync::{broadcast, oneshot, watch};
+
+use super::{
+    llm::Usage,
+    options::Options,
+    transcript::{Body, Item, ToolItem, ToolState},
+};
+
+/// How many changes a slow page may fall behind before it is sent the whole conversation again.
+const BACKLOG: usize = 1024;
+/// The longest title made from a question, in characters.
+const MAX_TITLE: usize = 70;
+
+/// What is saved of a conversation.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct Saved {
+    items: Vec<Item>,
+    /// What the model is sent: turns of content blocks. Only ever added to.
+    messages: Vec<Value>,
+    usage: Usage,
+    #[serde(default)]
+    options: Options,
+}
+
+/// The person's decision on a call that waits.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Decision {
+    pub allow: bool,
+    /// What they want instead, when they said no.
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+/// The answer being worked on.
+struct Working {
+    stop: watch::Sender<bool>,
+    waiting: HashMap<u64, oneshot::Sender<Decision>>,
+}
+
+struct State {
+    title: String,
+    saved: Saved,
+    working: Option<Working>,
+    /// Deleted: nothing of it is saved any more.
+    forgotten: bool,
+}
+
+pub struct Session {
+    pub id: String,
+    state: Mutex<State>,
+    changes: broadcast::Sender<Value>,
+}
+
+/// Why a question or a decision can't be taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    /// An answer is still being worked on.
+    Busy,
+    /// Nothing waits for that decision (any more).
+    NotWaiting,
+}
+
+impl Session {
+    pub fn new(id: String, options: Options) -> Session {
+        let saved = Saved {
+            options,
+            ..Saved::default()
+        };
+        Session::with("New chat".into(), id, saved)
+    }
+
+    /// A saved conversation. Calls that were open when shaked stopped are marked as stopped,
+    /// for the person and for the model.
+    pub fn open(id: &str, title: &str, doc: &str) -> anyhow::Result<Session> {
+        let saved = serde_json::from_str(doc)?;
+        let session = Session::with(title.into(), id.into(), saved);
+        session.close_open_calls("Shakedown was restarted before this finished.");
+        Ok(session)
+    }
+
+    fn with(title: String, id: String, saved: Saved) -> Session {
+        let state = State {
+            title,
+            saved,
+            working: None,
+            forgotten: false,
+        };
+        Session {
+            id,
+            state: Mutex::new(state),
+            changes: broadcast::channel(BACKLOG).0,
+        }
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Tells the pages that follow. Called with the state held, so changes arrive in order.
+    fn tell(&self, change: Value) {
+        let _ = self.changes.send(change);
+    }
+
+    fn view_of(&self, s: &State) -> Value {
+        json!({
+            "type": "session",
+            "id": self.id,
+            "title": s.title,
+            "running": s.working.is_some(),
+            "items": s.saved.items,
+            "usage": s.saved.usage,
+        })
+    }
+
+    /// The whole conversation, as a page draws it.
+    pub fn view(&self) -> Value {
+        self.view_of(&self.state())
+    }
+
+    /// The whole conversation, and every change from that moment on.
+    pub fn follow(&self) -> (Value, broadcast::Receiver<Value>) {
+        let state = self.state();
+        (self.view_of(&state), self.changes.subscribe())
+    }
+
+    pub fn title(&self) -> String {
+        self.state().title.clone()
+    }
+
+    pub fn options(&self) -> Options {
+        self.state().saved.options.clone()
+    }
+
+    /// Keeps a deleted conversation from being saved again by the answer it was working on.
+    pub fn forget(&self) {
+        self.state().forgotten = true;
+    }
+
+    pub fn is_forgotten(&self) -> bool {
+        self.state().forgotten
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.state().working.is_some()
+    }
+
+    /// What to save: the title and the document.
+    pub fn document(&self) -> (String, String) {
+        let s = self.state();
+        let doc = serde_json::to_string(&s.saved).unwrap_or_default();
+        (s.title.clone(), doc)
+    }
+
+    // ------------------------------------------------------------ the answer being worked on
+
+    /// Begins an answer; what it returns turns true when the person stops it.
+    pub fn begin(&self, question: &str) -> Result<watch::Receiver<bool>, Refused> {
+        let mut s = self.state();
+        if s.working.is_some() {
+            return Err(Refused::Busy);
+        }
+        let (stop, stopped) = watch::channel(false);
+        s.working = Some(Working {
+            stop,
+            waiting: HashMap::new(),
+        });
+        if s.saved.items.is_empty() {
+            s.title = title_of(question);
+        }
+        self.tell(json!({"type": "state", "running": true, "title": s.title}));
+        Ok(stopped)
+    }
+
+    /// Ends the answer; nothing of it stays open.
+    pub fn finish(&self, usage: &Usage) {
+        self.close_open_calls("Stopped before this finished.");
+        let mut s = self.state();
+        s.working = None;
+        s.saved.usage.add(usage);
+        let total = &s.saved.usage;
+        self.tell(json!({"type": "state", "running": false, "title": s.title, "usage": total}));
+    }
+
+    /// Stops the answer being worked on, if there is one.
+    pub fn stop(&self) {
+        if let Some(w) = &self.state().working {
+            let _ = w.stop.send(true);
+        }
+    }
+
+    /// Waits for the person's decision on item `id`: no, when the answer ends first.
+    pub fn wait_for(&self, id: u64) -> oneshot::Receiver<Decision> {
+        let (decide, decided) = oneshot::channel();
+        if let Some(w) = &mut self.state().working {
+            w.waiting.insert(id, decide);
+        }
+        decided
+    }
+
+    /// Passes on the person's decision on item `id`. A second one is refused, so one click
+    /// never runs a call twice.
+    pub fn decide(&self, id: u64, decision: Decision) -> Result<(), Refused> {
+        let mut s = self.state();
+        let waiting = s.working.as_mut().and_then(|w| w.waiting.remove(&id));
+        let decide = waiting.ok_or(Refused::NotWaiting)?;
+        decide.send(decision).map_err(|_| Refused::NotWaiting)
+    }
+
+    // ------------------------------------------------------------ what it shows
+
+    /// Adds an item; its id.
+    pub fn show(&self, body: Body) -> u64 {
+        let mut s = self.state();
+        let id = s.saved.items.last().map_or(1, |i| i.id + 1);
+        let item = Item { id, body };
+        self.tell(json!({"type": "item", "item": item}));
+        s.saved.items.push(item);
+        id
+    }
+
+    /// Adds `piece` to the text of item `id`.
+    pub fn grow(&self, id: u64, piece: &str) {
+        let mut s = self.state();
+        if let Some(Body::Text { text } | Body::Thinking { text }) = body_mut(&mut s, id) {
+            text.push_str(piece);
+            self.tell(json!({"type": "delta", "id": id, "text": piece}));
+        }
+    }
+
+    /// Changes the tool call that item `id` shows.
+    pub fn update(&self, id: u64, change: impl FnOnce(&mut ToolItem)) {
+        let mut s = self.state();
+        let Some(Body::Tool(tool)) = body_mut(&mut s, id) else {
+            return;
+        };
+        change(tool);
+        let item = s.saved.items.iter().find(|i| i.id == id);
+        self.tell(json!({"type": "item", "item": item}));
+    }
+
+    // ------------------------------------------------------------ what the model is sent
+
+    pub fn messages(&self) -> Vec<Value> {
+        self.state().saved.messages.clone()
+    }
+
+    /// Adds a turn of content blocks.
+    pub fn push(&self, role: &str, blocks: Vec<Value>) {
+        if !blocks.is_empty() {
+            let turn = json!({"role": role, "content": blocks});
+            self.state().saved.messages.push(turn);
+        }
+    }
+
+    /// Starts over from `messages`: the only time what the model is sent isn't just added to.
+    pub fn restart_from(&self, messages: Vec<Value>) {
+        self.state().saved.messages = messages;
+    }
+
+    /// Marks every open call as stopped, and answers those the model still waits for: a
+    /// conversation with a call and no result is refused by every provider.
+    fn close_open_calls(&self, why: &str) {
+        let open: Vec<u64> = (self.state().saved.items.iter())
+            .filter(|i| matches!(&i.body, Body::Tool(t) if t.state.is_open()))
+            .map(|i| i.id)
+            .collect();
+        for id in open {
+            self.update(id, |t| {
+                t.state = ToolState::Stopped;
+                t.progress = None;
+            });
+        }
+        let unanswered = unanswered(&self.state().saved.messages);
+        let results = unanswered.iter().map(|id| {
+            json!({"type": "tool_result", "tool_use_id": id, "content": why, "is_error": true})
+        });
+        self.push("user", results.collect());
+    }
+}
+
+fn body_mut(s: &mut State, id: u64) -> Option<&mut Body> {
+    let mut items = s.saved.items.iter_mut().rev();
+    items.find(|i| i.id == id).map(|i| &mut i.body)
+}
+
+/// The ids of the last turn's tool calls, when it is the model's: nothing has answered them.
+fn unanswered(messages: &[Value]) -> Vec<Value> {
+    let last = messages.last().filter(|m| m["role"] == "assistant");
+    let blocks = last.and_then(|m| m["content"].as_array());
+    (blocks.into_iter().flatten())
+        .filter(|b| b["type"] == "tool_use")
+        .map(|b| b["id"].clone())
+        .collect()
+}
+
+fn title_of(question: &str) -> String {
+    let line = question.split_whitespace().collect::<Vec<_>>().join(" ");
+    let short: String = line.chars().take(MAX_TITLE).collect();
+    match (short.is_empty(), short.len() < line.len()) {
+        (true, _) => "New chat".into(),
+        (false, true) => format!("{}…", short.trim_end()),
+        (false, false) => short,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session() -> Session {
+        Session::new("s".into(), Options::default())
+    }
+
+    fn call(state: ToolState) -> Body {
+        Body::Tool(ToolItem {
+            name: "runs_fork".into(),
+            input: json!({}),
+            state,
+            progress: None,
+            approval: None,
+            result: None,
+            seconds: None,
+        })
+    }
+
+    fn state_of(view: &Value, i: usize) -> &Value {
+        &view["items"][i]["state"]
+    }
+
+    #[test]
+    fn a_decision_counts_once() {
+        let s = session();
+        s.begin("Fix it").unwrap();
+        let id = s.show(call(ToolState::Waiting));
+        let mut decided = s.wait_for(id);
+        let yes = || Decision {
+            allow: true,
+            note: None,
+        };
+        assert_eq!(s.decide(99, yes()), Err(Refused::NotWaiting));
+        assert_eq!(s.decide(id, yes()), Ok(()));
+        assert!(decided.try_recv().unwrap().allow);
+        assert_eq!(s.decide(id, yes()), Err(Refused::NotWaiting));
+    }
+
+    #[test]
+    fn one_answer_at_a_time() {
+        let s = session();
+        s.begin("One").unwrap();
+        assert_eq!(s.begin("Two").unwrap_err(), Refused::Busy);
+        s.finish(&Usage::default());
+        assert!(s.begin("Two").is_ok());
+        assert_eq!(s.title(), "Two", "no item was shown yet");
+    }
+
+    /// A follower gets the conversation as it is, then each change after it, once.
+    #[test]
+    fn a_follower_misses_nothing() {
+        let s = session();
+        let id = s.show(Body::Text { text: "He".into() });
+        let (view, mut changes) = s.follow();
+        assert_eq!(view["items"][0]["text"], "He");
+        s.grow(id, "llo");
+        assert_eq!(
+            changes.try_recv().unwrap(),
+            json!({"type": "delta", "id": id, "text": "llo"})
+        );
+        assert!(changes.try_recv().is_err());
+        assert_eq!(s.view()["items"][0]["text"], "Hello");
+    }
+
+    /// A conversation cut off mid-call opens again as one the model can go on with.
+    #[test]
+    fn a_restart_closes_open_calls() {
+        let s = session();
+        s.begin("Go").unwrap();
+        s.show(call(ToolState::Running));
+        s.push(
+            "assistant",
+            vec![json!({"type": "tool_use", "id": "t1", "name": "runs_fork", "input": {}})],
+        );
+        let (title, doc) = s.document();
+        let back = Session::open("s", &title, &doc).unwrap();
+        assert_eq!(state_of(&back.view(), 0), "stopped");
+        let last = back.messages().pop().unwrap();
+        assert_eq!(last["content"][0]["tool_use_id"], "t1");
+        assert!(!back.is_running());
+        let again = Session::open("s", &title, &back.document().1).unwrap();
+        assert_eq!(again.messages().len(), 2, "closed once");
+    }
+
+    #[test]
+    fn a_title_is_the_first_question_cut_short() {
+        assert_eq!(title_of("  why did\nthis fail? "), "why did this fail?");
+        assert_eq!(title_of(" "), "New chat");
+        let long = title_of(&"word ".repeat(40));
+        assert!(long.ends_with('…') && long.chars().count() <= MAX_TITLE + 1);
+    }
+}

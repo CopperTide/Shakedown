@@ -132,6 +132,10 @@ pub const BASE_FILES: Files = Files {
             "0010_project_state.sql",
             include_str!("../migrations/shakedown/0010_project_state.sql"),
         ),
+        (
+            "0011_assistant.sql",
+            include_str!("../migrations/shakedown/0011_assistant.sql"),
+        ),
     ],
     also_accept: &[],
 };

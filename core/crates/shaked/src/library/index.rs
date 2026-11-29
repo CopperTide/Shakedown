@@ -16,7 +16,7 @@ const STOP: [&str; 40] = [
 ];
 
 /// The texts' words, and where each is.
-pub(super) struct Index {
+pub(crate) struct Index {
     /// For each word, the texts that have it and how often.
     postings: HashMap<String, Vec<(usize, f64)>>,
     lengths: Vec<f64>,

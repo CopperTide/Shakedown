@@ -193,6 +193,7 @@ mod tests {
                 .unwrap(),
             name: "claude-opus-5-5".into(),
             effort: "medium",
+            hosts: &[],
         }
     }
 
@@ -260,9 +261,9 @@ mod tests {
         json!({"type": "content_block_start", "content_block": content})
     }
 
-    #[test]
-    fn a_stream_becomes_the_turn_to_send_back() {
-        let (reply, heard) = read(&[
+    /// A turn that thinks, speaks and calls a tool.
+    fn a_turn() -> Vec<Value> {
+        vec![
             json!({"type": "message_start", "message": {"usage": {"input_tokens": 5, "cache_read_input_tokens": 90, "output_tokens": 1}}}),
             block(json!({"type": "thinking", "thinking": "", "signature": ""})),
             delta("thinking_delta", "thinking", "Look"),
@@ -275,7 +276,12 @@ mod tests {
             delta("input_json_delta", "partial_json", "17}"),
             json!({"type": "message_delta", "delta": {"stop_reason": "tool_use"}, "usage": {"output_tokens": 42}}),
             json!({"type": "message_stop"}),
-        ]);
+        ]
+    }
+
+    #[test]
+    fn a_stream_becomes_the_turn_to_send_back() {
+        let (reply, heard) = read(&a_turn());
         let reply = reply.unwrap();
         assert_eq!(
             reply.blocks[0],

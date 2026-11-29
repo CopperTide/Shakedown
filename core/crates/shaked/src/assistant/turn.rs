@@ -1,0 +1,602 @@
+//! Working on one question: look at the screen, decide how to work, then call the model and the
+//! tools it asks for until it has an answer, or reaches a limit.
+
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex},
+    time::Instant,
+};
+
+use futures_util::{
+    future::{join_all, BoxFuture},
+    FutureExt,
+};
+use serde_json::{json, Value};
+use tokio::sync::watch;
+
+use super::{
+    compact,
+    llm::{self, Call, Delta, Failure, Model, Reply, Stop, Usage, BAD_INPUT},
+    models::{Models, NO_MODEL},
+    options::{Options, Routing, Tier},
+    prompt,
+    router::{route, Asked, Plan, ReadFirst},
+    screen::{Screen, Seen},
+    session::Session,
+    tools::{Needs, Outcome, Toolbox, READ_RUN},
+    transcript::{Approval, Body, End, ToolItem, ToolState},
+};
+use crate::{app::AppState, auth::Caller, text::cut_chars};
+
+/// The most model calls one question takes.
+const MAX_STEPS: usize = 40;
+/// The most the assistant's own model calls for one question may cost, in dollars. What the
+/// runs it starts cost is agreed to call by call.
+const MAX_COST_USD: f64 = 3.0;
+const MAX_TOKENS: u64 = 16_000;
+/// How much of the last answer a router is shown, in characters.
+const MAX_CONTEXT: usize = 600;
+
+/// A question, and where it was asked.
+pub struct Question {
+    pub text: String,
+    pub screen: Screen,
+}
+
+/// Works on `question` until it is answered, stopped or fails, then saves the conversation.
+/// `stopped` turns true when the person stops it.
+pub async fn run(
+    state: Arc<AppState>,
+    caller: Arc<Caller>,
+    session: Arc<Session>,
+    question: Question,
+    mut stopped: watch::Receiver<bool>,
+) {
+    let started = Instant::now();
+    let spent = Mutex::new(Spent::default());
+    let options = session.options();
+    let end = {
+        let turn = Turn {
+            state: &state,
+            caller: &caller,
+            session: &session,
+            options: &options,
+            spent: &spent,
+        };
+        tokio::select! {
+            end = turn.answer(question) => end,
+            _ = stopped.wait_for(|s| *s) => End::Stopped,
+        }
+    };
+    let spent = spent.into_inner().unwrap_or_else(|e| e.into_inner());
+    session.show(Body::End {
+        end,
+        usage: spent.total.clone(),
+        helpers: spent.helpers,
+        seconds: started.elapsed().as_secs_f64(),
+    });
+    session.finish(&spent.total);
+    super::save(&state, &caller, &session).await;
+}
+
+/// What a question has used so far.
+#[derive(Default)]
+struct Spent {
+    total: Usage,
+    /// The part that went to routing and to reading runs.
+    helpers: Usage,
+}
+
+struct Turn<'a> {
+    state: &'a Arc<AppState>,
+    caller: &'a Arc<Caller>,
+    session: &'a Session,
+    options: &'a Options,
+    spent: &'a Mutex<Spent>,
+}
+
+/// A tool call the model made, and the item that shows it.
+struct Made {
+    name: String,
+    input: Value,
+    item: u64,
+}
+
+impl Turn<'_> {
+    fn add(&self, usage: &Usage, helper: bool) {
+        let mut spent = self.spent.lock().unwrap_or_else(|e| e.into_inner());
+        spent.total.add(usage);
+        if helper {
+            spent.helpers.add(usage);
+        }
+    }
+
+    fn cost(&self) -> f64 {
+        let spent = self.spent.lock().unwrap_or_else(|e| e.into_inner());
+        spent.total.cost_usd
+    }
+
+    fn fail(&self, text: impl Into<String>, retry: bool) -> End {
+        self.session.show(Body::Notice {
+            text: text.into(),
+            error: true,
+            retry,
+        });
+        End::Failed
+    }
+
+    async fn answer(&self, question: Question) -> End {
+        let ctx = crate::ops::OpCtx {
+            blind: self.options.blind,
+            ..crate::ops::OpCtx::as_caller(self.state, self.caller.clone())
+        };
+        let seen = question.screen.look(&ctx).await;
+        self.session.show(Body::User {
+            text: question.text.clone(),
+            seeing: (!seen.label.is_empty()).then(|| seen.label.clone()),
+            at: chrono::Utc::now(),
+        });
+        let Some(models) = Models::of(self.state, self.caller).await else {
+            return self.fail(NO_MODEL, false);
+        };
+        let tools = Toolbox {
+            state: self.state,
+            caller: self.caller,
+            options: self.options,
+            helper: models.helper().clone(),
+        };
+        compact::if_long(self.state, self.session, &models, |u| self.add(u, true)).await;
+        let plan = self.plan(&models, &seen, &question.text).await;
+        let read = self.read_first(&tools, &plan, &seen).await;
+        self.put(&seen, &read, &question.text).await;
+        self.work(models, &tools, plan.tier, &seen, &question.text)
+            .await
+    }
+
+    /// Adds the question to what the model is sent, after everything that is cached.
+    async fn put(&self, seen: &Seen, read: &[String], question: &str) {
+        let project = self.state.project_for(self.caller).current().await;
+        let project = project.map_or("none open".into(), |p| p.config.name.clone());
+        let asked = prompt::question(&project, &seen.text, read, question);
+        self.session
+            .push("user", vec![json!({"type": "text", "text": asked})]);
+    }
+
+    // ------------------------------------------------------------ before the first call
+
+    /// How to work on the question, shown to the person.
+    async fn plan(&self, models: &Models, seen: &Seen, question: &str) -> Plan {
+        let context = last_answer(&self.session.messages());
+        let asked = Asked {
+            seen,
+            question,
+            context: &cut_chars(&context, MAX_CONTEXT),
+        };
+        let mut plan = match self.options.routing {
+            Routing::Off => Plan::unrouted(Tier::Main),
+            Routing::Question | Routing::Step => {
+                route(&self.state.http, &models.routers, &asked).await
+            }
+        };
+        plan.tier = self.options.tier.unwrap_or(plan.tier);
+        self.add(&plan.usage, true);
+        self.session.show(Body::Plan {
+            tier: plan.tier.as_str().into(),
+            model: models.at(plan.tier).label(),
+            read_first: plan.read_first.iter().map(|r| r.as_str().into()).collect(),
+            router: plan.router.clone(),
+            seconds: plan.seconds,
+        });
+        plan
+    }
+
+    /// What the plan reads before the first call, all at once. Nothing here fails the question:
+    /// what can't be read is left for the model to find out.
+    async fn read_first(&self, tools: &Toolbox<'_>, plan: &Plan, seen: &Seen) -> Vec<String> {
+        let mut reads: Vec<BoxFuture<'_, Option<String>>> = vec![];
+        for what in &plan.read_first {
+            let found = first_call(*what, plan, seen);
+            if let Some((name, input)) = found.filter(|(name, _)| tools.offers(name)) {
+                reads.push(self.read_one(tools, name, input).boxed());
+            }
+        }
+        join_all(reads).await.into_iter().flatten().collect()
+    }
+
+    /// One read before the first call, with the call it answers; `None` when it failed.
+    async fn read_one(
+        &self,
+        tools: &Toolbox<'_>,
+        name: &'static str,
+        input: Value,
+    ) -> Option<String> {
+        let item = self.show_call(name, &input, ToolState::Running);
+        let outcome = self.run_call(tools, item, name, input.clone()).await;
+        let text = format!("{name}({input}):\n{}", outcome.text);
+        outcome.ok.then_some(text)
+    }
+
+    // ------------------------------------------------------------ the loop
+
+    async fn work(
+        &self,
+        mut models: Models,
+        tools: &Toolbox<'_>,
+        mut tier: Tier,
+        seen: &Seen,
+        question: &str,
+    ) -> End {
+        let specs = tools.specs();
+        let mut made_before = HashSet::new();
+        for step in 1..=MAX_STEPS {
+            if step > 1 && self.options.routing == Routing::Step && self.options.tier.is_none() {
+                tier = self.next_tier(&models, seen, question).await;
+            }
+            let last = step == MAX_STEPS || self.cost() >= MAX_COST_USD;
+            if last {
+                self.session.push(
+                    "user",
+                    vec![json!({"type": "text", "text": prompt::LAST_STEP})],
+                );
+            }
+            let reply = match self.call_or_switch(&mut models, tier, &specs).await {
+                Ok(reply) => reply,
+                Err(f) => return self.fail(f.message, f.retry),
+            };
+            self.session.push("assistant", reply.blocks.clone());
+            match self.after(tools, &reply, last, &mut made_before).await {
+                Some(end) => return end,
+                None => super::save(self.state, self.caller, self.session).await,
+            }
+        }
+        End::Limit
+    }
+
+    /// What follows a reply: the end of the answer, or (`None`) the results of its calls.
+    async fn after(
+        &self,
+        tools: &Toolbox<'_>,
+        reply: &Reply,
+        last: bool,
+        made_before: &mut HashSet<String>,
+    ) -> Option<End> {
+        let calls = reply.tool_calls();
+        if last && !calls.is_empty() {
+            // The calls are answered when the turn closes, so the conversation can go on.
+            self.session.show(Body::Notice {
+                text: "Stopped at the limit for one question. Ask again to go on.".into(),
+                error: false,
+                retry: false,
+            });
+        }
+        match reply.stop {
+            _ if last => return Some(End::Limit),
+            Stop::Refused => {
+                return Some(self.fail("The model declined to answer this.", false));
+            }
+            Stop::Length if calls.is_empty() => {
+                return Some(self.fail("The answer got too long and was cut off.", false));
+            }
+            _ if calls.is_empty() => return Some(End::Done),
+            _ => {}
+        }
+        let results = self.results(tools, calls, made_before).await;
+        self.session.push("user", results);
+        None
+    }
+
+    /// The tier for the next call, from what the last results show.
+    async fn next_tier(&self, models: &Models, seen: &Seen, question: &str) -> Tier {
+        let messages = self.session.messages();
+        let context = messages.last().map(|m| m["content"].to_string());
+        let context = format!("last results: {}", context.unwrap_or_default());
+        let asked = Asked {
+            seen,
+            question,
+            context: &context,
+        };
+        let plan = route(&self.state.http, &models.routers, &asked).await;
+        self.add(&plan.usage, true);
+        plan.tier
+    }
+
+    /// Calls the model; when its provider fails, goes on with the backup, if there is one.
+    async fn call_or_switch(
+        &self,
+        models: &mut Models,
+        tier: Tier,
+        specs: &[Value],
+    ) -> Result<Reply, Failure> {
+        let failure = match self.call(models.at(tier), specs).await {
+            Ok(reply) => return Ok(reply),
+            Err(f) => f,
+        };
+        let Some(backup) = models.backup.take() else {
+            return Err(failure);
+        };
+        let text = format!(
+            "{} Going on with {} instead.",
+            failure.message,
+            backup.at(tier).label()
+        );
+        self.session.show(Body::Notice {
+            text,
+            error: false,
+            retry: false,
+        });
+        *models = *backup;
+        self.call(models.at(tier), specs).await
+    }
+
+    /// One model call, its words shown as they come.
+    async fn call(&self, model: &Model, specs: &[Value]) -> Result<Reply, Failure> {
+        let messages = self.session.messages();
+        let call = Call {
+            model,
+            tools: specs,
+            system: prompt::SYSTEM,
+            messages: &messages,
+            max_tokens: MAX_TOKENS,
+            cache: self.options.cache,
+            schema: None,
+        };
+        let mut open = None;
+        let mut show = |delta: Delta| open = Some(self.stream(open, delta));
+        let reply = llm::call(&self.state.stream_http, &call, &mut show).await?;
+        self.add(&reply.usage, false);
+        Ok(reply)
+    }
+
+    /// Shows a piece of an answer: in the item that is growing (`open`: its id, and whether it
+    /// shows thinking), or in a new one when the model goes over to the other kind.
+    fn stream(&self, open: Option<(u64, bool)>, delta: Delta) -> (u64, bool) {
+        let text = String::new();
+        let (thinking, piece, body) = match delta {
+            Delta::Thinking(t) => (true, t, Body::Thinking { text }),
+            Delta::Text(t) => (false, t, Body::Text { text }),
+        };
+        let id = match open {
+            Some((id, same)) if same == thinking => id,
+            _ => self.session.show(body),
+        };
+        self.session.grow(id, &piece);
+        (id, thinking)
+    }
+
+    // ------------------------------------------------------------ the calls it makes
+
+    /// Runs the calls of one reply: those that only read all at once, then the others one by
+    /// one. The results are in the order of the calls, as one turn.
+    async fn results(
+        &self,
+        tools: &Toolbox<'_>,
+        calls: Vec<(String, String, Value)>,
+        made_before: &mut HashSet<String>,
+    ) -> Vec<Value> {
+        let mut slots: Vec<Option<(bool, String)>> = calls.iter().map(|_| None).collect();
+        let (mut reads, mut others) = (vec![], vec![]);
+        for (i, (_, name, input)) in calls.iter().enumerate() {
+            let again = !made_before.insert(format!("{name} {input}"));
+            let item = self.show_call(name, input, ToolState::Running);
+            let made = Made {
+                name: name.clone(),
+                input: input.clone(),
+                item,
+            };
+            if let Some(why) = unusable(input, again && may_not_repeat(name)) {
+                slots[i] = Some(self.close(&made, Outcome::error(why)));
+            } else if tools.only_reads(name, input) {
+                reads.push((i, made));
+            } else {
+                others.push((i, made));
+            }
+        }
+        for (i, result) in self.all(tools, reads).await {
+            slots[i] = Some(result);
+        }
+        for (i, made) in others {
+            slots[i] = Some(self.one(tools, made).await);
+        }
+        (calls.iter().zip(slots))
+            .filter_map(|((id, ..), slot)| Some(tool_result(id, slot?)))
+            .collect()
+    }
+
+    /// Runs calls that only read, all at once.
+    async fn all(
+        &self,
+        tools: &Toolbox<'_>,
+        calls: Vec<(usize, Made)>,
+    ) -> impl Iterator<Item = (usize, (bool, String))> {
+        let (at, made): (Vec<usize>, Vec<Made>) = calls.into_iter().unzip();
+        let running: Vec<BoxFuture<'_, (bool, String)>> = (made.into_iter())
+            .map(|made| self.one(tools, made).boxed())
+            .collect();
+        at.into_iter().zip(join_all(running).await)
+    }
+
+    /// One call, once the person has agreed if it needs them to: whether it worked, and its
+    /// result for the model.
+    async fn one(&self, tools: &Toolbox<'_>, made: Made) -> (bool, String) {
+        let input = match tools.needs(&made.name, &made.input).await {
+            Needs::Nothing => made.input.clone(),
+            Needs::Refused(why) => return self.close(&made, Outcome::error(why)),
+            Needs::Yes {
+                access,
+                diff,
+                input,
+            } => match self.ask(&made, access, diff, &input).await {
+                Ok(()) => input,
+                Err(answer) => return (false, answer),
+            },
+        };
+        let outcome = self.run_call(tools, made.item, &made.name, input).await;
+        (outcome.ok, outcome.text)
+    }
+
+    /// Shows the person what a call would do and waits for their decision; `Err` is what to
+    /// tell the model when it is no.
+    async fn ask(
+        &self,
+        made: &Made,
+        access: &str,
+        diff: Option<String>,
+        input: &Value,
+    ) -> Result<(), String> {
+        // Ready to take the decision before it can be made.
+        let decided = self.session.wait_for(made.item);
+        self.session.update(made.item, |t| {
+            t.state = ToolState::Waiting;
+            t.input = input.clone();
+            t.approval = Some(Approval {
+                access: access.into(),
+                diff,
+            });
+        });
+        super::save(self.state, self.caller, self.session).await;
+        let note = match decided.await {
+            Ok(d) if d.allow => return Ok(()),
+            Ok(d) => d.note.filter(|n| !n.trim().is_empty()),
+            Err(_) => None,
+        };
+        self.session
+            .update(made.item, |t| t.state = ToolState::Denied);
+        Err(match note {
+            Some(note) => format!("The person said no to this call, and said: {note}"),
+            None => "The person said no to this call. It did not run.".into(),
+        })
+    }
+
+    async fn run_call(&self, tools: &Toolbox<'_>, item: u64, name: &str, input: Value) -> Outcome {
+        let started = Instant::now();
+        self.session.update(item, |t| t.state = ToolState::Running);
+        let told = |what: String| self.session.update(item, |t| t.progress = Some(what));
+        let outcome = tools.run(name, input, &told).await;
+        self.add(&outcome.usage, true);
+        self.session.update(item, |t| {
+            t.state = state_of(outcome.ok);
+            t.progress = None;
+            t.seconds = Some(started.elapsed().as_secs_f64());
+            t.result = Some(shown(&outcome));
+        });
+        outcome
+    }
+
+    /// Ends a call that never ran.
+    fn close(&self, made: &Made, outcome: Outcome) -> (bool, String) {
+        self.session.update(made.item, |t| {
+            t.state = state_of(outcome.ok);
+            t.result = Some(shown(&outcome));
+        });
+        (outcome.ok, outcome.text)
+    }
+
+    fn show_call(&self, name: &str, input: &Value, state: ToolState) -> u64 {
+        self.session.show(Body::Tool(ToolItem {
+            name: name.into(),
+            input: input.clone(),
+            state,
+            progress: None,
+            approval: None,
+            result: None,
+            seconds: None,
+        }))
+    }
+}
+
+/// The call that reads `what`, if what it needs is open.
+fn first_call(what: ReadFirst, plan: &Plan, seen: &Seen) -> Option<(&'static str, Value)> {
+    Some(match what {
+        ReadFirst::Run => ("runs_overview", json!({"id": seen.branch.as_ref()?})),
+        ReadFirst::Notes => (READ_RUN, json!({"branch": seen.branch.as_ref()?})),
+        ReadFirst::Results => (
+            "experiments_results",
+            json!({"id": seen.experiment.as_ref()?}),
+        ),
+        ReadFirst::Docs => ("docs_search", json!({"query": plan.docs_query.as_ref()?})),
+    })
+}
+
+fn state_of(ok: bool) -> ToolState {
+    match ok {
+        true => ToolState::Done,
+        false => ToolState::Failed,
+    }
+}
+
+/// The largest result a page is sent whole, in bytes of JSON.
+const MAX_SHOWN: usize = 40_000;
+
+/// The result a page draws; a very large one as the start of its text.
+fn shown(outcome: &Outcome) -> Value {
+    match outcome.shown.to_string().len() > MAX_SHOWN {
+        true => json!(crate::text::cut(&outcome.text, MAX_SHOWN / 2)),
+        false => outcome.shown.clone(),
+    }
+}
+
+fn tool_result(id: &str, (ok, text): (bool, String)) -> Value {
+    let mut block = json!({"type": "tool_result", "tool_use_id": id, "content": text});
+    if !ok {
+        block["is_error"] = json!(true);
+    }
+    block
+}
+
+/// Why a call isn't run at all: its input came out wrong, or it was made before.
+fn unusable(input: &Value, repeated: bool) -> Option<String> {
+    if let Some(text) = input[BAD_INPUT].as_str() {
+        let why = "the input wasn't a whole JSON object, so nothing ran. Send it again, shorter \
+                   if it was cut off. It was";
+        return Some(format!("{why}: {text}"));
+    }
+    repeated.then(|| prompt::REPEATED.to_string())
+}
+
+/// True for a call that gives the same result every time in one question. Others read things
+/// that change, or do something each time.
+fn may_not_repeat(name: &str) -> bool {
+    ["docs_search", "docs_read", "find_operations", READ_RUN].contains(&name)
+}
+
+/// The text of the model's last answer.
+fn last_answer(messages: &[Value]) -> String {
+    let mut answers = messages.iter().rev().filter(|m| m["role"] == "assistant");
+    let blocks = answers.next().and_then(|m| m["content"].as_array());
+    (blocks.into_iter().flatten())
+        .filter(|b| b["type"] == "text")
+        .filter_map(|b| b["text"].as_str())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_broken_input_never_runs() {
+        let why = unusable(&json!({ BAD_INPUT: "{\"id\": " }), false).unwrap();
+        assert!(why.contains("{\"id\": ") && why.contains("nothing ran"));
+        assert_eq!(unusable(&json!({"id": "b"}), false), None);
+    }
+
+    /// Reading a run's status twice is how one waits; searching the docs twice is a loop.
+    #[test]
+    fn only_calls_that_cannot_change_are_kept_from_repeating() {
+        assert!(may_not_repeat("docs_search"));
+        for name in [
+            "runs_list",
+            "experiments_results",
+            "runs_fork",
+            "wait_for_runs",
+        ] {
+            assert!(!may_not_repeat(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_failed_call_is_marked_for_the_model() {
+        assert_eq!(tool_result("t", (false, "no".into()))["is_error"], true);
+        assert!(tool_result("t", (true, "ok".into()))["is_error"].is_null());
+    }
+}

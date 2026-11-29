@@ -31,6 +31,8 @@ pub struct Model {
     pub name: String,
     /// Claude's `effort`; other models ignore it.
     pub effort: &'static str,
+    /// The hosts OpenRouter should try first, in order; it picks itself when there are none.
+    pub hosts: &'static [&'static str],
 }
 
 impl Model {
@@ -48,7 +50,8 @@ impl Model {
 /// One call: what stays the same between calls first, so it can be read from the cache.
 pub struct Call<'a> {
     pub model: &'a Model,
-    /// Tools as `{name, description, input_schema}`, in a stable order.
+    /// Tools as `{name, description, input_schema, strict?}`, in a stable order. The provider
+    /// holds calls of a `strict` tool to its schema.
     pub tools: &'a [Value],
     pub system: &'a str,
     /// User and assistant turns of Claude content blocks.

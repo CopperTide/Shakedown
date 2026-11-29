@@ -1,344 +1,405 @@
-//! The assistant: a chat loop over the operation registry on the user's own model. Reads run,
-//! edits come back as diff cards, and spending or deleting comes back as a confirm card.
+//! The assistant: an answer is worked on by shaked; reads run at once, whatever changes
+//! something waits for the person and then runs exactly as shown, and the model sees what came
+//! of it. What the model is sent is only ever added to, so its cached prefix stays good.
 
 mod support;
 
+use std::time::Duration;
+
 use serde_json::{json, Value};
+use shaked::assistant::{self, options::Options, session::Session};
+use shaked::auth::Caller;
 use shaked::providers::{Endpoint, ProviderConfig, Secret};
-use support::fake_llm::{fake_llm, FakeLlm};
-use support::{run, AppFx};
+use support::fake_llm::{fake_streaming_llm, FakeLlm};
+use support::{records, run, AppFx};
 
 fn answer(message: Value) -> (u16, Value) {
-    let finish = if message.get("tool_calls").is_some() {
-        "tool_calls"
-    } else {
-        "stop"
+    let finish = match message.get("tool_calls").is_some() {
+        true => "tool_calls",
+        false => "stop",
     };
-    (
-        200,
-        json!({"id": "c", "object": "chat.completion", "model": "m",
-        "choices": [{"index": 0, "finish_reason": finish, "message": message}],
-        "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}}),
-    )
+    let choice = json!({"index": 0, "finish_reason": finish, "message": message});
+    let usage = json!({"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15});
+    (200, json!({"choices": [choice], "usage": usage}))
 }
 
-fn tool_call(name: &str, args: Value) -> (u16, Value) {
-    answer(json!({"role": "assistant", "content": null,
-        "tool_calls": [{"id": "t1", "type": "function", "function": {"name": name, "arguments": args.to_string()}}]}))
+fn calls(all: &[(&str, &str, Value)]) -> (u16, Value) {
+    let one = |(id, name, args): &(&str, &str, Value)| {
+        json!({"id": id, "type": "function",
+            "function": {"name": name, "arguments": args.to_string()}})
+    };
+    let all: Vec<Value> = all.iter().map(one).collect();
+    answer(json!({"role": "assistant", "content": null, "tool_calls": all}))
+}
+
+fn call(name: &str, args: Value) -> (u16, Value) {
+    calls(&[("t1", name, args)])
 }
 
 fn text(content: &str) -> (u16, Value) {
     answer(json!({"role": "assistant", "content": content}))
 }
 
-/// The example project with the assistant on model `m` of provider `openai`.
-fn project() -> tempfile::TempDir {
-    let dir = support::project::project_copy();
-    let config = dir.path().join("shakedown.yaml");
-    let text = std::fs::read_to_string(&config).unwrap();
-    std::fs::write(
-        config,
-        format!("{text}assistant:\n  model: m\n  provider: openai\n"),
-    )
-    .unwrap();
-    dir
+/// The example project with the assistant on model `m` of provider `openai`, a scripted server.
+struct Fx {
+    app: AppFx,
+    llm: FakeLlm,
+    dir: tempfile::TempDir,
+    id: String,
 }
 
-async fn app(tag: &str, llm: &FakeLlm, dir: &std::path::Path) -> AppFx {
-    let providers = ProviderConfig {
-        openai: Endpoint::new(&llm.base, Some(Secret::new("k"))),
-        ..ProviderConfig::default()
-    };
-    AppFx::idle("assistant", tag)
-        .providers(providers)
-        .project(dir)
-        .start()
-        .await
-}
-
-async fn ask(fx: &AppFx, said: &str) -> (u16, Value) {
-    let body = json!({"messages": [{"role": "user", "content": said}], "page": "Home"});
-    fx.post("/api/assistant/chat", body).await
-}
-
-#[test]
-fn reads_run_and_answer() {
-    run(async {
-        let llm = fake_llm(vec![
-            tool_call("worlds_list", json!({})),
-            text("One world."),
-        ])
-        .await;
-        let dir = project();
-        let fx = app("reads", &llm, dir.path()).await;
-        let (status, out) = ask(&fx, "How many worlds?").await;
-        assert_eq!(status, 200, "{out}");
-        assert_eq!(out["reply"], "One world.");
-        assert_eq!(out["tools"][0]["name"], "worlds_list");
-        let first = &llm.seen.lock().unwrap()[0].body;
-        let tools: Vec<&str> = first["tools"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|t| t["function"]["name"].as_str())
-            .collect();
-        assert!(tools.contains(&"scenarios_put"), "{tools:?}");
-        assert_eq!(first["model"], "m");
-    });
-}
-
-fn renamed_scenario() -> Value {
-    json!({"id": "supplier-slip", "body": {"format": "shakedown-scenario/1", "label": "Renamed",
-        "world": "larkspur-plant", "task": "Keep SO-1001 on schedule."}})
-}
-
-#[test]
-fn edit_becomes_a_diff_card() {
-    run(async {
-        let llm = fake_llm(vec![
-            tool_call("scenarios_put", renamed_scenario()),
-            text("Here is the change."),
-        ])
-        .await;
-        let dir = project();
-        let before =
-            std::fs::read_to_string(dir.path().join("scenarios/supplier-slip.yaml")).unwrap();
-        let fx = app("diff", &llm, dir.path()).await;
-        let (status, out) = ask(&fx, "Rename it").await;
-        assert_eq!(status, 200, "{out}");
-        assert_eq!(out["cards"][0]["kind"], "diff", "{out}");
-        assert!(out["cards"][0]["diff"]
-            .as_str()
-            .unwrap()
-            .contains("+label: Renamed"));
-        assert_eq!(
-            std::fs::read_to_string(dir.path().join("scenarios/supplier-slip.yaml")).unwrap(),
-            before
-        );
-    });
-}
-
-#[test]
-fn spend_becomes_a_confirm_card() {
-    run(async {
-        let deploy = tool_call(
-            "experiments_deploy",
-            json!({"id": "supplier-slip-solo-vs-team"}),
-        );
-        let llm = fake_llm(vec![deploy, text("Confirm to start the runs.")]).await;
-        let dir = project();
-        let fx = app("confirm", &llm, dir.path()).await;
-        let (status, out) = ask(&fx, "Run it").await;
-        assert_eq!(status, 200, "{out}");
-        assert_eq!(out["cards"][0]["kind"], "confirm");
-        assert_eq!(out["cards"][0]["tool"], "experiments_deploy");
-        let found = support::records(&fx.state.store)
-            .deployments_of("supplier-slip-solo-vs-team")
-            .await
-            .unwrap();
-        assert!(found.is_empty(), "nothing may run without a click");
-    });
-}
-
-#[test]
-fn unknown_tool_is_a_tool_error() {
-    run(async {
-        let llm = fake_llm(vec![tool_call("no_such_tool", json!({})), text("Sorry.")]).await;
-        let dir = project();
-        let fx = app("unknown", &llm, dir.path()).await;
-        let (status, out) = ask(&fx, "Do it").await;
-        assert_eq!(status, 200, "{out}");
-        assert_eq!(out["reply"], "Sorry.");
-        let second = &llm.seen.lock().unwrap()[1].body;
-        let tool_msg = second["messages"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|m| m["role"] == "tool")
-            .unwrap();
-        assert!(tool_msg["content"]
-            .as_str()
-            .unwrap()
-            .contains("no tool named no_such_tool"));
-    });
-}
-
-#[test]
-fn stops_after_eight_turns() {
-    run(async {
-        let llm = fake_llm(vec![tool_call("worlds_list", json!({}))]).await;
-        let dir = project();
-        let fx = app("loop", &llm, dir.path()).await;
-        let (status, out) = ask(&fx, "Loop").await;
-        assert_eq!(status, 200, "{out}");
-        assert!(out["reply"]
-            .as_str()
-            .unwrap()
-            .contains("Stopped after 8 steps"));
-        assert_eq!(llm.seen.lock().unwrap().len(), 8);
-    });
-}
-
-#[test]
-fn no_model_is_explained() {
-    run(async {
+impl Fx {
+    async fn new(tag: &str, answers: Vec<(u16, Value)>) -> Fx {
+        let llm = fake_streaming_llm(answers).await;
         let dir = support::project::project_copy();
-        let fx = AppFx::idle("assistant", "nomodel")
-            .providers(ProviderConfig::default())
+        let config = dir.path().join("shakedown.yaml");
+        let project = std::fs::read_to_string(&config).unwrap();
+        let chosen = "assistant:\n  model: m\n  provider: openai\n";
+        std::fs::write(config, format!("{project}{chosen}")).unwrap();
+        let providers = ProviderConfig {
+            openai: Endpoint::new(&llm.base, Some(Secret::new("k"))),
+            ..ProviderConfig::default()
+        };
+        let app = AppFx::idle("assistant", tag)
+            .providers(providers)
             .project(dir.path())
             .start()
             .await;
-        let (status, out) = ask(&fx, "Hi").await;
-        assert_eq!(status, 409, "{out}");
-        assert!(
-            out["error"]
-                .as_str()
-                .unwrap()
-                .contains("The assistant needs a model"),
-            "{out}"
-        );
+        let (status, made) = app.post("/api/assistant/sessions", json!({})).await;
+        assert_eq!(status, 200, "{made}");
+        let id = made["id"].as_str().unwrap().to_string();
+        Fx { app, llm, dir, id }
+    }
+
+    fn path(&self, rest: &str) -> String {
+        format!("/api/assistant/sessions/{}{rest}", self.id)
+    }
+
+    async fn ask_on(&self, page: &str, said: &str) -> (u16, Value) {
+        let body = json!({"text": said, "screen": {"path": page, "title": "T"}});
+        self.app.post(&self.path("/messages"), body).await
+    }
+
+    async fn ask(&self, said: &str) {
+        let (status, out) = self.ask_on("/", said).await;
+        assert_eq!(status, 200, "{out}");
+    }
+
+    async fn view(&self) -> Value {
+        let (status, view) = self.app.get(&self.path("")).await;
+        assert_eq!(status, 200, "{view}");
+        view
+    }
+
+    /// The conversation once `done` says so.
+    async fn until(&self, what: &str, done: impl Fn(&Value) -> bool) -> Value {
+        for _ in 0..400 {
+            let view = self.view().await;
+            if done(&view) {
+                return view;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        panic!("never {what}: {}", self.view().await);
+    }
+
+    async fn ended(&self) -> Value {
+        self.until("ended", |v| v["running"] == false).await
+    }
+
+    /// The call that waits for a decision.
+    async fn waiting(&self) -> Value {
+        let is = |i: &&Value| i["state"] == "waiting";
+        let view = self
+            .until("waited", |v| {
+                v["items"].as_array().unwrap().iter().any(|i| is(&i))
+            })
+            .await;
+        let items = view["items"].as_array().unwrap();
+        items.iter().find(is).unwrap().clone()
+    }
+
+    async fn decide(&self, item: &Value, allow: bool, note: Option<&str>) -> (u16, Value) {
+        let body = json!({"item": item["id"], "allow": allow, "note": note});
+        self.app.post(&self.path("/decisions"), body).await
+    }
+
+    /// The request of the `n`th model call.
+    fn sent(&self, n: usize) -> Value {
+        self.llm.seen.lock().unwrap()[n].body.clone()
+    }
+
+    fn calls_made(&self) -> usize {
+        self.llm.seen.lock().unwrap().len()
+    }
+
+    /// What the model was told of its calls, in its `n`th request.
+    fn told(&self, n: usize) -> Vec<String> {
+        let sent = self.sent(n);
+        let all = sent["messages"].as_array().unwrap();
+        let tool = all.iter().filter(|m| m["role"] == "tool");
+        tool.map(|m| m["content"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    fn scenario(&self) -> String {
+        let file = self.dir.path().join("scenarios/supplier-slip.yaml");
+        std::fs::read_to_string(file).unwrap()
+    }
+}
+
+/// The items of one kind.
+fn of<'a>(view: &'a Value, kind: &str) -> Vec<&'a Value> {
+    let items = view["items"].as_array().unwrap();
+    items.iter().filter(|i| i["kind"] == kind).collect()
+}
+
+fn rename(label: &str) -> (u16, Value) {
+    let body = json!({"format": "shakedown-scenario/1", "label": label,
+        "world": "larkspur-plant", "task": "Keep SO-1001 on schedule."});
+    let args = json!({"name": "scenarios_put", "arguments": {"id": "supplier-slip", "body": body}});
+    call("use_operation", args)
+}
+
+#[test]
+fn a_read_runs_at_once_and_the_model_sees_it() {
+    run(async {
+        let list = json!({"name": "worlds_list", "arguments": {}});
+        let fx = Fx::new(
+            "read",
+            vec![call("use_operation", list), text("One world.")],
+        )
+        .await;
+        fx.ask("How many worlds?").await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "tool")[0]["state"], "done", "{view}");
+        assert_eq!(of(&view, "text")[0]["text"], "One world.");
+        assert_eq!(of(&view, "end")[0]["end"], "done");
+        assert_eq!(of(&view, "end")[0]["usage"]["calls"], 2);
+        assert_eq!(view["title"], "How many worlds?");
+        assert!(fx.told(1)[0].contains("larkspur-plant"));
     });
 }
 
 #[test]
-fn apply_diff_card_writes() {
+fn an_edit_waits_then_is_made_exactly_as_shown() {
     run(async {
-        let llm = fake_llm(vec![
-            tool_call("scenarios_put", renamed_scenario()),
-            text("Apply it if it looks right."),
-        ])
-        .await;
-        let dir = project();
-        let fx = app("apply", &llm, dir.path()).await;
-        let (_, out) = ask(&fx, "Rename it").await;
-        let mut args = out["cards"][0]["arguments"].clone();
-        args["confirm"] = json!(true);
-        let id = args["id"].as_str().unwrap().to_string();
-        let res = fx
-            .http
-            .put(format!("{}/api/project/scenarios/{id}", fx.base))
-            .json(&args)
-            .send()
+        let fx = Fx::new("edit", vec![rename("Renamed"), text("Done.")]).await;
+        let before = fx.scenario();
+        fx.ask("Rename it").await;
+        let item = fx.waiting().await;
+        assert_eq!(item["approval"]["access"], "edit");
+        let diff = item["approval"]["diff"].as_str().unwrap();
+        assert!(diff.contains("+label: Renamed"), "{diff}");
+        assert_eq!(fx.scenario(), before, "nothing is written before the yes");
+        assert_eq!(fx.calls_made(), 1, "the model waits too");
+        assert_eq!(fx.decide(&item, true, None).await.0, 200);
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "tool")[0]["state"], "done");
+        assert!(fx.scenario().contains("label: Renamed"));
+        assert!(fx.told(1)[0].contains("Renamed"), "{:?}", fx.told(1));
+        assert_eq!(fx.decide(&item, true, None).await.0, 409, "one yes, once");
+    });
+}
+
+#[test]
+fn a_no_changes_nothing_and_the_model_hears_why() {
+    run(async {
+        let fx = Fx::new("no", vec![rename("Renamed"), text("All right.")]).await;
+        let before = fx.scenario();
+        fx.ask("Rename it").await;
+        let item = fx.waiting().await;
+        fx.decide(&item, false, Some("Keep the old name")).await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "tool")[0]["state"], "denied");
+        assert_eq!(fx.scenario(), before);
+        assert!(fx.told(1)[0].contains("Keep the old name"));
+    });
+}
+
+/// Stopping while a call waits runs nothing, and the conversation can go on: every call the
+/// model made has an answer.
+#[test]
+fn stopping_at_a_question_runs_nothing() {
+    run(async {
+        let deploy = json!({"name": "experiments_deploy",
+            "arguments": {"id": "supplier-slip-solo-vs-team"}});
+        let fx = Fx::new("stop", vec![call("use_operation", deploy), text("Hello.")]).await;
+        fx.ask("Run it").await;
+        let item = fx.waiting().await;
+        assert_eq!(item["approval"]["access"], "spend");
+        assert_eq!(fx.ask_on("/", "And now?").await.0, 409, "still working");
+        assert_eq!(fx.app.post(&fx.path("/stop"), json!({})).await.0, 200);
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "tool")[0]["state"], "stopped");
+        assert_eq!(of(&view, "end")[0]["end"], "stopped");
+        assert_eq!(fx.decide(&item, true, None).await.0, 409);
+        let found = records(&fx.app.state.store)
+            .deployments_of("supplier-slip-solo-vs-team")
             .await
             .unwrap();
-        assert_eq!(res.status().as_u16(), 200);
-        let text =
-            std::fs::read_to_string(dir.path().join("scenarios/supplier-slip.yaml")).unwrap();
-        assert!(text.contains("label: Renamed"), "{text}");
+        assert!(found.is_empty(), "nothing runs without a yes");
+        fx.ask("Hi").await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "text").last().unwrap()["text"], "Hello.");
+        assert_eq!(fx.told(1).len(), 1, "the stopped call is answered");
     });
 }
 
-/// `method path` with `body`, as the token's bearer: the status.
-async fn as_token(fx: &AppFx, token: &str, put: bool, path: &str, body: Value) -> u16 {
-    let url = format!("{}{path}", fx.base);
-    let req = if put {
-        fx.http.put(url)
-    } else {
-        fx.http.post(url)
-    };
-    req.bearer_auth(token)
-        .json(&body)
-        .send()
-        .await
-        .unwrap()
-        .status()
-        .as_u16()
-}
-
+/// Nothing that changes comes before what the last call sent: not the page, not the tools, not
+/// the order of anything.
 #[test]
-fn read_token_gets_cards_not_writes() {
+fn each_request_starts_with_the_last_one() {
     run(async {
-        let llm = fake_llm(vec![
-            tool_call("scenarios_list", json!({})),
-            text("Listed."),
-        ])
-        .await;
-        let dir = project();
-        let fx = app("readtoken", &llm, dir.path()).await;
-        let token = fx.mint_token(&["read"]).await;
-        let chat = json!({"messages": [{"role": "user", "content": "List"}]});
-        assert_eq!(
-            as_token(&fx, &token, false, "/api/assistant/chat", chat).await,
-            200
-        );
-        let edit = json!({"body": renamed_scenario()["body"], "confirm": true});
-        assert_eq!(
-            as_token(
-                &fx,
-                &token,
-                true,
-                "/api/project/scenarios/supplier-slip",
-                edit
-            )
-            .await,
-            403
-        );
+        let list = json!({"name": "worlds_list", "arguments": {}});
+        let answers = vec![call("use_operation", list), text("One."), text("Two.")];
+        let fx = Fx::new("prefix", answers).await;
+        fx.ask_on("/worlds/larkspur-plant", "First?").await;
+        fx.ended().await;
+        fx.ask_on("/scenarios/supplier-slip", "Second?").await;
+        fx.ended().await;
+        let sent: Vec<Value> = (0..3).map(|n| fx.sent(n)).collect();
+        for pair in sent.windows(2) {
+            let [a, b] = [&pair[0], &pair[1]].map(|r| r["messages"].as_array().unwrap());
+            assert_eq!(a[..], b[..a.len()]);
+            assert_eq!(pair[0]["tools"], pair[1]["tools"]);
+        }
+        let system = sent[0]["messages"][0]["content"].as_str().unwrap();
+        assert!(!system.contains("larkspur"), "the page isn't in the prompt");
+        let last = sent[2]["messages"].as_array().unwrap().last().unwrap();
+        let asked = last["content"].as_str().unwrap();
+        assert!(asked.contains("open scenario: supplier-slip"), "{asked}");
+        assert!(asked.ends_with("Second?"));
     });
 }
 
 #[test]
-fn delete_card_leaves_the_choice_to_the_person() {
+fn results_come_back_in_the_order_of_the_calls() {
     run(async {
-        let delete = tool_call(
-            "worlds_delete",
-            json!({"id": "larkspur-plant", "cascade": true, "confirm": true}),
-        );
-        let llm = fake_llm(vec![delete, text("Confirm to delete.")]).await;
-        let dir = project();
-        let fx = app("delete-card", &llm, dir.path()).await;
-        let (status, out) = ask(&fx, "Delete the plant").await;
-        assert_eq!(status, 200, "{out}");
-        assert_eq!(out["cards"][0]["kind"], "confirm");
-        assert_eq!(
-            out["cards"][0]["arguments"],
-            json!({"id": "larkspur-plant"})
-        );
-        assert!(dir
-            .path()
-            .join("worlds/larkspur-plant/world.yaml")
-            .is_file());
+        let both = calls(&[
+            ("a", "no_such_tool", json!({})),
+            (
+                "b",
+                "use_operation",
+                json!({"name": "worlds_list", "arguments": {}}),
+            ),
+            ("c", "runs_overview", json!({"id": "nope"})),
+        ]);
+        let fx = Fx::new("order", vec![both, text("Ok.")]).await;
+        fx.ask("Look").await;
+        let view = fx.ended().await;
+        let states: Vec<&Value> = of(&view, "tool").iter().map(|t| &t["state"]).collect();
+        assert_eq!(states, ["failed", "done", "failed"]);
+        let told = fx.told(1);
+        assert!(told[0].contains("no_such_tool"));
+        assert!(told[1].contains("larkspur-plant"));
+        assert!(told[2].contains("there is no branch"), "{}", told[2]);
     });
 }
 
 #[test]
-fn every_confirmable_edit_becomes_a_diff_card() {
+fn a_provider_that_fails_is_said_and_can_be_asked_again() {
     run(async {
-        let rename = tool_call(
-            "project_update",
-            json!({"body": {"format": "shakedown-project/1", "name": "Renamed Ops"}}),
-        );
-        let llm = fake_llm(vec![rename, text("Apply to rename.")]).await;
-        let dir = project();
-        let fx = app("edit-card", &llm, dir.path()).await;
-        let (status, out) = ask(&fx, "Rename the project").await;
-        assert_eq!(status, 200, "{out}");
-        assert_eq!(out["cards"][0]["kind"], "diff", "{out}");
-        assert!(out["cards"][0]["diff"]
+        let refused = (400, json!({"error": {"message": "context too long"}}));
+        let fx = Fx::new("fail", vec![refused, text("Better.")]).await;
+        fx.ask("Hi").await;
+        let view = fx.ended().await;
+        let notice = of(&view, "notice")[0];
+        assert!(notice["text"]
             .as_str()
             .unwrap()
-            .contains("+name: Renamed Ops"));
-        let text = std::fs::read_to_string(dir.path().join("shakedown.yaml")).unwrap();
-        assert!(
-            !text.contains("Renamed Ops"),
-            "nothing is written before Apply"
-        );
+            .contains("context too long"));
+        assert_eq!(notice["error"], true);
+        assert_eq!(of(&view, "end")[0]["end"], "failed");
+        fx.ask("Again").await;
+        assert_eq!(of(&fx.ended().await, "text")[0]["text"], "Better.");
     });
 }
 
 #[test]
-fn a_restore_card_is_pinned_to_its_delete() {
+fn a_conversation_is_kept_listed_and_deleted() {
     run(async {
-        let restore = tool_call("project_restore", json!({}));
-        let llm = fake_llm(vec![restore, text("Apply to undo.")]).await;
-        let dir = project();
-        let fx = app("restore-card", &llm, dir.path()).await;
-        let (status, _) = fx
-            .delete("/api/project/experiments/supplier-slip-solo-vs-team")
+        let fx = Fx::new("kept", vec![text("Hello.")]).await;
+        assert_eq!(
+            fx.app.get("/api/assistant/sessions").await.1,
+            json!([]),
+            "an empty one isn't kept"
+        );
+        fx.ask("Hi there").await;
+        fx.ended().await;
+        let listed = fx.until_listed(1).await;
+        assert_eq!(listed[0]["title"], "Hi there");
+        let doc = records(&fx.app.state.store)
+            .assistant_session(&fx.id)
+            .await
+            .unwrap();
+        let back = Session::open(&fx.id, "Hi there", &doc.unwrap()).unwrap();
+        assert_eq!(back.view()["items"], fx.view().await["items"]);
+        assert_eq!(fx.app.delete(&fx.path("")).await.0, 200);
+        assert_eq!(fx.app.get(&fx.path("")).await.0, 404);
+        fx.until_listed(0).await;
+    });
+}
+
+impl Fx {
+    /// The list of conversations once it has `n`: the last save follows the end.
+    async fn until_listed(&self, n: usize) -> Value {
+        for _ in 0..200 {
+            let (_, listed) = self.app.get("/api/assistant/sessions").await;
+            if listed.as_array().is_some_and(|l| l.len() == n) {
+                return listed;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        panic!("never {n} conversations");
+    }
+}
+
+/// An agent with a token could agree to its own calls here; it has the operations over MCP.
+#[test]
+fn only_a_person_may_use_it() {
+    run(async {
+        let fx = Fx::new("who", vec![text("Hi.")]).await;
+        let person = Caller::person();
+        assert!(assistant::available(&fx.app.state, &person).is_ok());
+        let token = Caller::api_token(uuid::Uuid::new_v4(), vec![]);
+        let refused = assistant::available(&fx.app.state, &token).unwrap_err();
+        assert_eq!(refused.status.as_u16(), 403);
+    });
+}
+
+#[test]
+fn a_blind_conversation_has_no_way_around_it() {
+    run(async {
+        let peek = json!({"name": "analytics_summary", "arguments": {}});
+        let fx = Fx::new("blind", vec![call("use_operation", peek), text("No.")]).await;
+        let options = Options {
+            blind: true,
+            ..Options::default()
+        };
+        let body = json!({ "options": options });
+        let (_, made) = fx.app.post("/api/assistant/sessions", body).await;
+        let fx = Fx {
+            id: made["id"].as_str().unwrap().into(),
+            ..fx
+        };
+        fx.ask("Look").await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "tool")[0]["state"], "failed");
+        let tools = fx.sent(0)["tools"].to_string();
+        assert!(!tools.contains("use_operation") && tools.contains("runs_steps"));
+    });
+}
+
+#[test]
+fn without_a_key_it_says_what_to_do() {
+    run(async {
+        let app = AppFx::idle("assistant", "nokey")
+            .providers(ProviderConfig::default())
+            .start()
             .await;
-        assert_eq!(status, 200);
-        let (status, out) = ask(&fx, "Undo that").await;
-        assert_eq!(status, 200, "{out}");
-        assert_eq!(out["cards"][0]["kind"], "diff", "{out}");
-        assert!(out["cards"][0]["arguments"]["trash"].is_string(), "{out}");
+        let (status, out) = app.get("/api/assistant").await;
+        assert_eq!((status, &out["ready"]), (200, &json!(false)), "{out}");
+        assert!(out["why"].as_str().unwrap().contains("add a key"));
     });
 }

@@ -123,11 +123,6 @@ struct CompareInput {
     with: String,
 }
 
-async fn load(ctx: &OpCtx<'_>, id: &str) -> Result<Trace, OpError> {
-    let app = ctx.app("reading a run")?;
-    Trace::load(app, &ctx.caller, id).await
-}
-
 fn list<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture<'a> {
     Box::pin(async move {
         let i: ListInput = input(value)?;
@@ -167,14 +162,14 @@ fn line(run: &RunSummary, b: &Branch) -> Value {
 fn overview<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture<'a> {
     Box::pin(async move {
         let BranchInput { id } = input(value)?;
-        Ok(load(ctx, &id).await?.overview())
+        Ok(Trace::load(ctx, &id).await?.overview())
     })
 }
 
 fn steps<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture<'a> {
     Box::pin(async move {
         let i: StepsInput = input(value)?;
-        let t = load(ctx, &i.id).await?;
+        let t = Trace::load(ctx, &i.id).await?;
         let filter = Filter {
             from: i.from,
             to: i.to,
@@ -188,14 +183,14 @@ fn steps<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFutur
 fn find<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture<'a> {
     Box::pin(async move {
         let FindInput { id, query } = input(value)?;
-        Ok(load(ctx, &id).await?.search(&query))
+        Ok(Trace::load(ctx, &id).await?.search(&query))
     })
 }
 
 fn compare<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture<'a> {
     Box::pin(async move {
         let CompareInput { id, with } = input(value)?;
-        let (a, b) = (load(ctx, &id).await?, load(ctx, &with).await?);
+        let (a, b) = (Trace::load(ctx, &id).await?, Trace::load(ctx, &with).await?);
         Ok(trace::compare::compare(&a, &b))
     })
 }

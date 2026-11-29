@@ -116,6 +116,7 @@ mod tests {
             provider: ProviderConfig::default().resolve(Some(provider)).unwrap(),
             name: name.into(),
             effort: "medium",
+            hosts: &[],
         }
     }
 

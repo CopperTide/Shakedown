@@ -13,7 +13,7 @@ use std::{
 
 use serde::Serialize;
 
-use index::Index;
+pub(crate) use index::Index;
 use sections::{sections, Section};
 
 /// More documentation folders, as `name=folder[,name=folder…]`.

@@ -1,52 +1,205 @@
-//! `POST /api/assistant/chat`: the Ask drawer's questions, answered by the assistant on the
-//! caller's own model keys.
+//! The assistant over HTTP: its conversations, asking in one, following the answer as it is
+//! worked on, deciding on a call that waits, and stopping. For people only
+//! ([`assistant::available`]).
 
-use std::sync::Arc;
+use std::{convert::Infallible, sync::Arc};
 
-use axum::{extract::State, routing::post, Json, Router};
+use axum::{
+    extract::{Path, State},
+    response::sse::{Event as SseEvent, KeepAlive, Sse},
+    routing::{get, post},
+    Json, Router,
+};
+use futures_util::{stream, Stream};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use tokio::sync::{broadcast, broadcast::error::RecvError, watch};
 
-use super::{ApiError, ApiResult, JsonBody};
+use super::{ApiResult, JsonBody, OptionalJson};
 use crate::{
     app::AppState,
-    assistant::{run_chat, ChatAnswer, ChatRequest},
-    auth::{Caller, Who},
-    ops::OpCtx,
-    providers::Provider,
+    assistant::{
+        self,
+        options::{Options, Tier},
+        screen::Screen,
+        session::{Decision, Session},
+        Models, Question, NO_MODEL,
+    },
+    auth::Who,
+    store::SessionRow,
 };
 
 pub(super) fn router() -> Router<Arc<AppState>> {
-    Router::new().route("/api/assistant/chat", post(chat))
+    Router::new()
+        .route("/api/assistant", get(status))
+        .route("/api/assistant/sessions", get(list).post(create))
+        .route(
+            "/api/assistant/sessions/{id}",
+            get(get_one).delete(delete_one),
+        )
+        .route("/api/assistant/sessions/{id}/events", get(events))
+        .route("/api/assistant/sessions/{id}/messages", post(ask))
+        .route("/api/assistant/sessions/{id}/decisions", post(decide))
+        .route("/api/assistant/sessions/{id}/stop", post(stop))
 }
 
-const NO_MODEL: &str = "The assistant needs a model: add a key in Connections & models";
+/// `{ready, why?, models?}`: whether it can answer, and with which models.
+async fn status(State(state): State<Arc<AppState>>, Who(caller): Who) -> ApiResult<Value> {
+    if let Err(e) = assistant::available(&state, &caller) {
+        return Ok(Json(json!({"ready": false, "why": e.message()})));
+    }
+    let Some(models) = Models::of(&state, &caller).await else {
+        return Ok(Json(json!({"ready": false, "why": NO_MODEL})));
+    };
+    let at = |t: Tier| models.at(t).label();
+    Ok(Json(json!({"ready": true, "models": {
+        "fast": at(Tier::Fast), "main": at(Tier::Main), "deep": at(Tier::Deep),
+        "router": models.routers.first().map(|m| m.label()),
+    }})))
+}
 
-async fn chat(
+async fn list(State(state): State<Arc<AppState>>, Who(caller): Who) -> ApiResult<Vec<SessionRow>> {
+    assistant::available(&state, &caller)?;
+    Ok(Json(state.store.at(&caller).assistant_sessions().await?))
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct NewSession {
+    /// How it is worked on: for the evaluation, which turns one part off at a time.
+    options: Options,
+}
+
+async fn create(
     State(state): State<Arc<AppState>>,
     Who(caller): Who,
-    JsonBody(req): JsonBody<ChatRequest>,
-) -> ApiResult<ChatAnswer> {
-    let (provider, model) = model_for(&state, &caller).await?;
-    let ctx = OpCtx::as_caller(&state, caller);
-    Ok(Json(
-        run_chat(&ctx, &provider, &state.http, &model, req).await?,
-    ))
+    OptionalJson(req): OptionalJson<NewSession>,
+) -> ApiResult<Value> {
+    assistant::available(&state, &caller)?;
+    Ok(Json(assistant::create(&state, req.options).view()))
 }
 
-/// The assistant's provider and model: the project's settings, else the default provider's
-/// default model. 409 when there is none to call.
-async fn model_for(state: &AppState, caller: &Caller) -> Result<(Provider, String), ApiError> {
-    let project = state.project_for(caller).current().await;
-    let settings = project.ok().and_then(|p| p.config.assistant);
-    let config = super::providers_of(state, caller).await;
-    let no_model = || ApiError::conflict(NO_MODEL);
-    let provider = config
-        .resolve(settings.as_ref().and_then(|s| s.provider.as_deref()))
-        .map_err(|_| no_model())?;
-    if provider.unavailable().is_some() {
-        return Err(no_model());
+async fn get_one(
+    State(state): State<Arc<AppState>>,
+    Who(caller): Who,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
+    assistant::available(&state, &caller)?;
+    Ok(Json(assistant::find(&state, &caller, &id).await?.view()))
+}
+
+async fn delete_one(
+    State(state): State<Arc<AppState>>,
+    Who(caller): Who,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
+    assistant::available(&state, &caller)?;
+    assistant::delete(&state, &caller, &id).await?;
+    Ok(Json(json!({ "deleted": id })))
+}
+
+#[derive(Deserialize)]
+struct Asked {
+    text: String,
+    #[serde(default)]
+    screen: Screen,
+}
+
+async fn ask(
+    State(state): State<Arc<AppState>>,
+    Who(caller): Who,
+    Path(id): Path<String>,
+    JsonBody(req): JsonBody<Asked>,
+) -> ApiResult<Value> {
+    assistant::available(&state, &caller)?;
+    let session = assistant::find(&state, &caller, &id).await?;
+    let question = Question {
+        text: req.text,
+        screen: req.screen,
+    };
+    assistant::ask(&state, &caller, &session, question)?;
+    Ok(Json(json!({ "running": true })))
+}
+
+#[derive(Deserialize)]
+struct Decided {
+    /// The item that shows the call.
+    item: u64,
+    #[serde(flatten)]
+    decision: Decision,
+}
+
+async fn decide(
+    State(state): State<Arc<AppState>>,
+    Who(caller): Who,
+    Path(id): Path<String>,
+    JsonBody(req): JsonBody<Decided>,
+) -> ApiResult<Value> {
+    assistant::available(&state, &caller)?;
+    let session = assistant::find(&state, &caller, &id).await?;
+    assistant::decide(&session, req.item, req.decision)?;
+    Ok(Json(json!({ "decided": true })))
+}
+
+async fn stop(
+    State(state): State<Arc<AppState>>,
+    Who(caller): Who,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
+    assistant::available(&state, &caller)?;
+    assistant::find(&state, &caller, &id).await?.stop();
+    Ok(Json(json!({ "stopped": true })))
+}
+
+/// The conversation as it is, then each change to it, as server-sent events. The first event is
+/// always the whole conversation, so a page that reconnects is up to date at once.
+async fn events(
+    State(state): State<Arc<AppState>>,
+    Who(caller): Who,
+    Path(id): Path<String>,
+) -> Result<Sse<impl Stream<Item = Result<SseEvent, Infallible>>>, super::ApiError> {
+    assistant::available(&state, &caller)?;
+    let session = assistant::find(&state, &caller, &id).await?;
+    let (view, changes) = session.follow();
+    let follower = Follower {
+        session,
+        first: Some(view),
+        changes,
+        shutdown: state.shutdown.subscribe(),
+    };
+    let events = stream::unfold(follower, |mut f| async move {
+        let change = f.next().await?;
+        Some((Ok(SseEvent::default().data(change.to_string())), f))
+    });
+    Ok(Sse::new(events).keep_alive(KeepAlive::default()))
+}
+
+struct Follower {
+    session: Arc<Session>,
+    first: Option<Value>,
+    changes: broadcast::Receiver<Value>,
+    shutdown: watch::Receiver<bool>,
+}
+
+impl Follower {
+    /// The next thing to send; `None` once shaked shuts down. A page that fell too far behind
+    /// is sent the whole conversation again.
+    async fn next(&mut self) -> Option<Value> {
+        if let Some(view) = self.first.take() {
+            return Some(view);
+        }
+        let change = tokio::select! {
+            change = self.changes.recv() => change,
+            _ = self.shutdown.wait_for(|down| *down) => return None,
+        };
+        match change {
+            Ok(change) => Some(change),
+            Err(RecvError::Closed) => None,
+            Err(RecvError::Lagged(_)) => {
+                let (view, changes) = self.session.follow();
+                self.changes = changes;
+                Some(view)
+            }
+        }
     }
-    let model = settings
-        .map(|s| s.model)
-        .or_else(|| provider.default_model().map(str::to_string));
-    Ok((provider, model.ok_or_else(no_model)?))
 }

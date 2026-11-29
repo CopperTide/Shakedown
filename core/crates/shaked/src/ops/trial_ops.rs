@@ -72,10 +72,13 @@ pub(crate) struct AgentChange {
     tools: Option<Vec<String>>,
 }
 
-type Changes = BTreeMap<String, AgentChange>;
+pub(crate) type Changes = BTreeMap<String, AgentChange>;
 
 /// `changes` to `team` as the engine takes them; 422 for an agent it doesn't have.
-fn changes_to(team: &Team, changes: &Changes) -> Result<HashMap<String, Change>, OpError> {
+pub(crate) fn changes_to(
+    team: &Team,
+    changes: &Changes,
+) -> Result<HashMap<String, Change>, OpError> {
     let one = |(id, c): (&String, &AgentChange)| {
         let agent = team.agents.iter().find(|a| a.id == *id).ok_or_else(|| {
             let known: Vec<&str> = team.agents.iter().map(|a| a.id.as_str()).collect();
@@ -178,8 +181,7 @@ struct Recorded {
 
 impl Recorded {
     async fn load(ctx: &OpCtx<'_>, id: &str) -> Result<Recorded, OpError> {
-        let app = ctx.app("running")?;
-        let trace = Trace::load(app, &ctx.caller, id).await?;
+        let trace = Trace::load(ctx, id).await?;
         let start = RunStartPayload::of(&trace.events);
         let start = start.ok_or_else(|| super::unprocessable("the branch never started".into()))?;
         let rules = crate::recorded::rules(&trace.events);
@@ -243,7 +245,7 @@ fn fork<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture
     Box::pin(async move {
         let i: ForkInput = input(value)?;
         let app = ctx.app("forking a run")?;
-        let trace = Trace::load(app, &ctx.caller, &i.id).await?;
+        let trace = Trace::load(ctx, &i.id).await?;
         let body = json!({
             "at_seq": i.at_step,
             "changes": changes_to(&trace.branch.team, &i.changes)?,

@@ -69,7 +69,27 @@ pub const ROUTES: &[RouteCase] = &[
     public("GET", "/api/{*rest}"),
     public("POST", "/api/{*rest}"),
     r("GET", "/api/providers", Read, Instance),
-    r("POST", "/api/assistant/chat", Read, Instance),
+    // People only, and not where shaked serves others (`assistant::available`); each thing the
+    // assistant does is asked about as its own route is.
+    r("GET", "/api/assistant", Read, Instance),
+    r("GET", "/api/assistant/sessions", Read, Instance),
+    r("POST", "/api/assistant/sessions", Read, Instance),
+    r("GET", "/api/assistant/sessions/{id}", Read, Instance),
+    r("DELETE", "/api/assistant/sessions/{id}", Read, Instance),
+    r("GET", "/api/assistant/sessions/{id}/events", Read, Instance),
+    r(
+        "POST",
+        "/api/assistant/sessions/{id}/messages",
+        Read,
+        Instance,
+    ),
+    r(
+        "POST",
+        "/api/assistant/sessions/{id}/decisions",
+        Read,
+        Instance,
+    ),
+    r("POST", "/api/assistant/sessions/{id}/stop", Read, Instance),
     r("GET", "/api/tasks", Read, Instance),
     r("GET", "/api/team/default", Read, Instance),
     r("GET", "/api/teams", Read, Instance),

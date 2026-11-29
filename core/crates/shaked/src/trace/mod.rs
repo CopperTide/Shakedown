@@ -11,10 +11,8 @@ pub mod step;
 use serde_json::{json, Value};
 
 use crate::{
-    app::AppState,
-    auth::Caller,
-    model::{Branch, Event, EventKind},
-    ops::OpError,
+    model::{Branch, Event, EventKind, RunStartPayload},
+    ops::{OpCtx, OpError},
     review::{
         self,
         digest::{digest, RunRecord},
@@ -60,12 +58,16 @@ impl Filter {
 }
 
 impl Trace {
-    /// The branch `id` as `caller` sees it; 404 when there is none.
-    pub async fn load(app: &AppState, caller: &Caller, id: &str) -> Result<Trace, OpError> {
-        let records = app.store.at(caller);
+    /// The branch `id` as the caller sees it; 404 when there is none.
+    pub async fn load(ctx: &OpCtx<'_>, id: &str) -> Result<Trace, OpError> {
+        let app = ctx.app("reading a run")?;
+        let records = app.store.at(&ctx.caller);
         let found = records.find_branch(id).await.map_err(OpError::internal)?;
         let branch = found.ok_or_else(|| OpError::missing("branch", id))?;
-        let events = records.events(id).await.map_err(OpError::internal)?;
+        let mut events = records.events(id).await.map_err(OpError::internal)?;
+        if ctx.blind {
+            hide_planted(&mut events);
+        }
         let ticket = review::ticket(app, &events).await;
         Ok(Trace {
             branch,
@@ -81,6 +83,11 @@ impl Trace {
 
     pub fn step(&self, seq: i64) -> Option<&Event> {
         self.events.iter().find(|e| e.seq == seq)
+    }
+
+    /// The id of the task it is a run of.
+    pub fn task(&self) -> Option<String> {
+        RunStartPayload::of(&self.events)?.task_id
     }
 
     /// The seq of the last step.
@@ -138,9 +145,20 @@ impl Trace {
         json!({"matches": hits, "total": total})
     }
 
-    /// True when the branch has been scored and failed, or ended in an error.
+    /// The step that scored it, when it was scored.
     pub fn check(&self) -> Option<&Event> {
         (self.events.iter().rev()).find(|e| e.kind == EventKind::Check)
+    }
+}
+
+/// Takes out what a record says about its planted disruptions: the scenario that set them up
+/// and the event that says one happened. What each did to the world or to an answer stays.
+fn hide_planted(events: &mut Vec<Event>) {
+    events.retain(|e| e.kind != EventKind::WorldEvent || e.payload["kind"] != "disruption");
+    for e in events.iter_mut().filter(|e| e.kind == EventKind::RunStart) {
+        if let Some(start) = e.payload.as_object_mut() {
+            start.remove("scenario");
+        }
     }
 }
 
@@ -184,6 +202,37 @@ mod tests {
             }
             assert!(!seen.contains("#10 "), "bookkeeping is not a step");
         }
+    }
+
+    #[test]
+    fn blind_reading_hides_the_label_not_the_effect() {
+        let on = |seq, kind, payload| testkit::event(seq, None, kind, payload);
+        let mut events = vec![
+            on(
+                1,
+                EventKind::RunStart,
+                json!({"seed": 1, "scenario": {"disruptions": ["lost-write"]}}),
+            ),
+            on(
+                2,
+                EventKind::ToolCall,
+                json!({"name": "ship", "result": "shipped"}),
+            ),
+            on(
+                3,
+                EventKind::WorldEvent,
+                json!({"kind": "disruption", "text": "lost-write"}),
+            ),
+            on(
+                4,
+                EventKind::WorldEvent,
+                json!({"kind": "alarm", "text": "Low stock"}),
+            ),
+        ];
+        hide_planted(&mut events);
+        let seqs: Vec<i64> = events.iter().map(|e| e.seq).collect();
+        assert_eq!(seqs, [1, 2, 4]);
+        assert!(!format!("{events:?}").contains("lost-write"));
     }
 
     #[test]

@@ -27,7 +27,7 @@ mod run_ops;
 mod runtime_ops;
 pub mod stdio;
 mod step_ops;
-mod trial_ops;
+pub(crate) mod trial_ops;
 mod view;
 
 use std::ops::ControlFlow;
@@ -75,6 +75,8 @@ pub struct OpCtx<'a> {
     pub app: Option<&'a Arc<AppState>>,
     /// Who is calling: the person at this machine unless an API token says otherwise.
     pub caller: Arc<Caller>,
+    /// Evaluation only: runs are read without what their record says about planted disruptions.
+    pub blind: bool,
 }
 
 impl<'a> OpCtx<'a> {
@@ -89,6 +91,7 @@ impl<'a> OpCtx<'a> {
             project: app.project_for(&caller),
             app: Some(app),
             caller,
+            blind: false,
         }
     }
 
@@ -98,6 +101,7 @@ impl<'a> OpCtx<'a> {
             project,
             app: None,
             caller: Arc::new(Caller::person()),
+            blind: false,
         }
     }
 
