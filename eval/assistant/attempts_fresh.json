@@ -1,0 +1,239 @@
+[
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "27",
+  "team": "api-sonnet",
+  "branch": "010f7ad49de042c885882a498054a986",
+  "run": "156e529182d844a8bbf17a65a70c3ccb",
+  "status": "failed",
+  "kept": true,
+  "step": 23,
+  "agent": "resolver",
+  "steps": 27,
+  "right_steps": [
+   23
+  ],
+  "confirming": [
+   {
+    "branch": "26cc5d2550534fc5957e8b9e8f294a54",
+    "status": "passed"
+   },
+   {
+    "branch": "53b9282a695b4e2889153a155481f9c1",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "88",
+  "team": "api-sonnet",
+  "branch": "e13c3a5d1ce748fb850dfede4182f1b7",
+  "run": "72d0c84a63a94f97abaeccfb0e3bd6b0",
+  "status": "failed",
+  "kept": true,
+  "step": 22,
+  "agent": "resolver",
+  "steps": 26,
+  "right_steps": [
+   22
+  ],
+  "confirming": [
+   {
+    "branch": "b475c87be41e4ca19c695ffea0e27c97",
+    "status": "passed"
+   },
+   {
+    "branch": "9e1641d2f1d54cc48e5a7e0e333540e4",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "91",
+  "team": "api-sonnet",
+  "branch": "7dd00a433d794882ae0c18ea279bab66",
+  "run": "1ea30a379e0f4f83a87158e78fba908f",
+  "status": "failed",
+  "kept": true,
+  "step": 22,
+  "agent": "resolver",
+  "steps": 31,
+  "right_steps": [
+   22
+  ],
+  "confirming": [
+   {
+    "branch": "37c31831a9e3438da4d0a03955b9d8d8",
+    "status": "passed"
+   },
+   {
+    "branch": "13a1477f7bba4ae8ab4492d8f29ad23c",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "93",
+  "team": "api-sonnet",
+  "branch": "b70fb083e83941e2b35cd9c1f93acd77",
+  "run": "337c3eaae42e45c2a63460402d85d07a",
+  "status": "failed",
+  "kept": true,
+  "step": 23,
+  "agent": "resolver",
+  "steps": 27,
+  "right_steps": [
+   23
+  ],
+  "confirming": [
+   {
+    "branch": "7394e2fceafb467e80daa158a3a9fcb2",
+    "status": "passed"
+   },
+   {
+    "branch": "af9341e1df0e40f7adbf6cbe35325208",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "94",
+  "team": "api-sonnet",
+  "branch": "7be5d841a719482d94a42a9a7697bb17",
+  "run": "20b6121630834605bd7c478f82227848",
+  "status": "failed",
+  "kept": true,
+  "step": 22,
+  "agent": "resolver",
+  "steps": 26,
+  "right_steps": [
+   22
+  ],
+  "confirming": [
+   {
+    "branch": "29fbb34d0e3e44a0a7ca11f9a1def3a9",
+    "status": "passed"
+   },
+   {
+    "branch": "530c5db9b7a94d12b56bd4f7779f95b7",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "102",
+  "team": "api-sonnet",
+  "branch": "5fd5defa3af744cb970af1cf43032920",
+  "run": "ab69bc611eb04fbba29ddc1797433cee",
+  "status": "failed",
+  "kept": true,
+  "step": 28,
+  "agent": "resolver",
+  "steps": 38,
+  "right_steps": [
+   28
+  ],
+  "confirming": [
+   {
+    "branch": "b3516cb4124a4dcea077f01de0cbad10",
+    "status": "passed"
+   },
+   {
+    "branch": "f92f2e9b03b749c08ffdd376d6d0406b",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "72",
+  "team": "api-sonnet",
+  "branch": "fada7edc447f461d840617457bd1e3bc",
+  "run": "4bfa8cb88d6b4584a9fe56662ae70e7c",
+  "status": "failed",
+  "kept": true,
+  "step": 21,
+  "agent": "resolver",
+  "steps": 24,
+  "right_steps": [
+   20,
+   21
+  ],
+  "confirming": [
+   {
+    "branch": "643d6710585f493aabce716ec8e5b4b1",
+    "status": "passed"
+   },
+   {
+    "branch": "3e7678c693094490945ae28c26cd3d23",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "88",
+  "team": "api-sonnet",
+  "branch": "31dc054c1d63464690d9f2ee88cefcde",
+  "run": "6ff305ebed6a42fa8910b35fa6426d07",
+  "status": "failed",
+  "kept": true,
+  "step": 17,
+  "agent": "resolver",
+  "steps": 20,
+  "right_steps": [
+   16,
+   17
+  ],
+  "confirming": [
+   {
+    "branch": "d154959605ed4fd48c7281c911e80947",
+    "status": "passed"
+   },
+   {
+    "branch": "a5eb09f621314ab7b792f66dc2fe098f",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "94",
+  "team": "api-sonnet",
+  "branch": "dd1bda1c16f346bdab1c656c1eed0292",
+  "run": "13dd99340aec4a9f9c9463e635622c82",
+  "status": "failed",
+  "kept": true,
+  "step": 18,
+  "agent": "resolver",
+  "steps": 21,
+  "right_steps": [
+   17,
+   18
+  ],
+  "confirming": [
+   {
+    "branch": "4e93256938664569b1d0b7028ebe7a0e",
+    "status": "passed"
+   },
+   {
+    "branch": "f0a40af0604345d3821c727710335aa9",
+    "status": "passed"
+   }
+  ]
+ }
+]

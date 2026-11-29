@@ -37,6 +37,7 @@ real money: look at `results/` for what each part cost.
 | `attempts.json` | Every run tried with a planted fault, and why it was kept or not. |
 | `cases.json` | The kept ones: the planted step, the steps that count as right, and whether it is a development case. |
 | `controls.json` | Each case's reruns with and without its fault. |
+| `cases_fresh.json`, `attempts_fresh.json` | The new cases for the check of the final build. They have no control. |
 | `results/*.jsonl` | One raw line per answer: diagnosis, tokens, cost, time, tools. Every number and figure comes from these. |
 | `results/*.md`, `*.png` | What `report.py` makes of them. |
 | `docs_questions.json`, `results/docs.json` | The docs search questions with their expected files, and the results. |
@@ -100,9 +101,9 @@ results are in `results/long.md`.
   end 9. The ranges overlap, so this doesn't show that notes are worse, only that they didn't pay off. For
   exact facts, searching the record is at least as good. Not tested: finding causes in long runs, where
   notes might help, and runs too long to page through.
-- **Afterwards, two things changed and weren't measured again:** a run's overview lists delegations and
-  reports, and the prompt says to search for exact facts. Both were suggested by these results, so measure
-  them on new questions.
+- **Afterwards, two things changed** (measured again below, on the same questions): a run's overview lists delegations and
+  reports, and the prompt says to search for exact facts. Both were suggested by these results, so a fair
+  measurement needs new questions.
 - **The first version had wrong answers.** Its two checks only knew the format of one of the two tools that
   read the value, so they agreed on wrong results. A rough earlier search showed it. Before anything was
   asked again, every reading was checked by hand. No answer from before the fix was kept.
@@ -115,6 +116,31 @@ results are in `results/long.md`.
 from its parent's notes, and reading it cost $0.0043 for the helper calls instead of $0.0088
 (`results/notes_reuse.json`). This is one fork. How much is reused depends on where the fork starts. The
 parent's own first reading reused one part too, since notes were already kept from earlier questions.
+
+## Checking the final build
+
+The main run was made before an independent review, its fixes and later changes to the prompt, the overview
+and the approvals. So the default was run again on the final build.
+
+1. **The first try was invalid.** On the 11 main cases it got 14 of 33 right, where the main run got 26. On the
+   lost writes it got 3 of 15, down from 14 (`results/no_saves.jsonl`). In the answers, 30 `runs.state` calls
+   failed: the saved states of every run were gone. The Python SDK's tests had deleted them. They start a
+   shaked on the same Postgres, and its startup cleanup drops every save its own database doesn't name. A marker
+   database named like a save showed it: those tests deleted it, and it survived every other test tried. The tests now use a
+   namespace of their own. The main cases can't be rebuilt, so old and new builds can't be compared on them.
+   Not planned, but it shows how much lost writes depend on reading what a row really held.
+2. **Then nine new cases** (six lost writes, three agents that give up early; all nine attempts were kept).
+   What to run was decided before any answer: these two kinds, the original rule for keeping cases without the
+   later control (to save money), and the default three times. **25 of 27 right (77% to 98%)**, $0.047 and
+   20 s (median) per question, 86% of the prompt cached (`results/fresh.jsonl`). The main run got 20 of 21 on
+   these kinds. This rules out a large loss, not a small one. The fault kinds aren't new, some tasks were in
+   the main run too, and two (27 and 72) were used in development, with other runs.
+3. **Long runs again, on the same seven runs** (`results/long_final.jsonl`, 56 answers; no answer used saved
+   rows, so the loss doesn't matter here). For delegations, 14 of 14 with and 14 of 14 without notes (before:
+   11 and 13). For the peak, 14 with notes and 13 without (before: 14 and 14). Without notes, a delegations answer
+   cost $0.011 instead of $0.026. These questions led to the overview's list of delegations, which answers them
+   almost directly. So this shows that the change works as meant, not that the assistant is better on new
+   questions. Notes still don't pay off.
 
 ## Limits
 

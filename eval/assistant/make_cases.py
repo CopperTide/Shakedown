@@ -16,6 +16,7 @@ added to those already there. Needs a shaked with the retail benchmark, an Anthr
 signed-in Claude Code.
 
     python3 make_cases.py            # writes cases.json and attempts.json
+    CASES_SET=_fresh python3 make_cases.py lost-write   # a set of its own: cases_fresh.json, ...
 """
 
 import json
@@ -32,6 +33,7 @@ TEAMS = {
     "claude-code-haiku": {"kind": "claude_code", "model": "haiku"},
 }
 TEAM = os.environ.get("CASES_TEAM", "api-sonnet")
+SET = os.environ.get("CASES_SET", "")
 CONFIRMING_RERUNS = 2
 MAX_COST = 0.50
 AT_ONCE = 4
@@ -162,7 +164,7 @@ def main():
     with ThreadPoolExecutor(AT_ONCE) as pool:
         attempts = list(pool.map(tried, jobs))
     for name, new in (("attempts", attempts), ("cases", [a for a in attempts if a["kept"]])):
-        file = HERE / f"{name}.json"
+        file = HERE / f"{name}{SET}.json"
         old = json.loads(file.read_text()) if file.exists() else []
         file.write_text(json.dumps(old + new, indent=1) + "\n")
         print(f"{name}: {len(new)} new, {len(old + new)} in all")
