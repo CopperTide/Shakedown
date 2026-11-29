@@ -2,7 +2,7 @@
 import type { Experiment } from '@/model/experiment';
 import type { DeletePreview, Deleted, Dependent, Item, ItemKind, ItemSummary, LastDelete, ProjectSettings, ProjectStatus, Proposed } from '@/model/project';
 import { tracked } from '@/lib/productAnalytics';
-import { del, get, path, post, request } from './client';
+import { del, get, getIfAny, path, post, request } from './client';
 
 export const projectStatus = () => get<ProjectStatus>('/api/project');
 
@@ -37,8 +37,8 @@ export const deleteItem = (kind: ItemKind, id: string, cascade = false, expect?:
 /** What uses an item, what deleting it with everything that uses it does to each, and the folder that stays. */
 export const dependentsOf = (kind: ItemKind, id: string) => get<DeletePreview>(path`/api/project/${kind}/${id}/dependents`);
 
-/** The most recent delete that can be undone (404 when there is none). */
-export const lastDelete = () => get<LastDelete>('/api/project/trash');
+/** The most recent delete that can be undone or null when there is none. */
+export const lastDelete = () => getIfAny<LastDelete>('/api/project/trash');
 
 /** Undoes the delete whose files went to `trash` (the most recent when missing). */
 export const restoreDeleted = (trash?: string) =>

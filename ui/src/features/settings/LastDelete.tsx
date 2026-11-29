@@ -2,7 +2,6 @@
 import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { ApiError } from '@/api/client';
 import { lastDelete, restoreDeleted } from '@/api/project';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,14 +10,8 @@ import { useQuery } from '@/hooks/useQuery';
 import { projectChanged } from '@/hooks/useProjectItems';
 import { errorMessage } from '@/lib/errors';
 
-/** The most recent delete, or null when there is nothing to undo. */
-const load = () => lastDelete().catch((e: unknown) => {
-  if (e instanceof ApiError && e.status === 404) return null;
-  throw e;
-});
-
 export default function LastDelete() {
-  const q = useQuery('last-delete', load);
+  const q = useQuery('last-delete', lastDelete);
   const [error, setError] = useState<string | null>(null);
   const undo = (trash: string, label: string) => {
     restoreDeleted(trash).then(() => { setError(null); projectChanged(); toast(`Restored ${label}`); q.reload(); }, (e: unknown) => setError(errorMessage(e)));

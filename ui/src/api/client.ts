@@ -21,9 +21,23 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     return await send<T>(path, init);
   } catch (e) {
-    tellFailure(path, init?.method, errorMessage(e));
-    throw e;
+    throw told(e, path, init);
   }
+}
+
+/** `request`, or null when there is nothing at `path` yet (404). That is not a failure. */
+export async function getIfAny<T>(path: string): Promise<T | null> {
+  try {
+    return await send<T>(path);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw told(e, path);
+  }
+}
+
+function told(e: unknown, path: string, init?: RequestInit): unknown {
+  tellFailure(path, init?.method, errorMessage(e));
+  return e;
 }
 
 async function send<T>(path: string, init?: RequestInit): Promise<T> {

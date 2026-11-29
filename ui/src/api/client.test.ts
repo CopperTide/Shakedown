@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, del, get, post } from './client';
+import { ApiError, del, get, getIfAny, post } from './client';
 import { resetCsrf } from './csrf';
 import { onFailure } from './failures';
 
@@ -26,6 +26,20 @@ describe('failures', () => {
     stop();
     await get('/api/health').catch(() => {});
     expect(heard).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('getIfAny', () => {
+  it('is null for nothing there yet, which is no failure; any other refusal still is one', async () => {
+    const heard = vi.fn();
+    const stop = onFailure(heard);
+    answer('{"error":"there is no review yet"}', 404);
+    expect(await getIfAny('/api/review')).toBeNull();
+    expect(heard).not.toHaveBeenCalled();
+    answer('{"error":"broken"}', 500);
+    await expect(getIfAny('/api/review')).rejects.toThrow('broken');
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
   });
 });
 
