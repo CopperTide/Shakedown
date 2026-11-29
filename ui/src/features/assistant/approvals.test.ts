@@ -32,6 +32,8 @@ describe('what the person is asked', () => {
     const input = { name: 'setups_put', arguments: { id: 'solo', body: {}, confirm: true } };
     expect(asked('use_operation', input, 'edit', '+a')).toMatchObject({ action: 'Apply', title: 'Change agent setup solo', diff: '+a', input: null });
     expect(asked('use_operation', input, 'edit').input).toEqual({ id: 'solo', body: {} });
+    expect(asked('use_operation', input, 'edit', '@@ -0,0 +1,2 @@\n+a\n').title).toBe('Create agent setup solo');
+    expect(asked('use_operation', input, 'edit', '@@ -1,2 +1,2 @@\n-a\n+b\n').title).toBe('Change agent setup solo');
   });
   it('a delete names what goes; anything more it was given is shown', () => {
     const del = (args: unknown) => asked('use_operation', { name: 'worlds_delete', arguments: args }, 'delete');

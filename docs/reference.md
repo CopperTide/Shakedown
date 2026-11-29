@@ -45,7 +45,7 @@ All JSON on `http://127.0.0.1:4510`, except the event stream. Errors are `{error
 | `POST /api/assistant/sessions` | `{options?}`: a new conversation, saved with its first question. `options` turn parts off for the evaluation (`routing`, `cache`, `notes`, `tier`, `blind`; see `assistant/options.rs`) |
 | `GET`, `DELETE /api/assistant/sessions/{id}` | the conversation `{id, title, running, items, usage}`; or deletes it, stopping its answer |
 | `POST /api/assistant/sessions/{id}/messages` | `{text, screen?}`: asks. `screen` is `{path, title, details, selection, problems, recent}`. Answers at once; the answer is worked on whether or not anyone follows it. 409 while one is |
-| `GET /api/assistant/sessions/{id}/events` | server-sent events: first the whole conversation (`type: session`), then each change (`item`, `delta`, `state`) |
+| `GET /api/assistant/sessions/{id}/events` | server-sent events: first the whole conversation (`type: session`), then each change (`item`, `delta`, `state`). When nothing happens, `{type: ping}` every 10 seconds |
 | `POST /api/assistant/sessions/{id}/decisions` | `{item, allow, note?}`: decides on a call that waits. 409 when it was decided already |
 | `POST /api/assistant/sessions/{id}/stop` | stops the answer. Runs it has started go on |
 | `POST /mcp` | the control MCP server (JSON-RPC, protocol `2025-06-18`): every operation above as a tool (`worlds_list`, `scenarios_put`, …), each checked against the caller's token like its route. See [Use Shakedown from an agent](#use-shakedown-from-an-agent-mcp) |

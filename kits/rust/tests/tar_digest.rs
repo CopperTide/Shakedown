@@ -17,6 +17,8 @@ impl Drop for Tmp {
 fn tar(dir: &Path, out: &str, names: &[&str]) -> PathBuf {
     let path = dir.join(out);
     let status = Command::new("tar")
+        // macOS would add a `._` file for each file that has extended attributes.
+        .env("COPYFILE_DISABLE", "1")
         .arg("-C")
         .arg(dir.join("src"))
         .arg("-cf")
@@ -44,7 +46,7 @@ fn digest_ignores_order_and_sees_changes() {
         ab.hash
     );
     let touched = Command::new("touch")
-        .args(["-d", "@1700000000"])
+        .args(["-t", "202311142213.20"])
         .arg(t.0.join("src/a"))
         .status()
         .unwrap();
@@ -78,18 +80,18 @@ fn digest_ignores_when_a_link_was_made_but_not_where_it_points() {
     std::os::unix::fs::symlink("a", &link).unwrap();
     let touch = |at: &str| {
         let s = Command::new("touch")
-            .args(["-h", "-d", at])
+            .args(["-h", "-t", at])
             .arg(&link)
             .status();
         assert!(s.unwrap().success());
     };
-    touch("@1700000000");
+    touch("202311142213.20");
     let early = digest(&tar(&t.0, "early.tar", &["l"])).unwrap();
-    touch("@1800000000");
+    touch("202701150800.00");
     assert_eq!(digest(&tar(&t.0, "late.tar", &["l"])).unwrap(), early);
     fs::remove_file(&link).unwrap();
     std::os::unix::fs::symlink("b", &link).unwrap();
-    touch("@1800000000");
+    touch("202701150800.00");
     assert_ne!(
         digest(&tar(&t.0, "b.tar", &["l"])).unwrap().hash,
         early.hash

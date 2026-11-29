@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use shaked::assistant::{self, options::Options, session::Session};
 use shaked::auth::Caller;
+use shaked::model::{BranchStatus, EventKind, Team};
 use shaked::providers::{Endpoint, ProviderConfig, Secret};
 use support::fake_llm::{fake_streaming_llm, FakeLlm};
 use support::{records, run, AppFx};
@@ -385,6 +386,114 @@ fn a_deploy_says_what_it_starts_and_a_yes_is_only_for_that() {
         let records = records(&fx.app.state.store);
         let found = records.deployments_of(experiment).await.unwrap();
         assert!(found.is_empty(), "nothing ran");
+    });
+}
+
+/// A branch that still runs, of task 27, whose run may spend `limit`: its id.
+async fn recorded(fx: &Fx, limit: Option<f64>) -> String {
+    let store = records(&fx.app.state.store);
+    let team: Team = serde_json::from_value(json!({"id": "t", "name": "The team", "agents": [
+        {"id": "a", "name": "A", "kind": "claude_code", "prompt": "Go."}]}))
+    .unwrap();
+    let run = store.create_run("27", &team).await.unwrap();
+    let none = json!([]);
+    let b = store.create_branch(&run, None, &team, &none, None);
+    let b = b.await.unwrap();
+    let start = json!({"task_id": "27", "benchmark": "retail", "runner": "chain",
+        "handoff": "optional", "max_cost_usd": limit});
+    let start = store.append(&b, None, EventKind::RunStart, start);
+    start.await.unwrap();
+    b
+}
+
+/// Asks for `tool` with `more` and, as `key`, a run that may spend `limit`: the run's branch and
+/// what the card says.
+async fn card(
+    tag: &str,
+    (tool, key): (&str, &str),
+    more: Value,
+    limit: Option<f64>,
+) -> [String; 2] {
+    let fx = Fx::new(tag, vec![]).await;
+    let branch = recorded(&fx, limit).await;
+    if tool == "test_fix" {
+        // It reruns only a run that has ended.
+        let store = records(&fx.app.state.store);
+        let ended = store.set_status(&branch, BranchStatus::Failed, None);
+        ended.await.unwrap();
+    }
+    let mut args = more;
+    args[key] = json!(branch);
+    let answers = vec![call(tool, args), text("Ok.")];
+    fx.llm.answers.lock().unwrap().extend(answers);
+    fx.ask("Again").await;
+    let item = fx.waiting().await;
+    fx.decide(&item, false, None).await;
+    fx.ended().await;
+    [branch, item["approval"]["facts"].to_string()]
+}
+
+/// A call of a tool that takes a run as `key`, and the limit its card must tell of. The run's own
+/// limit is $2, or none for `unlimited`.
+fn limits() -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    Value,
+    &'static str,
+)> {
+    let (start, kept) = ("runs_start", "Stops at about $2.00 of model costs");
+    let named = json!({"max_cost_usd": 0.5});
+    let trial = json!({"variants": [{"name": "x"}], "runs": 3});
+    let fix = json!({"at_step": 1, "why": "y", "runs": 2, "changes": {"a": {"model": "m"}}});
+    vec![
+        ("kept", start, "like", json!({}), kept),
+        ("named", start, "like", named, "$0.50 of model costs"),
+        ("unlimited", start, "like", json!({}), "No spending limit"),
+        (
+            "trial",
+            "experiments_start",
+            "like",
+            trial,
+            "$12.00 in total",
+        ),
+        ("fork", "runs_fork", "id", json!({"at_step": 1}), kept),
+        ("fix", "test_fix", "branch", fix, "$8.00 in total"),
+    ]
+}
+
+/// What the cards say is what the calls use: the run, how many runs, and each one's limit.
+#[test]
+fn a_card_says_which_run_it_uses_and_the_limit_that_applies() {
+    run(async {
+        for (tag, tool, key, more, says) in limits() {
+            let limit = (tag != "unlimited").then_some(2.0);
+            let [branch, facts] = card(tag, (tool, key), more, limit).await;
+            let source = format!("Uses the run of task 27 by The team (branch {branch})");
+            assert!(facts.contains(&source), "{tag}: {facts}");
+            assert!(facts.contains(says), "{tag}: {facts}");
+        }
+    });
+}
+
+/// The source run ending while the person decides is no change to what they agree to.
+#[test]
+fn a_yes_counts_when_only_the_source_run_has_ended() {
+    run(async {
+        let fx = Fx::new("ends", vec![]).await;
+        let branch = recorded(&fx, None).await;
+        let fork = json!({"id": branch, "at_step": 999});
+        let answers = vec![call("runs_fork", fork), text("Ok.")];
+        fx.llm.answers.lock().unwrap().extend(answers);
+        fx.ask("Again").await;
+        let item = fx.waiting().await;
+        let ended = records(&fx.app.state.store);
+        let ended = ended.set_status(&branch, BranchStatus::Passed, None);
+        ended.await.unwrap();
+        fx.decide(&item, true, None).await;
+        fx.ended().await;
+        let told = fx.told(1);
+        assert!(!told[0].contains("changed after it was shown"), "{told:?}");
     });
 }
 

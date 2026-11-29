@@ -128,12 +128,16 @@ function starting({ words, covered }: (typeof STARTS)[string], input: Input): Wo
   return { ...words(input), input: rest.length ? Object.fromEntries(rest) : null };
 }
 
+/** Whether a change starts from nothing: what it changes doesn't exist yet. */
+const isNew = (diff?: string) => /^@@ -0,0 /m.test(diff ?? '');
+
 /** What the person is asked about a call that waits; null when nothing is asked. */
 export function askOf(t: ToolItem): Ask | null {
   if (!t.approval) return null;
   const words = Object.hasOwn(STARTS, t.name) ? starting(STARTS[t.name], asRecord(t.input)) : operation(t, t.approval);
   const facts = [...words.facts, ...(t.approval.facts ?? [])];
-  return { access: t.approval.access, title: toolTitle(t), changes: [], input: null, diff: t.approval.diff || null, ...words, facts };
+  const title = isNew(t.approval.diff) ? toolTitle(t).replace(/^Change /, 'Create ') : toolTitle(t);
+  return { access: t.approval.access, title, changes: [], input: null, diff: t.approval.diff || null, ...words, facts };
 }
 
 export type DiffKind = 'add' | 'remove' | 'hunk' | 'same';

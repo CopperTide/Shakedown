@@ -30,7 +30,7 @@ an image's address could carry private text to someone else, with no click.
 | Read anything | It runs at once. |
 | Change a project file | You see the exact change first. Working out what to show never writes, whatever the project's edit setting says. With `edit: apply_then_tell`, edits to worlds, scenarios, setups and experiments are made at once. |
 | Import from git, install, or anything else that may contact another address | It asks before anything is contacted, so it can't show the change first. |
-| Start runs, or spend money on them | It always asks. For new runs, reruns, experiments and fix tests, shaked itself works out the run or files it would use and the spending limit that applies (a rerun keeps its run's; a new run without one has `SHAKEDOWN_MAX_COST_USD`). The `spend` setting and an experiment's `per_deployment_usd` are stored but not enforced yet. |
+| Start runs, or spend money on them | It always asks. For new runs, reruns, experiments and fix tests, shaked itself works out the run or files it would use and the spending limit that applies (a rerun keeps its run's; a run or an experiment started like a recorded run has the limit you name, else that run's; a deployed experiment has its own. A new run with none of these has `SHAKEDOWN_MAX_COST_USD`). The `spend` setting and an experiment's `per_deployment_usd` are stored but not enforced yet. |
 | Delete something | It always asks, and deletes only that item. While something else uses it, the delete is refused without asking, and the assistant is told what uses it. Settings, under Deleted files, undoes the last delete of a world, scenario, setup or experiment. |
 
 The answer waits for your decision. After a yes, the same things are worked out again, and nothing happens if any of

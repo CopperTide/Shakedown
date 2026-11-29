@@ -1,6 +1,9 @@
 //! A program restarted while an instance runs reaches it by its record (`.live/<id>/run.json`): it
 //! still inspects, saves and stops it. The instance is a stand-in: a process on the instance's data
 //! folder, as serve names it, and a loopback server answering CopperTide's changes route.
+//!
+//! Stopping recorded processes works only on Linux (it reads `/proc`), so these tests run only there.
+#![cfg(target_os = "linux")]
 use serde_json::json;
 use shakedown_part::proto::{IdParams, InspectParams, SaveParams, Target};
 use shakedown_part::Part;

@@ -297,9 +297,13 @@ impl Session {
         self.state().saved.messages = messages;
     }
 
-    /// Says that the last answer was cut off, when it has neither an end nor a notice.
+    /// Says that the last answer was cut off, when it has neither an end nor an error. Other notices
+    /// come while an answer goes on.
     fn tell_cut_off(&self) {
-        let cut_off = |i: &Item| !matches!(i.body, Body::End { .. } | Body::Notice { .. });
+        let cut_off = |i: &Item| {
+            let error = matches!(i.body, Body::Notice { error: true, .. });
+            !error && !matches!(i.body, Body::End { .. })
+        };
         if self.state().saved.items.last().is_some_and(cut_off) {
             self.show(Body::Notice {
                 text: "Shakedown was restarted before this answer was finished.".into(),
@@ -448,6 +452,20 @@ mod tests {
         let told = again.view();
         assert_eq!(told["items"].as_array().unwrap().len(), 2, "told once");
         assert_eq!(told["items"][1]["retry"], true);
+    }
+
+    #[test]
+    fn a_restart_after_a_notice_that_is_no_error_is_told() {
+        let s = session();
+        s.begin("Go").unwrap();
+        s.show(Body::Notice {
+            text: "This chat got long.".into(),
+            error: false,
+            retry: false,
+        });
+        let (title, doc) = s.document();
+        let back = Session::open("s", &title, &doc).unwrap();
+        assert_eq!(back.view()["items"][1]["retry"], true);
     }
 
     #[test]

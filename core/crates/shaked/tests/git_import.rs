@@ -203,9 +203,9 @@ fn a_new_commit_replaces_the_packages_and_keeps_the_projects_own_edits() {
         registers_at(&hub, project.path(), &second).await;
         let imports = project.path().join(".shakedown/imports/toy");
         let part = hub.registry().get("gib-part").cloned().unwrap();
-        assert!(part
-            .dir
-            .starts_with(imports.join(&second[..12]).canonicalize().unwrap()));
+        // Both without links: macOS's temporary folder is under one.
+        let checkout = imports.join(&second[..12]).canonicalize().unwrap();
+        assert!(part.dir.canonicalize().unwrap().starts_with(checkout));
         assert!(imports.join(&first[..12]).is_dir());
         let third = commit_change(repo.path(), "worlds/box/data/seed.json", "{\"n\": 1}\n");
         import_alone(project.path(), &url).await;

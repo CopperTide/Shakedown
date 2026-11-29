@@ -171,8 +171,13 @@ fn a_driver_that_exits_without_finishing_fails_the_run_scored() {
 
 /// True once the process `pid` is gone, waiting up to `wait`.
 async fn gone_within(pid: &str, wait: Duration) -> bool {
-    let proc_dir = PathBuf::from(format!("/proc/{pid}"));
-    let gone = async || (!proc_dir.exists()).then_some(());
+    // Signal 0 only asks whether the process is there; macOS has no /proc to look in.
+    let there = || {
+        let mut kill = std::process::Command::new("kill");
+        let asked = kill.args(["-0", pid]).stderr(std::process::Stdio::null());
+        asked.status().unwrap().success()
+    };
+    let gone = async || (!there()).then_some(());
     poll_until(wait, STEP, gone).await.is_some()
 }
 
@@ -393,6 +398,11 @@ fn a_code_setups_runs_cannot_be_claimed() {
             .unwrap();
         let path = format!("/api/suites/{}/claim", suites[0].id);
         assert_eq!(fx.post(&path, json!({})).await.0, 409);
+        // Its run must not make databases after the cleanup.
+        let id = made["id"].as_str().unwrap();
+        let store = records(&fx.state.store);
+        let over = async || store.experiment_ended(id).await.unwrap().then_some(());
+        assert!(poll_until(SAVES_BUILT, STEP, over).await.is_some());
     })
 }
 

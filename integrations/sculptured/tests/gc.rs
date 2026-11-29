@@ -1,6 +1,9 @@
 //! `gc` stops instances a program left running (it ended without stopping them), by their
 //! record: a `run.json` naming a process of the recorded program on the instance's data folder.
 //! A process that is not that program on that folder is left alone.
+//!
+//! Stopping recorded processes works only on Linux (it reads `/proc`), so these tests run only there.
+#![cfg(target_os = "linux")]
 use serde_json::json;
 use shakedown_part::proto::{GcParams, IdParams};
 use shakedown_part::Part;

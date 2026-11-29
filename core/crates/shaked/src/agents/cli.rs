@@ -305,6 +305,7 @@ mod tests {
         (c, x)
     }
 
+    #[cfg(target_os = "linux")] // reads /proc
     /// The environment `c`'s process started with: it runs `c` (a stand-in that says it is ready,
     /// then waits on its stdin, so it stays the process shaked started), reads its
     /// `/proc/<pid>/environ` once it is ready (before, the new program's environment may not be
@@ -324,6 +325,7 @@ mod tests {
         pairs.filter_map(split).collect()
     }
 
+    #[cfg(target_os = "linux")] // reads /proc
     /// A program that says `ready`, waits for a line on its stdin and does nothing else, in a fresh
     /// folder.
     fn waiting_program() -> (tempfile::TempDir, String) {
@@ -336,9 +338,11 @@ mod tests {
         (dir, path)
     }
 
+    #[cfg(target_os = "linux")] // reads /proc
     /// Set only in the child test process [`a_cli_child_gets_only_the_base_and_its_route`] starts.
     const PROBE: &str = "SHAKEDOWN_TEST_SCRUB_PROBE";
 
+    #[cfg(target_os = "linux")] // reads /proc
     /// In a test process whose environment is exactly [`PARENT_BASE`] and [`PARENT_SECRETS`],
     /// Claude Code's and Codex's routed children start with exactly the base and their route (run
     /// by the test below; without it, nothing to check).
@@ -374,6 +378,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")] // reads /proc
     /// A CLI child gets exactly the base of the parent's environment and its gateway route,
     /// whatever else the parent holds. Checked in a child test process whose environment is set
     /// whole, so this one's (which other tests read) stays as it is.

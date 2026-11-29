@@ -22,13 +22,23 @@ pub struct Seen {
 pub struct FakeLlm {
     pub base: String,
     pub seen: Arc<Mutex<Vec<Seen>>>,
+    /// Its answers, for a test that only knows them after it started; none for `fake_llm_with`.
+    pub answers: Arc<Mutex<Vec<(u16, Value)>>>,
     _stop: oneshot::Sender<()>,
 }
 
 #[derive(Clone)]
 struct Script {
-    answers: Arc<Vec<(u16, Value)>>,
+    answers: Arc<Mutex<Vec<(u16, Value)>>>,
     seen: Arc<Mutex<Vec<Seen>>>,
+}
+
+impl Script {
+    /// The `n`th answer, or the last one.
+    fn nth(&self, n: usize) -> (u16, Value) {
+        let answers = self.answers.lock().unwrap();
+        answers[n.min(answers.len() - 1)].clone()
+    }
 }
 
 /// A server answering `POST …/v1/chat/completions` with `answers` in order (the last one
@@ -36,17 +46,22 @@ struct Script {
 pub async fn fake_llm(answers: Vec<(u16, Value)>) -> FakeLlm {
     let seen = Arc::new(Mutex::new(vec![]));
     let script = Script {
-        answers: Arc::new(answers),
+        answers: Arc::new(Mutex::new(answers)),
         seen: seen.clone(),
     };
+    let answers = script.answers.clone();
     let app = Router::new()
         .route("/v1/chat/completions", post(answer))
         .with_state(script);
-    serve(app, seen).await
+    serve(app, seen, answers).await
 }
 
 /// Serves `app` on a free port until the server is dropped.
-async fn serve(app: Router, seen: Arc<Mutex<Vec<Seen>>>) -> FakeLlm {
+async fn serve(
+    app: Router,
+    seen: Arc<Mutex<Vec<Seen>>>,
+    answers: Arc<Mutex<Vec<(u16, Value)>>>,
+) -> FakeLlm {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}/v1", l.local_addr().unwrap());
     let (stop, stopped) = oneshot::channel::<()>();
@@ -57,6 +72,7 @@ async fn serve(app: Router, seen: Arc<Mutex<Vec<Seen>>>) -> FakeLlm {
     FakeLlm {
         base,
         seen,
+        answers,
         _stop: stop,
     }
 }
@@ -72,7 +88,7 @@ pub async fn fake_llm_with(answerer: Answerer) -> FakeLlm {
     let app = Router::new()
         .route("/v1/chat/completions", post(answer_with))
         .with_state(state);
-    serve(app, seen).await
+    serve(app, seen, Arc::default()).await
 }
 
 async fn answer_with(
@@ -104,7 +120,7 @@ async fn answer(State(s): State<Script>, headers: HeaderMap, Json(body): Json<Va
         });
         seen.len() - 1
     };
-    let (status, body) = s.answers[n.min(s.answers.len() - 1)].clone();
+    let (status, body) = s.nth(n);
     let status = StatusCode::from_u16(status).unwrap();
     match body {
         Value::String(html) => (status, [("content-type", "text/html")], html).into_response(),
@@ -117,13 +133,14 @@ async fn answer(State(s): State<Script>, headers: HeaderMap, Json(body): Json<Va
 pub async fn fake_streaming_llm(answers: Vec<(u16, Value)>) -> FakeLlm {
     let seen = Arc::new(Mutex::new(vec![]));
     let script = Script {
-        answers: Arc::new(answers),
+        answers: Arc::new(Mutex::new(answers)),
         seen: seen.clone(),
     };
+    let answers = script.answers.clone();
     let app = Router::new()
         .route("/v1/chat/completions", post(stream_answer))
         .with_state(script);
-    serve(app, seen).await
+    serve(app, seen, answers).await
 }
 
 async fn stream_answer(
@@ -132,7 +149,7 @@ async fn stream_answer(
     Json(body): Json<Value>,
 ) -> Response {
     let n = s.seen.lock().unwrap().len();
-    let (status, answer) = s.answers[n.min(s.answers.len() - 1)].clone();
+    let (status, answer) = s.nth(n);
     if status != 200 {
         return self::answer(State(s), headers, Json(body)).await;
     }

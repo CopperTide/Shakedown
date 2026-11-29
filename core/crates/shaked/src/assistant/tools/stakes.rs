@@ -59,11 +59,11 @@ impl FromRun<'_> {
         let trace = trace.map_err(|e| e.message().to_string())?;
         let rules = crate::recorded::rules(&trace.events);
         let task = crate::model::RunStartPayload::of(&trace.events).and_then(|s| s.task_id);
+        // Not its status: a run that ends while the person decides changes nothing they agree to.
         let source = format!(
-            "Uses the run of task {} by {} ({}, branch {})",
+            "Uses the run of task {} by {} (branch {})",
             task.as_deref().unwrap_or("unknown"),
             trace.branch.team.name,
-            trace.branch.status.as_str().replace('_', " "),
             self.branch
         );
         let limit = match self.limit {
