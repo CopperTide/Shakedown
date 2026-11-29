@@ -6,8 +6,10 @@
   ``shaked``, ``shakedown-retail`` and ``shakedown-postgres``) on the Postgres at ``SHAKEDOWN_SDK_PG_URL``
   (default: the one shaked finds itself, ``SHAKEDOWN_PG_URL`` or ``deploy/compose.yml``'s on 127.0.0.1:5544).
 
-The shaked the tests start cleans up unreferenced saves when it starts, like any shaked, so point
-``SHAKEDOWN_SDK_PG_URL`` at a Postgres server no other test run is using at the same time.
+The shaked the tests start cleans up unreferenced saves when it starts, like any shaked. To it, the saves
+of every other shaked on that server are unreferenced, also those of the app you use. So it keeps its
+databases in a namespace of its own (``own_namespace``), where it finds only what the tests made. Two
+runs of these tests at once still share it: give one a Postgres of its own.
 
 Without either, the tests marked ``core`` are skipped. They drive the API directly (start and finish
 external runs, call a tool endpoint, fork, read records, export) and never pose as an agent. The one
@@ -22,7 +24,7 @@ import shutil
 import socket
 import tempfile
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 
@@ -32,6 +34,8 @@ from shakedown.settings import setting
 REPO = Path(__file__).resolve().parents[3]
 #: First on the PATH of the shaked the tests start: a stand-in `claude` that calls no model.
 FAKE_BIN = Path(__file__).resolve().parent / "fake_bin"
+#: Where shaked looks for Postgres when nothing says otherwise (`deploy/compose.yml`).
+DEFAULT_PG = "postgres://shakedown:shakedown@127.0.0.1:5544/postgres"
 NEEDED = ("shaked", "shakedown-retail", "shakedown-postgres")
 
 
@@ -41,6 +45,14 @@ def _bin_dir() -> str | None:
         if c and all((Path(c) / n).is_file() for n in NEEDED):
             return str(c)
     return None
+
+
+def own_namespace(pg_url: str) -> str:
+    """``pg_url`` with a namespace for its saves and instances, unless it names one."""
+    query = urlparse(pg_url).query
+    if parse_qs(query).get("shakedown_ns"):
+        return pg_url
+    return f"{pg_url}{'&' if query else '?'}shakedown_ns=sdk_"
 
 
 def _reachable(pg_url: str) -> bool:
@@ -65,10 +77,9 @@ def shakedown():
         a.close()
         return
     bin_dir = _bin_dir()
-    pg = setting("SHAKEDOWN_SDK_PG_URL")  # None: shaked finds its own
+    server = setting("SHAKEDOWN_SDK_PG_URL") or setting("SHAKEDOWN_PG_URL") or DEFAULT_PG
     if bin_dir is None:
         pytest.skip("no shaked build (set SHAKEDOWN_SDK_BIN_DIR or SHAKEDOWN_SDK_URL)")
-    server = pg or setting("SHAKEDOWN_PG_URL") or "postgres://127.0.0.1:5544/postgres"
     if not _reachable(server):
         pytest.skip(f"no Postgres at {urlparse(server).hostname}:{urlparse(server).port} (set SHAKEDOWN_SDK_PG_URL)")
     saves = tempfile.mkdtemp(prefix="shakedown-sdk-test-saves-")
@@ -76,7 +87,7 @@ def shakedown():
         benchmark="retail",
         packages=[str(REPO / "integrations"), str(REPO / "benchmarks")],
         bin_dir=bin_dir,
-        pg_url=pg,
+        pg_url=own_namespace(server),
         saves=saves,
         cors_origin="http://127.0.0.1:5173",
         env={

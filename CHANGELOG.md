@@ -181,6 +181,10 @@
 
 ### Fixed
 
+- **The Python SDK's tests deleted the app's saves.** They start a shaked of their own on the same Postgres, and
+  its startup cleanup dropped every save its database doesn't name: all of them. Recorded steps stayed, but
+  forks from them and looking up rows failed. The tests now keep their databases in a namespace of their own.
+
 - **An `http` agent's own model calls are held to the run's spend limit.** Its calls through the gateway were
   priced into the estimate but never refused, so it could spend past `max_cost_usd` (or
   `SHAKEDOWN_MAX_COST_USD`) until its run ended. Now the gateway refuses its next call (402, recorded once as
