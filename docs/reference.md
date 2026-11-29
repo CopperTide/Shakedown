@@ -281,7 +281,8 @@ Environment variables, read once at startup by shaked:
 - `SHAKEDOWN_AGENT_MAX_MODEL_CALLS`: how many model calls an API-mode agent's turn makes at most (default 40). A
   dispatch turn that reaches it ends with a note; a chain or concurrent agent fails ([concepts](concepts.md#dispatch-runs)).
   Read once, at the first turn. A value that isn't a whole number above 0 counts as unset.
-- `SHAKEDOWN_DOCS`: more folders of Markdown for `docs.search`, `name=folder[,name=folder…]`. What is found there can be sent
+- `SHAKEDOWN_DOCS`: more folders of Markdown for `docs.search`, `name=folder[,name=folder…]`.
+  Text from a folder not named `shakedown-…` comes with a note that it isn't about Shakedown. What is found there can be sent
   to the assistant's model provider, or to an agent over MCP. Read once, on first use.
 - `SHAKEDOWN_CLOCK_SPEED`: speed of the world clock (default 1, real time; 0 stops it; anything that isn't a number
   of at least 0 counts as 1). Unlike the others, it is read each time a run or fork starts a branch, not once at

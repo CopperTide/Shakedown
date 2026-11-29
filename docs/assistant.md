@@ -88,6 +88,8 @@ that OpenRouter reports, no saving is claimed.
 `docs.search` ranks the sections of this repository's Markdown files with BM25, in memory, and gives each
 section's file and lines. `docs.read` only reads files in that index. Set `SHAKEDOWN_DOCS=name=folder,...` to
 add more folders; what is found in them is sent to your model provider. Both are read once, when first used.
+Text from a folder comes with a note that it isn't about Shakedown, unless its name starts with `shakedown-`.
+Without the note, answers gave another product's menus as steps in this app.
 
 ## Where to look in the code
 

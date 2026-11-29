@@ -18,8 +18,14 @@ use sections::{sections, Section};
 
 /// More documentation folders, as `name=folder[,name=folder…]`.
 pub const DOCS_ENV: &str = "SHAKEDOWN_DOCS";
-/// The name of this repository's own documentation.
+/// The name of this repository's own documentation. A source named `shakedown-…` is about
+/// Shakedown too.
 pub const OWN: &str = "shakedown";
+/// Comes with text from any other source, right next to it: what is true of another product's
+/// menus and files reads just like an answer about this one.
+const ELSEWHERE: &str = "Not Shakedown's documentation. It may describe another product, whose \
+    menus, buttons, commands and files aren't in this app. Use it only for what it is about, \
+    and say which product that is.";
 /// Files larger than this are left out.
 const MAX_FILE: u64 = 1 << 20;
 /// The most lines one read gives, and the most bytes (but always one line).
@@ -55,6 +61,9 @@ pub struct Hit {
     pub heading: String,
     /// Its first and last lines, counted from 1.
     pub lines: [usize; 2],
+    /// Set when the text isn't about Shakedown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<&'static str>,
     pub text: String,
 }
 
@@ -64,6 +73,9 @@ pub struct Excerpt {
     pub file: String,
     pub lines: [usize; 2],
     pub total_lines: usize,
+    /// Set when the text isn't about Shakedown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<&'static str>,
     pub text: String,
 }
 
@@ -111,6 +123,7 @@ impl Library {
                 file: s.file.clone(),
                 heading: s.heading.clone(),
                 lines: [s.first, s.last],
+                note: note(&s.file),
                 text: s.text.clone(),
             })
             .collect()
@@ -130,6 +143,7 @@ impl Library {
             file: file.to_string(),
             lines: [from, to],
             total_lines: lines.len(),
+            note: note(file),
             text: lines[from - 1..to].join("\n"),
         })
     }
@@ -138,6 +152,13 @@ impl Library {
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.files.keys().map(String::as_str)
     }
+}
+
+/// The note that comes with `file`.
+fn note(file: &str) -> Option<&'static str> {
+    let source = file.split('/').next().unwrap_or_default();
+    let own = source == OWN || source.strip_prefix(OWN).is_some_and(|s| s.starts_with('-'));
+    (!own).then_some(ELSEWHERE)
 }
 
 /// This repository's folder, where shaked was built from it.
@@ -225,6 +246,20 @@ mod tests {
         assert_eq!(hits[0].heading, "Models › Add a provider");
         assert_eq!(hits[0].lines, [5, 7]);
         assert!(lib.search("zebra", 3).is_empty());
+    }
+
+    #[test]
+    fn text_that_is_not_about_shakedown_says_so() {
+        let (_dir, lib) = library();
+        assert!(lib.search("Add a provider", 1)[0].note.is_some());
+        assert!(lib.read("x/models.md", 1, 1).unwrap().note.is_some());
+        for (file, noted) in [
+            ("shakedown/docs/a.md", false),
+            ("shakedown-guide/a.md", false),
+            ("shakedowns/a.md", true),
+        ] {
+            assert_eq!(note(file).is_some(), noted, "{file}");
+        }
     }
 
     /// Only Markdown it found can be read, whatever path is asked for.
