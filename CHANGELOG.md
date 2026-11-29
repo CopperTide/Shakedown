@@ -25,6 +25,15 @@
 
 ### Added
 
+- **The assistant is an agent.** It sees what you see, reads runs step by step, tests fixes against a control,
+  starts experiments, edits project files and cites the docs. It asks inside the answer before it changes files
+  (as the project's settings say), starts runs or deletes, then goes on with the result. Answers are worked on
+  by shaked, and conversations are kept (migration 11, personal use only). It replaces
+  `POST /api/assistant/chat`, and isn't available where shaked serves others yet. See
+  [docs/assistant.md](docs/assistant.md).
+- **Runs, forks, comparisons and the docs are operations**, so any agent has them over MCP: `runs.list`,
+  `runs.overview`, `runs.steps`, `runs.find`, `runs.compare`, `runs.start`, `runs.fork`, `experiments.start`,
+  `experiments.results`, `docs.search` and `docs.read`. `SHAKEDOWN_DOCS` adds folders to the docs search.
 - **HTTP agents on the stepped clock.** An `http` agent (`shakedown-agent/1`) can now be a member or the lead of
   a dispatch team, so a scenario on the stepped clock runs it. Each turn is one `run` POST, as before, with a
   token for that turn only and a new `turn` object: `{n, reason, lead, mail, clock}` (why it was woken, its mail

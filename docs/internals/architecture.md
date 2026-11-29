@@ -196,7 +196,8 @@ One line per module of `src/lib.rs`, grouped by area. The area pages go one leve
 | Module | Job |
 |---|---|
 | `ops` | The operation registry: each project operation defined once and served as HTTP route, MCP tool and assistant tool. |
-| `assistant` | The Ask chat on the user's own model, with the registry as its tools. |
+| `assistant` | The agent in the app, on the user's own model keys ([assistant.md](../assistant.md)). |
+| `trace`, `library` | A recorded branch as text; the docs search. |
 | `project_state` | Each caller's project where the layer keeps it (a folder, or a `ProjectDb`), cached until it changes. |
 | `suite` | Suites: slots of task × variant × repeat, the drive loop, outcomes, reports, comparison. |
 | `experiment` | Experiments: N setups of one task, each stored as a suite, run interleaved. |

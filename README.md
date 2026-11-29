@@ -193,7 +193,8 @@ API-mode providers, `http` and Bedrock agents and the framework adapters are tes
   world file's connectors, flows, other data, people or observability yet, nor a
   scenario's `changes`, `gates`, `checks` or event timing. Runs get the preset task's ticket. Setups of kind
   `code` and `madl` don't deploy from a file yet. See [docs/concepts.md](docs/concepts.md#project-files).
-- Every project operation is on the MCP server and the assistant. Runs, forks and compare are HTTP API only.
+- Runs, forks and comparisons are on the MCP server and the [assistant](docs/assistant.md) too. Runs your own code drives
+  are still started and forked from their page or the API. The assistant isn't available on hosted Shakedown yet.
 - shaked's own runners run a team in sequence, all at once, or as a lead dispatching work. Any other team
   shape drives the run through the external API ([docs/concepts.md](docs/concepts.md#external-designs)).
 - API mode has not been measured against a live provider. Costs a provider doesn't report are estimated only

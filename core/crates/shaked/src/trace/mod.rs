@@ -11,6 +11,7 @@ pub mod step;
 use serde_json::{json, Value};
 
 use crate::{
+    exec::SETUP_ACTOR,
     model::{Branch, Event, EventKind, RunStartPayload},
     ops::{OpCtx, OpError},
     review::{
@@ -63,6 +64,8 @@ impl Trace {
         let app = ctx.app("reading a run")?;
         let records = app.store.at(&ctx.caller);
         let found = records.find_branch(id).await.map_err(OpError::internal)?;
+        // A fork says what it took out or changed, which can name the fault it was made to test.
+        let found = found.filter(|b| !ctx.blind || b.parent_id.is_none());
         let branch = found.ok_or_else(|| OpError::missing("branch", id))?;
         let mut events = records.events(id).await.map_err(OpError::internal)?;
         if ctx.blind {
@@ -151,10 +154,14 @@ impl Trace {
     }
 }
 
-/// Takes out what a record says about its planted disruptions: the scenario that set them up
-/// and the event that says one happened. What each did to the world or to an answer stays.
+/// Takes out what a record says about its planted disruptions: the scenario, the setup calls
+/// that plant them, and the event that says one happened. What each did to the world or to an
+/// answer stays.
 fn hide_planted(events: &mut Vec<Event>) {
-    events.retain(|e| e.kind != EventKind::WorldEvent || e.payload["kind"] != "disruption");
+    events.retain(|e| {
+        let says_so = e.kind == EventKind::WorldEvent && e.payload["kind"] == "disruption";
+        !says_so && e.agent.as_deref() != Some(SETUP_ACTOR)
+    });
     for e in events.iter_mut().filter(|e| e.kind == EventKind::RunStart) {
         if let Some(start) = e.payload.as_object_mut() {
             start.remove("scenario");
@@ -229,6 +236,9 @@ mod tests {
                 json!({"kind": "alarm", "text": "Low stock"}),
             ),
         ];
+        let planting = json!({"name": "plant", "args": {"fault": "lost-write"}});
+        let setup = Some(SETUP_ACTOR);
+        events.push(testkit::event(5, setup, EventKind::ToolCall, planting));
         hide_planted(&mut events);
         let seqs: Vec<i64> = events.iter().map(|e| e.seq).collect();
         assert_eq!(seqs, [1, 2, 4]);

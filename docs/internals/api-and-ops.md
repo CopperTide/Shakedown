@@ -34,7 +34,8 @@ shaked serves one HTTP API. The UI, the Python SDK, scripts and CI all use it. O
 | `src/ops/stdio.rs` | `shaked mcp`: the same handler over stdio, project folder only. |
 | `src/ops/{project_ops,item_ops,data_ops,group_ops,restore_ops,deploy_ops,madl_ops,import_ops,observability_ops,analytics_ops}.rs` | The operations, each module one area (`runs.export` sends a run to its observability targets; `analytics.summary` reads the figures across runs, `analytics.search` finds steps across runs by their text). |
 | `src/ops/{deploy,migrate,view,error}.rs` | Project experiment → engine mapping. Earlier work → project files. Item JSON. Errors. |
-| `src/assistant/` | The Ask chat: `mod.rs` loop, `prompt.rs`, `tools.rs` (registry as tools, cards). |
+| `src/assistant/` | The assistant ([assistant.md](../assistant.md)): `turn.rs` loop, `session.rs`, `tools/`, `router.rs`, `notes.rs`, `llm/`. |
+| `src/trace/`, `src/library/` | A recorded branch as text; the docs search. |
 | `src/project_state.rs` | The project folder, re-read when its files change. |
 | `src/suite/` | `mod.rs` (slots), `drive.rs` (`run_next`, built-in loop, external claim), `slots.rs` (permit, paired seeds), `outcome.rs`, `safety.rs`, `report.rs`, `load.rs`, `compare.rs`. |
 | `src/experiment/` | `mod.rs` (setups, `run_order`), `drive.rs`, `view.rs`. |
@@ -126,7 +127,7 @@ flowchart LR
     registry --> MCP["ops/mcp.rs<br/>tools/list, tools/call"]
     MCP -->|"POST /mcp, Asker::Caller"| AL["mcp::allowed<br/>same authorize as the route"]
     MCP -->|"shaked mcp, Asker::Local"| RUN
-    registry --> AS["assistant/tools.rs dispatch"]
+    registry --> AS["assistant/tools"]
     AS --> AL
     AL --> RUN["(op.run)(OpCtx, op, input)"]
     AS -->|"Access::Read"| RUN
@@ -143,7 +144,7 @@ the caller. Over stdio there is no shaked, and an operation that needs one answe
 Edits follow the project's `EditPolicy`. With `diff_first`, every operation taking `confirm` (a put,
 `project.update`, `project.import`, `project.restore`, `worlds.rename_group`, a cascading delete) answers
 `{proposed: true, …}` and writes nothing until it is sent again with `confirm: true` (`ops::diff_first`); a
-restore's proposal carries the `trash` it is pinned to, and the assistant copies it into the card. Deletes go
+restore's proposal carries the `trash` it is pinned to, and the assistant runs what was agreed to with it. Deletes go
 through `Project::delete` (`core/crates/project/src/dependents.rs`: one reference walk, a plan checked before
 any change, leaves first) and the trash (`trash.rs`); see [concepts](../concepts.md#project-files).
 
@@ -156,9 +157,10 @@ An operation under `/api/branches/{id}/` (`questions.list`, `questions.ask`) act
 `On::Branch`, and an MCP call is asked the same as the route (`api::routes::ask`), so a hosted caller reaches only
 its org's branches.
 
-What the registry does not cover yet: runs, forks, branches, suites, engine experiments, reviews,
-connections, keys and tokens are HTTP routes only. MCP clients and the assistant cannot use them. This is the
-"registry coverage gap" in the backlog.
+Runs, forks, comparisons and engine experiments are operations too (`run_ops.rs`, `trial_ops.rs`): they begin
+from a recorded branch and go through their routes' own checks. What the registry does not cover yet: stopping
+and deleting runs, suites, reviews, connections, keys and tokens are HTTP routes only, so MCP clients and the
+assistant cannot use them.
 
 ## Suites and experiments
 
@@ -234,7 +236,7 @@ sequenceDiagram
 | Every `/api` route is authorized before its handler: engine check first, then the layer. NotFound is 404, Forbidden 403. | `src/api/routes.rs`, `authorize_route`. `src/api/error.rs`, `authorize` |
 | The route table matches the routers. | `tests/routes.rs` |
 | An operation is defined once. Its route, route row, MCP tool and assistant tool all come from that definition, and MCP over HTTP passes the route's own check. | `src/ops/mod.rs`, `src/ops/http.rs`, `src/ops/mcp.rs`, `allowed`. `tests/routes.rs`, `every_op_has_a_route_row` |
-| The assistant never runs an operation that spends, deletes, or edits without a diff. | `src/assistant/tools.rs`, `outcome` |
+| The assistant never spends or deletes without the person's yes. It edits without one only where the project says `apply_then_tell` and the edit can be previewed. | `src/assistant/tools/catalog.rs`, `needs`; `src/assistant/turn.rs`, `one` |
 | No run, fork or slot starts while a cleanup holds the lock. | `src/api/extract.rs`, `StartPermit`. `src/suite/slots.rs`, `permit` |
 | A 500's text never reaches a caller where the layer serves others. | `src/app/http.rs`, `hide_internal_errors` |
 | Answers about project items carry ids and names, never paths. | `src/ops/view.rs` |
@@ -256,7 +258,7 @@ sequenceDiagram
 |---|---|
 | `tests/routes.rs`, `tests/api.rs`, `tests/precedence.rs` | The route table, the API, the order of checks. |
 | `tests/ops.rs`, `tests/control_mcp.rs`, `tests/project.rs`, `tests/madl.rs`, `tests/migrate.rs`, `tests/deploy.rs` | The registry over HTTP and MCP, project files, MADL, import, deploy. |
-| `tests/assistant.rs` | Reads run, edits become diffs, spends become cards. |
+| `tests/assistant.rs` | Reads run; edits, spends and deletes wait for a decision and run as shown; each request starts with the last one. |
 | `tests/suites.rs`, `tests/experiments.rs` | Suites and experiments end to end. |
 | `tests/review.rs`, `tests/review_routes_on.rs`, `tests/review_routes_off.rs` | Review jobs and routes, on and off. |
 | `src/suite/report_tests.rs`, `src/review/digest_tests.rs`, `src/review/output_tests.rs` | Reports, digests, citation checks. |

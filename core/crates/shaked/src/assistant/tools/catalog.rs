@@ -106,7 +106,7 @@ pub(super) fn unknown(name: &str, input: &Value) -> String {
 
 /// What `op` needs before it runs on `args`. An edit that can show its change first is asked to,
 /// which changes nothing; the person then decides on exactly that change.
-pub(super) async fn needs(ctx: &OpCtx<'_>, op: &'static Operation, mut args: Value) -> Needs {
+pub(super) async fn needs(ctx: &OpCtx<'_>, op: &'static Operation, args: Value) -> Needs {
     let yes = |access, diff, input| Needs::Yes {
         access,
         diff,
@@ -120,11 +120,28 @@ pub(super) async fn needs(ctx: &OpCtx<'_>, op: &'static Operation, mut args: Val
         Access::Edit if !asks_first(ctx).await => Needs::Nothing,
         Access::Edit => match preview(ctx, op, &args).await {
             Err(why) => Needs::Refused(why),
-            Ok(diff) => {
-                args["confirm"] = json!(true);
-                yes("edit", Some(diff), args)
-            }
+            Ok(shown) => yes("edit", Some(diff_of(&shown)), agreed(args, &shown)),
         },
+    }
+}
+
+/// The input that makes the change that was `shown`: confirmed, and pinned to what the preview
+/// was pinned to (the delete a restore takes back), so a later one can't take its place.
+fn agreed(mut args: Value, shown: &Value) -> Value {
+    if let Some(map) = args.as_object_mut() {
+        map.insert("confirm".into(), json!(true));
+        if let Some(trash) = shown.get("trash") {
+            map.insert("trash".into(), trash.clone());
+        }
+    }
+    args
+}
+
+/// The change a preview shows: its diff, else all it says.
+fn diff_of(shown: &Value) -> String {
+    match shown["diff"].as_str() {
+        Some(diff) => diff.to_string(),
+        None => serde_json::to_string_pretty(shown).unwrap_or_default(),
     }
 }
 
@@ -152,17 +169,13 @@ async fn asks_first(ctx: &OpCtx<'_>) -> bool {
     project.map_or(true, |p| p.config.permissions.edit == EditPolicy::DiffFirst)
 }
 
-/// The change `op` would make, or why it can't. Only for a project that [`asks_first`]: any
+/// What `op` says it would change, or why it can't. Only for a project that [`asks_first`]: any
 /// other would make the change.
-async fn preview(ctx: &OpCtx<'_>, op: &'static Operation, args: &Value) -> Result<String, String> {
+async fn preview(ctx: &OpCtx<'_>, op: &'static Operation, args: &Value) -> Result<Value, String> {
     let mut args = args.clone();
     args["confirm"] = json!(false);
     let shown = (op.run)(ctx, op, args).await;
-    let shown = shown.map_err(|e| e.message().to_string())?;
-    Ok(match shown["diff"].as_str() {
-        Some(diff) => diff.to_string(),
-        None => serde_json::to_string_pretty(&shown).unwrap_or_default(),
-    })
+    shown.map_err(|e| e.message().to_string())
 }
 
 #[cfg(test)]
@@ -195,6 +208,18 @@ mod tests {
             assert_eq!((op.name, args), ("setups.put", json!({})));
         }
         assert!(called(&json!({"name": "nope"})).is_none());
+    }
+
+    /// A restore takes back the delete that was shown, even if another came after it.
+    #[test]
+    fn an_edit_is_pinned_to_what_was_shown() {
+        let shown = json!({"proposed": true, "trash": "t1", "files": ["a"]});
+        assert_eq!(
+            agreed(json!({"id": "x"}), &shown),
+            json!({"id": "x", "confirm": true, "trash": "t1"})
+        );
+        assert!(diff_of(&shown).contains("files"));
+        assert_eq!(diff_of(&json!({"diff": "+a"})), "+a");
     }
 
     /// A chat never deletes more than the item it names.

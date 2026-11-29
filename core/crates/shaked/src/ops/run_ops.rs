@@ -130,7 +130,10 @@ fn list<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture
         let runs = app.store.at(&ctx.caller).runs().await;
         let runs = runs.map_err(OpError::internal)?;
         let asked = |r: &&RunSummary| i.task.as_ref().is_none_or(|t| *t == r.task_id);
-        let has = |b: &Branch| (i.status.as_deref()).is_none_or(|s| s == b.status.as_str());
+        let has = |b: &Branch| {
+            let shown = !ctx.blind || b.parent_id.is_none();
+            shown && (i.status.as_deref()).is_none_or(|s| s == b.status.as_str())
+        };
         let mut found: Vec<(&RunSummary, &Branch)> = (runs.iter().filter(asked))
             .flat_map(|r| r.branches.iter().map(move |b| (r, b)))
             .filter(|(_, b)| has(b))

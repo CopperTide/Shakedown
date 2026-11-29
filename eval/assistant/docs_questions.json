@@ -1,0 +1,22 @@
+[
+ {"q": "how do I connect my own LangGraph agent?", "files": ["docs/agents.md", "docs/sdk.md", "sdk/python/README.md"]},
+ {"q": "which environment variable holds the openrouter key?", "files": ["docs/reference.md"]},
+ {"q": "how do I use a local vLLM or Ollama server as a model?", "files": ["docs/reference.md"]},
+ {"q": "what is the difference between exact and approximate restore?", "files": ["docs/concepts.md", "docs/protocol.md"]},
+ {"q": "how do I write a new integration in Python?", "files": ["integrations/README.md", "docs/packages.md", "kits/python/README.md", "CONTRIBUTING.md"]},
+ {"q": "how do I write my own benchmark?", "files": ["docs/packages.md", "CONTRIBUTING.md", "docs/protocol.md", "benchmarks/README.md"]},
+ {"q": "how can I limit what a run may spend?", "files": ["docs/concepts.md", "docs/reference.md"]},
+ {"q": "how do I give claude code access to shakedown over MCP?", "files": ["docs/reference.md", "README.md"]},
+ {"q": "how do I send traces to Langfuse?", "files": ["docs/observability.md"]},
+ {"q": "what does the dispatch runner do?", "files": ["docs/concepts.md"]},
+ {"q": "how do I import a world from a git repository?", "files": ["docs/reference.md", "README.md"]},
+ {"q": "where are model keys stored and how are they encrypted?", "files": ["docs/reference.md"]},
+ {"q": "how do I start a run from python?", "files": ["docs/sdk.md", "README.md", "sdk/python/README.md"]},
+ {"q": "how do I run SQL over my runs?", "files": ["docs/analytics.md"]},
+ {"q": "how do I test an agent that is deployed behind a URL?", "files": ["docs/agents.md"]},
+ {"q": "what happens when shaked runs out of disk space for saves?", "files": ["docs/reference.md"]},
+ {"q": "how do I check that my package follows the protocol?", "files": ["docs/packages.md", "CONTRIBUTING.md", "integrations/README.md", "docs/protocol.md"]},
+ {"q": "can I use Amazon Bedrock models?", "files": ["docs/agents.md", "docs/reference.md"]},
+ {"q": "how does the AI review of a run work?", "files": ["docs/reference.md", "docs/concepts.md"]},
+ {"q": "what checks decide whether a plant floor run passes?", "files": ["benchmarks/plant-floor/README.md"]}
+]
