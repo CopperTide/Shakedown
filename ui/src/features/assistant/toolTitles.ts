@@ -45,6 +45,7 @@ const TITLES: Record<string, (i: Input) => Title> = {
   runs_overview: () => both('the overview of the run'),
   runs_steps: (i) => both(steps(i)),
   runs_find: (i) => both(`the run for ${quoted(i.query)}`, 'Searching', 'Searched'),
+  runs_state: () => both('what a system held'),
   runs_compare: () => both('two runs', 'Comparing', 'Compared'),
   experiments_results: () => both('the results of the experiment'),
   docs_search: (i) => both(`the docs for ${quoted(i.query)}`, 'Searching', 'Searched'),
@@ -76,7 +77,7 @@ export function toolTitle(t: ToolItem): string {
   return typeof title === 'string' ? title : title[t.state === 'running' ? 0 : 1];
 }
 
-const RUN_READS = ['runs_list', 'runs_overview', 'runs_steps', 'runs_find', 'runs_compare', 'read_run'];
+const RUN_READS = ['runs_list', 'runs_overview', 'runs_steps', 'runs_find', 'runs_state', 'runs_compare', 'read_run'];
 const ABOUT: Record<string, string> = {
   ...Object.fromEntries(RUN_READS.map((n) => [n, 'runs'])),
   experiments_results: 'results', docs_search: 'docs', docs_read: 'docs', find_operations: 'operations',

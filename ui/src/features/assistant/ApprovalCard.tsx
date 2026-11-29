@@ -2,38 +2,24 @@
 // with room to say what to do instead. Nothing is agreed to without a deliberate press.
 import { CircleAlert } from 'lucide-react';
 import { type KeyboardEvent, useId, useRef, useState } from 'react';
-import { getItem } from '@/api/project';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { configLine } from '@/features/experiments/FileConfig';
-import { useQuery } from '@/hooks/useQuery';
 import { errorMessage } from '@/lib/errors';
-import type { ExperimentBody } from '@/model/project';
 import type { ToolItem } from '@/model/assistant';
 import { assistant } from './AssistantStore';
-import { type Ask, NO_LIMIT, askOf } from './approvals';
+import { type Ask, askOf } from './approvals';
 import ChangeList from './ChangeList';
 import DiffView from './DiffView';
 import Readable from './Readable';
 import { useAssistant } from './useAssistant';
 
-/** How many runs an experiment's own settings start, and their spending limit. */
-function ExperimentFacts({ id }: { id: string }) {
-  const { data, error } = useQuery(`assistant-experiment:${id}`, () => getItem<ExperimentBody>('experiments', id));
-  if (error) return <li>Runs every setup as often as the experiment says, up to the spending limit it sets. Its settings couldn’t be read: {error}</li>;
-  if (!data) return <li>Reading how many runs it starts…</li>;
-  const { budget } = data.body;
-  return <><li>Starts {configLine(data.body)}</li>{budget?.per_run_usd == null && budget?.per_deployment_usd == null && <li>{NO_LIMIT}</li>}</>;
-}
-
 /** Scrolls when it is long, so that the buttons under it stay in view. */
 function What({ ask }: { ask: Ask }) {
   return (
     <div tabIndex={0} role="group" aria-label="What would happen" className="grid max-h-[45dvh] min-w-0 gap-2.5 overflow-y-auto px-3 py-2.5 -outline-offset-2">
-      {(ask.facts.length > 0 || ask.experiment) && (
+      {ask.facts.length > 0 && (
         <ul className="grid gap-1 text-xs break-words">
           {ask.facts.map((f) => <li key={f}>{f}</li>)}
-          {ask.experiment && <ExperimentFacts id={ask.experiment} />}
         </ul>
       )}
       {ask.changes.map((c, i) => (

@@ -1,11 +1,11 @@
-// What a call that waits would do, in words the person decides on: what it is, how many runs it
-// starts, the spending limit, the changes and what it deletes.
-import { usd } from '@/lib/format';
+// What a call that waits would do, in words the person decides on: what it is, the changes, what it
+// deletes, and the facts shaked gives (where it starts from, what it may spend). Whatever the words
+// don't cover is shown as it is.
 import { plural } from '@/lib/plural';
 import { asRecord } from '@/lib/record';
 import type { Access, ToolItem } from '@/model/assistant';
 import { type ChangeLine, changeLines } from './changes';
-import { calledOperation } from './operations';
+import { calledOperation, operationReads } from './operations';
 import { toolTitle } from './toolTitles';
 
 export interface Ask {
@@ -20,28 +20,18 @@ export interface Ask {
   diff: string | null;
   /** The rest of the input, shown as it is when the words above don't cover it. */
   input: Record<string, unknown> | null;
-  /** An experiment file whose own settings say how many runs start and what they may cost. */
-  experiment: string | null;
 }
 
 type Input = Record<string, unknown>;
-type Words = Pick<Ask, 'action' | 'facts'> & Partial<Pick<Ask, 'changes' | 'input' | 'experiment'>>;
+type Words = Pick<Ask, 'action' | 'facts'> & Partial<Pick<Ask, 'changes' | 'input'>>;
 
 /** The deletes that keep the files, so that the last one can be taken back. */
 const IN_TRASH = /^(worlds|scenarios|setups|experiments)_delete$/;
 export const UNDO = 'You can undo your last delete in Settings, under Deleted files';
 
-export const NO_LIMIT = 'No spending limit set';
-
 const int = (v: unknown, missing: number) => (typeof v === 'number' && v > 0 ? Math.round(v) : missing);
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const from = (i: Input) => (i.at_step != null ? ` from step ${String(i.at_step)}` : '');
-
-/** The limit in words; with `runs`, it holds for each of them. */
-function limit(v: unknown, runs = 1): string {
-  if (typeof v !== 'number') return NO_LIMIT;
-  return runs > 1 ? `Spends at most ${usd(v)} a run, ${usd(v * runs)} in total` : `Spends at most ${usd(v)}`;
-}
 
 function one(changes: unknown): Ask['changes'] {
   const lines = changeLines(changes);
@@ -52,14 +42,14 @@ function testFix(i: Input): Words {
   const runs = int(i.runs, 2);
   const why = typeof i.why === 'string' && i.why ? [`Why: ${i.why}`] : [];
   const starts = `Starts ${plural(runs, 'rerun')} with the fix and ${runs} without it${from(i)}`;
-  return { action: `Start ${runs * 2} reruns`, facts: [...why, starts, NO_LIMIT], changes: one(i.changes) };
+  return { action: `Start ${runs * 2} reruns`, facts: [...why, starts], changes: one(i.changes) };
 }
 
 function fork(i: Input): Words {
   const out = list(i.remove_disruptions);
   return {
     action: 'Start 1 rerun',
-    facts: [`Starts 1 rerun${from(i)}`, ...(out.length ? [`Takes out: ${out.join(', ')}`] : []), NO_LIMIT],
+    facts: [`Starts 1 rerun${from(i)}`, ...(out.length ? [`Takes out: ${out.join(', ')}`] : [])],
     changes: one(i.changes),
   };
 }
@@ -67,7 +57,7 @@ function fork(i: Input): Words {
 function start(i: Input): Words {
   return {
     action: 'Start 1 run',
-    facts: ['Starts 1 run of the same task', ...(i.without_disruptions ? ['Leaves out its disruptions'] : []), limit(i.max_cost_usd)],
+    facts: ['Starts 1 run of the same task', ...(i.without_disruptions ? ['Leaves out its disruptions'] : [])],
     changes: one(i.changes),
   };
 }
@@ -87,21 +77,32 @@ function experiment(i: Input): Words {
   const total = (variants.length + 1) * each;
   return {
     action: `Start ${plural(total, 'run')}`,
-    facts: [`Starts ${plural(total, 'run')}: ${each} each for ${plural(variants.length, 'changed team')} and the unchanged one`, limit(i.max_cost_usd, total)],
+    facts: [`Starts ${plural(total, 'run')}: ${each} each for ${plural(variants.length, 'changed team')} and the unchanged one`],
     changes: variants.map(variant),
   };
 }
 
-/** A delete names what goes; an edit has its diff, else its input is shown; what costs money says its limit. */
+const only = (input: Input, ...keys: string[]) => Object.keys(input).every((k) => keys.includes(k));
+
+/** Operations whose words don't follow from what they may do. */
+const SPECIAL: Record<string, (input: Input, id: string) => Words> = {
+  worlds_data_delete: (input, id) => ({ action: 'Delete', facts: [`Deletes ${String(input.path)} from world ${id}`], input: only(input, 'id', 'path') ? null : input }),
+  experiments_deploy: (input) => ({ action: 'Start its runs', facts: [], input: only(input, 'id') ? null : input }),
+  runs_export: (input) => ({
+    action: 'Send', input,
+    facts: [input.target_id ? 'Sends the run’s data to one observability target' : 'Sends the run’s data to every observability target that is set up'],
+  }),
+  project_export: (input) => ({ action: 'Export', facts: ['Reads all project files and gives them to the model'], input }),
+};
+
+/** A delete names what goes; an edit has its diff, else its input is shown. */
 const BY_ACCESS: Record<Access, (input: Input, id: string, name: string, hasDiff: boolean) => Words> = {
   delete: (input, id, name) => {
     const onlyId = id !== '' && Object.keys(input).length === 1;
     return { action: 'Delete', facts: [id ? `Deletes ${id}` : 'Deletes what is named here:', ...(IN_TRASH.test(name) ? [UNDO] : [])], input: onlyId ? null : input };
   },
-  edit: (input, _id, _name, hasDiff) => ({ action: 'Apply', facts: [], input: hasDiff ? null : input }),
-  spend: (input, id, name) => (name === 'experiments_deploy' && id
-    ? { action: 'Start its runs', facts: [], experiment: id }
-    : { action: 'Start', facts: [limit(input.max_cost_usd)], input }),
+  edit: (input, _id, name, hasDiff) => ({ action: operationReads(name) ? 'Read' : 'Apply', facts: [], input: hasDiff ? null : input }),
+  spend: (input) => ({ action: 'Start', facts: ['It may cost money'], input }),
 };
 
 /** An operation, by what it may do. `confirm` only says that the person agreed. */
@@ -109,17 +110,30 @@ function operation(t: ToolItem, approval: NonNullable<ToolItem['approval']>): Wo
   const { name, args } = t.name === 'use_operation' ? calledOperation(t.input) : { name: t.name, args: asRecord(t.input) };
   const { confirm: _confirm, ...input } = args;
   const id = typeof input.id === 'string' ? input.id : '';
-  const words = (BY_ACCESS[approval.access] ?? BY_ACCESS.edit)(input, id, name, !!approval.diff);
+  const words = Object.hasOwn(SPECIAL, name) ? SPECIAL[name](input, id)
+    : (BY_ACCESS[approval.access] ?? BY_ACCESS.edit)(input, id, name, !!approval.diff);
   return Object.keys(input).length ? words : { ...words, input: null };
 }
 
-const WORDS: Record<string, (i: Input) => Words> = { test_fix: testFix, runs_fork: fork, runs_start: start, experiments_start: experiment };
+/** The tools that start runs, and the fields their words, title and facts cover. */
+const STARTS: Record<string, { words: (i: Input) => Words; covered: string[] }> = {
+  test_fix: { words: testFix, covered: ['branch', 'at_step', 'changes', 'why', 'runs'] },
+  runs_fork: { words: fork, covered: ['id', 'at_step', 'changes', 'remove_disruptions'] },
+  runs_start: { words: start, covered: ['like', 'changes', 'without_disruptions', 'max_cost_usd'] },
+  experiments_start: { words: experiment, covered: ['like', 'variants', 'runs', 'max_cost_usd', 'name'] },
+};
+
+function starting({ words, covered }: (typeof STARTS)[string], input: Input): Words {
+  const rest = Object.entries(input).filter(([key]) => !covered.includes(key));
+  return { ...words(input), input: rest.length ? Object.fromEntries(rest) : null };
+}
 
 /** What the person is asked about a call that waits; null when nothing is asked. */
 export function askOf(t: ToolItem): Ask | null {
   if (!t.approval) return null;
-  const words = Object.hasOwn(WORDS, t.name) ? WORDS[t.name](asRecord(t.input)) : operation(t, t.approval);
-  return { access: t.approval.access, title: toolTitle(t), changes: [], input: null, experiment: null, diff: t.approval.diff || null, ...words };
+  const words = Object.hasOwn(STARTS, t.name) ? starting(STARTS[t.name], asRecord(t.input)) : operation(t, t.approval);
+  const facts = [...words.facts, ...(t.approval.facts ?? [])];
+  return { access: t.approval.access, title: toolTitle(t), changes: [], input: null, diff: t.approval.diff || null, ...words, facts };
 }
 
 export type DiffKind = 'add' | 'remove' | 'hunk' | 'same';

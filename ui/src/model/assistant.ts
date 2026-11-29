@@ -31,7 +31,8 @@ export interface ToolItem {
   /** What it is doing now. */
   progress?: string;
   /** What the person decides before it runs. */
-  approval?: { access: Access; diff?: string };
+  /** `facts`: what it would use and may spend, as shaked worked it out. A yes counts only while they stay true. */
+  approval?: { access: Access; facts?: string[]; diff?: string };
   /** What came of it; the error as a string when it failed, and a very large result as a string too. */
   result?: unknown;
   seconds?: number;

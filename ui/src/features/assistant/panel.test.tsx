@@ -86,6 +86,8 @@ describe('the dock', () => {
     act(() => setPanelOpen(false));
     act(() => setPanelOpen(true));
     expect((await composer()).value).toBe('Draft a world.');
+    act(() => { window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: { prompt: 'Why?' } })); });
+    expect((await composer()).value).toBe('Why?\n\nDraft a world.');
   });
 
   it('Esc closes it and gives the focus back, but closes a menu first', async () => {
@@ -155,6 +157,8 @@ describe('the dock', () => {
     mockApi(BASE);
     await openChat([text(1, 'See [the runs](/runs) and [the site](https://example.com).')]);
     expect(screen.getByRole('link', { name: 'the site' }).getAttribute('target')).toBe('_blank');
+    fireEvent.click(screen.getByText('Runs'));
+    expect(isPanelOpen()).toBe(true); // the page behind moved on, not the panel
     fireEvent.click(screen.getByRole('link', { name: 'the runs' }));
     expect(isPanelOpen()).toBe(false);
   });
@@ -274,7 +278,7 @@ describe('asking', () => {
 });
 
 describe('decisions', () => {
-  const spend = tool(2, 'test_fix', { branch: 'b', at_step: 15, runs: 2, changes: { resolver: { add_to_prompt: 'Check first.' } } }, { state: 'waiting', approval: { access: 'spend' } });
+  const spend = tool(2, 'test_fix', { branch: 'b', at_step: 15, runs: 2, changes: { resolver: { add_to_prompt: 'Check first.' } } }, { state: 'waiting', approval: { access: 'spend', facts: ['No spending limit set'] } });
 
   async function openWaiting(item: ToolItem, answers = {}) {
     const calls = mockApi({ ...BASE, [`POST ${S}/s1/decisions`]: { decided: true }, ...answers });
@@ -336,11 +340,10 @@ describe('decisions', () => {
     expect(screen.getByRole('button', { name: 'Apply' })).toBeTruthy();
   });
 
-  it('running an experiment file says how many runs and which limit its settings give', async () => {
-    const body = { label: 'Slip', setups: ['a', 'b'], repeats: { per_setup: 5 }, budget: {} };
-    await openWaiting(tool(2, 'use_operation', { name: 'experiments_deploy', arguments: { id: 'slip' } }, { state: 'waiting', approval: { access: 'spend' } }),
-      { 'GET /api/project/experiments/slip': { id: 'slip', label: 'Slip', body, problems: [] } });
-    expect(await screen.findByText(/2 setups × 5 runs = 10 runs/)).toBeTruthy();
+  it('running an experiment file says what shaked says it starts', async () => {
+    const facts = ['Starts 10 runs: 5 for each of a, b', 'No spending limit set'];
+    await openWaiting(tool(2, 'use_operation', { name: 'experiments_deploy', arguments: { id: 'slip' } }, { state: 'waiting', approval: { access: 'spend', facts } }));
+    expect(screen.getByText(facts[0])).toBeTruthy();
     expect(screen.getByText('No spending limit set')).toBeTruthy();
   });
 

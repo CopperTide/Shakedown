@@ -47,7 +47,7 @@ export function mockApi(answers: Record<string, Answer | ((body: unknown) => Ans
     const body: unknown = init?.body ? JSON.parse(String(init.body)) : null;
     calls.push({ method, path, body });
     const found = answers[`${method} ${path}`];
-    const answer = typeof found === 'function' ? (found as (b: unknown) => Answer)(body) : found;
+    const answer = typeof found === 'function' ? await (found as (b: unknown) => Answer)(body) : found;
     if (answer instanceof Error) throw answer;
     const [status, says] = Array.isArray(answer) && typeof answer[0] === 'number' ? (answer as [number, unknown]) : [answer === undefined ? 404 : 200, answer ?? { error: 'not found' }];
     return new Response(JSON.stringify(says), { status });

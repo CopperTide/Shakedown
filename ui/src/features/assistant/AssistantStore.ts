@@ -6,7 +6,7 @@ import * as api from '@/api/assistant';
 import { ApiError } from '@/api/client';
 import { projectChanged } from '@/hooks/useProjectItems';
 import { errorMessage } from '@/lib/errors';
-import type { AssistantEvent, Screen } from '@/model/assistant';
+import type { AssistantEvent, Item, Screen } from '@/model/assistant';
 import { type Away, AwayWatch } from './AwayWatch';
 import { type Conversation, EMPTY, changedSomething, fromView, lastQuestion, reduce, waitingIn } from './events';
 import { Follower } from './Follower';
@@ -76,7 +76,7 @@ export class AssistantStore {
   private queue: AssistantEvent[] = [];
   private cancelFlush: (() => void) | null = null;
   private shown = false;
-  private readonly away = new AwayWatch((away) => this.set({ away }));
+  private readonly away = new AwayWatch((away) => this.set({ away }), projectChanged);
 
   constructor() {
     const id = recall(KEYS.session);
@@ -179,7 +179,8 @@ export class AssistantStore {
   /** A question that came through, or (`whole`: the stream just sent everything) that shaked lost when it stopped. */
   private delivered(c: Conversation, whole: boolean): Partial<AssistantState> {
     const { sending, draft } = this.state;
-    if (!sending || c.items.some((i) => i.kind === 'user' && i.id > sending.after)) return { sending: null };
+    // An answer stopped at once may have an end and nothing else.
+    if (!sending || c.items.some((i) => (i.kind === 'user' || i.kind === 'end') && i.id > sending.after)) return { sending: null };
     return whole && sending.cut && !c.running ? { sending: null, error: LOST, draft: putBack(sending.text, draft) } : {};
   }
 
@@ -197,7 +198,7 @@ export class AssistantStore {
   start(id: string | null) {
     const left = this.state;
     if (id !== null && id === left.id) return;
-    if (left.id !== null && left.running) this.away.add({ id: left.id, title: left.title, waiting: waitingIn(left) !== null });
+    if (left.id !== null && left.running) this.away.add({ id: left.id, title: left.title, waiting: waitingIn(left) !== null }, left.items);
     if (id !== null) this.away.drop(id);
     this.unfollow();
     remember(KEYS.session, id);
@@ -218,6 +219,9 @@ export class AssistantStore {
 
   setDraft = (draft: string) => this.set({ draft });
 
+  /** Puts `text` in the composer, before anything already written there. */
+  addToDraft = (text: string) => this.set({ draft: putBack(text, this.state.draft) });
+
   clearError = () => { if (this.state.error) this.set({ error: null }); };
 
   /** The open conversation's id, making the conversation if it is new. */
@@ -232,18 +236,21 @@ export class AssistantStore {
   }
 
   /** Asks in the open conversation. An empty one that shaked has forgotten (it restarted) is made again. */
-  private async send(text: string, screen: Screen, mine: number): Promise<void> {
+  private async send(text: string, screen: Screen, mine: number): Promise<string> {
     const empty = !this.state.items.length;
     const id = await this.ensure(mine);
     this.follow();
     try {
       await api.ask(id, text, screen);
+      return id;
     } catch (e) {
       if (!(empty && e instanceof ApiError && e.status === 404) || mine !== this.state.opened) throw e;
       this.unfollow();
       this.set({ id: null });
-      await api.ask(await this.ensure(mine), text, screen);
+      const made = await this.ensure(mine);
+      await api.ask(made, text, screen);
       this.follow();
+      return made;
     }
   }
 
@@ -254,10 +261,12 @@ export class AssistantStore {
   async ask(text: string, screen: Screen, keep = false): Promise<boolean> {
     const question = text.trim();
     if (!question || isBusy(this.state) || this.state.loading) return false;
-    const mine = this.state.opened;
+    const asked = this.state;
+    const mine = asked.opened;
     this.set({ sending: { text: question, after: lastId(this.state) }, error: null, ...(keep ? { draft: '' } : {}) });
     try {
-      await this.send(question, screen, mine);
+      const id = await this.send(question, screen, mine);
+      this.watchIfLeft(id, asked.title || question, asked.items);
       const { sending } = this.state;
       if (mine === this.state.opened && sending) this.set({ sending: { ...sending, taken: true } });
       return true;
@@ -269,6 +278,12 @@ export class AssistantStore {
       this.refresh();
       return false;
     }
+  }
+
+  /** When the person opened another chat while a question was sent: its answer may need them. */
+  private watchIfLeft(id: string, title: string, items: Item[]) {
+    const watched = id === this.state.id || this.state.away.some((a) => a.id === id);
+    if (!watched) this.away.add({ id, title, waiting: false }, items);
   }
 
   /** Asks the last question again. */

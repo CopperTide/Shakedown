@@ -12,6 +12,7 @@ describe('titles', () => {
     ['runs_steps', { id: 'b', from: '17', to: 17, agent: 'resolver' }, 'Read step 17 of resolver'],
     ['runs_steps', { id: 'b', from: 30 }, 'Read the steps from 30 on'],
     ['runs_steps', { id: 'b' }, 'Read the steps of the run'],
+    ['runs_state', { id: 'b' }, 'Read what a system held'],
     ['runs_find', { query: '#W71' }, 'Searched the run for “#W71”'],
     ['docs_search', { query: 'model keys' }, 'Searched the docs for “model keys”'],
     ['docs_read', { file: 'shakedown/docs/agents.md', from: 40, lines: 13 }, 'Read agents.md, lines 40 to 52'],

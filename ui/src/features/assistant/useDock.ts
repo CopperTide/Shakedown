@@ -1,16 +1,15 @@
 // What the assistant does for the whole app, whether the panel is open or not: its shortcut and
 // event, following the conversation, watching the page, and giving the focus back.
-import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
 import { assistant } from './AssistantStore';
 import { ASK_EVENT, giveFocusBack, isPanelOpen, setPanelOpen, togglePanel, usePanelOpen } from './panelState';
 
-/** ⌘J opens and closes the panel; the event opens it, with a question to send if it names one. */
+/** ⌘J opens and closes the panel; the event opens it, and puts the question it names in the composer. */
 export function useOpeners() {
   useEffect(() => {
     const onAsk = (e: Event) => {
       const prompt = (e as CustomEvent<{ prompt?: string } | null>).detail?.prompt;
-      if (prompt) assistant.setDraft(prompt);
+      if (prompt) assistant.addToDraft(prompt);
       setPanelOpen(true);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -46,17 +45,8 @@ export function useRoom(width: number) {
   useEffect(() => { document.documentElement.style.setProperty('--dock', `${width}px`); }, [width]);
 }
 
-/**
- * A panel that covers the page closes when one of its links opens another page, and on Esc even
- * when nothing has the focus. Meanwhile the page doesn't scroll.
- */
+/** A panel that covers the page closes on Esc even when nothing has the focus. Meanwhile the page doesn't scroll. */
 export function useSheet(isSheet: boolean) {
-  const { key } = useLocation();
-  const shown = useRef(key);
-  useEffect(() => {
-    if (isSheet && shown.current !== key) setPanelOpen(false);
-    shown.current = key;
-  }, [isSheet, key]);
   useEffect(() => {
     if (!isSheet) return;
     const { overflow } = document.body.style;

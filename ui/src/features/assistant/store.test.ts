@@ -6,7 +6,7 @@ import type { Screen } from '@/model/assistant';
 import { AssistantStore, GONE, LOST, isBusy } from './AssistantStore';
 import { NOTHING } from './screen/buildScreen';
 import { KEYS } from './storage';
-import { FakeStream, mockApi, text, tool, user, view } from './testing';
+import { FakeStream, USAGE, mockApi, text, tool, user, view } from './testing';
 
 const SCREEN: Screen = { ...NOTHING, path: '/runs/r/b' };
 const S = '/api/assistant/sessions';
@@ -248,6 +248,18 @@ describe('deciding and stopping', () => {
     expect(store.get().decided.size).toBe(0);
   });
 
+  it('an answer stopped before its question was kept doesn’t leave the panel busy', async () => {
+    mockApi({ [`POST ${S}/s1/messages`]: { running: true } });
+    const store = opened([user(1), text(2)]);
+    await store.ask('And now?', SCREEN);
+    expect(isBusy(store.get())).toBe(true);
+    const end = { id: 3, kind: 'end', end: 'stopped', usage: USAGE, helpers: USAGE, seconds: 1 } as const;
+    FakeStream.last.send({ type: 'item', item: end });
+    FakeStream.last.send({ type: 'state', running: false, title: 'A chat', usage: USAGE });
+    draw();
+    expect(isBusy(store.get())).toBe(false);
+  });
+
   it('stops once, until the answer has ended', async () => {
     const calls = mockApi({ [`POST ${S}/s1/stop`]: { stopped: true } });
     const store = opened([user(1)], { running: true });
@@ -261,6 +273,37 @@ describe('deciding and stopping', () => {
 });
 
 describe('several conversations', () => {
+  it('one left while its first question was being sent is watched too', async () => {
+    let made!: (v: unknown) => void;
+    mockApi({ [`POST ${S}`]: () => new Promise((r) => { made = r; }), [`POST ${S}/s1/messages`]: { running: true }, [`GET ${S}/s1`]: view([tool(1, 'runs_fork', {}, { state: 'waiting' })], { running: true }) });
+    const store = new AssistantStore();
+    void store.ask('Why?', SCREEN);
+    await settle();
+    store.start(null);
+    made(view([]));
+    await settle();
+    expect(store.get()).toMatchObject({ id: null, away: [{ id: 's1', title: 'Why?', waiting: false }] });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(store.get().away[0].waiting).toBe(true);
+    store.start('s1');
+  });
+
+  it('a change an answer makes after the person left still reaches the pages, once', async () => {
+    const changed = vi.fn();
+    window.addEventListener(PROJECT_CHANGED, changed);
+    const edit = (state: 'running' | 'done') => tool(2, 'use_operation', { name: 'setups_put' }, { state });
+    let now = view([user(1), edit('running')], { running: true });
+    mockApi({ [`GET ${S}/s1`]: () => now });
+    const store = opened([user(1), edit('running')], { running: true });
+    store.start(null);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(changed).not.toHaveBeenCalled();
+    now = view([user(1), edit('done')]);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(changed).toHaveBeenCalledTimes(1);
+    window.removeEventListener(PROJECT_CHANGED, changed);
+  });
+
   it('one left while it works is still watched for a decision, until it ends', async () => {
     let now = view([tool(1, 'runs_fork', {}, { state: 'waiting' })], { running: true, title: 'Long one' });
     mockApi({ [`GET ${S}/s1`]: () => now });

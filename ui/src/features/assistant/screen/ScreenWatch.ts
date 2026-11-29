@@ -51,6 +51,16 @@ export class ScreenWatch {
   private readonly readers = new Set<() => void>();
   private readonly toasts = new Set<string | number>();
 
+  /** `shared`: whether the person shares the screen. Until they do, nothing that happens is kept. */
+  constructor(private shared = true) {}
+
+  /** The person turned sharing on or off. What was kept goes, also the part from before. */
+  share(on: boolean) {
+    this.shared = on;
+    [this.recent, this.problems] = [[], []];
+    this.clearSelection();
+  }
+
   subscribe = (reader: () => void): (() => void) => {
     this.readers.add(reader);
     return () => { this.readers.delete(reader); };
@@ -69,7 +79,8 @@ export class ScreenWatch {
     this.readers.forEach((r) => r());
   }
 
-  private get isPrivate() { return isPrivatePage(this.pathname); }
+  /** Nothing of what happens now is kept: it isn't shared, or the page is private. */
+  private get keepsNothing() { return !this.shared || isPrivatePage(this.pathname); }
 
   private did(what: string) {
     this.recent = [...this.recent, entry(what)].slice(-MAX_RECENT);
@@ -84,12 +95,12 @@ export class ScreenWatch {
     const opened = pathname !== this.pathname;
     [this.pathname, this.search] = [pathname, search];
     if (!opened) return;
-    this.did(`opened ${isPrivatePage(pathname) ? pathname : pathname + search}`);
+    if (this.shared) this.did(`opened ${isPrivatePage(pathname) ? pathname : pathname + search}`);
     this.clearSelection();
   }
 
   clicked = (e: Event) => {
-    if (this.isPrivate) return;
+    if (this.keepsNothing) return;
     const name = clickName(e.target);
     if (name) this.did(`clicked "${name}"`);
   };
@@ -101,7 +112,7 @@ export class ScreenWatch {
    * (a click there clears the browser's own); one they cleared on the page goes.
    */
   selected = () => {
-    if (this.isPrivate) return;
+    if (this.keepsNothing) return;
     const text = selectedText();
     if (text) { this.kept = false; this.setSelection(text); return; }
     const toAssistant = onSurface(document.activeElement) || onSurface(this.lastPress) || onSurface(document.getSelection()?.anchorNode ?? null);
@@ -110,7 +121,7 @@ export class ScreenWatch {
   };
 
   failed = (f: Failure) => {
-    if (this.isPrivate || isPrivateCall(f.path) || f.path.startsWith('/api/assistant')) return;
+    if (this.keepsNothing || isPrivateCall(f.path) || f.path.startsWith('/api/assistant')) return;
     this.saw(`${f.method} ${f.path}: ${f.message}`, FAILURES_FOR, Date.now());
   };
 
@@ -118,7 +129,7 @@ export class ScreenWatch {
   toasted(toast: { id: string | number; type?: string; title?: unknown; description?: unknown }) {
     if (this.toasts.has(toast.id)) return;
     this.toasts.add(toast.id);
-    if (this.isPrivate || (toast.type !== 'error' && toast.type !== 'warning')) return;
+    if (this.keepsNothing || (toast.type !== 'error' && toast.type !== 'warning')) return;
     const text = [toast.title, toast.description].filter((t) => typeof t === 'string').join(': ');
     this.saw(text, TOASTS_FOR, Date.now());
   }

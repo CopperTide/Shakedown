@@ -71,6 +71,26 @@ describe('what the person did', () => {
   });
 });
 
+describe('turned off', () => {
+  it('keeps nothing while it is off, and forgets what was there', async () => {
+    document.body.innerHTML = '<button>Private row</button><p id="p">secret</p>';
+    const doThings = async () => {
+      $('button').click();
+      select('#p');
+      watch.toasted({ id: Math.random(), type: 'error', title: 'failed' });
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"no"}', { status: 400 })));
+      await get('/api/runs').catch(() => {});
+      watch.moved(`/runs/${Math.random()}`, '');
+    };
+    await doThings();
+    watch.share(false);
+    await doThings();
+    watch.moved('/worlds', '');
+    watch.share(true);
+    expect(read()).toMatchObject({ path: '/worlds', selection: '', problems: [], recent: [] });
+  });
+});
+
 describe('what the page shows', () => {
   it('reads the shown title, what components report and the errors in place', () => {
     document.body.innerHTML = '<aside data-assistant><h1>Not this</h1><p role="alert">nor this</p></aside><h1>Refund <b>task</b></h1>'

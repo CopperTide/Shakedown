@@ -6,9 +6,8 @@ import type { Screen } from '@/model/assistant';
 import { KEYS, recall, remember } from '../storage';
 import { ScreenWatch } from './ScreenWatch';
 
-export const screenWatch = new ScreenWatch();
-
 let shared = recall(KEYS.screen) !== '0';
+export const screenWatch = new ScreenWatch(shared);
 const readers = new Set<() => void>();
 
 const isScreenShared = () => shared;
@@ -16,6 +15,7 @@ const isScreenShared = () => shared;
 export function shareScreen(on: boolean): void {
   shared = on;
   remember(KEYS.screen, on ? null : '0');
+  screenWatch.share(on);
   readers.forEach((r) => r());
 }
 

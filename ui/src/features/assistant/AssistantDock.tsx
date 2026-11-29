@@ -1,7 +1,7 @@
 // Puts the assistant beside the app. On a wide window the panel is docked at the right and the page
 // makes room; on a narrow one it covers the page. The page keeps its place in the tree, so opening
 // and closing the panel never resets it.
-import { type KeyboardEvent, type ReactNode, Suspense, lazy } from 'react';
+import { type KeyboardEvent, type MouseEvent, type ReactNode, Suspense, lazy } from 'react';
 import { ErrorState, LoadingState } from '@/components/ui/state';
 import { cn } from '@/lib/cn';
 import { hasModifier } from '@/lib/keys';
@@ -20,6 +20,11 @@ function onKeyDown(e: KeyboardEvent) {
   if (hasModifier(e)) return;
   e.stopPropagation();
   if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) setPanelOpen(false);
+}
+
+/** In a sheet, a link that opened a page in the app (the router took the click) shows that page. */
+function onSheetClick(e: MouseEvent) {
+  if (e.defaultPrevented && (e.target as Element).closest('a[href]')) setPanelOpen(false);
 }
 
 const retryPanel = (retry: () => void) =>
@@ -41,7 +46,7 @@ export default function AssistantDock({ children }: { children: ReactNode }) {
       <div className="min-w-0 flex-1" inert={isSheet}>{children}</div>
       {isSheet && <div {...SURFACE} aria-hidden="true" onClick={() => setPanelOpen(false)} className="fixed inset-0 z-40 bg-black/30" />}
       {open && (
-        <aside key="assistant" tabIndex={-1} {...SURFACE} aria-label="Assistant" role={isSheet ? 'dialog' : undefined} aria-modal={isSheet || undefined} onKeyDown={onKeyDown}
+        <aside key="assistant" tabIndex={-1} {...SURFACE} aria-label="Assistant" role={isSheet ? 'dialog' : undefined} aria-modal={isSheet || undefined} onKeyDown={onKeyDown} onClick={isSheet ? onSheetClick : undefined}
           style={docked ? { width } : undefined}
           className={cn(NO_CAPTURE, 'flex flex-col border-l border-line bg-surface outline-none', docked ? 'sticky top-0 h-dvh shrink-0' : 'fixed inset-y-0 right-0 z-50 w-[min(480px,100vw)] shadow-pop')}>
           {docked && <DockHandle key="handle" width={width} onWidth={setWidth} />}

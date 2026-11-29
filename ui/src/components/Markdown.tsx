@@ -11,7 +11,8 @@ const LINK = 'text-accent underline underline-offset-2';
 /**
  * An agent's or a model's text as Markdown (GitHub-flavoured: lists, tables, code, bold).
  * Raw HTML in the text is never rendered (react-markdown's default), so model output can't
- * put markup or scripts on the page; links open in a new tab without a referrer.
+ * put markup or scripts on the page. Images are named, not loaded: text from a run could put private
+ * data in an image's address, and no one would have to click. Links open in a new tab without a referrer.
  */
 const parts: Components = {
   p: ({ children }) => <p className="my-1.5 first:mt-0 last:mb-0">{children}</p>,
@@ -28,6 +29,8 @@ const parts: Components = {
   code: ({ className, children }) => <code className={cn('rounded bg-sunken px-1 font-mono text-[0.85em]', className)}>{children}</code>,
   pre: ({ children }) => <pre className="my-1.5 overflow-x-auto rounded bg-sunken p-2 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0">{children}</pre>,
   table: ({ children }) => <div className="my-1.5 overflow-x-auto"><table className="text-xs [&_td]:border [&_td]:border-line [&_td]:px-1.5 [&_th]:border [&_th]:border-line [&_th]:px-1.5 [&_th]:text-left">{children}</table></div>,
+  // An image would be fetched as soon as it is drawn, from an address the text chose.
+  img: ({ alt, src }) => <span className="text-muted">[image: {alt || String(src ?? '')}]</span>,
   hr: () => <hr className="my-2 border-line" />,
 };
 
