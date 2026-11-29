@@ -80,6 +80,18 @@ pub struct OpCtx<'a> {
     /// Only to see what an edit would change: one that isn't confirmed writes nothing, also in a
     /// project whose edits are made at once.
     pub preview: bool,
+    /// What the person agreed to, when the call waited for them.
+    pub agreed: Option<Arc<Agreed>>,
+}
+
+/// What a person saw and agreed to. The operation compares it with the very data it uses, so
+/// nothing can change between that check and the work.
+#[derive(Debug)]
+pub struct Agreed {
+    /// The change, for an edit that showed one.
+    pub diff: Option<String>,
+    /// The files a deploy runs, as YAML.
+    pub files: Vec<String>,
 }
 
 impl<'a> OpCtx<'a> {
@@ -89,6 +101,35 @@ impl<'a> OpCtx<'a> {
             true => EditPolicy::DiffFirst,
             false => project.config.permissions.edit,
         }
+    }
+
+    /// Like [`diff_first`], and refused when the person agreed to another change.
+    fn diff_first(
+        &self,
+        project: &shakedown_project::Project,
+        (old, new): (&str, &str),
+        confirm: bool,
+    ) -> Result<ControlFlow<Value, String>, OpError> {
+        let flow = diff_first(self.edit_policy(project), old, new, confirm);
+        let seen = self.agreed.as_ref().and_then(|a| a.diff.as_ref());
+        match (&flow, seen) {
+            (ControlFlow::Continue(diff), Some(seen)) if diff != seen => Err(changed()),
+            _ => Ok(flow),
+        }
+    }
+
+    /// Makes `edit`. After a yes, only if `seen` still holds for the project `edit` is made on.
+    async fn change_seen<T>(
+        &self,
+        seen: impl FnOnce(&shakedown_project::Project) -> bool,
+        edit: impl FnOnce(&mut shakedown_project::Project) -> Result<T, shakedown_project::ProjectError>,
+    ) -> Result<T, OpError> {
+        let check = self.agreed.is_some();
+        let edit = |p: &mut shakedown_project::Project| match check && !seen(p) {
+            true => Ok(None),
+            false => edit(p).map(Some),
+        };
+        self.project.change(edit).await??.ok_or_else(changed)
     }
 
     /// The context of a running shaked, for the person at this machine.
@@ -104,6 +145,7 @@ impl<'a> OpCtx<'a> {
             caller,
             blind: false,
             preview: false,
+            agreed: None,
         }
     }
 
@@ -115,6 +157,7 @@ impl<'a> OpCtx<'a> {
             caller: Arc::new(Caller::person()),
             blind: false,
             preview: false,
+            agreed: None,
         }
     }
 
@@ -251,7 +294,42 @@ fn diff_first(
     ControlFlow::Continue(diff)
 }
 
+/// What the person agreed to isn't what would happen now (409).
+fn changed() -> OpError {
+    let why = "this changed after it was shown to the person, so nothing was done";
+    OpError::new(axum::http::StatusCode::CONFLICT, why)
+}
+
 /// A request that names something unusable (422).
 fn unprocessable(message: String) -> OpError {
     OpError::new(axum::http::StatusCode::UNPROCESSABLE_ENTITY, message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The last check is made in the write itself, and only after a yes.
+    #[tokio::test]
+    async fn an_edit_is_not_made_on_a_project_the_person_did_not_see() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = ProjectState::unopened(dir.path().to_path_buf());
+        state.init("Test", false).await.unwrap().unwrap();
+        let plain = OpCtx::project_only(Arc::new(state));
+        let agreed = Agreed {
+            diff: None,
+            files: vec![],
+        };
+        let after_yes = OpCtx {
+            agreed: Some(Arc::new(agreed)),
+            ..OpCtx::project_only(plain.project.clone())
+        };
+        let refused = after_yes.change_seen(
+            |_| false,
+            |_| -> Result<(), _> { panic!("the edit was made") },
+        );
+        assert_eq!(refused.await.unwrap_err().status.as_u16(), 409);
+        assert_eq!(after_yes.change_seen(|_| true, |_| Ok(1)).await.unwrap(), 1);
+        assert_eq!(plain.change_seen(|_| false, |_| Ok(2)).await.unwrap(), 2);
+    }
 }

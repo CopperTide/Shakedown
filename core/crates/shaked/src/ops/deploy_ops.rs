@@ -5,7 +5,7 @@ use shakedown_project::Id;
 
 use std::sync::Arc;
 
-use super::{deploy, input, schema, Access, IdInput, OpCtx, OpError, OpFuture, Operation};
+use super::{changed, deploy, input, schema, Access, IdInput, OpCtx, OpError, OpFuture, Operation};
 use crate::agents::endpoint_auth;
 use crate::api::experiments::create_experiment;
 use crate::app::AppState;
@@ -49,6 +49,12 @@ fn deploy_one<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> Op
                 axum::http::StatusCode::CONFLICT,
                 "enable typed experiment storage before deploying",
             ));
+        }
+        // What runs is built from this project alone, so it is what the person agreed to.
+        if let Some(agreed) = &ctx.agreed {
+            if deploy::plan(&project, &id)?.files != agreed.files {
+                return Err(changed());
+            }
         }
         register_imports(app, &project).await;
         let (package, task) = deploy::runtime_of(&project, &id)?;

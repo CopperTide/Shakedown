@@ -23,7 +23,7 @@ use super::{
 use crate::{
     app::AppState,
     auth::Caller,
-    ops::{self, mcp, Access, OpCtx, Operation},
+    ops::{self, mcp, Access, Agreed, OpCtx, Operation},
     text::cut,
     trace::Trace,
 };
@@ -123,13 +123,28 @@ pub struct Toolbox {
     pub helper: Arc<Mutex<Model>>,
     /// True once the person stopped the answer: work in several parts starts no further one.
     pub stopped: watch::Receiver<bool>,
+    /// What the person agreed to, for the call that waited for them.
+    pub agreed: Option<Arc<Agreed>>,
 }
 
 impl Toolbox {
     pub fn ctx(&self) -> OpCtx<'_> {
         OpCtx {
             blind: self.options.blind,
+            agreed: self.agreed.clone(),
             ..OpCtx::as_caller(&self.state, self.caller.clone())
+        }
+    }
+
+    /// These tools for a call the person agreed to as `proposal`.
+    pub fn after_yes(&self, proposal: &Proposal) -> Toolbox {
+        let agreed = Agreed {
+            diff: proposal.diff.clone(),
+            files: proposal.stakes.files.clone(),
+        };
+        Toolbox {
+            agreed: Some(Arc::new(agreed)),
+            ..self.clone()
         }
     }
 

@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use shakedown_project::format::Kind;
 use shakedown_project::{item_file, ItemBody, Project, ProjectError};
 
-use super::{diff_first, flag, input, schema, Access, OpCtx, OpError, OpFuture, Operation};
+use super::{flag, input, schema, Access, OpCtx, OpError, OpFuture, Operation};
 
 pub(super) fn ops() -> Vec<Operation> {
     vec![Operation {
@@ -44,12 +44,13 @@ fn rename<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFutu
         let to = to.as_deref().map(str::trim).filter(|t| !t.is_empty());
         let project = ctx.project.current().await?;
         let (old, new) = both_sides(&project, &from, to)?;
-        let policy = ctx.edit_policy(&project);
-        let diff = match diff_first(policy, &old, &new, confirm) {
+        let diff = match ctx.diff_first(&project, (&old, &new), confirm)? {
             ControlFlow::Continue(diff) => diff,
             ControlFlow::Break(proposal) => return Ok(proposal),
         };
-        let moved = ctx.project.change(|p| p.rename_group(&from, to)).await??;
+        let as_seen = |p: &Project| both_sides(p, &from, to).is_ok_and(|(now, _)| now == old);
+        let rename = |p: &mut Project| p.rename_group(&from, to);
+        let moved = ctx.change_seen(as_seen, rename).await?;
         let moved: Vec<&str> = moved.iter().map(|id| id.as_str()).collect();
         Ok(json!({ "moved": moved, "diff": diff }))
     })

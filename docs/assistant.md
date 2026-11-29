@@ -35,7 +35,9 @@ an image's address could carry private text to someone else, with no click.
 
 The answer waits for your decision. After a yes, the same things are worked out again, and nothing happens if any of
 them changed, such as the experiment, its world, its scenario or its setups. (Data and team files next to them
-aren't compared.) Otherwise it runs exactly what you saw, and the model is told that it is done. Work you agreed
+aren't compared.) The operation itself checks a deploy and a change that was previewed once more, against what it
+then uses: a deploy is built from the files it just compared, and an edit of an item, a group or the settings
+compares again as it writes. Only a program that writes the same file at the very moment of the write isn't seen. Otherwise it runs exactly what you saw, and the model is told that it is done. Work you agreed
 to may still finish if you stop the answer. If you say
 no, you can say what you want instead. **Its own model calls don't ask first.** One question may make at most 40
 of them, and starts its last one once they have cost $3 (what models without a known price cost doesn't

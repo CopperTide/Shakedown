@@ -16,7 +16,7 @@ pub struct Stakes {
     /// What the person reads, a line each.
     pub facts: Vec<String>,
     /// The files it would run, as they are now: compared again after the yes.
-    files: Vec<String>,
+    pub files: Vec<String>,
 }
 
 /// Runs started from a recorded one.

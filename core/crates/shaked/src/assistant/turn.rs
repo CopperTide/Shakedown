@@ -189,6 +189,7 @@ impl Turn {
             options: self.options.clone(),
             helper: Arc::new(Mutex::new(models.helper().clone())),
             stopped: self.stopped.clone(),
+            agreed: None,
         };
         self.session.use_frame(&frame(&tools.specs()));
         compact::if_long(&self.state, &self.session, &models, |u| self.add(u, true)).await;
@@ -475,28 +476,31 @@ impl Turn {
     /// result for the model.
     async fn one(&self, tools: &Toolbox, made: Made) -> (bool, String) {
         let needs = tools.needs(&made.name, &made.input).await;
-        let (input, changes) = match &needs {
-            Needs::Nothing => (
-                made.input.clone(),
-                !tools.only_reads(&made.name, &made.input),
-            ),
+        let proposal = match &needs {
+            Needs::Nothing => return self.without_asking(tools, made).await,
             Needs::Refused(why) => return self.refuse(&made, Outcome::error(why)),
-            Needs::Yes(proposal) => {
-                if let Err(answer) = self.ask(&made, proposal).await {
-                    return (false, answer);
-                }
-                // A yes is for what was shown. Meanwhile someone may have changed the same thing.
-                if tools.needs(&made.name, &made.input).await != needs {
-                    return self.refuse(&made, Outcome::error(CHANGED));
-                }
-                (proposal.input.clone(), true)
-            }
+            Needs::Yes(proposal) => proposal,
         };
-        let outcome = match changes {
-            false => self.run_call(tools, made.item, &made.name, input).await,
-            true => self.run_apart(tools, made, input).await,
+        if let Err(answer) = self.ask(&made, proposal).await {
+            return (false, answer);
+        }
+        // A yes is for what was shown. Meanwhile someone may have changed the same thing. The
+        // operation checks it once more, against what it then uses.
+        if tools.needs(&made.name, &made.input).await != needs {
+            return self.refuse(&made, Outcome::error(CHANGED));
+        }
+        let (tools, input) = (tools.after_yes(proposal), proposal.input.clone());
+        told(self.run_apart(&tools, made, input).await)
+    }
+
+    /// A call nobody is asked about: whether it worked, and its result for the model.
+    async fn without_asking(&self, tools: &Toolbox, made: Made) -> (bool, String) {
+        let input = made.input.clone();
+        let outcome = match tools.only_reads(&made.name, &input) {
+            true => self.run_call(tools, made.item, &made.name, input).await,
+            false => self.run_apart(tools, made, input).await,
         };
-        told(matches!(needs, Needs::Yes(_)), outcome)
+        (outcome.ok, outcome.text)
     }
 
     /// Runs a call that changes something in a task of its own. If the answer is stopped, the
@@ -686,12 +690,12 @@ fn last_answer(messages: &[Value]) -> String {
         .collect()
 }
 
-/// What the model reads of `outcome`. Some results show the change again, which reads like a
-/// proposal that still waits, so a call the person `agreed` to says first that it is done.
-fn told(agreed: bool, outcome: Outcome) -> (bool, String) {
-    match agreed && outcome.ok {
+/// What the model reads of a call the person agreed to. Some results show the change again, which
+/// reads like a proposal that still waits, so a call that worked says first that it is done.
+fn told(outcome: Outcome) -> (bool, String) {
+    match outcome.ok {
         true => (true, format!("{AGREED}\n{}", outcome.text)),
-        false => (outcome.ok, outcome.text),
+        false => (false, outcome.text),
     }
 }
 

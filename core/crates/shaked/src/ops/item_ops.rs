@@ -9,13 +9,12 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use shakedown_project::format::{ExperimentFile, Kind, ScenarioFile, SetupFile, WorldFile};
-use shakedown_project::{item_file, Id, ItemBody, ProjectError};
+use shakedown_project::{item_file, Id, ItemBody, Project, ProjectError};
 
 use super::delete_ops;
 use super::project_ops::NoInput;
 use super::{
-    as_yaml, diff_first, flag, input, schema, view, Access, IdInput, OpCtx, OpError, OpFn,
-    OpFuture, Operation,
+    as_yaml, flag, input, schema, view, Access, IdInput, OpCtx, OpError, OpFn, OpFuture, Operation,
 };
 
 pub(super) fn ops() -> Vec<Operation> {
@@ -183,15 +182,16 @@ fn put<'a>(ctx: &'a OpCtx<'a>, op: &'static Operation, value: Value) -> OpFuture
             Some(item) => item.body.to_yaml()?,
             None => String::new(),
         };
-        let policy = ctx.edit_policy(&project);
-        let diff = match diff_first(policy, &old, &body.to_yaml()?, confirm) {
+        let diff = match ctx.diff_first(&project, (&old, &body.to_yaml()?), confirm)? {
             ControlFlow::Continue(diff) => diff,
             ControlFlow::Break(proposal) => return Ok(proposal),
         };
-        let item = ctx
-            .project
-            .change(|p| p.put_at(kind, &id, body, revision))
-            .await??;
+        let as_seen = |p: &Project| {
+            let now = p.get(kind, &id).map(|item| item.body.to_yaml());
+            now.map_or(old.is_empty(), |now| now.is_ok_and(|now| now == old))
+        };
+        let put = |p: &mut Project| p.put_at(kind, &id, body, revision);
+        let item = ctx.change_seen(as_seen, put).await?;
         let mut out = view::item(&ctx.project.current().await?, &item);
         out["diff"] = Value::String(diff);
         Ok(out)

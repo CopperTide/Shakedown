@@ -8,9 +8,7 @@ use serde_json::{json, Value};
 use shakedown_project::format::{parse, to_yaml, Kind, ProjectFile};
 use shakedown_project::Project;
 
-use super::{
-    as_yaml, diff_first, flag, input, schema, view, Access, OpCtx, OpError, OpFuture, Operation,
-};
+use super::{as_yaml, flag, input, schema, view, Access, OpCtx, OpError, OpFuture, Operation};
 
 pub(super) fn ops() -> Vec<Operation> {
     vec![
@@ -111,13 +109,13 @@ fn update<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFutu
         let config: ProjectFile = parse("shakedown.yaml", &as_yaml(&body)?)?;
         let project = ctx.project.current().await?;
         let (old, new) = (to_yaml(&project.config)?, to_yaml(&config)?);
-        let policy = ctx.edit_policy(&project);
-        if let ControlFlow::Break(proposal) = diff_first(policy, &old, &new, confirm) {
+        let shown = ctx.diff_first(&project, (&old, &new), confirm)?;
+        if let ControlFlow::Break(proposal) = shown {
             return Ok(proposal);
         }
-        ctx.project
-            .change(|p| update_at(p, config, revision))
-            .await??;
+        let as_seen = |p: &Project| to_yaml(&p.config).is_ok_and(|now| now == old);
+        ctx.change_seen(as_seen, |p| update_at(p, config, revision))
+            .await?;
         Ok(status_of(&ctx.project.current().await?))
     })
 }

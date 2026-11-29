@@ -245,6 +245,7 @@ async fn preview(ctx: &OpCtx<'_>, op: &'static Operation, args: &Value) -> Resul
         caller: ctx.caller.clone(),
         blind: ctx.blind,
         preview: true,
+        agreed: None,
     };
     let mut args = args.clone();
     args["confirm"] = json!(false);

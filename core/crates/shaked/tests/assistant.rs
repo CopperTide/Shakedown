@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use shaked::assistant::{self, options::Options, session::Session};
 use shaked::auth::Caller;
 use shaked::model::{BranchStatus, EventKind, Team};
+use shaked::ops::{self, Agreed, OpCtx};
 use shaked::providers::{Endpoint, ProviderConfig, Secret};
 use support::fake_llm::{fake_streaming_llm, FakeLlm};
 use support::{records, run, AppFx};
@@ -383,6 +384,64 @@ fn a_deploy_says_what_it_starts_and_a_yes_is_only_for_that() {
         let view = fx.ended().await;
         assert_eq!(of(&view, "tool")[0]["state"], "failed", "{view}");
         assert!(fx.told(1)[0].contains("changed after it was shown"));
+        let records = records(&fx.app.state.store);
+        let found = records.deployments_of(experiment).await.unwrap();
+        assert!(found.is_empty(), "nothing ran");
+    });
+}
+
+/// What `op` does with `args` for a person who agreed to `diff` and `files`.
+async fn after_yes(
+    fx: &Fx,
+    op: &str,
+    args: Value,
+    (diff, files): (Option<String>, Vec<String>),
+) -> Result<Value, u16> {
+    let ctx = OpCtx {
+        agreed: Some(Agreed { diff, files }.into()),
+        ..OpCtx::of(&fx.app.state)
+    };
+    let op = ops::find(op).unwrap();
+    (op.run)(&ctx, op, args)
+        .await
+        .map_err(|e| e.status.as_u16())
+}
+
+/// The operation itself compares what it would do with what the person saw. So a change that comes
+/// after the assistant's own check, just before the work, is refused too.
+#[test]
+fn an_operation_makes_only_the_change_that_was_agreed_to() {
+    run(async {
+        let fx = Fx::new("gap", vec![text("Unused.")]).await;
+        let mut args = json!({"id": "supplier-slip", "confirm": false, "body": {
+            "format": "shakedown-scenario/1", "label": "Renamed",
+            "world": "larkspur-plant", "task": "Keep SO-1001 on schedule."}});
+        let nothing = (None, vec![]);
+        let shown = after_yes(&fx, "scenarios.put", args.clone(), nothing).await;
+        let seen = (shown.unwrap()["diff"].as_str().map(String::from), vec![]);
+        args["confirm"] = json!(true);
+        let file = fx.dir.path().join("scenarios/supplier-slip.yaml");
+        let first = fx.scenario();
+        let other = first.replacen("label: ", "label: Meanwhile, ", 1);
+        std::fs::write(&file, &other).unwrap();
+        let refused = after_yes(&fx, "scenarios.put", args.clone(), seen.clone()).await;
+        assert_eq!(refused.unwrap_err(), 409);
+        assert_eq!(fx.scenario(), other, "nothing is written");
+        std::fs::write(&file, &first).unwrap();
+        after_yes(&fx, "scenarios.put", args, seen).await.unwrap();
+        assert!(fx.scenario().contains("label: Renamed"));
+    });
+}
+
+#[test]
+fn a_deploy_runs_only_the_files_that_were_agreed_to() {
+    run(async {
+        let fx = Fx::new("gapdeploy", vec![text("Unused.")]).await;
+        let experiment = "supplier-slip-solo-vs-team";
+        let args = json!({"id": experiment});
+        let other = (None, vec!["label: what it was before".to_string()]);
+        let refused = after_yes(&fx, "experiments.deploy", args, other).await;
+        assert_eq!(refused.unwrap_err(), 409);
         let records = records(&fx.app.state.store);
         let found = records.deployments_of(experiment).await.unwrap();
         assert!(found.is_empty(), "nothing ran");
