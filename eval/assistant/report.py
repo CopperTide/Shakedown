@@ -1,6 +1,6 @@
 """Turns the raw rows of an evaluation into a table and two figures. Computes, never edits.
 
-    uv run --with matplotlib python report.py main     # results/main.jsonl -> main.md, main-*.png
+    uv run --with matplotlib python report.py main one_prompt     # both files -> main.md, main-*.png
 """
 
 import json
@@ -127,17 +127,30 @@ def draw(all_figures, name):
     fig.savefig(HERE / f"{name}-cache.png", dpi=160, bbox_inches="tight")
 
 
-def main():
-    name = sys.argv[1] if len(sys.argv) > 1 else "main"
-    rows = [json.loads(line) for line in (HERE / f"{name}.jsonl").read_text().splitlines()]
+def section(title, rows):
     groups = {c: [r for r in rows if r["config"] == c] for c in ORDER}
     all_figures = {c: figures(g) for c, g in groups.items() if g}
+    return all_figures, f"## {title}\n\n{table(all_figures)}\n\n{by_fault(rows)}\n"
+
+
+def main():
+    name, *more = sys.argv[1:] or ["main"]
+    files = [HERE / f"{n}.jsonl" for n in (name, *more)]
+    rows = [json.loads(line) for f in files for line in f.read_text().splitlines()]
     total = sum(r["usage"]["cost_usd"] for r in rows)
-    text = (f"# {name}: {len(rows)} answers, ${total:.2f}\n\n{table(all_figures)}\n\n"
-            f"{by_fault(rows)}\n")
-    (HERE / f"{name}.md").write_text(text)
-    print(text)
+    all_figures, text = section("All cases, labelled before the run", rows)
+    parts = [f"# {name}: {len(rows)} answers, ${total:.2f} at list price\n", text]
     draw(all_figures, name)
+    controls = HERE.parent / "controls.json"
+    if controls.exists():
+        passed = {b for b, c in json.loads(controls.read_text()).items() if c["controlled"]}
+        strict = [r for r in rows if r["branch"] in passed]
+        if strict:
+            all_figures, text = section("Only cases whose fault passed the control (confirm.py)", strict)
+            parts.append(text)
+            draw(all_figures, f"{name}-controlled")
+    (HERE / f"{name}.md").write_text("\n".join(parts))
+    print("\n".join(parts))
 
 
 if __name__ == "__main__":

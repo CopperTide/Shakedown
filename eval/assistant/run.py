@@ -43,7 +43,7 @@ def ask(case, options):
     made = call("POST", "/api/assistant/sessions", {"options": {"blind": True, **options}})
     path = f"/api/assistant/sessions/{made['id']}"
     screen = {"path": f"/runs/{case['run']}/{case['branch']}"}
-    call("POST", f"{path}/messages", {"text": QUESTION, "screen": screen})
+    call("POST", f"{path}/messages", {"text": case.get("question", QUESTION), "screen": screen})
     until = time.monotonic() + MINUTES * 60
     while True:
         view = call("GET", path)
