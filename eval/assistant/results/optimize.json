@@ -1,0 +1,365 @@
+{
+ "experiment": "4db08c79842c445faa378d685a2d119e",
+ "runs": {
+  "Baseline": [
+   {
+    "repeat": 1,
+    "branch": "78221c838e2a4fddae0e79b5234e50ce",
+    "status": "failed",
+    "cost": 0.007794374999999999,
+    "seconds": 34.779,
+    "tokens": 189714,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 2,
+    "branch": "32711cddab52497fbedd2832280ba45c",
+    "status": "passed",
+    "cost": 0.005875975,
+    "seconds": 30.123,
+    "tokens": 139128,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 3,
+    "branch": "30bdb2c82ab341b29287b9b80868a994",
+    "status": "passed",
+    "cost": 0.0062257200000000006,
+    "seconds": 29.844,
+    "tokens": 147422,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 4,
+    "branch": "7d8c5598e42745f59744373a7f24fcfc",
+    "status": "passed",
+    "cost": 0.0065011700000000006,
+    "seconds": 31.98,
+    "tokens": 161672,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 5,
+    "branch": "9641ba48f7ab402e969ed8e2c8aeb91b",
+    "status": "passed",
+    "cost": 0.005779225000000001,
+    "seconds": 47.252,
+    "tokens": 126524,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 6,
+    "branch": "f6d80fbe0fb241e3ab612c960ca4ed07",
+    "status": "failed",
+    "cost": 0.005338229999999999,
+    "seconds": 25.714,
+    "tokens": 135012,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 7,
+    "branch": "96230b24c5ce4a59846fb5b35b280077",
+    "status": "passed",
+    "cost": 0.00658711,
+    "seconds": 34.321,
+    "tokens": 153899,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 8,
+    "branch": "5de7b2db61b140f787785d7c32adb096",
+    "status": "passed",
+    "cost": 0.006362,
+    "seconds": 31.624,
+    "tokens": 161462,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   }
+  ],
+  "Resolver rule": [
+   {
+    "repeat": 1,
+    "branch": "306ff625d1924a07a784c7e64489d9ac",
+    "status": "passed",
+    "cost": 0.005592375,
+    "seconds": 26.8,
+    "tokens": 147774,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 2,
+    "branch": "3432040e58af421eab993ca720f8e64c",
+    "status": "passed",
+    "cost": 0.005813385000000001,
+    "seconds": 28.027,
+    "tokens": 148478,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 3,
+    "branch": "0862089680544c9f8f66405d05d43228",
+    "status": "failed",
+    "cost": 0.0049723449999999995,
+    "seconds": 22.941,
+    "tokens": 123605,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 4,
+    "branch": "ff9fe596cce144e081bda1470a39e552",
+    "status": "passed",
+    "cost": 0.005142104999999999,
+    "seconds": 23.939,
+    "tokens": 110609,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 5,
+    "branch": "7650f8d82943485582ef011c706b54dd",
+    "status": "passed",
+    "cost": 0.005488875000000001,
+    "seconds": 27.004,
+    "tokens": 120506,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 6,
+    "branch": "05e43e463f0f4d23b8de2550e41d3a5d",
+    "status": "passed",
+    "cost": 0.005690250000000001,
+    "seconds": 27.388,
+    "tokens": 147250,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 7,
+    "branch": "a6becc249e5240ce8354ede0e21eb0b2",
+    "status": "passed",
+    "cost": 0.0053390799999999995,
+    "seconds": 25.763,
+    "tokens": 111741,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 8,
+    "branch": "c0f5e758684d4b29b521a5542796d312",
+    "status": "passed",
+    "cost": 0.005231419999999999,
+    "seconds": 25.919,
+    "tokens": 101945,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   }
+  ],
+  "Single agent": [
+   {
+    "repeat": 1,
+    "branch": "5279c45a634942c39c7f642ffddae62c",
+    "status": "passed",
+    "cost": 0.0027377649999999996,
+    "seconds": 11.825,
+    "tokens": 64400,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 2,
+    "branch": "39fe70384b2141cd89024f170e84447e",
+    "status": "passed",
+    "cost": 0.0029447049999999997,
+    "seconds": 13.055,
+    "tokens": 83572,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 3,
+    "branch": "31be6b87dc4c40149943f05bae238a8e",
+    "status": "passed",
+    "cost": 0.00262829,
+    "seconds": 11.392,
+    "tokens": 64166,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 4,
+    "branch": "7959612c5234426badfef8963ce51e16",
+    "status": "passed",
+    "cost": 0.00291893,
+    "seconds": 12.971,
+    "tokens": 83709,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 5,
+    "branch": "95bcd3ee6be740fda2d5b7088ebdbc6e",
+    "status": "passed",
+    "cost": 0.002512265,
+    "seconds": 11.436,
+    "tokens": 69807,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 6,
+    "branch": "e3b77c699ffa4063af14a5f9ce580658",
+    "status": "passed",
+    "cost": 0.002634855,
+    "seconds": 11.288,
+    "tokens": 64272,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 7,
+    "branch": "c65822ea7c6747b4a0a14a43d36e1f12",
+    "status": "passed",
+    "cost": 0.00246123,
+    "seconds": 13.131,
+    "tokens": 60974,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 8,
+    "branch": "e2c316e708d949879382e816d202b84f",
+    "status": "passed",
+    "cost": 0.0030202350000000005,
+    "seconds": 13.544,
+    "tokens": 94002,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   }
+  ],
+  "Triage plans": [
+   {
+    "repeat": 1,
+    "branch": "fa67878be7894495b49fa0bbf59ae616",
+    "status": "passed",
+    "cost": 0.00590157,
+    "seconds": 29.445,
+    "tokens": 120781,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 2,
+    "branch": "495ffa637d064cd480661b67b8b6f0b3",
+    "status": "passed",
+    "cost": 0.006061955,
+    "seconds": 29.614,
+    "tokens": 133537,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 3,
+    "branch": "60e4a14fb16243fca6e6678e46aeb73e",
+    "status": "passed",
+    "cost": 0.005519034999999999,
+    "seconds": 26.877,
+    "tokens": 103523,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 4,
+    "branch": "49f3100ee9c34822908ab08a7778054d",
+    "status": "passed",
+    "cost": 0.00588184,
+    "seconds": 29.137,
+    "tokens": 115836,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 5,
+    "branch": "cf4f6f827ee448518cbf27f539d37ca1",
+    "status": "passed",
+    "cost": 0.006135555,
+    "seconds": 29.469,
+    "tokens": 109197,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 6,
+    "branch": "12324365da81469b9332237f34424976",
+    "status": "passed",
+    "cost": 0.005639185,
+    "seconds": 27.352,
+    "tokens": 114650,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 7,
+    "branch": "b2649e2d472949378aaf668d44b04529",
+    "status": "passed",
+    "cost": 0.00586861,
+    "seconds": 29.367,
+    "tokens": 114568,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   },
+   {
+    "repeat": 8,
+    "branch": "bfef31e15f3c44b4b3a04845ad8112bc",
+    "status": "passed",
+    "cost": 0.005852855,
+    "seconds": 28.405,
+    "tokens": 96192,
+    "cost_source": [
+     "api_equivalent_estimate"
+    ]
+   }
+  ]
+ }
+}
