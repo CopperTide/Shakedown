@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom';
 import { experimentRuns } from '@/api/project';
 import { Card } from '@/components/ui/card';
 import { EmptyState, ErrorState } from '@/components/ui/state';
+import { useProjectChanged } from '@/hooks/useProjectItems';
 import { useQuery } from '@/hooks/useQuery';
 
 export default function Deployments({ id, version }: { id: string; version: number }) {
   const q = useQuery(`experiment-runs:${id}:${version}`, () => experimentRuns(id));
+  useProjectChanged(q.reload);
   if (q.error) return <ErrorState error={q.error} onRetry={q.reload} />;
   const list = q.data?.deployments ?? [];
   if (q.data && list.length === 0) return <EmptyState title="No runs yet" hint="Deploy runs this experiment." />;

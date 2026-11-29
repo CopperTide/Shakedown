@@ -1,0 +1,81 @@
+// The conversation as the page follows it: each event from shaked turned into the next state. An
+// item that didn't change keeps its identity, so only what changed is drawn again.
+import { asRecord } from '@/lib/record';
+import type { AssistantEvent, Item, SessionView, ToolItem, Usage, UserItem } from '@/model/assistant';
+
+export interface Conversation {
+  title: string;
+  running: boolean;
+  items: Item[];
+  usage: Usage | null;
+}
+
+export const EMPTY: Conversation = { title: '', running: false, items: [], usage: null };
+
+const KINDS = new Set<string>(['user', 'plan', 'thinking', 'text', 'tool', 'notice', 'end'] satisfies Item['kind'][]);
+
+/** Whether `v` is an item this page can draw; a newer shaked may send others. */
+const isItem = (v: unknown): v is Item => typeof asRecord(v).id === 'number' && KINDS.has(String(asRecord(v).kind));
+
+export const fromView = (v: Pick<SessionView, 'title' | 'running' | 'items' | 'usage'>): Conversation =>
+  ({ title: v.title, running: v.running, items: v.items.filter(isItem), usage: v.usage });
+
+/** An event's data, or null when it isn't one. */
+export function parseEvent(data: string): AssistantEvent | null {
+  let e;
+  try { e = asRecord(JSON.parse(data)); } catch { return null; }
+  const ok = (e.type === 'session' && Array.isArray(e.items)) || (e.type === 'item' && isItem(e.item))
+    || (e.type === 'delta' && typeof e.id === 'number' && typeof e.text === 'string') || (e.type === 'state' && typeof e.running === 'boolean');
+  return ok ? (e as unknown as AssistantEvent) : null;
+}
+
+/** The last item `is` holds for: what changes is nearly always at the end. */
+function findLast(items: Item[], is: (i: Item) => boolean): number {
+  let at = items.length - 1;
+  while (at >= 0 && !is(items[at])) at--;
+  return at;
+}
+
+const replaced = (items: Item[], at: number, item: Item) => [...items.slice(0, at), item, ...items.slice(at + 1)];
+
+function withItem(items: Item[], item: Item): Item[] {
+  const at = findLast(items, (i) => i.id === item.id);
+  return at < 0 ? [...items, item] : replaced(items, at, item);
+}
+
+function withDelta(items: Item[], id: number, text: string): Item[] {
+  const at = findLast(items, (i) => i.id === id);
+  const item = items[at];
+  return item?.kind === 'text' || item?.kind === 'thinking' ? replaced(items, at, { ...item, text: item.text + text }) : items;
+}
+
+/** The conversation after `e`. */
+export function reduce(c: Conversation, e: AssistantEvent): Conversation {
+  switch (e.type) {
+    case 'session': return fromView(e);
+    case 'item': return { ...c, items: withItem(c.items, e.item) };
+    case 'delta': return { ...c, items: withDelta(c.items, e.id, e.text) };
+    case 'state': return { ...c, running: e.running, title: e.title ?? c.title, usage: e.usage ?? c.usage };
+  }
+}
+
+/** The call that waits for the person's decision, if one does. */
+export const waitingIn = (c: Conversation): ToolItem | null =>
+  (c.running ? c.items.find((i): i is ToolItem => i.kind === 'tool' && i.state === 'waiting') : null) ?? null;
+
+/** The last thing the person asked. */
+export function lastQuestion(c: Conversation): UserItem | null {
+  const item = c.items[findLast(c.items, (i) => i.kind === 'user')];
+  return item?.kind === 'user' ? item : null;
+}
+
+/** Whether a call that may have changed something (`changes`) ended between two states of one conversation. */
+export function changedSomething(before: Conversation, after: Conversation, changes: (t: ToolItem) => boolean): boolean {
+  if (before.items === after.items) return false;
+  const was = new Map(before.items.map((i) => [i.id, i]));
+  return after.items.some((i) => {
+    if (i.kind !== 'tool' || i.state !== 'done' || was.get(i.id) === i || !changes(i)) return false;
+    const old = was.get(i.id);
+    return !(old?.kind === 'tool' && old.state === 'done');
+  });
+}

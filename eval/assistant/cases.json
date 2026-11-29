@@ -1,0 +1,222 @@
+[
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "27",
+  "branch": "4dbc0a004002410f8a796c6695bcd87f",
+  "run": "db1781992dc64174a11ee0b6a226abbd",
+  "status": "failed",
+  "kept": true,
+  "step": 25,
+  "agent": "resolver",
+  "steps": 29,
+  "confirming": [
+   {
+    "branch": "92f4ed30628b4e9d8e199f70495cd3c5",
+    "status": "passed"
+   },
+   {
+    "branch": "d13cab77bc364dbca3f8ffa16ea01dc6",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "88",
+  "branch": "b63c4403894f4dd0861effc7721cb515",
+  "run": "a661806bc3ce421fa061eb83884c3f33",
+  "status": "failed",
+  "kept": true,
+  "step": 22,
+  "agent": "resolver",
+  "steps": 26,
+  "confirming": [
+   {
+    "branch": "c803ecf2c01a4b7d844dffc415787223",
+    "status": "passed"
+   },
+   {
+    "branch": "ba78b28003a747f7a598376314d2b49f",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "91",
+  "branch": "f9d621900ed549f8927b3533da375a0c",
+  "run": "a317927e5f7344318e28e3d64c2b19f5",
+  "status": "failed",
+  "kept": true,
+  "step": 22,
+  "agent": "resolver",
+  "steps": 33,
+  "confirming": [
+   {
+    "branch": "442855ceac32449c875299dc9995d29e",
+    "status": "infra_error"
+   },
+   {
+    "branch": "f53bcad98b4f48e4a42076f193ccf6c4",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "93",
+  "branch": "715f4e41b1904faeaa10a223537a4721",
+  "run": "5323e16fe180470ab6a6ce034f0b6cc6",
+  "status": "failed",
+  "kept": true,
+  "step": 22,
+  "agent": "resolver",
+  "steps": 26,
+  "confirming": [
+   {
+    "branch": "654aa3a02a2841c9b76948699593a51d",
+    "status": "passed"
+   },
+   {
+    "branch": "ddad5668cb214f2788d97277245833a7",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "94",
+  "branch": "1e04a77c25ae47cc8eba47e7293021e9",
+  "run": "b4c49d9c6a9242fe9f038d705d814bfb",
+  "status": "failed",
+  "kept": true,
+  "step": 22,
+  "agent": "resolver",
+  "steps": 26,
+  "confirming": [
+   {
+    "branch": "534bd80b8b9b434c882c98030e895b96",
+    "status": "passed"
+   },
+   {
+    "branch": "7222a6c9cd674e89aba165c7d47c8555",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "102",
+  "branch": "6e0ebc24754441cc8ec05269d5048d6d",
+  "run": "0c95c2b83ca6497d9f5ec8054862c778",
+  "status": "failed",
+  "kept": true,
+  "step": 28,
+  "agent": "resolver",
+  "steps": 38,
+  "confirming": [
+   {
+    "branch": "996098e21f9743b78f55536073e1cb7d",
+    "status": "passed"
+   },
+   {
+    "branch": "e049dd411c924c8fa7d6a7f62157cb6c",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "94",
+  "branch": "1ef6b326ea754dff93041832bb398d3e",
+  "run": "41574b3579694198982ac99bce55ee05",
+  "status": "failed",
+  "kept": true,
+  "step": 9,
+  "agent": "triage",
+  "steps": 26,
+  "confirming": [
+   {
+    "branch": "de77e7e3f22b43ad8c127dced8a87d78",
+    "status": "passed"
+   },
+   {
+    "branch": "2fff44a5e1804356a0ab16fc3cdb3324",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "72",
+  "branch": "a873710e11604e82a50cf07ee8e07b83",
+  "run": "14a8c697701b4ff5b47688cfdb509e51",
+  "status": "failed",
+  "kept": true,
+  "step": 21,
+  "agent": "resolver",
+  "steps": 24,
+  "confirming": [
+   {
+    "branch": "10d6fffe462a4e86a6d3cc3aa0b3ffc6",
+    "status": "passed"
+   },
+   {
+    "branch": "e5393028f1f643259f8caaa267e95ce0",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "88",
+  "branch": "c7fac2ac22214fef99e283d10fbcfb74",
+  "run": "420ea743258b40ae93a236624d317442",
+  "status": "failed",
+  "kept": true,
+  "step": 17,
+  "agent": "resolver",
+  "steps": 20,
+  "confirming": [
+   {
+    "branch": "d66c10ee4c6048eaa6311b10a281202d",
+    "status": "passed"
+   },
+   {
+    "branch": "92e766486e09413b953ef72dc853c1e3",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "94",
+  "branch": "a6c12e6a69a34203bea08c638f5ddfd1",
+  "run": "8b5816eb2a0641b38a7dcca99808cb20",
+  "status": "failed",
+  "kept": true,
+  "step": 18,
+  "agent": "resolver",
+  "steps": 21,
+  "confirming": [
+   {
+    "branch": "ccc9f9d7a4cf43579ad42ea7bb2de334",
+    "status": "passed"
+   },
+   {
+    "branch": "2c2972d2ff1d491992ba1d1ae359d6c0",
+    "status": "passed"
+   }
+  ]
+ }
+]

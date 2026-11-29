@@ -1,6 +1,8 @@
 // The one way the UI talks to shaked: typed requests, on paths built with `path` and `qs` (lib/url).
+import { errorMessage } from '@/lib/errors';
 import { api } from './core';
 import { remember, withCsrf } from './csrf';
+import { tellFailure } from './failures';
 
 export { path, qs } from '@/lib/url';
 
@@ -14,8 +16,17 @@ export class ApiError extends Error {
   }
 }
 
-/** `path` (`/api/…`) on this page's core; the JSON answer, or null for an empty one. */
+/** `path` (`/api/…`) on this page's core; the JSON answer, or null for an empty one. Failures are told to `onFailure`'s listeners. */
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  try {
+    return await send<T>(path, init);
+  } catch (e) {
+    tellFailure(path, init?.method, errorMessage(e));
+    throw e;
+  }
+}
+
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(api(path), withCsrf(init));
   remember(res);
   const text = await res.text();

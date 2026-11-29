@@ -15,6 +15,8 @@ import { Hint } from '@/components/ui/hint';
 import { EmptyState, ErrorState, Notice } from '@/components/ui/state';
 import { useAction } from '@/hooks/useAction';
 import { DISK_CHANGED } from '@/hooks/useHealth';
+import { useOnScreen } from '@/hooks/useOnScreen';
+import { useProjectChanged } from '@/hooks/useProjectItems';
 import { pollWhile, useQuery } from '@/hooks/useQuery';
 import { useTaskNames } from '@/hooks/useTasks';
 import { ago, formatTime } from '@/lib/time';
@@ -26,6 +28,7 @@ import { type BranchRow, branchRows, runIsRunning, runTitle } from './runsTable'
 /** The runs, read again every 3 s while any of them runs. */
 function useRuns() {
   const { data: runs, error, reload: refresh } = useQuery('runs', fetchRuns, pollWhile(3000, (r) => r.some(runIsRunning)));
+  useProjectChanged(refresh);
   return { runs, error, refresh };
 }
 
@@ -104,6 +107,7 @@ export default function Runs() {
   const [sp, setSp] = useSearchParams();
   const filter = useMemo(() => parseRunFilter(sp), [sp]);
   const filtered = isFiltered(filter);
+  useOnScreen('Filter', filtered && describeRunFilter(filter));
   const rows = useMemo(() => (runs ? branchRows(filterRuns(runs, filter)) : null), [runs, filter]);
   const clear = () => setSp({}, { replace: true });
   const nameOf = useCallback((r: BranchRow) => runTitle(r.run, taskNames), [taskNames]);

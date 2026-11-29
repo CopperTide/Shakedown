@@ -23,7 +23,7 @@ function Row({ label, n, children, className }: { label: ReactNode; n: number; c
 }
 
 /** Cards side by side, as many columns as setups once there is room; more than four wrap, four to a row. */
-const COLS: Record<number, string> = { 1: '', 2: 'sm:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-2 xl:grid-cols-4' };
+const COLS: Record<number, string> = { 1: '', 2: '@min-[480px]:grid-cols-2', 3: '@min-[600px]:grid-cols-3', 4: '@min-[480px]:grid-cols-2 @min-[960px]:grid-cols-4' };
 const colsFor = (n: number) => COLS[Math.min(n, 4)];
 
 function Figure({ m, c, best }: { m: Metric; c: Column; best: boolean }) {

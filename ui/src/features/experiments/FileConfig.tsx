@@ -1,9 +1,11 @@
 // A file experiment's problems, shown first, and its configuration, folded under its runs: a line
 // when closed; open, its parent and the editor for its choices.
 import { AlertTriangle } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import ExperimentSettings from '@/features/editors/experiment/ExperimentSettings';
+import { useOnScreen } from '@/hooks/useOnScreen';
 import { usd } from '@/lib/format';
 import { plural } from '@/lib/plural';
 import type { ExperimentBody, Problem } from '@/model/project';
@@ -19,6 +21,7 @@ export function configLine(body: ExperimentBody): string {
 }
 
 export function FileProblems({ problems }: { problems: Problem[] }) {
+  useOnScreen('Problems in its file', problems.map((p) => p.message).join('; '));
   if (!problems.length) return null;
   return (
     <Card title="Problems">
@@ -40,8 +43,10 @@ export default function FileConfig({ id, body, revision, labels, onSaved }: {
   labels: Record<string, string>;
   onSaved: () => void;
 }) {
+  const [open, setOpen] = useState(false);
+  useOnScreen('Configuration', open ? `open, ${configLine(body)}` : null);
   return (
-    <details className="rounded-lg border border-line bg-surface">
+    <details onToggle={(e) => setOpen(e.currentTarget.open)} className="rounded-lg border border-line bg-surface">
       <summary className="cursor-pointer px-4 py-3 text-sm">
         <span className="font-semibold">Configuration</span>
         <span className="ml-2 text-xs text-muted">{configLine(body)}</span>

@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import CommandPalette, { usePaletteShortcut } from './app/CommandPalette';
 import { type Mode, PALETTE_EVENT } from './app/palette';
-import AskDrawer from './features/assistant/AskDrawer';
+import AssistantDock from './features/assistant/AssistantDock';
 import OnboardingGate from './features/onboarding/gate';
 import AppShell from './features/shell/AppShell';
 import { PageBody, PageHeader } from './components/ui/page';
@@ -117,15 +117,17 @@ export default function App() {
   }, []);
   return (
     <TooltipProvider delayDuration={300}>
-      <OnboardingGate>
-        {bare ? (
-          <><Suspense fallback={null}><GetStartedPage /></Suspense><AskDrawer /></>
-        ) : (
-          <AppShell onPalette={(m) => { setStart(m); setPalette(true); }}>
-            <AppRoutes />
-          </AppShell>
-        )}
-      </OnboardingGate>
+      <AssistantDock>
+        <OnboardingGate>
+          {bare ? (
+            <Suspense fallback={null}><GetStartedPage /></Suspense>
+          ) : (
+            <AppShell onPalette={(m) => { setStart(m); setPalette(true); }}>
+              <AppRoutes />
+            </AppShell>
+          )}
+        </OnboardingGate>
+      </AssistantDock>
       <CommandPalette open={palette} onOpenChange={setPalette} start={start} />
       <Toaster />
     </TooltipProvider>

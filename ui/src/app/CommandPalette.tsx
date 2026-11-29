@@ -6,6 +6,7 @@ import { runs as fetchRuns } from '@/api/runs';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/kbd';
+import { useOnScreen } from '@/hooks/useOnScreen';
 import { useQuery } from '@/hooks/useQuery';
 import { hasModifier } from '@/lib/keys';
 import type { ListedExperiment } from '@/model/experiment';
@@ -76,6 +77,7 @@ export default function CommandPalette({ open, onOpenChange, start }: { open: bo
   const theme = useTheme();
   const [query, setQuery] = useState('');
   const { mode, setMode, items, lists } = useItems(open, start);
+  useOnScreen('Command palette', open ? `open (${placeholderOf(mode).replace('…', '')})` : null);
   const close = (o: boolean) => { onOpenChange(o); if (!o) { setMode({ kind: 'root' }); setQuery(''); } };
   const run = (a: PaletteAction) => {
     if ('mode' in a) { setMode(a.mode); setQuery(''); return; }

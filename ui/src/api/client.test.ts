@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, del, get, post } from './client';
 import { resetCsrf } from './csrf';
+import { onFailure } from './failures';
 
 afterEach(() => { vi.unstubAllGlobals(); resetCsrf(); });
 
@@ -10,6 +11,23 @@ function answer(body: string, status = 200) {
   vi.stubGlobal('fetch', f);
   return f;
 }
+
+describe('failures', () => {
+  it('are told with the method, the path without its query and the error, and nothing that was sent', async () => {
+    const heard = vi.fn();
+    const stop = onFailure(heard);
+    answer('{"error":"no such run"}', 404);
+    await post('/api/runs?q=typed', { secret: 'x' }).catch(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    await expect(get('/api/health')).rejects.toThrow('Failed to fetch');
+    expect(heard.mock.calls).toEqual([
+      [{ method: 'POST', path: '/api/runs', message: 'no such run' }], [{ method: 'GET', path: '/api/health', message: 'Failed to fetch' }],
+    ]);
+    stop();
+    await get('/api/health').catch(() => {});
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('requests', () => {
   it('get reads JSON; an empty body is null', async () => {

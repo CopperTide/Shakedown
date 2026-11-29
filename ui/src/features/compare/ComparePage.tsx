@@ -16,6 +16,7 @@ import { stepHref } from '@/features/review/present';
 import WhatMatters from '@/features/review/WhatMatters';
 import { formatCost } from '@/features/run/timeline';
 import { normalizeViews } from '@/features/world/twin';
+import { useOnScreen } from '@/hooks/useOnScreen';
 import { useQuery } from '@/hooks/useQuery';
 import { pretty } from '@/lib/format';
 import { asRecord } from '@/lib/record';
@@ -98,10 +99,10 @@ function Divergence({ got, a, b }: { got: Loaded; a: string; b: string }) {
           : <span className="font-semibold">No divergence</span>}
       </Panel>
       {seq != null && (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="@container"><div className="grid gap-3 @min-[720px]:grid-cols-2">
           <StepView label="A" id={a} run={got.a.run_id} ev={got.a.events.find((e) => e.seq === seq)} />
           <StepView label="B" id={b} run={got.b.run_id} ev={got.b.events.find((e) => e.seq === seq)} />
-        </div>
+        </div></div>
       )}
     </>
   );
@@ -112,7 +113,7 @@ function Details({ got, a, b }: { got: Loaded; a: string; b: string }) {
   return (
     <>
       <Panel><PanelHeader title={<Hint hint={STRIP_HINT}>Steps</Hint>} /><DivergenceStrip s={divergenceStrip(got.a, got.b, got.data.first_divergent_seq)} /></Panel>
-      <div className="grid gap-3 lg:grid-cols-2"><Side label="A" id={a} s={got.data.a} team={got.a.team} /><Side label="B" id={b} s={got.data.b} team={got.b.team} /></div>
+      <div className="@container"><div className="grid gap-3 @min-[720px]:grid-cols-2"><Side label="A" id={a} s={got.data.a} team={got.a.team} /><Side label="B" id={b} s={got.data.b} team={got.b.team} /></div></div>
       {(isApproximate(got.data.a) || isApproximate(got.data.b)) && <Notice><Hint hint={APPROXIMATE_NOTE}>Approximate restore</Hint></Notice>}
       <Divergence got={got} a={a} b={b} />
     </>
@@ -136,6 +137,7 @@ function Comparison({ got, a, b }: { got: Loaded; a: string; b: string }) {
 export default function Compare() {
   const { a = '', b = '' } = useParams();
   const { got, error, retry } = useCompare(a, b);
+  useOnScreen('Compares', `run ${a} (A) with run ${b} (B)`);
   return (
     <>
       <PageHeader title={<span title={`Branch ${a.slice(0, 8)} (A) against ${b.slice(0, 8)} (B)`}>Compare</span>} width="broad" />

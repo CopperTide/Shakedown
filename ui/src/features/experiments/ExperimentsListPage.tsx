@@ -12,6 +12,8 @@ import { PageBody, PageHeader } from '@/components/ui/page';
 import { Hint } from '@/components/ui/hint';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { Toggle } from '@/components/ui/toggle';
+import { useOnScreen } from '@/hooks/useOnScreen';
+import { useProjectChanged } from '@/hooks/useProjectItems';
 import { useQuery } from '@/hooks/useQuery';
 import EarlierExperiments from './EarlierExperiments';
 import ExperimentRows from './ExperimentRows';
@@ -41,6 +43,14 @@ function StatusControls({ status, setStatus, sort, setSort }: { status: RunStatu
   );
 }
 
+/** Tells the assistant how the list is searched, filtered and sorted. */
+function useFiltersOnScreen(query: string, problemsOnly: boolean, status: RunStatus | 'all', sort: Sort) {
+  useOnScreen('Search', query.trim());
+  useOnScreen('With problems only', problemsOnly);
+  useOnScreen('Status filter', status !== 'all' && RUN_STATUS_MARK[status].word);
+  useOnScreen('Sorted', SORTS.find((s) => s.id === sort && s.id !== 'tree')?.label);
+}
+
 /** The file experiments, each with whether it ran, filtered and sorted as asked. */
 function useShown(all: Row[], query: string, problemsOnly: boolean, status: RunStatus | 'all', sort: Sort) {
   const statuses = useRunStatuses(all.map((r) => r.id));
@@ -55,6 +65,8 @@ export default function ExperimentsListPage() {
   const [problemsOnly, setProblemsOnly] = useState(false);
   const [status, setStatus] = useState<RunStatus | 'all'>('all');
   const [sort, setSort] = useState<Sort>('tree');
+  useFiltersOnScreen(query, problemsOnly, status, sort);
+  useProjectChanged(rows.reload);
   const shown = useShown(rows.data ?? [], query, problemsOnly, status, sort);
   const newButton = <Button variant="primary" asChild><Link to="/experiments/new"><Plus />New experiment</Link></Button>;
   return (

@@ -8,6 +8,7 @@ import { PageBody, PageHeader } from '@/components/ui/page';
 import { Hint } from '@/components/ui/hint';
 import { Panel, PanelHeader } from '@/components/ui/panel';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state';
+import { useOnScreen } from '@/hooks/useOnScreen';
 import { useQuery } from '@/hooks/useQuery';
 import { errorMessage } from '@/lib/errors';
 import { track } from '@/lib/productAnalytics';
@@ -54,6 +55,7 @@ function AgainstFirst({ details, pairs }: { details: BranchDetail[]; pairs: Load
 
 function Many({ ids }: { ids: string[] }) {
   const { data, error, retry } = useQuery(`many:${ids.join(',')}`, () => loadMany(ids));
+  useOnScreen('Compares', ids.map((id, i) => `${letterOf(i)}: run ${id}`).join(', '));
   useEffect(() => track('compare opened', { of: 'runs' }), []);
   return (
     <>

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import Markdown from './Markdown';
 
@@ -10,6 +11,11 @@ describe('Markdown', () => {
     expect(container.querySelectorAll('ol li')).toHaveLength(2);
     expect(screen.getByText('UA2206').tagName).toBe('CODE');
     expect(container.textContent).not.toContain('**');
+  });
+  it('opens links into the app in place when asked to, and every other link in a new tab', () => {
+    const { container } = render(<MemoryRouter><Markdown appLinks text={'[a](/runs/r/b?step=17) [b](https://example.com) [c](//evil.example)'} /></MemoryRouter>);
+    const targets = [...container.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('target')]);
+    expect(targets).toEqual([['a', null], ['b', '_blank'], ['c', '_blank']]);
   });
   it('never renders raw HTML from the text', () => {
     const { container } = render(<Markdown text={'hi <img src=x onerror="alert(1)"> <script>bad()</script>'} />);

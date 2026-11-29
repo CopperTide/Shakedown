@@ -14,6 +14,7 @@ import NeedsAHuman from './derived/NeedsAHuman';
 import { RunReview } from '@/features/review/RunReview';
 import { recordedLine } from '@/features/scenario/scenario';
 import { drivenLine } from '@/features/world/page';
+import { useOnScreen } from '@/hooks/useOnScreen';
 import { useTaskNames } from '@/hooks/useTasks';
 import { duration } from '@/lib/format';
 import { runStartOf } from '@/model/events';
@@ -128,10 +129,14 @@ function Side({ runId, detail, event, forking, setForking, autoRows, choice, onS
   );
 }
 
+const TABS = { timeline: 'Timeline', log: 'Event log', coordination: 'Coordination', agent: 'Agent' } as const;
+
 function Main({ detail, timeline: { lanes, span }, selected, onSelect, models, setModels }: {
   detail: BranchDetail; timeline: Timeline; selected: number | null; onSelect: (s: number | null) => void; models: boolean; setModels: (m: boolean) => void;
 }) {
   const live = detail.status === 'running';
+  const [tab, setTab] = useState<string>('timeline');
+  useOnScreen('Tab', TABS[tab as keyof typeof TABS]);
   const clearSelection = useCallback(() => onSelect(null), [onSelect]);
 
   // Pause bands sit on the same clock as the timeline's marks (a fork's own steps move back).
@@ -148,9 +153,9 @@ function Main({ detail, timeline: { lanes, span }, selected, onSelect, models, s
       {study && <BestSoFar s={study} selected={selected} onSelect={onSelect} />}
       <NeedsAHuman events={detail.events} onSelect={onSelect} />
       <Panel>
-        <Tabs defaultValue="timeline">
+        <Tabs value={tab} onValueChange={setTab}>
           <div className="flex items-center gap-3 border-b border-line pl-3">
-            <TabsList className="border-b-0"><TabsTrigger value="timeline">Timeline</TabsTrigger><TabsTrigger value="log">Event log</TabsTrigger><TabsTrigger value="coordination">Coordination</TabsTrigger><TabsTrigger value="agent">Agent</TabsTrigger></TabsList>
+            <TabsList className="border-b-0">{Object.entries(TABS).map(([id, label]) => <TabsTrigger key={id} value={id}>{label}</TabsTrigger>)}</TabsList>
           </div>
           <TabsContent value="timeline">{filters}<ActionTimeline onClear={clearSelection} lanes={lanes} team={detail.team} span={span} selected={selected} onSelect={onSelect} models={models} onModels={setModels} live={live} pauses={pauses} matches={matches} /></TabsContent>
           <TabsContent value="log">{filters}<EventLog rows={rows} matches={matches} span={span} selected={selected} onSelect={onSelect} /></TabsContent>

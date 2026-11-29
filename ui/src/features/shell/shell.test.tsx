@@ -5,10 +5,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
+import { isPanelOpen } from '@/features/assistant/panelState';
 import { forgetShared } from '@/hooks/query';
 import { resetProviders } from '@/hooks/useProviders';
 import Sidebar from './Sidebar';
-import TopBar, { ASK_EVENT } from './TopBar';
+import TopBar from './TopBar';
 
 const fetched: string[] = [];
 
@@ -54,14 +55,15 @@ describe('shell', () => {
     await waitFor(() => expect(screen.getByText('Larkspur Ops')).toBeTruthy());
   });
 
-  it('ask_dispatches_event', () => {
+  it('ask_opens_and_closes_the_assistant', () => {
     mockFetch({});
-    const heard = vi.fn();
-    window.addEventListener(ASK_EVENT, heard);
     render(<MemoryRouter><TopBar onPalette={() => {}} /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: /Ask/ }));
-    expect(heard).toHaveBeenCalled();
-    window.removeEventListener(ASK_EVENT, heard);
+    const button = screen.getByRole('button', { name: /Ask/ });
+    fireEvent.click(button);
+    expect(isPanelOpen()).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(button);
+    expect(isPanelOpen()).toBe(false);
   });
 
   it('old_routes_still_resolve', async () => {

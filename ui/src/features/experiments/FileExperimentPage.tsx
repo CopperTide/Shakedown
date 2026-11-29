@@ -8,6 +8,7 @@ import { getItem } from '@/api/project';
 import { Button } from '@/components/ui/button';
 import { PageBody, PageHeader } from '@/components/ui/page';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state';
+import { useProjectChanged } from '@/hooks/useProjectItems';
 import { useQuery } from '@/hooks/useQuery';
 import type { ExperimentBody, ItemKind } from '@/model/project';
 import DeleteItemDialog from '@/features/editors/DeleteItemDialog';
@@ -46,6 +47,7 @@ export default function FileExperimentPage() {
   const q = useQuery(`experiment-file:${id}`, () => load(id));
   const [version, setVersion] = useState(0);
   const navigate = useNavigate();
+  useProjectChanged(q.reload);
   if (q.error) return <PageBody><ErrorState error={q.error} onRetry={q.reload} /></PageBody>;
   if (q.data === null && !q.loading) return <NotFound id={id} />;
   if (!q.data) return <PageBody><LoadingState label="Loading the experiment" /></PageBody>;

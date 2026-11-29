@@ -1,21 +1,22 @@
-// The assistant: a question with the conversation so far and the page it was asked on.
-import { post } from './client';
+// The assistant: its conversations, asking in one, following the answer, deciding on a call that
+// waits, and stopping. shaked works on the answer itself, so a page that leaves changes nothing.
+import type { AssistantStatus, Screen, SessionSummary, SessionView } from '@/model/assistant';
+import { del, get, path, post } from './client';
+import { api } from './core';
 
-export interface ToolUse { name: string; summary: string }
+const at = (id: string, what = '') => path`/api/assistant/sessions/${id}` + what;
 
-export type Card =
-  | ({ kind: 'diff'; tool: string; arguments: { id?: string; body?: unknown } & Record<string, unknown>; diff: string } & Settled)
-  | ({ kind: 'confirm'; tool: string; arguments: Record<string, unknown>; access: 'spend' | 'delete' | 'edit' } & Settled);
+export const status = () => get<AssistantStatus>('/api/assistant');
+export const listSessions = () => get<SessionSummary[]>('/api/assistant/sessions');
+/** A new conversation, saved with its first question. */
+export const createSession = () => post<SessionView>('/api/assistant/sessions', {});
+export const getSession = (id: string) => get<SessionView>(at(id));
+export const deleteSession = (id: string) => del<unknown>(at(id));
+export const ask = (id: string, text: string, screen: Screen) => post<{ running: true }>(at(id, '/messages'), { text, screen });
+export const stop = (id: string) => post<unknown>(at(id, '/stop'), {});
 
-/** How the person settled a card, kept with its message so a reopened drawer shows it settled. */
-export interface Settled { outcome?: 'done' | 'dismissed' }
+export const decide = (id: string, item: number, allow: boolean, note?: string) =>
+  post<unknown>(at(id, '/decisions'), { item, allow, ...(note ? { note } : {}) });
 
-export interface ChatAnswer {
-  reply: string;
-  /** The conversation to send with the next question. */
-  messages: unknown[];
-  tools: ToolUse[];
-  cards: Card[];
-}
-
-export const chat = (messages: unknown[], page: string) => post<ChatAnswer>('/api/assistant/chat', { messages, page });
+/** The conversation's changes as they happen; the first event is always the whole conversation. */
+export const follow = (id: string) => new EventSource(api(at(id, '/events')));

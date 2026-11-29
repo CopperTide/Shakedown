@@ -28,6 +28,7 @@ import TwinView, { useWorldView } from '@/features/world/TwinView';
 import { useViews } from '@/features/world/useWorld';
 import { useAction } from '@/hooks/useAction';
 import { useNow } from '@/hooks/useNow';
+import { useOnScreen } from '@/hooks/useOnScreen';
 import { cn } from '@/lib/cn';
 import type { BranchDetail, Event } from '@/model/types';
 
@@ -87,7 +88,7 @@ function ResultLine({ r, details, menu }: { r: Result; details: string; menu: Re
 function StepDrawer({ d, event, onClose, nav }: { d: BranchDetail; event: Event; onClose: () => void; nav: ReactNode }) {
   const s = stepSummary(event, d.events, d.team);
   return (
-    <SidePanel title={s.title} meta={nav} onClose={onClose} className="w-full rounded-lg border lg:w-[360px] lg:shrink-0">
+    <SidePanel title={s.title} meta={nav} onClose={onClose} className="w-full rounded-lg border @min-[720px]:w-[360px] @min-[720px]:shrink-0">
       <p className={cn('px-3 py-3 text-sm leading-6', s.abnormal && 'font-medium text-alarm')}>{s.text}</p>
       <details className="border-t border-line">
         <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-muted hover:text-fg">Details</summary>
@@ -148,12 +149,12 @@ function MainArea({ d, main, flow, now, selected, onSelect }: {
   const event = main === 'timeline' ? d.events.find((e) => e.seq === selected) : undefined;
   useStepKeys(main === 'timeline' ? timeline.order : NO_STEPS, timeline.lanes, onSelect);
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+    <div className="@container"><div className="flex flex-col gap-3 @min-[720px]:flex-row @min-[720px]:items-start">
       <div className="min-w-0 flex-1">
         {main === 'timeline' ? <TimelineMain d={d} now={now} selected={selected} onSelect={onSelect} timeline={timeline} models={models} setModels={setModels} /> : <TwinMain d={d} scrub={!isLive(flow) || flow === 'paused'} />}
       </div>
       {event && <StepDrawer d={d} event={event} onClose={() => onSelect(null)} nav={<StepStepper order={timeline.order} lanes={timeline.lanes} selected={selected} onSelect={onSelect} />} />}
-    </div>
+    </div></div>
   );
 }
 
@@ -168,6 +169,7 @@ function endedLine(d: BranchDetail, runId: string, selected: number | null): Rea
 export function LiveRun({ runId, branchId, nameOf }: { runId: string; branchId: string; nameOf: (taskId: string) => string }) {
   const { detail: d, error, reload } = useBranch(branchId, runId);
   const [main, setMain] = useState<Main>('timeline');
+  useOnScreen('View', main === 'timeline' ? 'Timeline' : 'Digital Twin');
   const [selected, setSelected] = useStepParam();
   const c = useControls(branchId, reload);
   const flow = flowOf(d);

@@ -5,8 +5,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import AskDrawer from '@/features/assistant/AskDrawer';
-import { ASK_EVENT } from '@/features/shell/TopBar';
+import AssistantDock from '@/features/assistant/AssistantDock';
+import { ASK_EVENT, setPanelOpen } from '@/features/assistant/panelState';
 import { forgetShared } from '@/hooks/query';
 import { resetProviders } from '@/hooks/useProviders';
 import GetStartedPage from './GetStartedPage';
@@ -123,10 +123,11 @@ describe('get started', () => {
 
   it('ask_with_prompt_prefills', async () => {
     mockFetch(OPEN);
-    render(<MemoryRouter><AskDrawer /></MemoryRouter>);
+    render(<MemoryRouter><AssistantDock>the page</AssistantDock></MemoryRouter>);
     act(() => { window.dispatchEvent(new CustomEvent(ASK_EVENT)); });
     await screen.findByLabelText('Ask the assistant');
     act(() => { window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: { prompt: 'Draft a world for a valve plant.' } })); });
     expect((screen.getByLabelText('Ask the assistant') as HTMLTextAreaElement).value).toBe('Draft a world for a valve plant.');
+    act(() => setPanelOpen(false));
   });
 });

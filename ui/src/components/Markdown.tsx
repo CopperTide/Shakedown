@@ -1,7 +1,12 @@
+import { memo } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
+import { Link } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 import { cn } from '@/lib/cn';
+import { inApp } from '@/lib/url';
+
+const LINK = 'text-accent underline underline-offset-2';
 
 /**
  * An agent's or a model's text as Markdown (GitHub-flavoured: lists, tables, code, bold).
@@ -18,7 +23,7 @@ const parts: Components = {
   h3: ({ children }) => <p className="mt-2 mb-1 font-semibold">{children}</p>,
   h4: ({ children }) => <p className="mt-2 mb-1 font-semibold">{children}</p>,
   strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
-  a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer noopener" className="text-accent underline underline-offset-2">{children}</a>,
+  a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer noopener" className={LINK}>{children}</a>,
   blockquote: ({ children }) => <blockquote className="my-1.5 border-l-2 border-line pl-3 text-muted">{children}</blockquote>,
   code: ({ className, children }) => <code className={cn('rounded bg-sunken px-1 font-mono text-[0.85em]', className)}>{children}</code>,
   pre: ({ children }) => <pre className="my-1.5 overflow-x-auto rounded bg-sunken p-2 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0">{children}</pre>,
@@ -26,10 +31,19 @@ const parts: Components = {
   hr: () => <hr className="my-2 border-line" />,
 };
 
-export default function Markdown({ text, className }: { text: string; className?: string }) {
+/** Links into the app go through the router, so the page doesn't reload; needs a router around it. */
+const partsInApp: Components = {
+  ...parts,
+  a: ({ href, children }) => {
+    const to = inApp(href);
+    return to ? <Link to={to} className={LINK}>{children}</Link> : <a href={href} target="_blank" rel="noreferrer noopener" className={LINK}>{children}</a>;
+  },
+};
+
+export default memo(function Markdown({ text, className, appLinks = false }: { text: string; className?: string; appLinks?: boolean }) {
   return (
     <div className={cn('break-words text-sm leading-relaxed', className)}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={parts}>{text}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={appLinks ? partsInApp : parts}>{text}</ReactMarkdown>
     </div>
   );
-}
+});

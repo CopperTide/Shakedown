@@ -59,7 +59,7 @@ export default function GetStartedPage() {
   const current = steps.find((s) => s.id === active);
   if (project.data && coreDone(steps)) return <Navigate to="/" replace />;
   return (
-    <div className="min-h-full bg-bg">
+    <div className="min-h-screen bg-bg">
       <header className="flex items-center gap-2 border-b border-line px-7 py-3"><Mark /><span className="font-display text-lg">Shakedown</span><span className="flex-1" /><AccountMenu me={me} /></header>
       <div className="mx-auto grid max-w-5xl gap-10 px-7 py-10 md:grid-cols-[240px_minmax(0,1fr)]">
         <Rail steps={steps} active={active} onSelect={pick} />

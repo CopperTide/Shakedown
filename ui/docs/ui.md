@@ -35,7 +35,7 @@ secondary metadata lines, few borders, plenty of whitespace.
   scenario, an agent setup on your newest working model key and a one-setup experiment), then opens that
   experiment (`/experiments/file/order-desk-first-run`) with a toast saying what a run of it shows, so the next
   click is **Deploy**. A refusal (409: an id is taken; 422: no model can be worked out) shows under the button.
-  The assistant can propose the same as a card (`project_example` in `features/assistant/applyCard.ts`).
+  The assistant can add the same, once the person agrees.
 - **Experiments** (`/experiments`, `features/experiments/ExperimentsListPage.tsx`): every experiment file,
   sub-experiments under their parent; each row the name (with any problems), whether it ran
   (`features/experiments/runStatus.ts`, read from each experiment's deployments: ■ Has results, ◐ Running,
@@ -151,6 +151,34 @@ Pause and Stop are shaked's (`POST /api/branches/{id}/pause`, `/resume`, `/stop`
 branch's tool calls and gateway model calls wait and the world clock stops; `pause` and `resume` are
 events, drawn on the timeline as a shaded band.
 
+## The assistant (`features/assistant`)
+
+- **Panel.** `AssistantDock` wraps the whole app, so opening the panel never resets a page. From 1100 px the panel is
+  docked at the right (drag its edge, or ←/→ on it); below, it covers the page, which is `inert` meanwhile. **Ask**,
+  ⌘J and the event `ASK_EVENT` (`{detail: {prompt}}`) open it; Esc closes it after any menu in it. Its plain keys
+  never reach the page. The root's `--dock` is the docked width: what floats over the page (the save bar, toasts) keeps
+  clear of it. A docked panel narrows the page, not the window, so side-by-side layouts use container queries
+  (`@container`, `@min-[720px]:`) and not `lg:`.
+- **State.** shaked works on the answers, and the page only follows along. `AssistantStore` (one per page, outside
+  React) asks, decides and stops. `Follower` follows the server-sent events and reconnects. `events.ts` turns each event
+  into the next state, once per frame, and an item that didn't change keeps its identity, so only rows that changed are
+  drawn again. The connection is open only while the panel is open in a visible tab or an answer runs. Conversations
+  left while they work are looked at now and then (`AwayWatch`). When a call has changed something, the store dispatches
+  `PROJECT_CHANGED`: lists read themselves again, and an open editor takes the new file over, or warns if it has edits.
+- **What it draws.** `rows.ts` folds finished reads into one line, `toolTitles.ts` and `operations.ts` name the calls,
+  and `results.ts` checks a result's shape before it gets a card (`DiagnosisCard`, `FixResultCard`). `approvals.ts` says
+  exactly what a waiting call would do. `ApprovalCard` never takes the focus by itself, and Enter alone never agrees
+  (Space and ⌘Enter do). A new tool needs a title in `toolTitles.ts`; without one, its title is made from its name.
+- **What it sees** (`screen/`). `ScreenWatch` keeps the pages opened, the names of clicks, the selected text, failed
+  requests (`api/failures.ts`) and error toasts, in memory only. `buildScreen` bounds them, and `privacy.ts` holds back
+  everything from pages and forms for keys and tokens. The chip above the composer shows exactly what is sent and
+  turns it off. A new page for secrets belongs in `privacy.ts`, and so do the API paths it calls.
+- **`useOnScreen(name, value)`** (`hooks/useOnScreen.ts`) reports what a component shows that its address doesn't
+  say: `useOnScreen('Tab', label)`. It is withdrawn when the value is empty or the component unmounts. Use it for each
+  new tab, filter, open panel or unsaved change, and never for a secret.
+- **Analytics.** Spread `SURFACE` and add `NO_CAPTURE` (`surface.ts`) on every root of the panel, popovers included:
+  product analytics then captures and replays none of it, and nothing done there counts as done on the page.
+
 ## References
 
 - **High-performance HMI (ISA-101).** Grey surfaces, simple shapes for equipment. Colour appears only
@@ -214,7 +242,7 @@ These are shadcn-style components: the code is ours, built on Radix primitives w
 - `command`: cmdk, used by the palette. `toaster`: sonner.
 - `split`: a main area and a side panel that can be resized by dragging or with ←/→ on the handle; `expanded`
   gives the side panel the whole width.
-  Its width is kept per page. The two stack on narrow screens.
+  Its width is kept per page. The two stack when there is little room for both.
 - `chart`: `Sparkline` and `LineChart` on uPlot, which follow the theme and the box width.
 
 ## Code layout (`src`)
@@ -341,7 +369,8 @@ Logic lives in pure modules with tests, and components only render. For example:
   shows; what each row means is its tooltip. The divergence strip on one step axis is under Details. World
   views are not steps: the timeline, run figures, process view and divergence skip them.
 - **Fixtures.** A build with `VITE_SHAKEDOWN_FIXTURES=1` answers `/api` from the pharma fixtures
-  (`dev/fixtureApi.ts`), for screenshots without shaked.
+  (`dev/fixtureApi.ts`), for screenshots without shaked. The assistant's History has a conversation with every kind of
+  item, and a question gets a short streamed answer (`dev/assistantApi.ts`).
 - **Trends.** Actions per minute for each system kind, tokens, cost and tool latency as sparklines,
   and context per model call as a chart. A cost the record does not give per call draws no line.
 - **Data tables.** Rows open with a click or Enter; ⌘K finds any run or experiment.

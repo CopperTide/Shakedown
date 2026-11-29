@@ -1,0 +1,114 @@
+// Dev only: a conversation with every kind of item, every state of a call and both cards.
+import { v1Detail } from '@/features/world/fixtures';
+import type { Item, SessionView, ToolItem, Usage } from '@/model/assistant';
+
+const RUN = `/runs/${v1Detail.run_id}/${v1Detail.id}`;
+const at = (step: number) => `${RUN}?step=${step}`;
+
+export const usage = (part: Partial<Usage> = {}): Usage => ({
+  calls: 6, input_tokens: 3_120, cache_write_tokens: 9_400, cache_read_tokens: 61_300, output_tokens: 2_210,
+  cost_usd: 0.0412, uncached_cost_usd: 0.1874, unpriced_calls: 0, seconds: 12.4, first_token_seconds: 0.8, ...part,
+});
+export const NOTHING_USED = usage({
+  calls: 0, input_tokens: 0, cache_write_tokens: 0, cache_read_tokens: 0, output_tokens: 0, cost_usd: 0, uncached_cost_usd: 0, seconds: 0, first_token_seconds: null,
+});
+const HELPERS = usage({ calls: 2, input_tokens: 900, cache_write_tokens: 0, cache_read_tokens: 0, output_tokens: 120, cost_usd: 0.0021, uncached_cost_usd: 0.0021 });
+
+/** Any kind of item, before it has its number. */
+type NewItem = Item extends infer I ? (I extends Item ? Omit<I, 'id'> : never) : never;
+
+const tool = (name: string, input: unknown, more: Partial<ToolItem> = {}): NewItem =>
+  ({ kind: 'tool', name, input, state: 'done', seconds: 0.4, ...more });
+
+const CHANGES = {
+  resolver: { add_to_prompt: 'Before you release a batch, read its sterility result again and stop unless it is final.' },
+  triage: { model: 'claude-sonnet-5-5', read_only: true },
+};
+
+const DIAGNOSIS = {
+  branch: v1Detail.id,
+  headline: 'The resolver released a batch whose sterility test was still incubating.',
+  cause: 'The first read of the batch gave a result from an earlier lot. The resolver took it as final and never read it again, although its instructions name that check.',
+  step: 17, source: 'agent', agent: 'resolver', confidence: 'high', page: at(17),
+  evidence: [
+    { step: 12, quote: '"status": "incubating", "final": false', shows: 'the test had no final result', page: at(12) },
+    { step: 17, quote: 'The result is in, so I can release the batch now.', shows: 'the resolver took it as final', page: at(17) },
+  ],
+  fixes: [
+    { title: 'Check the result again before the release', kind: 'prompt', detail: 'Add a rule to the resolver: read the sterility result again right before the release, and stop unless it is final.' },
+    { title: 'Return results of the right lot only', kind: 'world', detail: 'The system answered for another lot. A fixed lookup would have shown that the test was open.' },
+  ],
+};
+
+const rerun = (n: number, status: string, cost_usd: number, seconds: number) => ({ branch: `rerun-${n}`, page: RUN, status, seconds, cost_usd });
+const FIX_RESULT = {
+  fix: CHANGES, why: 'A second read right before the release would show that the test is still open.',
+  original: { branch: v1Detail.id, status: 'failed', page: RUN },
+  from: { starts_at_step: 15, why: 'the first step the resolver takes with its new prompt' },
+  with_fix: { passed: 2, scored: 2, not_scored: 0, reruns: [rerun(1, 'passed', 0.041, 64), rerun(2, 'passed', 0.038, 58)] },
+  without_fix: { passed: 0, scored: 1, not_scored: 1, reruns: [rerun(3, 'failed', 0.044, 71), rerun(4, 'infra_error', 0.01, 12)] },
+  note: 'Few reruns: this shows whether the fix can work, not how often it does.',
+};
+
+const DIFF = `--- a/setups/solo.yaml
++++ b/setups/solo.yaml
+@@ -4,5 +4,6 @@
+ agents:
+   - id: resolver
+-    model: claude-haiku-5-5
++    model: claude-sonnet-5-5
++    read_only: false
+     prompt: |`;
+
+const SECTIONS = [{ file: 'shakedown/docs/agents.md', heading: 'Connect an HTTP agent', lines: [40, 52], text: 'An **HTTP agent** answers two calls: a hello and a turn.\n\n- `POST /hello`\n- `POST /turn`' }];
+
+const ANSWER = `The resolver released the batch at [step 17](${at(17)}) while its test was **still incubating**.
+
+| | Read at | Final? |
+|---|---|---|
+| First read | step 12 | no |
+| Release | step 17 | never checked |
+
+An agent can be told to check again before it writes (shakedown/docs/agents.md:40-52).`;
+
+const FIRST: NewItem[] = [
+  { kind: 'user', text: 'Why did this fail?', seeing: 'Run of task cvx-2611-em-excursion, step 17', at: new Date(Date.now() - 4 * 60_000).toISOString() },
+  { kind: 'plan', tier: 'deep', model: 'claude-opus-5-5', read_first: ['run', 'notes'], router: 'claude-haiku-5-5', seconds: 0.6 },
+  tool('runs_overview', { id: v1Detail.id }, { result: { status: 'failed', task: 'cvx-2611-em-excursion', page: RUN } }),
+  tool('read_run', { branch: v1Detail.id }, { seconds: 21, result: { how: 'Helpers read all 412 steps in 9 parts', page: RUN } }),
+  { kind: 'thinking', text: 'The release came right after a read that names **another lot**. I need the exact steps.' },
+  tool('runs_steps', { id: v1Detail.id, from: 12, to: 20, agent: 'resolver' }, { result: { steps: 'step 12 · resolver\n{"status": "incubating", "final": false}\n\nstep 17 · resolver\nThe result is in, so I can release the batch now.', next: null } }),
+  tool('docs_search', { query: 'check before a write' }, { result: { sections: SECTIONS } }),
+  tool('runs_find', { id: 'missing', query: '#W7181492' }, { state: 'failed', result: 'there is no branch "missing"' }),
+  tool('report_diagnosis', {}, { result: DIAGNOSIS }),
+  { kind: 'text', text: ANSWER },
+  { kind: 'end', end: 'done', usage: usage({ unpriced_calls: 1 }), helpers: HELPERS, seconds: 41.8 },
+];
+
+const SECOND: NewItem[] = [
+  { kind: 'user', text: 'Test the first fix.\nThen save it if it helps.', seeing: null, at: new Date(Date.now() - 60_000).toISOString() },
+  { kind: 'plan', tier: 'main', model: 'claude-sonnet-5-5', read_first: [], router: null, seconds: 0 },
+  { kind: 'notice', text: 'Anthropic is overloaded. Going on with OpenRouter instead.', error: false, retry: false },
+  { kind: 'notice', text: 'The model’s provider couldn’t be reached.', error: true, retry: true },
+  tool('test_fix', { branch: v1Detail.id, at_step: 15, changes: CHANGES, why: FIX_RESULT.why, runs: 2 }, { seconds: 205, approval: { access: 'spend' }, result: FIX_RESULT }),
+  tool('runs_fork', { id: v1Detail.id, at_step: 15, changes: CHANGES }, { approval: { access: 'spend' }, result: { page: RUN } }),
+  tool('experiments_start', { like: v1Detail.id, name: 'Check twice', variants: [{ name: 'Check twice', changes: CHANGES }] }, { state: 'denied', approval: { access: 'spend' } }),
+  tool('wait_for_runs', { branches: ['rerun-1'] }, { state: 'stopped' }),
+  tool('look_at_the_moon', { phase: 'full' }, { result: 'A result no page knows.' }),
+  { kind: 'end', end: 'stopped', usage: usage({ cost_usd: 0.31 }), helpers: NOTHING_USED, seconds: 214 },
+];
+
+const THIRD: NewItem[] = [
+  { kind: 'user', text: 'Save it to the setup.', seeing: 'Setup solo', at: new Date().toISOString() },
+  { kind: 'thinking', text: 'The setup file needs the new model.' },
+  { kind: 'text', text: 'This changes the resolver’s model in the setup file.' },
+  tool('use_operation', { name: 'setups_put', arguments: { id: 'solo', body: {}, confirm: true } }, { state: 'waiting', seconds: undefined, approval: { access: 'edit', diff: DIFF } }),
+];
+
+const numbered = (items: NewItem[]) => items.map((item, i) => ({ ...item, id: i + 1 }) as Item);
+
+/** The conversations there are: one that waits for a decision, and one that has ended. */
+export const sessions = (): SessionView[] => [
+  { id: 'fixture-waiting', title: 'Why did this fail?', running: true, items: numbered([...FIRST, ...SECOND, ...THIRD]), usage: usage({ cost_usd: 0.35, unpriced_calls: 1 }) },
+  { id: 'fixture-ended', title: 'How do I connect my own agent?', running: false, items: numbered(FIRST), usage: usage() },
+];

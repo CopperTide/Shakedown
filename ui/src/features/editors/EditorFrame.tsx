@@ -5,6 +5,7 @@ import { Hint } from '@/components/ui/hint';
 import { PageBody, PageHeader } from '@/components/ui/page';
 import { SaveBar } from '@/components/ui/save-bar';
 import { SubNav, type SubNavItem } from '@/components/ui/subnav';
+import { useOnScreen } from '@/hooks/useOnScreen';
 import type { SaveError } from './useItemEditor';
 
 export default function EditorFrame({ title, hint, meta, actions, nav, sections, active, onSelect, dirty, onSave, onDiscard, saving, error, children }: {
@@ -26,6 +27,8 @@ export default function EditorFrame({ title, hint, meta, actions, nav, sections,
   error: SaveError | null;
   children: ReactNode;
 }) {
+  useOnScreen('Section', sections.find((s) => s.id === active)?.label);
+  useOnScreen('Unsaved changes', dirty);
   return (
     <>
       <PageHeader title={<Hint hint={hint}>{title}</Hint>} meta={meta} actions={actions} width="wide">{nav}</PageHeader>

@@ -10,6 +10,7 @@ import { StatusMark } from '@/components/ui/status';
 import { SetupsWhatMatters } from '@/features/review/WhatMatters';
 import { useAction } from '@/hooks/useAction';
 import { pollWhile, useQuery } from '@/hooks/useQuery';
+import { useOnScreen } from '@/hooks/useOnScreen';
 import { useTaskNames } from '@/hooks/useTasks';
 import { experimentMark } from '@/lib/mark';
 import { track } from '@/lib/productAnalytics';
@@ -77,6 +78,7 @@ function Header({ list, reload, width }: { list: Experiment[]; reload: () => voi
 
 function View({ ids }: { ids: string[] }) {
   const { list, error, reload } = useExperiments(ids);
+  useOnScreen('Compares', ids.length > 1 && `experiments ${ids.join(', ')}`);
   if (!list) {
     return <PageGate width="default" title="Experiment" loadingTitle={<span className="block h-7 w-72 animate-pulse rounded-md bg-sunken" />} label="Loading the results…" rows={7} error={error} onRetry={reload} />;
   }

@@ -64,10 +64,10 @@ export function RunReviewBody({ r, d, onStep }: { r: RunReview; d: BranchDetail;
   return (
     <div className="flex flex-col gap-4 px-4 pb-3">
       <p className="text-base leading-6 font-medium">{r.verdict}</p>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="@container"><div className="grid gap-5 @min-[720px]:grid-cols-2">
         {r.went_wrong.length > 0 && <Section title="Where it went wrong"><ul className="flex flex-col gap-3">{r.went_wrong.map((w, i) => <Wrong key={i} w={w} onStep={onStep} />)}</ul></Section>}
         {r.suggestions.length > 0 && <Section title="Suggestions"><ul className="flex flex-col gap-3">{r.suggestions.map((s, i) => <Tip key={i} s={s} d={d} />)}</ul></Section>}
-      </div>
+      </div></div>
       {r.went_well.length > 0 && (
         <Section title="What went well">
           <ul className="flex flex-col gap-0.5 text-sm text-muted">{r.went_well.map((w, i) => <li key={i}>✓ {w}</li>)}</ul>

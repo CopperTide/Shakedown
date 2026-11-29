@@ -13,11 +13,15 @@
 //                                the scrubber's stops, so they line up with real payloads' seqs)
 // A file that is absent (or isn't JSON) falls back to the generic synthetic world in dev/worldViews.ts.
 // Every other branch answers `{world: null, views: []}`, so its World page draws the twin.
+//
+// The assistant (dev/assistantApi.ts) has two conversations under History, with every kind of item
+// and both cards; one waits for a decision.
 import { form as builderForm, preview as builderPreview, templates as builderTemplates } from '@/features/build/fixtures';
 import { scenarioOptions } from '@/features/scenario/fixtures';
 import { comparison, runs, team, v1Detail, v2Detail, views } from '@/features/world/fixtures';
 import type { BranchDetail, Health } from '@/model/types';
 import type { BuiltWorld } from '@/model/world';
+import { assistantResponse, installAssistantStream } from './assistantApi';
 import { DEFS, WV_RECORDED, syntheticAt, syntheticScreen, viewBranches } from './worldViews';
 
 const branches: Record<string, BranchDetail> = { [v1Detail.id]: v1Detail, [v2Detail.id]: v2Detail, ...viewBranches(team) };
@@ -114,16 +118,22 @@ export function checkAnswer(body: Record<string, unknown>): unknown {
   return { ok: true, agent: { id: 'plant-planner', name: host, kind: 'http', url, headers, prompt: '', read_only: false }, name: 'Plant planner', ms: 142 };
 }
 
+/** The check takes a moment, as a real one does. */
+async function checkResponse(init: RequestInit): Promise<Response> {
+  await new Promise((r) => setTimeout(r, 600));
+  return new Response(JSON.stringify(checkAnswer(JSON.parse(String(init.body ?? '{}')))), { status: 200, headers: { 'content-type': 'application/json' } });
+}
+
 /** Routes /api requests to the fixtures; everything else goes to the network as usual. */
 export function install() {
   const real = window.fetch.bind(window);
+  installAssistantStream();
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, window.location.origin);
     if (!url.pathname.startsWith('/api/')) return real(input, init);
-    if (url.pathname === '/api/agents/check' && init?.method === 'POST') {
-      await new Promise((r) => setTimeout(r, 600));
-      return new Response(JSON.stringify(checkAnswer(JSON.parse(String(init.body ?? '{}')))), { status: 200, headers: { 'content-type': 'application/json' } });
-    }
+    const assistant = assistantResponse(url.pathname, init);
+    if (assistant) return assistant;
+    if (url.pathname === '/api/agents/check' && init?.method === 'POST') return checkResponse(init);
     if ((init?.method ?? 'GET') !== 'GET') return notGet(url.pathname, init);
     const withViews = await worldViewsAnswer(url, real);
     return withViews ?? answer(url.pathname, url);

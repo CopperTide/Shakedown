@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { branch as fetchBranch, stream } from '@/api/branches';
 import { runs as fetchRuns } from '@/api/runs';
+import { useOnScreen } from '@/hooks/useOnScreen';
 import { useQuery } from '@/hooks/useQuery';
+import { runMark } from '@/lib/mark';
 import type { Branch, BranchDetail, Event } from '@/model/types';
 
 /** Adds a streamed event to the branch on screen, once. */
@@ -19,6 +21,7 @@ export function useBranch(branchId: string, runId?: string, { lean = false }: { 
   const branch = useQuery(lean ? `${branchId}?lean` : branchId, () => fetchBranch(branchId, lean), { keepOnError: true });
   const others = useQuery(runId ? `${runId}/${branchId}` : null, async () => (await fetchRuns()).find((x) => x.id === runId)?.branches ?? [],
     { keepOnError: true, keepPrevious: true });
+  useOnScreen('Status', branch.data && runMark(branch.data.status).word);
   const { reload: reloadBranch, update } = branch;
   const { reload: reloadOthers } = others;
   const reload = useCallback(() => { reloadBranch(); reloadOthers(); }, [reloadBranch, reloadOthers]);
