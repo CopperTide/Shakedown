@@ -45,3 +45,20 @@ Notes:
   the failed branch did not).
 - None of the forks moved (`moved_from` and `reason` were `null`): step 12 is already the start of the
   resolver.
+
+## API mode on Anthropic (Nov 29, 2026)
+
+The first live runs of API agents (`kind: open`, provider `anthropic`), on a MacBook Pro (Apple M5 Pro,
+macOS 26.6.2) at commits 66210e11 to c3f6eed1, through shaked's own gateway. Costs are list-price estimates
+(`docs/prices.toml`). Up to four runs ran at once, so the times are only rough.
+
+| Runs | What was measured |
+|---|---|
+| Sonnet 5.5, retail default team (triage, then resolver), each with one planted fault | 25 runs of 10 tasks. Median 19 s, 50,829 tokens, $0.115 (from $0.081 to $0.191). Each was made to see whether its fault makes it fail, so the pass rate says nothing about the model (`eval/assistant/attempts.json`). |
+| Haiku 5.5, retail, two tasks | The resolver stopped before its first write in both. They were planned as fault cases, but the fault never took effect, so this failure is the model's own. |
+| Haiku 5.5, plant-floor team of three (`dispatch`) | 1 run: passed, 214 recorded events, 52 model calls, 120 s, 825,943 tokens, $0.098. |
+
+Forks of these API-agent runs, from a planted step, also worked live, with and without the fault
+(`eval/assistant/controls.json`). Not measured: OpenRouter, OpenAI, Bedrock and local servers as agents'
+providers. OpenRouter was used only for the assistant's router. How well the
+[assistant](assistant.md) does is in [eval/assistant](../eval/assistant/README.md).

@@ -197,7 +197,8 @@ API-mode providers, `http` and Bedrock agents and the framework adapters are tes
   are still started and forked from their page or the API. The assistant isn't available on hosted Shakedown yet.
 - shaked's own runners run a team in sequence, all at once, or as a lead dispatching work. Any other team
   shape drives the run through the external API ([docs/concepts.md](docs/concepts.md#external-designs)).
-- API mode has not been measured against a live provider. Costs a provider doesn't report are estimated only
+- API mode has run live only on Anthropic models ([docs/measurements.md](docs/measurements.md)); OpenAI,
+  OpenRouter, Bedrock and local servers are untested as agents' providers. Costs a provider doesn't report are estimated only
   for the models in [`docs/prices.toml`](docs/prices.toml). Other costs show as unknown.
 - A world made only of replay-only parts has no final save to compare, so its branches can't be scored.
 - Not built: community publishing of packages (they install from a git URL, an archive or a local folder), process checkpointing,
