@@ -17,8 +17,10 @@ impl Drop for Tmp {
 fn tar(dir: &Path, out: &str, names: &[&str]) -> PathBuf {
     let path = dir.join(out);
     let status = Command::new("tar")
-        // macOS would add a `._` file for each file that has extended attributes.
+        // macOS gives new files extended attributes. Its tar would add them as `._` files and in
+        // headers with a date of their own.
         .env("COPYFILE_DISABLE", "1")
+        .arg("--no-xattrs")
         .arg("-C")
         .arg(dir.join("src"))
         .arg("-cf")
