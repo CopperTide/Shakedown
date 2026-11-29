@@ -27,6 +27,10 @@ export interface Ask {
 type Input = Record<string, unknown>;
 type Words = Pick<Ask, 'action' | 'facts'> & Partial<Pick<Ask, 'changes' | 'input' | 'experiment'>>;
 
+/** The deletes that keep the files, so that the last one can be taken back. */
+const IN_TRASH = /^(worlds|scenarios|setups|experiments)_delete$/;
+export const UNDO = 'You can undo your last delete in Settings, under Deleted files';
+
 export const NO_LIMIT = 'No spending limit set';
 
 const int = (v: unknown, missing: number) => (typeof v === 'number' && v > 0 ? Math.round(v) : missing);
@@ -90,9 +94,9 @@ function experiment(i: Input): Words {
 
 /** A delete names what goes; an edit has its diff, else its input is shown; what costs money says its limit. */
 const BY_ACCESS: Record<Access, (input: Input, id: string, name: string, hasDiff: boolean) => Words> = {
-  delete: (input, id) => {
+  delete: (input, id, name) => {
     const onlyId = id !== '' && Object.keys(input).length === 1;
-    return { action: 'Delete', facts: [id ? `Deletes ${id}` : 'Deletes what is named here:'], input: onlyId ? null : input };
+    return { action: 'Delete', facts: [id ? `Deletes ${id}` : 'Deletes what is named here:', ...(IN_TRASH.test(name) ? [UNDO] : [])], input: onlyId ? null : input };
   },
   edit: (input, _id, _name, hasDiff) => ({ action: 'Apply', facts: [], input: hasDiff ? null : input }),
   spend: (input, id, name) => (name === 'experiments_deploy' && id

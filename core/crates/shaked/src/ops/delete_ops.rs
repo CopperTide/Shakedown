@@ -79,6 +79,24 @@ pub(super) fn delete<'a>(ctx: &'a OpCtx<'a>, op: &'static Operation, value: Valu
     })
 }
 
+/// What else uses the item `op` would delete; empty for anything but a delete of an item.
+pub(crate) async fn used_by(
+    ctx: &OpCtx<'_>,
+    op: &Operation,
+    args: &Value,
+) -> Result<Vec<String>, OpError> {
+    let (Some(kind), Some(id)) = (op.target, args["id"].as_str()) else {
+        return Ok(Vec::new());
+    };
+    if !op.name.ends_with(".delete") {
+        return Ok(Vec::new());
+    }
+    let project = ctx.project.current().await?;
+    let users = project.dependents(kind, &Id::parse(id)?);
+    let named = |(kind, id): (Kind, Id)| format!("{} {id}", shakedown_project::kind_name(kind));
+    Ok(users.into_iter().map(named).collect())
+}
+
 pub(super) fn dependents<'a>(
     ctx: &'a OpCtx<'a>,
     op: &'static Operation,

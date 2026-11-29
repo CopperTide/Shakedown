@@ -2,7 +2,7 @@
 //! worked on, deciding on a call that waits, and stopping. For people only
 //! ([`assistant::available`]).
 
-use std::{convert::Infallible, sync::Arc};
+use std::{convert::Infallible, sync::Arc, time::Duration};
 
 use axum::{
     extract::{Path, State},
@@ -28,6 +28,9 @@ use crate::{
     auth::Who,
     store::SessionRow,
 };
+
+/// How long a stream stays quiet before it says that it is alive.
+const PING_EVERY: Duration = Duration::from_secs(10);
 
 pub(super) fn router() -> Router<Arc<AppState>> {
     Router::new()
@@ -152,7 +155,8 @@ async fn stop(
 }
 
 /// The conversation as it is, then each change to it, as server-sent events. The first event is
-/// always the whole conversation, so a page that reconnects is up to date at once.
+/// always the whole conversation, so a page that reconnects is up to date at once. A quiet stream
+/// pings: pages can't see comments, and a proxy may keep a connection open after shaked ended it.
 async fn events(
     State(state): State<Arc<AppState>>,
     Who(caller): Who,
@@ -171,7 +175,8 @@ async fn events(
         let change = f.next().await?;
         Some((Ok(SseEvent::default().data(change.to_string())), f))
     });
-    Ok(Sse::new(events).keep_alive(KeepAlive::default()))
+    let ping = SseEvent::default().data(r#"{"type":"ping"}"#);
+    Ok(Sse::new(events).keep_alive(KeepAlive::new().interval(PING_EVERY).event(ping)))
 }
 
 struct Follower {

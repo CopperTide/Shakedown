@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Access } from '@/model/assistant';
-import { NO_LIMIT, askOf, diffLines } from './approvals';
+import { NO_LIMIT, UNDO, askOf, diffLines } from './approvals';
 import { changeLines } from './changes';
 import { tool } from './testing';
 
@@ -36,7 +36,8 @@ describe('what the person is asked', () => {
   });
   it('a delete names what goes; anything more it was given is shown', () => {
     const del = (args: unknown) => asked('use_operation', { name: 'worlds_delete', arguments: args }, 'delete');
-    expect(del({ id: 'mill', confirm: true })).toMatchObject({ action: 'Delete', title: 'Delete world mill', facts: ['Deletes mill'], input: null });
+    expect(del({ id: 'mill', confirm: true })).toMatchObject({ action: 'Delete', title: 'Delete world mill', facts: ['Deletes mill', UNDO], input: null });
+    expect(asked('use_operation', { name: 'runtimes_delete', arguments: { id: 'r' } }, 'delete').facts).toEqual(['Deletes r']);
     expect(del({ id: 'mill', path: 'a.csv' }).input).toEqual({ id: 'mill', path: 'a.csv' });
   });
   it('other spending says when there is no limit; an experiment file has its own', () => {

@@ -205,6 +205,26 @@ fn an_edit_waits_then_is_made_exactly_as_shown() {
 }
 
 #[test]
+fn a_delete_of_what_is_still_used_is_refused_without_asking() {
+    run(async {
+        let del = json!({"name": "scenarios_delete", "arguments": {"id": "supplier-slip", "cascade": true}});
+        let fx = Fx::new(
+            "used",
+            vec![call("use_operation", del), text("It's in use.")],
+        )
+        .await;
+        fx.ask("Delete it").await;
+        let view = fx.ended().await;
+        let item = &of(&view, "tool")[0];
+        assert_eq!(item["state"], "failed", "{item}");
+        assert!(item["approval"].is_null(), "nobody was asked: {item}");
+        let told = fx.told(1);
+        assert!(told[0].contains("still used by: experiment "), "{told:?}");
+        assert!(!fx.scenario().is_empty(), "nothing went");
+    });
+}
+
+#[test]
 fn a_no_changes_nothing_and_the_model_hears_why() {
     run(async {
         let fx = Fx::new("no", vec![rename("Renamed"), text("All right.")]).await;

@@ -4,7 +4,7 @@
 
 mod analytics_ops;
 mod data_ops;
-mod delete_ops;
+pub(crate) mod delete_ops;
 mod deploy;
 mod deploy_ops;
 mod docs_ops;

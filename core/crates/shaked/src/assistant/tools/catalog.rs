@@ -8,7 +8,7 @@ use shakedown_project::format::EditPolicy;
 use super::{spec, Needs, DIRECT, FIND, USE};
 use crate::{
     library::Index,
-    ops::{self, mcp, Access, OpCtx, Operation},
+    ops::{self, delete_ops, mcp, Access, OpCtx, Operation},
 };
 
 /// The edits a project may let through without asking (`edit: apply_then_tell`): changes to one
@@ -147,7 +147,10 @@ pub(super) async fn needs(ctx: &OpCtx<'_>, op: &'static Operation, args: Value) 
     match op.access {
         Access::Read => Needs::Nothing,
         Access::Spend => yes("spend", None, args),
-        Access::Delete => yes("delete", None, alone(args)),
+        Access::Delete => match still_used(ctx, op, &args).await {
+            Some(why) => Needs::Refused(why),
+            None => yes("delete", None, alone(args)),
+        },
         Access::Edit if !previews(op) => yes("edit", None, args),
         Access::Edit if !LOCAL.contains(&op.name) => yes("edit", None, args),
         Access::Edit if PLAIN.contains(&op.name) && !asks_first(ctx).await => Needs::Nothing,
@@ -175,6 +178,20 @@ fn diff_of(shown: &Value) -> String {
     match shown["diff"].as_str() {
         Some(diff) => diff.to_string(),
         None => serde_json::to_string_pretty(shown).unwrap_or_default(),
+    }
+}
+
+/// Why an item can't be deleted yet, so that the person isn't asked about a delete that would fail.
+async fn still_used(ctx: &OpCtx<'_>, op: &'static Operation, args: &Value) -> Option<String> {
+    match delete_ops::used_by(ctx, op, args).await {
+        Err(e) => Some(e.message().to_string()),
+        Ok(users) if users.is_empty() => None,
+        Ok(users) => Some(format!(
+            "It is still used by: {}. Here each item is deleted by itself, and each delete is \
+             shown to the person. If they asked for these to go too, delete them first; \
+             otherwise tell them what uses it.",
+            users.join(", ")
+        )),
     }
 }
 

@@ -88,11 +88,12 @@ impl Session {
     }
 
     /// A saved conversation. Calls that were open when shaked stopped are marked as stopped,
-    /// for the person and for the model.
+    /// for the person and for the model, and the person reads why an answer has no end.
     pub fn open(id: &str, title: &str, doc: &str) -> anyhow::Result<Session> {
         let saved = serde_json::from_str(doc)?;
         let session = Session::with(title.into(), id.into(), saved);
         session.close_open_calls("Shakedown was restarted before this finished.");
+        session.tell_cut_off();
         Ok(session)
     }
 
@@ -296,6 +297,18 @@ impl Session {
         self.state().saved.messages = messages;
     }
 
+    /// Says that the last answer was cut off, when it has neither an end nor a notice.
+    fn tell_cut_off(&self) {
+        let cut_off = |i: &Item| !matches!(i.body, Body::End { .. } | Body::Notice { .. });
+        if self.state().saved.items.last().is_some_and(cut_off) {
+            self.show(Body::Notice {
+                text: "Shakedown was restarted before this answer was finished.".into(),
+                error: true,
+                retry: true,
+            });
+        }
+    }
+
     /// Marks every open call as stopped, and answers those the model still waits for: a
     /// conversation with a call and no result is refused by every provider.
     fn close_open_calls(&self, why: &str) {
@@ -432,6 +445,9 @@ mod tests {
         assert!(!back.is_running());
         let again = Session::open("s", &title, &back.document().1).unwrap();
         assert_eq!(again.messages().len(), 2, "closed once");
+        let told = again.view();
+        assert_eq!(told["items"].as_array().unwrap().len(), 2, "told once");
+        assert_eq!(told["items"][1]["retry"], true);
     }
 
     #[test]
