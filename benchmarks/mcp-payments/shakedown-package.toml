@@ -1,0 +1,6 @@
+kind = "benchmark"
+name = "mcp-payments"
+version = "0.1.0"
+protocol = 1
+run = { command = ["uv", "run", "--project", ".", "python", "benchmark.py"] }
+needs = { gpu_vram_gb = 0, services = ["127.0.0.1:12113"] }

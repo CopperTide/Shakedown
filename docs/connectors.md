@@ -70,3 +70,11 @@ Verified with scripted HTTP endpoints: encrypted-token authentication, caller ow
 OpenAPI extraction, MCP handshake/session headers, JSON/SSE parsing, pagination, HTTP failure redaction,
 redirect refusal and response limits. UI tests exercise saving a credential separately, explicit discovery,
 errors, stale-result hiding and NetSuite account IDs. Vendor production/sandbox accounts were not used.
+
+## Executable local MCP package
+
+The separate [`mcp-remote`](../integrations/mcp-remote/README.md) runtime executes configured remote MCP
+tools through the world tool path, with GitHub/Stripe endpoint presets and explicit read/write
+allowlists. Its `mcp-payments` example uses the official local Stripe mock. Add the package as a world
+part; saving a Connectors UI declaration does not bind it automatically. The package uses local
+credential references, not the discovery vault, and declares no external state restore support.

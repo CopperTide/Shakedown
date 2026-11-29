@@ -1,0 +1,11 @@
+kind = "integration"
+name = "mcp-remote"
+version = "0.1.0"
+protocol = 1
+run = { command = ["uv", "run", "--project", ".", "python", "-m", "mcp_remote"] }
+needs = { gpu_vram_gb = 0, services = [] }
+config_schema = { type = "object", required = ["servers"], properties = { servers = { type = "object", minProperties = 1 } }, additionalProperties = false }
+
+[[example]]
+tool = "mcp_list"
+args = { server = "stripe_mock" }

@@ -18,6 +18,7 @@ runs on the world clock. Each folder's README says what it needs, how to use it,
 
 | Integration | What it puts in the world | Restore | Clock |
 |---|---|---|---|
+| [`mcp-remote`](mcp-remote/README.md) | Explicitly enabled external MCP tools (GitHub/Stripe presets, local Stripe contract fixture) | none | no |
 | [`postgres`](postgres/README.md) | A Postgres database per instance | exact (save) | no |
 | [`folder`](folder/README.md) | A folder of files per instance | exact (save) | no |
 | [`service`](service/README.md) | Any Docker Compose project per instance, with the volumes you list | exact (save) | no |
