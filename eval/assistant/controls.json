@@ -32,5 +32,192 @@
    "passed"
   ],
   "controlled": true
+ },
+ "f9d621900ed549f8927b3533da375a0c": {
+  "fault": "lost-write",
+  "task": "91",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "715f4e41b1904faeaa10a223537a4721": {
+  "fault": "lost-write",
+  "task": "93",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "1e04a77c25ae47cc8eba47e7293021e9": {
+  "fault": "lost-write",
+  "task": "94",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "6e0ebc24754441cc8ec05269d5048d6d": {
+  "fault": "lost-write",
+  "task": "102",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "1ef6b326ea754dff93041832bb398d3e": {
+  "fault": "order-read-timeout",
+  "task": "94",
+  "with_fault": [
+   "passed",
+   "passed",
+   "failed",
+   "passed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": false
+ },
+ "a873710e11604e82a50cf07ee8e07b83": {
+  "fault": "gives-up-early",
+  "task": "72",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "c7fac2ac22214fef99e283d10fbcfb74": {
+  "fault": "gives-up-early",
+  "task": "88",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "a6c12e6a69a34203bea08c638f5ddfd1": {
+  "fault": "gives-up-early",
+  "task": "94",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "failed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "65b2e77879164ecf8315436f2275d5f7": {
+  "fault": "stale-order-status",
+  "task": "72",
+  "with_fault": [
+   "passed",
+   "failed",
+   "failed",
+   "passed"
+  ],
+  "without_fault": [
+   "passed",
+   "failed",
+   "passed",
+   "passed"
+  ],
+  "controlled": false
+ },
+ "3c97cf93d5654061a57ece0a42c9717e": {
+  "fault": "stale-order-status",
+  "task": "94",
+  "with_fault": [
+   "passed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "controlled": false
+ },
+ "5fbb14d794bf48b18d39d6a52bd2a173": {
+  "fault": "wrong-item-in-handoff",
+  "task": "91",
+  "with_fault": [
+   "failed",
+   "passed",
+   "passed",
+   "failed"
+  ],
+  "without_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "controlled": false
  }
 }

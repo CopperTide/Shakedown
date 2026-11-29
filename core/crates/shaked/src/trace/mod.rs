@@ -23,7 +23,8 @@ use step::Detail;
 
 /// The bound on an overview, as compact JSON.
 const MAX_OVERVIEW: usize = 16_000;
-/// The bound on one page of steps, in bytes.
+/// The bound on one page of steps, in bytes as JSON. It is well below what a tool result may
+/// hold, so a page is never cut there, where the steps it lost would go unnoticed.
 pub const MAX_PAGE: usize = 24_000;
 /// The most matches a search in a branch lists.
 const MAX_HITS: usize = 30;
@@ -119,20 +120,50 @@ impl Trace {
         format!("/runs/{}/{}{step}", self.branch.run_id, self.branch.id)
     }
 
-    /// The first page of the steps `filter` keeps. At least one step is always returned, so a
-    /// reader that asks again from `next` always gets on.
+    /// The first page of the steps `filter` keeps, at most `max` bytes as JSON. At least one
+    /// step is always returned, so a reader that asks again from `next` always gets on; one
+    /// that is too long alone is cut, and says how to read the rest.
     pub fn read(&self, filter: &Filter, detail: Detail, max: usize) -> Page {
-        let mut text = String::new();
+        let (mut text, mut size) = (String::new(), 0);
         for e in self.steps().filter(|e| filter.keeps(e)) {
             let line = step::render(e, detail);
-            if !text.is_empty() && text.len() + line.len() > max {
+            let more = json_size(&line);
+            if !text.is_empty() && size + more > max {
                 let next = Some(e.seq);
                 return Page { text, next };
             }
-            text.push_str(&line);
+            match text.is_empty() && more > max {
+                true => text.push_str(&self.piece(e, 0, max).0),
+                false => text.push_str(&line),
+            }
             text.push('\n');
+            size += more;
         }
         Page { text, next: None }
+    }
+
+    /// The whole text of step `e` from byte `offset`, at most `max` bytes as JSON, and the
+    /// offset it goes on at. A piece that isn't the last says so.
+    pub fn piece(&self, e: &Event, offset: usize, max: usize) -> (String, Option<usize>) {
+        let whole = step::render(e, Detail::Whole);
+        let start = whole.floor_char_boundary(offset.min(whole.len()));
+        let (mut end, mut size) = (start, 0);
+        for c in whole[start..].chars() {
+            size += json_size(c.encode_utf8(&mut [0; 4]));
+            if size > max {
+                break;
+            }
+            end += c.len_utf8();
+        }
+        let piece = whole[start..end].to_string();
+        match end < whole.len() {
+            false => (piece, None),
+            true => {
+                let seq = e.seq;
+                let rest = format!("[goes on: read step {seq} alone with offset {end}]");
+                (format!("{piece}\n{rest}"), Some(end))
+            }
+        }
     }
 
     /// The steps whose text holds `query` (any case), each with the words around the match.
@@ -152,6 +183,16 @@ impl Trace {
     pub fn check(&self) -> Option<&Event> {
         (self.events.iter().rev()).find(|e| e.kind == EventKind::Check)
     }
+}
+
+/// The bytes `text` takes inside a JSON string.
+fn json_size(text: &str) -> usize {
+    let escaped = |b: u8| match b {
+        b'"' | b'\\' | b'\n' | b'\r' | b'\t' => 2,
+        0..=0x1f => 6,
+        _ => 1,
+    };
+    text.bytes().map(escaped).sum()
 }
 
 /// Takes out what a record says about its planted disruptions: the scenario, the setup calls
@@ -192,7 +233,7 @@ mod tests {
     #[test]
     fn pages_cover_every_step_once() {
         let t = trace(9);
-        for max in [1, 100, 10_000] {
+        for max in [60, 100, 10_000] {
             let (mut from, mut seen) = (Some(1), String::new());
             while from.is_some() {
                 let filter = Filter {
@@ -251,6 +292,40 @@ mod tests {
         assert_eq!(found["total"], 2);
         assert_eq!(found["matches"][0]["step"], 1);
         assert_eq!(trace(2).search("nothing here")["total"], 0);
+    }
+
+    /// Steps are full of quotes and line breaks, which JSON makes longer.
+    #[test]
+    fn a_page_is_bounded_as_the_json_it_is_sent_as() {
+        let mut t = trace(60);
+        for e in &mut t.events {
+            e.payload["result"] = json!("\"\n\\".repeat(700));
+        }
+        let page = t.read(&Filter::default(), Detail::Whole, MAX_PAGE);
+        assert!(page.next.is_some());
+        let sent = json!({"steps": page.text, "next": page.next}).to_string();
+        assert!(sent.len() < MAX_PAGE + 2_000, "{}", sent.len());
+        assert_eq!(
+            json_size("a\"\n\u{1}é"),
+            json!("a\"\n\u{1}é").to_string().len() - 2
+        );
+    }
+
+    #[test]
+    fn a_step_too_long_for_a_page_is_read_in_pieces() {
+        let mut t = trace(1);
+        t.events[0].payload["result"] = json!("é\"".repeat(40_000));
+        let whole = step::render(&t.events[0], Detail::Whole);
+        let first = t.read(&Filter::default(), Detail::Whole, MAX_PAGE).text;
+        assert!(first.contains("read step 1 alone with offset"));
+        let (mut at, mut seen) = (Some(0), String::new());
+        while let Some(offset) = at {
+            let (piece, next) = t.piece(&t.events[0], offset, MAX_PAGE);
+            let own = next.map_or(piece.len(), |_| piece.rfind("\n[goes on").unwrap());
+            seen.push_str(&piece[..own]);
+            at = next;
+        }
+        assert_eq!(seen, whole);
     }
 
     #[test]

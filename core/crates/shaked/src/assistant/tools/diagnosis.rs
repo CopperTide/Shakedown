@@ -9,14 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::spec as tool;
-use crate::{
-    model::Event,
-    ops::OpCtx,
-    trace::{
-        step::{render, Detail},
-        Trace,
-    },
-};
+use crate::{model::Event, ops::OpCtx, trace::Trace};
 
 pub const DIAGNOSIS: &str = "report_diagnosis";
 
@@ -166,22 +159,25 @@ fn problems(d: &Diagnosis, trace: &Trace) -> Vec<String> {
     out
 }
 
-/// True when `quote` (plain) is in the step: as it is shown, or in one of its values, where
-/// line breaks and quotation marks aren't escaped.
+/// True when `quote` (plain) is in something the step recorded: a text, or a value as JSON, as
+/// the steps show it. Words that only the display adds, such as who called, prove nothing.
 fn holds(step: &Event, quote: &str) -> bool {
-    plain(&render(step, Detail::Whole)).contains(quote) || in_a_value(&step.payload, quote)
+    in_a_value(&step.payload, quote)
 }
 
 fn in_a_value(v: &Value, quote: &str) -> bool {
-    match v {
-        Value::String(s) => plain(s).contains(quote),
+    let inside = match v {
+        Value::String(s) => return plain(s).contains(quote),
         Value::Array(all) => all.iter().any(|v| in_a_value(v, quote)),
         // A model call's request repeats the conversation, so it isn't that step's own.
-        Value::Object(map) => {
-            (map.iter().filter(|(k, _)| *k != "request")).any(|(_, v)| in_a_value(v, quote))
+        Value::Object(map) if map.contains_key("request") => {
+            return (map.iter().filter(|(k, _)| *k != "request"))
+                .any(|(_, v)| in_a_value(v, quote));
         }
+        Value::Object(map) => map.values().any(|v| in_a_value(v, quote)),
         _ => false,
-    }
+    };
+    inside || plain(&v.to_string()).contains(quote)
 }
 
 /// Lower case, with each run of spaces and line breaks as one space.
@@ -219,7 +215,11 @@ mod tests {
 
     #[test]
     fn a_quote_must_be_in_the_step_it_names() {
-        assert!(found(17, "return_items({\"order\":\"#W1\"})").is_empty());
+        assert!(
+            found(17, "{\"order\":\"#W1\"}").is_empty(),
+            "as it is shown"
+        );
+        assert_eq!(found(17, "[resolver] called").len(), 1, "only shown");
         assert!(found(17, "\"status\": \"return requested\"").is_empty());
         assert!(found(10, "customer said: \"exchange only\"").is_empty());
         assert_eq!(found(10, "return requested").len(), 1, "the wrong step");

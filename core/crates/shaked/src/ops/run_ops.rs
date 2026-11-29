@@ -88,6 +88,10 @@ struct StepsInput {
     /// or two).
     #[serde(default)]
     detail: How,
+    /// Where to go on in one very long step (`from` and `to` the same), as its text says.
+    #[serde(default, deserialize_with = "number")]
+    #[schemars(with = "Option<i64>")]
+    offset: Option<i64>,
 }
 
 /// How closely to read.
@@ -215,6 +219,12 @@ fn steps<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFutur
     Box::pin(async move {
         let i: StepsInput = input(value)?;
         let t = Trace::load(ctx, &i.id).await?;
+        if let (Some(offset), Some(seq)) = (i.offset, i.from.filter(|n| Some(*n) == i.to)) {
+            let e = t.step(seq);
+            let e = e.ok_or_else(|| OpError::missing("step", &seq.to_string()))?;
+            let (piece, next) = t.piece(e, offset.max(0) as usize, MAX_PAGE);
+            return Ok(json!({ "steps": piece, "next_offset": next }));
+        }
         let filter = Filter {
             from: i.from,
             to: i.to,

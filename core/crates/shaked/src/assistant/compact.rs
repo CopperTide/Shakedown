@@ -7,8 +7,9 @@
 use serde_json::{json, Value};
 
 use super::{
-    llm::{self, Call, Usage},
+    llm::{self, Call, Stop, Usage},
     models::Models,
+    prompt,
     session::Session,
     transcript::Body,
 };
@@ -52,8 +53,9 @@ pub async fn if_long(state: &AppState, session: &Session, models: &Models, used:
         return;
     };
     used(&reply.usage);
+    // Only a whole summary may take the place of the conversation.
     let summary = reply.text();
-    if !summary.trim().is_empty() {
+    if reply.stop == Stop::End && !summary.trim().is_empty() {
         start_over(session, &summary);
     }
 }
@@ -85,7 +87,10 @@ fn from(summary: &str) -> Vec<Value> {
     vec![
         text(
             "user",
-            format!("<summary>\nOur conversation so far:\n{summary}\n</summary>"),
+            format!(
+                "<summary>\nThe conversation so far:\n{}\n</summary>",
+                prompt::inert(summary)
+            ),
         ),
         text(
             "assistant",

@@ -11,6 +11,29 @@ use crate::{
     ops::{self, mcp, Access, OpCtx, Operation},
 };
 
+/// The edits a project may let through without asking (`edit: apply_then_tell`): changes to one
+/// of its own files. Never its settings, which hold that permission, and never anything that
+/// brings in code.
+const PLAIN: [&str; 5] = [
+    "worlds.put",
+    "scenarios.put",
+    "setups.put",
+    "experiments.put",
+    "worlds.rename_group",
+];
+
+/// The edits that can be previewed before the person is asked, because a preview only reads the
+/// project. Others may fetch from an address the model chose, so even their plan waits for a yes.
+const LOCAL: [&str; 7] = [
+    "worlds.put",
+    "scenarios.put",
+    "setups.put",
+    "experiments.put",
+    "worlds.rename_group",
+    "project.update",
+    "project.restore",
+];
+
 /// How many operations a search gives, each with its input schema.
 const FOUND: usize = 4;
 
@@ -21,7 +44,8 @@ from git; runtimes; analytics; project settings. Use it before use_operation unl
 schema.";
     let call = "Calls an operation that find_operations gave. Whatever changes files, starts runs, spends \
 money or deletes is shown to the person first, and runs only if they agree. For a change, send the whole \
-new item (read it first) and don't set `confirm`.";
+new item (read it first) and don't set `confirm`. To import or install something, first call without \
+`confirm` to get the plan, then again with `confirm: true`.";
     vec![
         spec(
             FIND,
@@ -87,18 +111,26 @@ fn names() -> Vec<String> {
 }
 
 /// The operation a `use_operation` call names (with its dot or without), and its arguments.
+/// `None` also for arguments that aren't an object: nothing may be run or changed on a guess.
 pub(super) fn called(input: &Value) -> Option<(&'static Operation, Value)> {
     let name = input["name"].as_str()?.replace('.', "_");
+    Some((mcp::by_tool(&name)?, arguments(input)?))
+}
+
+/// A call's arguments: an object, or the text of one, which some models send instead.
+fn arguments(input: &Value) -> Option<Value> {
     let args = match &input["arguments"] {
         Value::Null => json!({}),
+        Value::String(text) => serde_json::from_str(text).ok()?,
         args => args.clone(),
     };
-    Some((mcp::by_tool(&name)?, args))
+    args.is_object().then_some(args)
 }
 
 /// Why a call to something that doesn't exist failed.
 pub(super) fn unknown(name: &str, input: &Value) -> String {
     match (name, input["name"].as_str()) {
+        (USE, Some(_)) if arguments(input).is_none() => "arguments must be a JSON object".into(),
         (USE, Some(op)) => format!("there is no operation {op:?}; use find_operations"),
         _ => format!("there is no tool {name:?}"),
     }
@@ -117,7 +149,8 @@ pub(super) async fn needs(ctx: &OpCtx<'_>, op: &'static Operation, args: Value) 
         Access::Spend => yes("spend", None, args),
         Access::Delete => yes("delete", None, alone(args)),
         Access::Edit if !previews(op) => yes("edit", None, args),
-        Access::Edit if !asks_first(ctx).await => Needs::Nothing,
+        Access::Edit if !LOCAL.contains(&op.name) => yes("edit", None, args),
+        Access::Edit if PLAIN.contains(&op.name) && !asks_first(ctx).await => Needs::Nothing,
         Access::Edit => match preview(ctx, op, &args).await {
             Err(why) => Needs::Refused(why),
             Ok(shown) => yes("edit", Some(diff_of(&shown)), agreed(args, &shown)),
@@ -220,6 +253,41 @@ mod tests {
         );
         assert!(diff_of(&shown).contains("files"));
         assert_eq!(diff_of(&json!({"diff": "+a"})), "+a");
+    }
+
+    /// Text in a run could ask for these. None may run because edits are let through, and none
+    /// may reach an address before a yes.
+    #[test]
+    fn code_and_permissions_are_never_let_through() {
+        for name in [
+            "runtimes.install",
+            "runtimes.check",
+            "project.import",
+            "project.import_git",
+            "project.update",
+            "project.example",
+        ] {
+            assert!(ops::find(name).is_some(), "no operation {name}");
+            assert!(!PLAIN.contains(&name), "{name}");
+        }
+        for name in ["runtimes.install", "project.import_git", "project.import"] {
+            assert!(!LOCAL.contains(&name), "{name}");
+        }
+        for name in PLAIN.iter().chain(&LOCAL) {
+            let op = ops::find(name).unwrap_or_else(|| panic!("no operation {name}"));
+            assert!(op.access == Access::Edit && previews(op), "{name}");
+        }
+    }
+
+    #[test]
+    fn arguments_are_an_object_or_nothing_runs() {
+        let of = |args: Value| called(&json!({"name": "setups.put", "arguments": args}));
+        assert_eq!(of(json!("{\"id\": \"x\"}")).unwrap().1, json!({"id": "x"}));
+        for bad in [json!([1]), json!("not json"), json!("[1]"), json!(3)] {
+            assert!(of(bad.clone()).is_none(), "{bad}");
+            let why = unknown(USE, &json!({"name": "setups.put", "arguments": bad}));
+            assert!(why.contains("JSON object"), "{why}");
+        }
     }
 
     /// A chat never deletes more than the item it names.

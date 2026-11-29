@@ -33,6 +33,9 @@ struct Saved {
     usage: Usage,
     #[serde(default)]
     options: Options,
+    /// A fingerprint of the instructions and tools `messages` were made under.
+    #[serde(default)]
+    frame: String,
 }
 
 /// The person's decision on a call that waits.
@@ -71,6 +74,8 @@ pub enum Refused {
     Busy,
     /// Nothing waits for that decision (any more).
     NotWaiting,
+    /// The conversation was deleted.
+    Deleted,
 }
 
 impl Session {
@@ -169,6 +174,9 @@ impl Session {
     /// Begins an answer; what it returns turns true when the person stops it.
     pub fn begin(&self, question: &str) -> Result<watch::Receiver<bool>, Refused> {
         let mut s = self.state();
+        if s.forgotten {
+            return Err(Refused::Deleted);
+        }
         if s.working.is_some() {
             return Err(Refused::Busy);
         }
@@ -186,7 +194,10 @@ impl Session {
 
     /// Ends the answer; nothing of it stays open.
     pub fn finish(&self, usage: &Usage) {
-        self.close_open_calls("Stopped before this finished.");
+        self.close_open_calls(
+            "The answer ended before this finished. A call that was waiting for the person never \
+             ran. One that was running may still finish, so check before you make it again.",
+        );
         let mut s = self.state();
         s.working = None;
         s.saved.usage.add(usage);
@@ -265,6 +276,21 @@ impl Session {
         }
     }
 
+    /// Says which instructions and tools the next calls are made under. Claude's thinking only
+    /// goes with those it was made under, so after a change (an update of Shakedown) the old
+    /// thinking is left out. The words, calls and results stay.
+    pub fn use_frame(&self, frame: &str) {
+        let mut s = self.state();
+        if s.saved.frame == frame {
+            return;
+        }
+        if !s.saved.frame.is_empty() {
+            s.saved.messages.iter_mut().for_each(without_thinking);
+            s.saved.messages.retain(|m| m["content"] != json!([]));
+        }
+        s.saved.frame = frame.to_string();
+    }
+
     /// Starts over from `messages`: the only time what the model is sent isn't just added to.
     pub fn restart_from(&self, messages: Vec<Value>) {
         self.state().saved.messages = messages;
@@ -288,6 +314,12 @@ impl Session {
             json!({"type": "tool_result", "tool_use_id": id, "content": why, "is_error": true})
         });
         self.push("user", results.collect());
+    }
+}
+
+fn without_thinking(message: &mut Value) {
+    if let Some(blocks) = message["content"].as_array_mut() {
+        blocks.retain(|b| b["type"] != "thinking" && b["type"] != "redacted_thinking");
     }
 }
 
@@ -400,6 +432,28 @@ mod tests {
         assert!(!back.is_running());
         let again = Session::open("s", &title, &back.document().1).unwrap();
         assert_eq!(again.messages().len(), 2, "closed once");
+    }
+
+    #[test]
+    fn thinking_made_under_other_instructions_is_left_out() {
+        let s = session();
+        let turn = vec![
+            json!({"type": "thinking", "thinking": "hm", "signature": "x"}),
+            json!({"type": "text", "text": "Hi."}),
+        ];
+        s.use_frame("a");
+        s.push("assistant", turn.clone());
+        s.use_frame("a");
+        assert_eq!(s.messages()[0]["content"], json!(turn));
+        s.use_frame("b");
+        assert_eq!(s.messages()[0]["content"], json!([turn[1]]));
+    }
+
+    #[test]
+    fn a_deleted_conversation_takes_no_question() {
+        let s = session();
+        s.forget();
+        assert_eq!(s.begin("Hi").unwrap_err(), Refused::Deleted);
     }
 
     #[test]

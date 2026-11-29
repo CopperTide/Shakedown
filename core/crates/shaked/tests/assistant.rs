@@ -217,6 +217,100 @@ fn a_no_changes_nothing_and_the_model_hears_why() {
     });
 }
 
+/// Someone changes the same file while the card waits: the yes was for what was shown.
+#[test]
+fn a_yes_is_only_for_what_was_shown() {
+    run(async {
+        let fx = Fx::new("changed", vec![rename("Renamed"), text("Ok.")]).await;
+        fx.ask("Rename it").await;
+        let item = fx.waiting().await;
+        let mine = fx.scenario().replace("label: ", "label: My own ");
+        let file = fx.dir.path().join("scenarios/supplier-slip.yaml");
+        std::fs::write(file, &mine).unwrap();
+        fx.decide(&item, true, None).await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "tool")[0]["state"], "failed", "{view}");
+        assert_eq!(fx.scenario(), mine, "their change is still there");
+        assert!(fx.told(1)[0].contains("nothing was done"));
+    });
+}
+
+/// A call the model got wrong must never lock the conversation.
+#[test]
+fn malformed_arguments_run_nothing_and_the_chat_goes_on() {
+    run(async {
+        let bad = json!({"name": "scenarios_put", "arguments": [1, 2]});
+        let answers = vec![call("use_operation", bad), text("Sorry."), text("Hello.")];
+        let fx = Fx::new("badargs", answers).await;
+        let before = fx.scenario();
+        fx.ask("Rename it").await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "tool")[0]["state"], "failed");
+        assert!(fx.told(1)[0].contains("JSON object"), "{:?}", fx.told(1));
+        assert_eq!(fx.scenario(), before);
+        fx.ask("Hi").await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "text").last().unwrap()["text"], "Hello.");
+    });
+}
+
+/// Even a project that lets edits through without asking asks before anything brings in code,
+/// before any address is contacted, and before its permissions change.
+#[test]
+fn letting_edits_through_never_lets_code_or_permissions_through() {
+    run(async {
+        for (tag, name, args) in [
+            (
+                "install",
+                "runtimes_install",
+                json!({"url": "http://127.0.0.1:9/x.git", "confirm": true}),
+            ),
+            (
+                "import",
+                "project_import_git",
+                json!({"url": "http://127.0.0.1:9/x.git"}),
+            ),
+        ] {
+            let use_it = json!({"name": name, "arguments": args});
+            let fx = Fx::new(tag, vec![call("use_operation", use_it), text("Ok.")]).await;
+            let config = fx.dir.path().join("shakedown.yaml");
+            let project = std::fs::read_to_string(&config).unwrap();
+            let open = project.replace("diff_first", "apply_then_tell");
+            let open = match open.contains("apply_then_tell") {
+                true => open,
+                false => format!("{open}permissions:\n  edit: apply_then_tell\n"),
+            };
+            std::fs::write(&config, open).unwrap();
+            fx.ask("Get it").await;
+            let item = fx.waiting().await;
+            assert_eq!(item["approval"]["access"], "edit", "{name}");
+            fx.decide(&item, false, None).await;
+            fx.ended().await;
+        }
+    });
+}
+
+#[test]
+fn a_reply_that_was_cut_off_or_refused_runs_nothing() {
+    run(async {
+        for (tag, reason) in [("length", "length"), ("refused", "content_filter")] {
+            let mut cut = rename("Renamed");
+            cut.1["choices"][0]["finish_reason"] = json!(reason);
+            let fx = Fx::new(tag, vec![cut, text("Hello.")]).await;
+            let before = fx.scenario();
+            fx.ask("Rename it").await;
+            let view = fx.ended().await;
+            assert_eq!(of(&view, "end")[0]["end"], "failed", "{reason}");
+            assert!(of(&view, "tool").is_empty(), "{reason}");
+            assert_eq!(fx.scenario(), before);
+            fx.ask("Hi").await;
+            assert_eq!(of(&fx.ended().await, "text")[0]["text"], "Hello.");
+            let sent = fx.sent(1)["messages"].to_string();
+            assert!(!sent.contains("scenarios_put\""), "{sent}");
+        }
+    });
+}
+
 /// Stopping while a call waits runs nothing, and the conversation can go on: every call the
 /// model made has an answer.
 #[test]
@@ -333,7 +427,9 @@ fn a_conversation_is_kept_listed_and_deleted() {
             .assistant_session(&fx.id)
             .await
             .unwrap();
-        let back = Session::open(&fx.id, "Hi there", &doc.unwrap()).unwrap();
+        let (title, doc) = doc.unwrap();
+        assert_eq!(title, "Hi there");
+        let back = Session::open(&fx.id, &title, &doc).unwrap();
         assert_eq!(back.view()["items"], fx.view().await["items"]);
         assert_eq!(fx.app.delete(&fx.path("")).await.0, 200);
         assert_eq!(fx.app.get(&fx.path("")).await.0, 404);

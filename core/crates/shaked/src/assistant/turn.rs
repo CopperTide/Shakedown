@@ -3,7 +3,11 @@
 
 use std::{
     collections::HashSet,
-    sync::{Arc, Mutex},
+    panic::AssertUnwindSafe,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::Instant,
 };
 
@@ -12,6 +16,7 @@ use futures_util::{
     FutureExt,
 };
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
 use super::{
@@ -34,6 +39,14 @@ const MAX_STEPS: usize = 40;
 /// runs it starts cost is agreed to call by call.
 const MAX_COST_USD: f64 = 3.0;
 const MAX_TOKENS: u64 = 16_000;
+/// What the model is told when what it asked for changed while the person decided.
+const CHANGED: &str =
+    "This changed after it was shown to the person, so nothing was done. Read the \
+current version, then make the call again if it still makes sense.";
+/// What it is told when a call broke in the middle.
+const UNKNOWN: &str =
+    "This broke while it was running, so its outcome is unknown. Check what is there \
+before you make it again.";
 /// How much of the last answer a router is shown, in characters.
 const MAX_CONTEXT: usize = 600;
 
@@ -53,30 +66,26 @@ pub async fn run(
     mut stopped: watch::Receiver<bool>,
 ) {
     let started = Instant::now();
-    let spent = Mutex::new(Spent::default());
-    let options = session.options();
-    let end = {
-        let turn = Turn {
-            state: &state,
-            caller: &caller,
-            session: &session,
-            options: &options,
-            spent: &spent,
-        };
-        tokio::select! {
-            end = turn.answer(question) => end,
-            _ = stopped.wait_for(|s| *s) => End::Stopped,
-        }
+    let turn = Turn {
+        options: session.options(),
+        state,
+        caller,
+        session,
+        spent: Arc::default(),
+        stopped: stopped.clone(),
+        put: AtomicBool::new(false),
     };
-    let spent = spent.into_inner().unwrap_or_else(|e| e.into_inner());
-    session.show(Body::End {
-        end,
-        usage: spent.total.clone(),
-        helpers: spent.helpers,
-        seconds: started.elapsed().as_secs_f64(),
+    let text = question.text.clone();
+    let end = tokio::select! {
+        end = AssertUnwindSafe(turn.answer(question)).catch_unwind() => end,
+        _ = stopped.wait_for(|s| *s) => Ok(End::Stopped),
+    };
+    // Whatever happened, the conversation must be able to go on.
+    let end = end.unwrap_or_else(|_| {
+        eprintln!("shaked: the assistant's answer ended in a panic");
+        turn.fail("Something went wrong in Shakedown. Try again.", true)
     });
-    session.finish(&spent.total);
-    super::save(&state, &caller, &session).await;
+    turn.close(&text, end, started).await;
 }
 
 /// What a question has used so far.
@@ -87,12 +96,15 @@ struct Spent {
     helpers: Usage,
 }
 
-struct Turn<'a> {
-    state: &'a Arc<AppState>,
-    caller: &'a Arc<Caller>,
-    session: &'a Session,
-    options: &'a Options,
-    spent: &'a Mutex<Spent>,
+struct Turn {
+    state: Arc<AppState>,
+    caller: Arc<Caller>,
+    session: Arc<Session>,
+    options: Options,
+    spent: Arc<Mutex<Spent>>,
+    stopped: watch::Receiver<bool>,
+    /// True once the question is in what the model is sent.
+    put: AtomicBool,
 }
 
 /// A tool call the model made, and the item that shows it.
@@ -102,13 +114,30 @@ struct Made {
     item: u64,
 }
 
-impl Turn<'_> {
-    fn add(&self, usage: &Usage, helper: bool) {
-        let mut spent = self.spent.lock().unwrap_or_else(|e| e.into_inner());
-        spent.total.add(usage);
-        if helper {
-            spent.helpers.add(usage);
+impl Turn {
+    /// Ends the answer: what it used is shown, and the conversation is saved.
+    async fn close(&self, question: &str, end: End, started: Instant) {
+        if !self.put.load(Ordering::Relaxed) {
+            // It ended before the model was asked; a later question may be about this one.
+            let text = json!({"type": "text", "text": question});
+            self.session.push("user", vec![text]);
         }
+        let (usage, helpers) = {
+            let spent = self.spent.lock().unwrap_or_else(|e| e.into_inner());
+            (spent.total.clone(), spent.helpers.clone())
+        };
+        self.session.show(Body::End {
+            end,
+            usage: usage.clone(),
+            helpers,
+            seconds: started.elapsed().as_secs_f64(),
+        });
+        self.session.finish(&usage);
+        super::save(&self.state, &self.caller, &self.session).await;
+    }
+
+    fn add(&self, usage: &Usage, helper: bool) {
+        add(&self.spent, usage, helper);
     }
 
     fn cost(&self) -> f64 {
@@ -128,7 +157,7 @@ impl Turn<'_> {
     async fn answer(&self, question: Question) -> End {
         let ctx = crate::ops::OpCtx {
             blind: self.options.blind,
-            ..crate::ops::OpCtx::as_caller(self.state, self.caller.clone())
+            ..crate::ops::OpCtx::as_caller(&self.state, self.caller.clone())
         };
         let seen = question.screen.look(&ctx).await;
         self.session.show(Body::User {
@@ -136,16 +165,18 @@ impl Turn<'_> {
             seeing: (!seen.label.is_empty()).then(|| seen.label.clone()),
             at: chrono::Utc::now(),
         });
-        let Some(models) = Models::of(self.state, self.caller).await else {
+        let Some(models) = Models::of(&self.state, &self.caller).await else {
             return self.fail(NO_MODEL, false);
         };
         let tools = Toolbox {
-            state: self.state,
-            caller: self.caller,
-            options: self.options,
-            helper: models.helper().clone(),
+            state: self.state.clone(),
+            caller: self.caller.clone(),
+            options: self.options.clone(),
+            helper: Arc::new(Mutex::new(models.helper().clone())),
+            stopped: self.stopped.clone(),
         };
-        compact::if_long(self.state, self.session, &models, |u| self.add(u, true)).await;
+        self.session.use_frame(&frame(&tools.specs()));
+        compact::if_long(&self.state, &self.session, &models, |u| self.add(u, true)).await;
         let plan = self.plan(&models, &seen, &question.text).await;
         let read = self.read_first(&tools, &plan, &seen).await;
         self.put(&seen, &read, &question.text).await;
@@ -155,11 +186,12 @@ impl Turn<'_> {
 
     /// Adds the question to what the model is sent, after everything that is cached.
     async fn put(&self, seen: &Seen, read: &[String], question: &str) {
-        let project = self.state.project_for(self.caller).current().await;
+        let project = self.state.project_for(&self.caller).current().await;
         let project = project.map_or("none open".into(), |p| p.config.name.clone());
         let asked = prompt::question(&project, &seen.text, read, question);
         self.session
             .push("user", vec![json!({"type": "text", "text": asked})]);
+        self.put.store(true, Ordering::Relaxed);
     }
 
     // ------------------------------------------------------------ before the first call
@@ -192,7 +224,7 @@ impl Turn<'_> {
 
     /// What the plan reads before the first call, all at once. Nothing here fails the question:
     /// what can't be read is left for the model to find out.
-    async fn read_first(&self, tools: &Toolbox<'_>, plan: &Plan, seen: &Seen) -> Vec<String> {
+    async fn read_first(&self, tools: &Toolbox, plan: &Plan, seen: &Seen) -> Vec<String> {
         let mut reads: Vec<BoxFuture<'_, Option<String>>> = vec![];
         for what in &plan.read_first {
             let found = first_call(*what, plan, seen);
@@ -204,12 +236,7 @@ impl Turn<'_> {
     }
 
     /// One read before the first call, with the call it answers; `None` when it failed.
-    async fn read_one(
-        &self,
-        tools: &Toolbox<'_>,
-        name: &'static str,
-        input: Value,
-    ) -> Option<String> {
+    async fn read_one(&self, tools: &Toolbox, name: &'static str, input: Value) -> Option<String> {
         let item = self.show_call(name, &input, ToolState::Running);
         let outcome = self.run_call(tools, item, name, input.clone()).await;
         let text = format!("{name}({input}):\n{}", outcome.text);
@@ -221,7 +248,7 @@ impl Turn<'_> {
     async fn work(
         &self,
         mut models: Models,
-        tools: &Toolbox<'_>,
+        tools: &Toolbox,
         mut tier: Tier,
         seen: &Seen,
         question: &str,
@@ -239,23 +266,41 @@ impl Turn<'_> {
                     vec![json!({"type": "text", "text": prompt::LAST_STEP})],
                 );
             }
-            let reply = match self.call_or_switch(&mut models, tier, &specs).await {
+            let reply = match self.call_or_switch(&mut models, tools, tier, &specs).await {
                 Ok(reply) => reply,
                 Err(f) => return self.fail(f.message, f.retry),
             };
+            if let Some(end) = self.unfinished(&reply) {
+                return end;
+            }
             self.session.push("assistant", reply.blocks.clone());
             match self.after(tools, &reply, last, &mut made_before).await {
                 Some(end) => return end,
-                None => super::save(self.state, self.caller, self.session).await,
+                None => super::save(&self.state, &self.caller, &self.session).await,
             }
         }
         End::Limit
     }
 
+    /// The end of the answer, for a reply that isn't whole. Nothing it asked for is run. A
+    /// refused one is never sent back; of one that was cut off, only its words are.
+    fn unfinished(&self, reply: &Reply) -> Option<End> {
+        match reply.stop {
+            Stop::End | Stop::Tools => None,
+            Stop::Refused => Some(self.fail("The model declined to answer this.", false)),
+            Stop::Length => {
+                let words = reply.blocks.iter().filter(|b| b["type"] == "text");
+                self.session.push("assistant", words.cloned().collect());
+                let why = "The answer got too long and was cut off. Ask for a smaller part.";
+                Some(self.fail(why, false))
+            }
+        }
+    }
+
     /// What follows a reply: the end of the answer, or (`None`) the results of its calls.
     async fn after(
         &self,
-        tools: &Toolbox<'_>,
+        tools: &Toolbox,
         reply: &Reply,
         last: bool,
         made_before: &mut HashSet<String>,
@@ -269,16 +314,10 @@ impl Turn<'_> {
                 retry: false,
             });
         }
-        match reply.stop {
+        match calls.is_empty() {
             _ if last => return Some(End::Limit),
-            Stop::Refused => {
-                return Some(self.fail("The model declined to answer this.", false));
-            }
-            Stop::Length if calls.is_empty() => {
-                return Some(self.fail("The answer got too long and was cut off.", false));
-            }
-            _ if calls.is_empty() => return Some(End::Done),
-            _ => {}
+            true => return Some(End::Done),
+            false => {}
         }
         let results = self.results(tools, calls, made_before).await;
         self.session.push("user", results);
@@ -304,6 +343,7 @@ impl Turn<'_> {
     async fn call_or_switch(
         &self,
         models: &mut Models,
+        tools: &Toolbox,
         tier: Tier,
         specs: &[Value],
     ) -> Result<Reply, Failure> {
@@ -325,6 +365,7 @@ impl Turn<'_> {
             retry: false,
         });
         *models = *backup;
+        tools.use_helper(models.helper());
         self.call(models.at(tier), specs).await
     }
 
@@ -369,7 +410,7 @@ impl Turn<'_> {
     /// one. The results are in the order of the calls, as one turn.
     async fn results(
         &self,
-        tools: &Toolbox<'_>,
+        tools: &Toolbox,
         calls: Vec<(String, String, Value)>,
         made_before: &mut HashSet<String>,
     ) -> Vec<Value> {
@@ -384,7 +425,7 @@ impl Turn<'_> {
                 item,
             };
             if let Some(why) = unusable(input, again && may_not_repeat(name)) {
-                slots[i] = Some(self.close(&made, Outcome::error(why)));
+                slots[i] = Some(self.refuse(&made, Outcome::error(why)));
             } else if tools.only_reads(name, input) {
                 reads.push((i, made));
             } else {
@@ -405,7 +446,7 @@ impl Turn<'_> {
     /// Runs calls that only read, all at once.
     async fn all(
         &self,
-        tools: &Toolbox<'_>,
+        tools: &Toolbox,
         calls: Vec<(usize, Made)>,
     ) -> impl Iterator<Item = (usize, (bool, String))> {
         let (at, made): (Vec<usize>, Vec<Made>) = calls.into_iter().unzip();
@@ -417,21 +458,55 @@ impl Turn<'_> {
 
     /// One call, once the person has agreed if it needs them to: whether it worked, and its
     /// result for the model.
-    async fn one(&self, tools: &Toolbox<'_>, made: Made) -> (bool, String) {
-        let input = match tools.needs(&made.name, &made.input).await {
-            Needs::Nothing => made.input.clone(),
-            Needs::Refused(why) => return self.close(&made, Outcome::error(why)),
+    async fn one(&self, tools: &Toolbox, made: Made) -> (bool, String) {
+        let needs = tools.needs(&made.name, &made.input).await;
+        let (input, changes) = match &needs {
+            Needs::Nothing => (
+                made.input.clone(),
+                !tools.only_reads(&made.name, &made.input),
+            ),
+            Needs::Refused(why) => return self.refuse(&made, Outcome::error(why)),
             Needs::Yes {
                 access,
                 diff,
                 input,
-            } => match self.ask(&made, access, diff, &input).await {
-                Ok(()) => input,
-                Err(answer) => return (false, answer),
-            },
+            } => {
+                if let Err(answer) = self.ask(&made, access, diff.clone(), input).await {
+                    return (false, answer);
+                }
+                // A yes is for what was shown. Meanwhile someone may have changed the same thing.
+                if tools.needs(&made.name, &made.input).await != needs {
+                    return self.refuse(&made, Outcome::error(CHANGED));
+                }
+                (input.clone(), true)
+            }
         };
-        let outcome = self.run_call(tools, made.item, &made.name, input).await;
+        let outcome = match changes {
+            false => self.run_call(tools, made.item, &made.name, input).await,
+            true => self.run_apart(tools, made, input).await,
+        };
         (outcome.ok, outcome.text)
+    }
+
+    /// Runs a call that changes something in a task of its own. If the answer is stopped, the
+    /// work still comes to its end, and what came of it is shown and saved.
+    async fn run_apart(&self, tools: &Toolbox, made: Made, input: Value) -> Outcome {
+        let call = Running {
+            session: self.session.clone(),
+            spent: self.spent.clone(),
+            tools: tools.clone(),
+            item: made.item,
+        };
+        let scope = crate::secrets::current_scope();
+        let work = crate::secrets::scoped(scope, async move {
+            let outcome = call.run(&made.name, input).await;
+            if *call.tools.stopped.borrow() {
+                super::save(&call.tools.state, &call.tools.caller, &call.session).await;
+            }
+            outcome
+        });
+        let done = tokio::spawn(work).await;
+        done.unwrap_or_else(|_| Outcome::error(UNKNOWN))
     }
 
     /// Shows the person what a call would do and waits for their decision; `Err` is what to
@@ -453,7 +528,7 @@ impl Turn<'_> {
                 diff,
             });
         });
-        super::save(self.state, self.caller, self.session).await;
+        super::save(&self.state, &self.caller, &self.session).await;
         let note = match decided.await {
             Ok(d) if d.allow => return Ok(()),
             Ok(d) => d.note.filter(|n| !n.trim().is_empty()),
@@ -467,23 +542,18 @@ impl Turn<'_> {
         })
     }
 
-    async fn run_call(&self, tools: &Toolbox<'_>, item: u64, name: &str, input: Value) -> Outcome {
-        let started = Instant::now();
-        self.session.update(item, |t| t.state = ToolState::Running);
-        let told = |what: String| self.session.update(item, |t| t.progress = Some(what));
-        let outcome = tools.run(name, input, &told).await;
-        self.add(&outcome.usage, true);
-        self.session.update(item, |t| {
-            t.state = state_of(outcome.ok);
-            t.progress = None;
-            t.seconds = Some(started.elapsed().as_secs_f64());
-            t.result = Some(shown(&outcome));
-        });
-        outcome
+    async fn run_call(&self, tools: &Toolbox, item: u64, name: &str, input: Value) -> Outcome {
+        let call = Running {
+            session: self.session.clone(),
+            spent: self.spent.clone(),
+            tools: tools.clone(),
+            item,
+        };
+        call.run(name, input).await
     }
 
     /// Ends a call that never ran.
-    fn close(&self, made: &Made, outcome: Outcome) -> (bool, String) {
+    fn refuse(&self, made: &Made, outcome: Outcome) -> (bool, String) {
         self.session.update(made.item, |t| {
             t.state = state_of(outcome.ok);
             t.result = Some(shown(&outcome));
@@ -502,6 +572,47 @@ impl Turn<'_> {
             seconds: None,
         }))
     }
+}
+
+/// A call being run, and the item that shows how far it is.
+struct Running {
+    session: Arc<Session>,
+    spent: Arc<Mutex<Spent>>,
+    tools: Toolbox,
+    item: u64,
+}
+
+impl Running {
+    async fn run(&self, name: &str, input: Value) -> Outcome {
+        let started = Instant::now();
+        let update = |change: &dyn Fn(&mut ToolItem)| self.session.update(self.item, change);
+        update(&|t| t.state = ToolState::Running);
+        let told = |what: String| update(&|t| t.progress = Some(what.clone()));
+        let outcome = self.tools.run(name, input, &told).await;
+        add(&self.spent, &outcome.usage, true);
+        update(&|t| {
+            t.state = state_of(outcome.ok);
+            t.progress = None;
+            t.seconds = Some(started.elapsed().as_secs_f64());
+            t.result = Some(shown(&outcome));
+        });
+        outcome
+    }
+}
+
+fn add(spent: &Mutex<Spent>, usage: &Usage, helper: bool) {
+    let mut spent = spent.lock().unwrap_or_else(|e| e.into_inner());
+    spent.total.add(usage);
+    if helper {
+        spent.helpers.add(usage);
+    }
+}
+
+/// What tells two versions of the instructions and tools apart.
+fn frame(specs: &[Value]) -> String {
+    let made_of = format!("{}\n{}", prompt::SYSTEM, json!(specs));
+    let hash = Sha256::digest(made_of.as_bytes());
+    hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
 
 /// The call that reads `what`, if what it needs is open.
@@ -556,7 +667,7 @@ fn unusable(input: &Value, repeated: bool) -> Option<String> {
 /// True for a call that gives the same result every time in one question. Others read things
 /// that change, or do something each time.
 fn may_not_repeat(name: &str) -> bool {
-    ["docs_search", "docs_read", "find_operations", READ_RUN].contains(&name)
+    ["docs_search", "docs_read", "find_operations"].contains(&name)
 }
 
 /// The text of the model's last answer.

@@ -177,6 +177,8 @@ struct Recorded {
     runner: Runner,
     benchmark: Option<String>,
     scenario: Option<Value>,
+    /// Its spending limit, which a new run keeps unless another is named.
+    max_cost_usd: Option<f64>,
 }
 
 impl Recorded {
@@ -190,7 +192,8 @@ impl Recorded {
             team: trace.branch.team,
             runner: rules.runner,
             benchmark: start.benchmark.clone(),
-            scenario: start.scenario.as_ref().and_then(asked_for),
+            scenario: asked_for(&start)?,
+            max_cost_usd: rules.max_cost_usd,
         })
     }
 
@@ -204,14 +207,29 @@ impl Recorded {
     }
 }
 
-/// The request behind a recorded scenario: its disruptions by id and parameters. The expanded
-/// form a run records is not what starting one takes.
-fn asked_for(scenario: &Value) -> Option<Value> {
+/// The request behind a recorded scenario: its disruptions by id and parameters. A scenario
+/// with anything a request can't ask for again (timed events, generators, a stepped clock, the
+/// world's own data) is refused: without it the new run would be of something else.
+fn asked_for(start: &RunStartPayload) -> Result<Option<Value>, OpError> {
+    let scenario = start.scenario.as_ref().unwrap_or(&Value::Null);
+    let has = |key: &&&str| match &scenario[**key] {
+        Value::Null => false,
+        Value::Array(all) => !all.is_empty(),
+        _ => true,
+    };
+    let world = json!(start.world).to_string();
+    let data = world.contains("\"world_data\"").then_some("world_data");
+    let parts = ["timed", "generators", "clock", "world_data"];
+    if let Some(part) = parts.iter().find(has).copied().or(data) {
+        return Err(super::unprocessable(format!(
+            "this run's scenario has {part}, which can't be started again from its record; \
+             deploy its experiment again, or fork the run"
+        )));
+    }
     let one = |d: &Value| Some(json!({ "id": d["id"].as_str()?, "params": d["params"] }));
-    let disruptions: Vec<Value> = (scenario["disruptions"].as_array()?.iter())
-        .filter_map(one)
-        .collect();
-    (!disruptions.is_empty()).then(|| json!({ "disruptions": disruptions }))
+    let listed = scenario["disruptions"].as_array();
+    let disruptions: Vec<Value> = listed.into_iter().flatten().filter_map(one).collect();
+    Ok((!disruptions.is_empty()).then(|| json!({ "disruptions": disruptions })))
 }
 
 fn start<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture<'a> {
@@ -225,7 +243,7 @@ fn start<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFutur
             "runner": was.runner,
             "benchmark": was.benchmark,
             "scenario": scenario,
-            "max_cost_usd": i.max_cost_usd,
+            "max_cost_usd": i.max_cost_usd.or(was.max_cost_usd),
         });
         let app = ctx.app("starting a run")?;
         let started = start_for(app, &ctx.caller, body).await?;
@@ -278,7 +296,7 @@ fn trial<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFutur
         put("name", json!(i.name));
         put("benchmark", json!(was.benchmark));
         put("scenario", json!(was.scenario));
-        put("max_cost_usd", json!(i.max_cost_usd));
+        put("max_cost_usd", json!(i.max_cost_usd.or(was.max_cost_usd)));
         let req = serde_json::from_value(Value::Object(body));
         let req = req.map_err(|e| OpError::bad_request(e.to_string()))?;
         let app = ctx.app("starting an experiment")?;
@@ -341,6 +359,7 @@ mod tests {
             runner: Runner::Chain,
             benchmark: None,
             scenario: None,
+            max_cost_usd: None,
         }
     }
 
@@ -377,14 +396,35 @@ mod tests {
         assert!(variant(&recorded(), &make(&["nobody"])).is_err());
     }
 
+    fn started(scenario: Value) -> RunStartPayload {
+        RunStartPayload {
+            scenario: Some(scenario),
+            ..RunStartPayload::default()
+        }
+    }
+
     #[test]
     fn a_recorded_scenario_is_asked_for_again_by_id() {
         let recorded = json!({"disruptions": [{"id": "lost-write", "label": "A write is lost",
-            "part": "retail", "params": {"after": 0}, "disruption": {"do": {}}}]});
+            "part": "retail", "params": {"after": 0}, "disruption": {"do": {}}}], "timed": []});
+        let again = json!({"disruptions": [{"id": "lost-write", "params": {"after": 0}}]});
+        assert_eq!(asked_for(&started(recorded)).unwrap(), Some(again));
         assert_eq!(
-            asked_for(&recorded),
-            Some(json!({"disruptions": [{"id": "lost-write", "params": {"after": 0}}]}))
+            asked_for(&started(json!({"disruptions": []}))).unwrap(),
+            None
         );
-        assert_eq!(asked_for(&json!({"disruptions": []})), None);
+    }
+
+    /// A baseline that leaves part of the scenario out would be compared as if it were the run.
+    #[test]
+    fn a_scenario_that_cannot_be_asked_for_is_refused() {
+        for (part, value) in [
+            ("timed", json!([{"at": 1}])),
+            ("generators", json!([{}])),
+            ("clock", json!({"step_ms": 1})),
+        ] {
+            let e = asked_for(&started(json!({ part: value }))).unwrap_err();
+            assert!(e.message().contains(part), "{}", e.message());
+        }
     }
 }

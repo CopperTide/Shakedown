@@ -207,10 +207,11 @@ impl Answer {
         if !self.text.trim().is_empty() {
             blocks.push(json!({"type": "text", "text": self.text}));
         }
-        blocks.extend(self.calls.iter().enumerate().map(|(i, c)| {
-            let made_up = format!("call_{i}");
-            let id = if c.id.is_empty() { &made_up } else { &c.id };
-            tool_use(id, &c.name, &c.arguments)
+        // Ids of our own, unique in the conversation: a server may give none, repeat them or use
+        // characters that the provider the conversation moves to refuses.
+        blocks.extend(self.calls.iter().map(|c| {
+            let id = format!("call_{}", uuid::Uuid::new_v4().simple());
+            tool_use(&id, &safe_name(&c.name), &c.arguments)
         }));
         // Some servers say `stop` for an answer that calls tools.
         let stop = match (stop, self.calls.is_empty()) {
@@ -222,6 +223,16 @@ impl Answer {
             stop,
             usage: self.usage,
         })
+    }
+}
+
+/// A tool's name as every provider takes it back, even one the model made up.
+fn safe_name(name: &str) -> String {
+    let allowed = |c: &char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
+    let name: String = name.chars().filter(allowed).take(64).collect();
+    match name.is_empty() {
+        true => "unknown".into(),
+        false => name,
     }
 }
 
@@ -282,7 +293,8 @@ mod tests {
         ]);
         let reply = reply.unwrap();
         let calls = reply.tool_calls();
-        assert_eq!(calls[0], ("a".into(), "one".into(), json!({"x": 1})));
+        assert_eq!((&*calls[0].1, &calls[0].2), ("one", &json!({"x": 1})));
+        assert_ne!(calls[0].0, calls[1].0, "each has an id of its own");
         assert_eq!(calls[1].1, "two");
         assert_eq!((reply.stop, reply.usage.output_tokens), (Stop::Tools, 3));
     }

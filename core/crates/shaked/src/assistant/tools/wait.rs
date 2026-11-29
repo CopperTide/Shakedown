@@ -33,7 +33,7 @@ struct Input {
 }
 
 pub(super) async fn run(
-    tools: &Toolbox<'_>,
+    tools: &Toolbox,
     input: Value,
     told: &(dyn Fn(String) + Sync),
 ) -> Result<Value, String> {
@@ -49,7 +49,7 @@ pub(super) async fn run(
 /// Waits until `ids` have all ended; how each did. An error names what is still running when
 /// the time is up.
 pub(super) async fn until_done(
-    tools: &Toolbox<'_>,
+    tools: &Toolbox,
     ids: &[String],
     told: &(dyn Fn(String) + Sync),
 ) -> Result<Value, String> {
@@ -57,7 +57,7 @@ pub(super) async fn until_done(
     loop {
         let mut branches = vec![];
         for id in ids {
-            let records = tools.state.store.at(tools.caller);
+            let records = tools.state.store.at(&tools.caller);
             let found = records
                 .find_branch(id)
                 .await
@@ -78,13 +78,13 @@ pub(super) async fn until_done(
 }
 
 async fn experiment_done(
-    tools: &Toolbox<'_>,
+    tools: &Toolbox,
     id: &str,
     told: &(dyn Fn(String) + Sync),
 ) -> Result<Value, String> {
     let started = Instant::now();
     loop {
-        let records = tools.state.store.at(tools.caller);
+        let records = tools.state.store.at(&tools.caller);
         let stored = records.experiment(id).await.map_err(|e| format!("{e:#}"))?;
         let stored = stored.ok_or_else(|| format!("there is no experiment {id:?}"))?;
         let listed = experiment::list(records)

@@ -56,6 +56,9 @@ pub fn around(s: &str, query: &str, max: usize) -> Option<String> {
     if query.is_empty() {
         return None;
     }
+    if !s.to_lowercase().contains(&query) {
+        return None;
+    }
     // Lower case can change a character's length, so the place is found on the characters.
     let lower: Vec<(usize, char)> = (s.char_indices())
         .flat_map(|(i, c)| c.to_lowercase().map(move |l| (i, l)))

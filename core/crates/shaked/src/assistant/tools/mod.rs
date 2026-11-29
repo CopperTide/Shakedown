@@ -9,9 +9,10 @@ mod diagnosis;
 mod test_fix;
 mod wait;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
+use tokio::sync::watch;
 
 use super::{
     llm::{Model, Usage},
@@ -103,21 +104,40 @@ pub enum Needs {
     Refused(String),
 }
 
-/// The tools of one answer.
-pub struct Toolbox<'a> {
-    pub state: &'a Arc<AppState>,
-    pub caller: &'a Arc<Caller>,
-    pub options: &'a Options,
-    /// The model that reads runs.
-    pub helper: Model,
+/// The tools of one answer. A copy works on a call in a task of its own, so stopping the answer
+/// never leaves approved work half done.
+#[derive(Clone)]
+pub struct Toolbox {
+    pub state: Arc<AppState>,
+    pub caller: Arc<Caller>,
+    pub options: Options,
+    /// The model that reads runs; another once the answer goes on with another provider.
+    pub helper: Arc<Mutex<Model>>,
+    /// True once the person stopped the answer: work in several parts starts no further one.
+    pub stopped: watch::Receiver<bool>,
 }
 
-impl Toolbox<'_> {
+impl Toolbox {
     pub fn ctx(&self) -> OpCtx<'_> {
         OpCtx {
             blind: self.options.blind,
-            ..OpCtx::as_caller(self.state, self.caller.clone())
+            ..OpCtx::as_caller(&self.state, self.caller.clone())
         }
+    }
+
+    fn is_stopped(&self) -> bool {
+        *self.stopped.borrow()
+    }
+
+    fn helper(&self) -> Model {
+        let helper = self.helper.lock();
+        helper.unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Reads runs with `model` from now on.
+    pub fn use_helper(&self, model: &Model) {
+        let mut helper = self.helper.lock().unwrap_or_else(|e| e.into_inner());
+        *helper = model.clone();
     }
 
     /// The tools as the model is offered them. The list depends only on the options, so it
@@ -217,10 +237,11 @@ impl Toolbox<'_> {
 
     /// `trace` made short enough to read.
     async fn short(&self, trace: &Trace, told: &(dyn Fn(String) + Sync)) -> Outcome {
+        let model = self.helper();
         let reader = Reader {
-            state: self.state,
-            caller: self.caller,
-            model: &self.helper,
+            state: &self.state,
+            caller: &self.caller,
+            model: &model,
             mode: self.options.notes,
             keep: !self.state.store.layer().policy().serves_others,
         };

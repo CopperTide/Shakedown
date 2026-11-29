@@ -28,8 +28,9 @@ pub async fn scoped<F: std::future::Future>(scope: String, work: F) -> F::Output
     SCOPE.scope(scope, work).await
 }
 
-/// The scope of the request being served; empty outside a request.
-fn current_scope() -> String {
+/// The scope of the request being served; empty outside a request. Work moved to a task of its
+/// own takes it along ([`scoped`]).
+pub fn current_scope() -> String {
     SCOPE.try_with(Clone::clone).unwrap_or_default()
 }
 

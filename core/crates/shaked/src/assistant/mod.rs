@@ -50,11 +50,16 @@ pub const MAX_QUESTION: usize = 100_000;
 
 /// The conversations that are open, by id. Others are in the database.
 #[derive(Default)]
-pub struct Sessions(Mutex<HashMap<String, Arc<Session>>>);
+pub struct Sessions {
+    open: Mutex<HashMap<String, Arc<Session>>>,
+    /// Held while a conversation is read, saved or deleted, so saves are made in order and a
+    /// deleted conversation never comes back.
+    records: tokio::sync::Mutex<()>,
+}
 
 impl Sessions {
     fn open(&self) -> MutexGuard<'_, HashMap<String, Arc<Session>>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.open.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -87,24 +92,26 @@ pub async fn find(state: &AppState, caller: &Caller, id: &str) -> Result<Arc<Ses
     if let Some(session) = state.assistant.open().get(id) {
         return Ok(session.clone());
     }
-    let records = state.store.at(caller);
-    let doc = records.assistant_session(id).await?;
-    let doc = doc.ok_or_else(|| OpError::missing("conversation", id))?;
-    let title = records.assistant_sessions().await?;
-    let title = title.into_iter().find(|s| s.id == id).map(|s| s.title);
-    let title = title.unwrap_or_else(|| "Earlier chat".into());
-    let session = Arc::new(Session::open(id, &title, &doc)?);
-    // Another request may have opened it meanwhile: everyone uses the first.
+    let _records = state.assistant.records.lock().await;
+    let saved = state.store.at(caller).assistant_session(id).await?;
     let mut open = state.assistant.open();
-    Ok(open.entry(id.to_string()).or_insert(session).clone())
+    // Another request may have opened it meanwhile: everyone uses the first.
+    if let Some(session) = open.get(id) {
+        return Ok(session.clone());
+    }
+    let (title, doc) = saved.ok_or_else(|| OpError::missing("conversation", id))?;
+    let session = Arc::new(Session::open(id, &title, &doc)?);
+    open.insert(id.to_string(), session.clone());
+    Ok(session)
 }
 
 /// Deletes a conversation, stopping what it is working on first; 404 when there is none.
 pub async fn delete(state: &AppState, caller: &Caller, id: &str) -> Result<(), OpError> {
+    let _records = state.assistant.records.lock().await;
     let open = state.assistant.open().remove(id);
     if let Some(session) = &open {
-        session.stop();
         session.forget();
+        session.stop();
     }
     let saved = state.store.at(caller).delete_assistant_session(id).await?;
     match saved || open.is_some() {
@@ -127,13 +134,16 @@ pub fn ask(
         return Err(OpError::bad_request("the question is too long"));
     }
     let stopped = session.begin(&question.text).map_err(refused)?;
-    tokio::spawn(turn::run(
+    let turn = turn::run(
         state.clone(),
         caller.clone(),
         session.clone(),
         question,
         stopped,
-    ));
+    );
+    // What a request may read of its caller's secrets, the work it starts may read too.
+    let scope = crate::layer::secret_scope(state.store.layer().as_ref(), caller);
+    tokio::spawn(crate::secrets::scoped(scope, turn));
     Ok(())
 }
 
@@ -144,6 +154,7 @@ pub fn decide(session: &Session, item: u64, decision: Decision) -> Result<(), Op
 
 fn refused(why: Refused) -> OpError {
     OpError::conflict(match why {
+        Refused::Deleted => "This conversation was deleted.",
         Refused::Busy => "Still working on your last question. Wait for it or stop it first.",
         Refused::NotWaiting => "This was already decided, or the answer was stopped.",
     })
@@ -151,6 +162,7 @@ fn refused(why: Refused) -> OpError {
 
 /// Saves a conversation. A failure is logged, and the next save has everything.
 async fn save(state: &AppState, caller: &Caller, session: &Session) {
+    let _records = state.assistant.records.lock().await;
     if session.is_forgotten() {
         return;
     }

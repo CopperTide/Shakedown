@@ -33,11 +33,11 @@ impl Scoped<'_> {
         Ok(rows.iter().map(row).collect())
     }
 
-    /// The conversation `id`, as it was saved.
-    pub async fn assistant_session(&self, id: &str) -> Result<Option<String>> {
-        let sql = "SELECT doc FROM assistant_sessions WHERE id = $1";
+    /// The title of the conversation `id` and what was saved of it.
+    pub async fn assistant_session(&self, id: &str) -> Result<Option<(String, String)>> {
+        let sql = "SELECT title, doc FROM assistant_sessions WHERE id = $1";
         let row = self.query_opt(sql, &[&id]).await?;
-        Ok(row.map(|r| r.get("doc")))
+        Ok(row.map(|r| (r.get("title"), r.get("doc"))))
     }
 
     /// Saves the conversation `id`, new or changed.

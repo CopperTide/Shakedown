@@ -22,8 +22,9 @@ pub const DOCS_ENV: &str = "SHAKEDOWN_DOCS";
 pub const OWN: &str = "shakedown";
 /// Files larger than this are left out.
 const MAX_FILE: u64 = 1 << 20;
-/// The most lines one read gives.
+/// The most lines one read gives, and the most bytes (but always one line).
 pub const MAX_LINES: usize = 250;
+const MAX_READ: usize = 18_000;
 /// Folders never read: other people's code, builds, and working notes that describe plans
 /// rather than what is built.
 const SKIPPED: [&str; 8] = [
@@ -119,7 +120,12 @@ impl Library {
     pub fn read(&self, file: &str, from: usize, count: usize) -> Option<Excerpt> {
         let lines = self.files.get(file)?;
         let from = from.clamp(1, lines.len().max(1));
-        let to = lines.len().min(from - 1 + count.clamp(1, MAX_LINES));
+        let mut to = lines.len().min(from - 1 + count.clamp(1, MAX_LINES));
+        let mut size: usize = lines[from - 1..to].iter().map(|l| l.len() + 1).sum();
+        while size > MAX_READ && to > from {
+            to -= 1;
+            size -= lines[to].len() + 1;
+        }
         Some(Excerpt {
             file: file.to_string(),
             lines: [from, to],

@@ -76,7 +76,7 @@ impl Input {
 }
 
 /// Asks the person, after checking what can be checked for free.
-pub(super) async fn needs(tools: &Toolbox<'_>, input: &Value) -> Needs {
+pub(super) async fn needs(tools: &Toolbox, input: &Value) -> Needs {
     match checked(tools, input).await {
         Err(why) => Needs::Refused(why),
         Ok(runs) => {
@@ -91,7 +91,7 @@ pub(super) async fn needs(tools: &Toolbox<'_>, input: &Value) -> Needs {
     }
 }
 
-async fn checked(tools: &Toolbox<'_>, input: &Value) -> Result<usize, String> {
+async fn checked(tools: &Toolbox, input: &Value) -> Result<usize, String> {
     let i = Input::of(input)?;
     let ctx = tools.ctx();
     let trace = Trace::load(&ctx, &i.branch).await;
@@ -105,7 +105,7 @@ async fn checked(tools: &Toolbox<'_>, input: &Value) -> Result<usize, String> {
 }
 
 pub(super) async fn run(
-    tools: &Toolbox<'_>,
+    tools: &Toolbox,
     input: Value,
     told: &(dyn Fn(String) + Sync),
 ) -> Result<Value, String> {
@@ -115,43 +115,99 @@ pub(super) async fn run(
     let trace = trace.map_err(|e| e.message().to_string())?;
     let changes = changes_to(&trace.branch.team, &i.changes);
     let changes = json!(changes.map_err(|e| e.message().to_string())?);
-    let total = i.runs();
-    let (mut with, mut without, mut moved) = (vec![], vec![], Value::Null);
-    for n in 1..=total {
-        told(format!("Rerun {n} of {total}, with and without the fix"));
-        let fixed = fork(tools, &i, &changes).await?;
-        // The control starts too, or the fixed rerun is waited for alone and says so.
-        let control = fork(tools, &i, &json!({})).await?;
-        moved = json!({"starts_at_step": fixed.start_seq, "why": fixed.reason});
-        let ids = [fixed.branch_id, control.branch_id];
-        wait::until_done(tools, &ids, &|_| {}).await?;
-        with.push(outcome(&ctx, &ids[0]).await);
-        without.push(outcome(&ctx, &ids[1]).await);
+    let (mut pairs, mut moved) = (Pairs::default(), Value::Null);
+    let ended_early = all_pairs(tools, &i, &changes, (&mut pairs, &mut moved), told).await;
+    if pairs.started() == 0 {
+        return Err(ended_early.unwrap_or_else(|| "nothing was started".into()));
     }
+    let (with, without) = pairs.outcomes(&ctx).await;
     Ok(json!({
-        "fix": i.changes_shown(&input),
+        "fix": input["changes"],
         "why": input["why"],
         "original": {"branch": i.branch, "status": trace.branch.status, "page": trace.page(None)},
         "from": moved,
         "with_fix": arm(&with),
         "without_fix": arm(&without),
+        "ended_early": ended_early,
         "note": "Few reruns: this shows whether the fix can work, not how often it does.",
     }))
 }
 
-impl Input {
-    fn changes_shown(&self, input: &Value) -> Value {
-        input["changes"].clone()
+/// Runs the pairs one after another; why it ended before the last one, if it did.
+async fn all_pairs(
+    tools: &Toolbox,
+    i: &Input,
+    changes: &Value,
+    (pairs, moved): (&mut Pairs, &mut Value),
+    told: &(dyn Fn(String) + Sync),
+) -> Option<String> {
+    let total = i.runs();
+    for n in 1..=total {
+        if tools.is_stopped() {
+            return Some("the person stopped the answer".into());
+        }
+        told(format!("Rerun {n} of {total}, with and without the fix"));
+        if let Err(why) = pair(tools, i, changes, pairs, moved).await {
+            return Some(why);
+        }
+    }
+    None
+}
+
+/// The branches started so far. Each is kept from the moment it starts, so whatever goes wrong
+/// later, the result names every rerun that was paid for.
+#[derive(Default)]
+struct Pairs {
+    with: Vec<String>,
+    without: Vec<String>,
+}
+
+impl Pairs {
+    fn started(&self) -> usize {
+        self.with.len() + self.without.len()
+    }
+
+    async fn outcomes(&self, ctx: &crate::ops::OpCtx<'_>) -> (Vec<Value>, Vec<Value>) {
+        let (mut with, mut without) = (vec![], vec![]);
+        for id in &self.with {
+            with.push(outcome(ctx, id).await);
+        }
+        for id in &self.without {
+            without.push(outcome(ctx, id).await);
+        }
+        (with, without)
     }
 }
 
+/// One rerun with the fix and one without it, at the same time.
+async fn pair(
+    tools: &Toolbox,
+    i: &Input,
+    changes: &Value,
+    pairs: &mut Pairs,
+    moved: &mut Value,
+) -> Result<(), String> {
+    let fixed = fork(tools, i, changes).await?;
+    *moved = json!({"starts_at_step": fixed.start_seq, "why": fixed.reason});
+    pairs.with.push(fixed.branch_id.clone());
+    let mut ids = vec![fixed.branch_id];
+    let control = fork(tools, i, &json!({})).await;
+    if let Ok(control) = &control {
+        pairs.without.push(control.branch_id.clone());
+        ids.push(control.branch_id.clone());
+    }
+    // A rerun that started is waited for even when its partner didn't.
+    wait::until_done(tools, &ids, &|_| {}).await?;
+    control.map(|_| ())
+}
+
 async fn fork(
-    tools: &Toolbox<'_>,
+    tools: &Toolbox,
     i: &Input,
     changes: &Value,
 ) -> Result<crate::fork::ForkResponse, String> {
     let body = json!({ "at_seq": i.at_step, "changes": changes });
-    let forked = fork_for(tools.state, tools.caller, &i.branch, body).await;
+    let forked = fork_for(&tools.state, &tools.caller, &i.branch, body).await;
     forked.map_err(|e| format!("a rerun didn't start: {}", e.message()))
 }
 

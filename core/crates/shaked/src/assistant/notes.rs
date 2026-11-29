@@ -130,7 +130,7 @@ impl Reader<'_> {
         }
         let how = how(trace.last(), total, reused, failed);
         Short {
-            text: format!("{INTRO}\n\n{}", parts.join("\n\n")),
+            text: format!("{INTRO}\n\n{}", bounded(&parts)),
             how,
             usage,
         }
@@ -203,6 +203,25 @@ impl Reader<'_> {
             }
         }
     }
+}
+
+/// The most notes a model is given, in bytes.
+const MAX_NOTES: usize = 60_000;
+/// How much of each part is kept once there are more.
+const SHORT_PART: usize = 500;
+
+/// The notes of every part. When they are too long together, the later parts keep only their
+/// start, with the steps they are about, so it is still plain what is there to read.
+fn bounded(parts: &[String]) -> String {
+    let mut out = String::new();
+    for part in parts {
+        match out.len() + part.len() > MAX_NOTES {
+            false => out.push_str(part),
+            true => out.push_str(&cut(part, SHORT_PART)),
+        }
+        out.push_str("\n\n");
+    }
+    cut(out.trim_end(), MAX_NOTES * 2)
 }
 
 /// How a run was read, for the person.
@@ -365,6 +384,15 @@ mod tests {
         let text = outline(&chunk());
         assert!(text.contains("#3 [a]") && text.contains("#12 [b]"));
         assert!(!text.contains("second line"));
+    }
+
+    #[test]
+    fn too_many_notes_are_shortened_not_dropped() {
+        let part = |n: usize| format!("## Steps {n} to {n}\n{}", "x".repeat(5_000));
+        let parts: Vec<String> = (0..60).map(part).collect();
+        let text = bounded(&parts);
+        assert!(text.len() < MAX_NOTES * 2 + 100, "{}", text.len());
+        assert!((0..60).all(|n| text.contains(&format!("## Steps {n} to"))));
     }
 
     #[test]
