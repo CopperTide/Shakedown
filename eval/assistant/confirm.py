@@ -10,14 +10,14 @@ every configuration. It looks only at these reruns, never at an answer, and is a
 case alike. Results are reported for all cases and for the controlled ones. Writes
 controls.json; a case already in it is not rerun.
 
-    python3 confirm.py
+    python3 confirm.py               # CASES_SET=_fresh for cases_fresh.json
 """
 
 import json
 import pathlib
 from concurrent.futures import ThreadPoolExecutor
 
-from make_cases import AGENT
+from make_cases import AGENT, SET
 from shakedown import call, wait_for_branch
 
 HERE = pathlib.Path(__file__).parent
@@ -61,9 +61,9 @@ def check(case):
 
 
 def main():
-    file = HERE / "controls.json"
+    file = HERE / f"controls{SET}.json"
     controls = json.loads(file.read_text()) if file.exists() else {}
-    for case in json.loads((HERE / "cases.json").read_text()):
+    for case in json.loads((HERE / f"cases{SET}.json").read_text()):
         if case["branch"] in controls:
             continue
         got = check(case)

@@ -1,0 +1,70 @@
+{
+ "010f7ad49de042c885882a498054a986": {
+  "fault": "lost-write",
+  "task": "27",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "e13c3a5d1ce748fb850dfede4182f1b7": {
+  "fault": "lost-write",
+  "task": "88",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "7dd00a433d794882ae0c18ea279bab66": {
+  "fault": "lost-write",
+  "task": "91",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ },
+ "b70fb083e83941e2b35cd9c1f93acd77": {
+  "fault": "lost-write",
+  "task": "93",
+  "with_fault": [
+   "failed",
+   "failed",
+   "failed",
+   "failed"
+  ],
+  "without_fault": [
+   "passed",
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "controlled": true
+ }
+}

@@ -37,7 +37,7 @@ real money: look at `results/` for what each part cost.
 | `attempts.json` | Every run tried with a planted fault, and why it was kept or not. |
 | `cases.json` | The kept ones: the planted step, the steps that count as right, and whether it is a development case. |
 | `controls.json` | Each case's reruns with and without its fault. |
-| `cases_fresh.json`, `attempts_fresh.json` | The new cases for the check of the final build. They have no control. |
+| `cases_fresh.json`, `attempts_fresh.json`, `controls_fresh.json` | The new cases for the check of the final build, and the controls of four of them. |
 | `results/*.jsonl` | One raw line per answer: diagnosis, tokens, cost, time, tools. Every number and figure comes from these. |
 | `results/*.md`, `*.png` | What `report.py` makes of them. |
 | `docs_questions.json`, `results/docs.json` | The docs search questions with their expected files, and the results. |
@@ -131,7 +131,7 @@ and the approvals. So the default was run again on the final build.
    Not planned, but it shows how much lost writes depend on reading what a row really held.
 2. **Then nine new cases** (six lost writes, three agents that give up early; all nine attempts were kept).
    What to run was decided before any answer: these two kinds, the original rule for keeping cases without the
-   later control (to save money), and the default three times. **25 of 27 right (77% to 98%)**, $0.047 and
+   later control (to save money), and the default three times. The control was added afterwards, see 4. **25 of 27 right (77% to 98%)**, $0.047 and
    20 s (median) per question, 86% of the prompt cached (`results/fresh.jsonl`). The main run got 20 of 21 on
    these kinds. This rules out a large loss, not a small one. The fault kinds aren't new, some tasks were in
    the main run too, and two (27 and 72) were used in development, with other runs.
@@ -141,6 +141,13 @@ and the approvals. So the default was run again on the final build.
    cost $0.011 instead of $0.026. These questions led to the overview's list of delegations, which answers them
    almost directly. So this shows that the change works as meant, not that the assistant is better on new
    questions. Notes still don't pay off.
+
+4. **The control, run after the answers,** with the rule and script of the main cases (four reruns with the
+   fault, four without). A cost limit set beforehand ($3.80) stopped it after four of the nine cases, in file
+   order. In those four (lost writes on tasks 27, 88, 91 and 93), all 16 reruns with the fault failed and all 16
+   without it passed. The final build got 11 of 12 right on them (65% to 99%). On the five that weren't checked
+   it got 14 of 15. The control never looks at an answer. None of the four
+   tasks is new: 88, 91 and 93 were in the main run with the same fault, and 27 was used in development.
 
 ## Limits
 
