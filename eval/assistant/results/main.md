@@ -18,3 +18,19 @@
 | order-read-timeout | 0 of 3 |
 | stale-order-status | 3 of 6 |
 | wrong-item-in-handoff | 3 of 3 |
+
+## Only cases whose fault passed the control (confirm.py)
+
+| | Right step (95% range) | Right every time | Right source | Cost | Cost per right answer | Same calls, no cache | Cached | Median / slowest | Model calls | Prompt tokens |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Default | 20 of 21 (77% to 99%) | 6 of 7 cases | 100% | $0.049 | $0.051 | $0.149 | 84% | 16 s / 29 s | 4.7 | 66,902 |
+| No router | 19 of 21 (71% to 97%) | 6 of 7 cases | 100% | $0.047 | $0.052 | $0.168 | 87% | 18 s / 31 s | 5.0 | 76,072 |
+| Router at every step | 19 of 21 (71% to 97%) | 6 of 7 cases | 100% | $0.044 | $0.048 | $0.155 | 88% | 18 s / 30 s | 7.5 | 71,389 |
+| Always Opus | 21 of 21 (85% to 100%) | 7 of 7 cases | 100% | $0.120 | $0.120 | $0.406 | 86% | 26 s / 51 s | 5.5 | 91,223 |
+| No prompt cache | 19 of 21 (71% to 97%) | 6 of 7 cases | 100% | $0.148 | $0.163 | $0.148 | 1% | 16 s / 30 s | 4.6 | 66,188 |
+| Opus, one prompt | 12 of 21 (37% to 76%) | 3 of 7 cases | 81% | $0.048 | $0.085 | $0.048 | 0% | 8 s / 15 s | 1.0 | 9,084 |
+
+| Planted fault | Right step (default) |
+|---|---|
+| gives-up-early | 6 of 6 |
+| lost-write | 14 of 15 |

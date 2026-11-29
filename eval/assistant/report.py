@@ -98,7 +98,7 @@ def draw(all_figures, name):
     fig, ax = plt.subplots(figsize=(9, 5.5))
     for i, (config, f) in enumerate(all_figures.items()):
         low, high = f["range"]
-        ax.errorbar(f["cost"], f["share"], yerr=[[f["share"] - low], [high - f["share"]]],
+        ax.errorbar(f["cost"], f["share"], yerr=[[max(0, f["share"] - low)], [max(0, high - f["share"])]],
                     fmt=marks[i % len(marks)], ms=11, capsize=4, color=str(0.1 + 0.08 * i),
                     label=NAMES[config])
     ax.set(xlabel="Mean list-price cost per question (US dollars)", ylim=(0, 1.03),
