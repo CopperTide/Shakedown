@@ -39,6 +39,7 @@ real money: look at `results/` for what each part cost.
 | `controls.json` | Each case's reruns with and without its fault. |
 | `cases_fresh.json`, `attempts_fresh.json`, `controls_fresh.json` | The new cases for the check of the final build, and the controls of four of them. |
 | `results/*.jsonl` | One raw line per answer: diagnosis, tokens, cost, time, tools. Every number and figure comes from these. |
+| `optimize_check.py`, `results/optimize.json` | One optimization round: the raw runs, and a script that works out its numbers again. |
 | `results/*.md`, `*.png` | What `report.py` makes of them. |
 | `docs_questions.json`, `results/docs.json` | The docs search questions with their expected files, and the results. |
 | `make_long_cases.py`, `plant_team.json` | Long multi-agent runs in which one agent makes a false claim. |
@@ -148,6 +149,34 @@ and the approvals. So the default was run again on the final build.
    without it passed. The final build got 11 of 12 right on them (65% to 99%). On the five that weren't checked
    it got 14 of 15. The control never looks at an answer. None of the four
    tasks is new: 88, 91 and 93 were in the main run with the same fault, and 27 was used in development.
+
+## Optimizing a team (one round)
+
+On a failed run of the two-agent team (triage and resolver, Claude Code on Haiku, retail task 27), the request
+was typed in the app: "this team fails sometimes. get it to pass more often, and make it cheaper and faster.
+test 3 different designs against it, 8 runs each, claude code agents only, max 10 cents a run. then tell me
+which one to keep". After one approval, the assistant ran four teams 8 times each, on paired seeds.
+`optimize_check.py` worked out every number again from the raw runs (`results/optimize.json`). Costs are Claude
+Code's estimates at API prices.
+
+| Team | Passed | Cost per run | Time | Tokens |
+|---|---|---|---|---|
+| Triage and resolver (baseline) | 6 of 8 | $0.0063 | 33.2 s | 152k |
+| A rule for the resolver | 7 of 8 | $0.0054 | 26.0 s | 126k |
+| **One agent, with the rule** (recommended) | **8 of 8** | **$0.0027** | **12.3 s** | **73k** |
+| Triage writes a plan | 8 of 8 | $0.0059 | 28.7 s | 114k |
+
+- The one agent cost 57% less and took 63% less time. Its most expensive run cost less than the baseline's
+  cheapest, and its slowest run was faster than the baseline's fastest.
+- **The higher pass rate isn't shown:** 8 of 8 against 6 of 8 could be chance (Fisher's exact test, p = 0.47).
+  The assistant said so. It also said that this is one task, so leaving out triage may hurt on others.
+- The new teams also got a rule about returns and exchanges, so the test can't tell the rule from the team
+  shape. The cost and time savings were measured on this task only, too.
+- The assistant took 14.6 minutes (13.5 of them waiting for the runs) and cost $0.44 ($0.76 without the cache).
+  Only 61% of its prompt was cached, against 83% to 95% in most other answers. The likely cause: the cache
+  lasts 5 minutes, and the wait was longer. It wrote about 67,000 tokens to the cache, more than the roughly
+  40,000 we estimate the whole prompt has. Usage isn't kept per call, so this isn't proven. A one-hour cache
+  for long waits costs more to write and is worth measuring.
 
 ## Limits
 
