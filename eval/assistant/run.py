@@ -156,12 +156,13 @@ def one_prompt(case):
 
 
 def score(case, diagnosis):
-    """Right means the exact planted step. The source (an agent or the world) is scored apart."""
+    """Right means a step that names the planted cause (`right_steps` in make_cases.py). The
+    source (an agent or the world) is scored apart."""
     if not diagnosis:
         return {"answered": False, "step_right": False, "source_right": False}
     return {
         "answered": True,
-        "step_right": diagnosis["step"] == case["step"],
+        "step_right": diagnosis["step"] in case["right_steps"],
         "steps_off": diagnosis["step"] - case["step"],
         "source_right": diagnosis["source"] == case["source"],
     }
@@ -173,8 +174,11 @@ def main():
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--cases", default="cases.json")
     p.add_argument("--out", default="main")
+    p.add_argument("--development", action="store_true",
+                   help="ask the development cases instead of the others")
     a = p.parse_args()
-    cases = json.loads((HERE / a.cases).read_text())
+    cases = [c for c in json.loads((HERE / a.cases).read_text())
+             if c.get("development", False) == a.development]
     out = HERE / "results" / f"{a.out}.jsonl"
     out.parent.mkdir(exist_ok=True)
     lines = out.read_text().splitlines() if out.exists() else []

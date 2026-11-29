@@ -1,12 +1,15 @@
 //! Reading recorded runs: list them, see what one did, read its exact steps, search it, and set
 //! two side by side ([`crate::trace`]). Starting and forking runs is in `trial_ops`.
 
+use std::collections::HashMap;
+
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::{input, number, schema, Access, OpCtx, OpError, OpFn, OpFuture, Operation};
 use crate::{
+    api::rows::rows_for,
     model::{Branch, RunSummary},
     trace::{self, step::Detail, Filter, Trace, MAX_PAGE},
 };
@@ -38,6 +41,8 @@ pub(super) fn ops() -> Vec<Operation> {
             "/api/branches/{id}/find", schema::<FindInput>, find),
         op("runs.compare", "Two branches side by side: how each ended, its failed checks, cost and time, the first step that differs and what each did from there",
             "/api/branches/{id}/compare", schema::<CompareInput>, compare),
+        op("runs.state", "What a system of a branch really held: some of its rows just after a step, or at the end. Compare it with what a call reported to see whether a write was really made or an answer was true. Never the expected result",
+            "/api/branches/{id}/state", schema::<StateInput>, state),
     ]
 }
 
@@ -123,6 +128,43 @@ struct CompareInput {
     with: String,
 }
 
+/// Which rows to read, and when.
+#[derive(Deserialize, JsonSchema)]
+struct StateInput {
+    /// The branch.
+    id: String,
+    /// The rows, as `<kind>/<id>`, comma-separated, such as `orders/#W7181492`: the overview's
+    /// differing rows, and what a step read or wrote.
+    rows: String,
+    /// The step to read them just after; the end of the run when missing.
+    #[serde(default, deserialize_with = "number")]
+    #[schemars(with = "Option<i64>")]
+    after_step: Option<i64>,
+    /// The part of the world (the step's own, or the first, when missing).
+    #[serde(default)]
+    part: Option<String>,
+}
+
+impl StateInput {
+    /// True when a row is one a package keeps for itself (its kind starts with `_`): a planted
+    /// disruption is one.
+    fn asks_for_internal(&self) -> bool {
+        self.rows.split(',').any(|r| r.trim().starts_with('_'))
+    }
+
+    /// The query the rows route takes.
+    fn query(&self) -> HashMap<String, String> {
+        let at = self.after_step.map(|n| n.to_string());
+        let keys: Vec<&str> = self.rows.split(',').map(str::trim).collect();
+        let mut q = HashMap::from([
+            ("seq".to_string(), at.unwrap_or_else(|| "final".into())),
+            ("keys".to_string(), keys.join(",")),
+        ]);
+        q.extend(self.part.clone().map(|p| ("part".to_string(), p)));
+        q
+    }
+}
+
 fn list<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture<'a> {
     Box::pin(async move {
         let i: ListInput = input(value)?;
@@ -196,4 +238,34 @@ fn compare<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFut
         let (a, b) = (Trace::load(ctx, &id).await?, Trace::load(ctx, &with).await?);
         Ok(trace::compare::compare(&a, &b))
     })
+}
+
+fn state<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture<'a> {
+    Box::pin(async move {
+        let i: StateInput = input(value)?;
+        if ctx.blind && i.asks_for_internal() {
+            return Err(OpError::missing("row", &i.rows));
+        }
+        // Also checks that the branch may be read.
+        let trace = Trace::load(ctx, &i.id).await?;
+        let app = ctx.app("reading a run")?;
+        rows_for(app, &ctx.caller, &trace.branch.id, &i.query()).await
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_are_read_at_the_end_unless_a_step_is_named() {
+        let of = |v: Value| serde_json::from_value::<StateInput>(v).unwrap();
+        let end = of(json!({"id": "b", "rows": "orders/#W1, users/u1"}));
+        assert_eq!(end.query()["seq"], "final");
+        assert_eq!(end.query()["keys"], "orders/#W1,users/u1");
+        assert!(!end.asks_for_internal());
+        let after = of(json!({"id": "b", "rows": "orders/#W1", "after_step": "17"}));
+        assert_eq!(after.query()["seq"], "17");
+        assert!(of(json!({"id": "b", "rows": "a/1, _disruption/x"})).asks_for_internal());
+    }
 }

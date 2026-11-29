@@ -56,7 +56,7 @@ fn access_classes_follow_the_verb() {
         let want = match op.name.rsplit('.').next().unwrap() {
             "list" | "get" | "status" | "runs" | "madl" | "dependents" | "deleted" | "data"
             | "summary" | "search" | "schema" | "query" | "drill" | "sql" | "overview"
-            | "steps" | "find" | "compare" | "results" | "read" => Access::Read,
+            | "steps" | "find" | "compare" | "results" | "read" | "state" => Access::Read,
             "delete" | "data_delete" => Access::Delete,
             // Deploying and asking spend; exporting sends a run's record out: all are asked for.
             "deploy" | "ask" | "export" | "start" | "fork" => Access::Spend,

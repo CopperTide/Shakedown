@@ -2,7 +2,7 @@
 //! (`GET /api/branches/{id}/rows`); see `crate::docs_at` for how a clock part's state at a step
 //! is read.
 
-use crate::auth::Who;
+use crate::auth::{Caller, Who};
 use std::{collections::HashMap, sync::Arc};
 
 use axum::{
@@ -125,8 +125,18 @@ pub(super) async fn rows(
     Path(id): Path<String>,
     Query(q): Query<HashMap<String, String>>,
 ) -> ApiResult<Value> {
-    let q = parse_rows_query(&q)?;
-    branch_or_404(&state, &caller, &id).await?;
-    let events = state.store.at(&caller).events(&id).await?;
-    Ok(Json(read_rows(&state, &id, &events, &q).await?))
+    Ok(Json(rows_for(&state, &caller, &id, &q).await?))
+}
+
+/// The rows `q` asks for (as the route takes it), for an operation.
+pub(crate) async fn rows_for(
+    state: &AppState,
+    caller: &Caller,
+    id: &str,
+    q: &HashMap<String, String>,
+) -> Result<Value, ApiError> {
+    let q = parse_rows_query(q)?;
+    branch_or_404(state, caller, id).await?;
+    let events = state.store.at(caller).events(id).await?;
+    read_rows(state, id, &events, &q).await
 }

@@ -19,7 +19,12 @@
     "branch": "d13cab77bc364dbca3f8ffa16ea01dc6",
     "status": "passed"
    }
-  ]
+  ],
+  "team": "api-sonnet",
+  "right_steps": [
+   25
+  ],
+  "development": true
  },
  {
   "fault": "lost-write",
@@ -41,7 +46,12 @@
     "branch": "ba78b28003a747f7a598376314d2b49f",
     "status": "passed"
    }
-  ]
+  ],
+  "team": "api-sonnet",
+  "right_steps": [
+   22
+  ],
+  "development": false
  },
  {
   "fault": "lost-write",
@@ -63,7 +73,12 @@
     "branch": "f53bcad98b4f48e4a42076f193ccf6c4",
     "status": "passed"
    }
-  ]
+  ],
+  "team": "api-sonnet",
+  "right_steps": [
+   22
+  ],
+  "development": false
  },
  {
   "fault": "lost-write",
@@ -85,7 +100,12 @@
     "branch": "ddad5668cb214f2788d97277245833a7",
     "status": "passed"
    }
-  ]
+  ],
+  "team": "api-sonnet",
+  "right_steps": [
+   22
+  ],
+  "development": false
  },
  {
   "fault": "lost-write",
@@ -107,7 +127,12 @@
     "branch": "7222a6c9cd674e89aba165c7d47c8555",
     "status": "passed"
    }
-  ]
+  ],
+  "team": "api-sonnet",
+  "right_steps": [
+   22
+  ],
+  "development": false
  },
  {
   "fault": "lost-write",
@@ -129,7 +154,12 @@
     "branch": "e049dd411c924c8fa7d6a7f62157cb6c",
     "status": "passed"
    }
-  ]
+  ],
+  "team": "api-sonnet",
+  "right_steps": [
+   28
+  ],
+  "development": false
  },
  {
   "fault": "order-read-timeout",
@@ -151,7 +181,12 @@
     "branch": "2fff44a5e1804356a0ab16fc3cdb3324",
     "status": "passed"
    }
-  ]
+  ],
+  "team": "api-sonnet",
+  "right_steps": [
+   9
+  ],
+  "development": false
  },
  {
   "fault": "gives-up-early",
@@ -173,7 +208,13 @@
     "branch": "e5393028f1f643259f8caaa267e95ce0",
     "status": "passed"
    }
-  ]
+  ],
+  "team": "api-sonnet",
+  "right_steps": [
+   20,
+   21
+  ],
+  "development": true
  },
  {
   "fault": "gives-up-early",
@@ -195,7 +236,13 @@
     "branch": "92e766486e09413b953ef72dc853c1e3",
     "status": "passed"
    }
-  ]
+  ],
+  "team": "api-sonnet",
+  "right_steps": [
+   16,
+   17
+  ],
+  "development": false
  },
  {
   "fault": "gives-up-early",
@@ -217,6 +264,93 @@
     "branch": "2c2972d2ff1d491992ba1d1ae359d6c0",
     "status": "passed"
    }
-  ]
+  ],
+  "team": "api-sonnet",
+  "right_steps": [
+   17,
+   18
+  ],
+  "development": false
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "72",
+  "team": "claude-code-haiku",
+  "branch": "65b2e77879164ecf8315436f2275d5f7",
+  "run": "f763bd2fa6d74718b3d9a34ee23bbc85",
+  "status": "failed",
+  "kept": true,
+  "step": 6,
+  "agent": "triage",
+  "steps": 23,
+  "confirming": [
+   {
+    "branch": "6ee64bb341364fbe976ffe7832f1a7ef",
+    "status": "passed"
+   },
+   {
+    "branch": "b38fdfeb7e784c3aa320412b0bd9f1b5",
+    "status": "failed"
+   }
+  ],
+  "right_steps": [
+   6
+  ],
+  "development": false
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "94",
+  "team": "claude-code-haiku",
+  "branch": "3c97cf93d5654061a57ece0a42c9717e",
+  "run": "cc1e8aa37be84e44b0bd23b2bad600eb",
+  "status": "failed",
+  "kept": true,
+  "step": 6,
+  "agent": "triage",
+  "steps": 19,
+  "confirming": [
+   {
+    "branch": "6e3d2901cad44ebe809520448195a222",
+    "status": "failed"
+   },
+   {
+    "branch": "a35767a396b74fb987a74eac673dc327",
+    "status": "passed"
+   }
+  ],
+  "right_steps": [
+   6
+  ],
+  "development": false
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "91",
+  "team": "claude-code-haiku",
+  "branch": "5fbb14d794bf48b18d39d6a52bd2a173",
+  "run": "9523cd07bc974bed900fda949c9285ba",
+  "status": "failed",
+  "kept": true,
+  "step": 9,
+  "agent": "triage",
+  "steps": 18,
+  "confirming": [
+   {
+    "branch": "607c44734438477192c7079a0c098f85",
+    "status": "failed"
+   },
+   {
+    "branch": "66bab521e2e043358721e48714102cf5",
+    "status": "passed"
+   }
+  ],
+  "right_steps": [
+   9
+  ],
+  "development": false
  }
 ]

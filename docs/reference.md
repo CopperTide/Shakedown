@@ -70,6 +70,7 @@ All JSON on `http://127.0.0.1:4510`, except the event stream. Errors are `{error
 | `GET /api/branches/{id}/steps?from=&to=&agent=&detail=` | `runs.steps`: exact steps as text, about 24 KB a page: `{steps, next, last_step}`. `detail` is `brief`, `full` (default) or `whole` |
 | `GET /api/branches/{id}/find?query=` | `runs.find`: the steps whose text holds `query` (any case): `{matches: [{step, agent, kind, match}], total}`, at most 30 matches |
 | `GET /api/branches/{id}/compare?with=` | `runs.compare`: how both branches ended, the first step that differs, and 8 steps of each from there |
+| `GET /api/branches/{id}/state?rows=&after_step=&part=` | `runs.state`: what the rows really were just after a step, or at the end; as `GET /api/branches/{id}/rows` |
 | `POST /api/runs/start` | `runs.start`: `{like, changes?, without_disruptions?, max_cost_usd?}`: the recorded branch `like`'s task and team again. `changes` is by agent id: `{prompt?, add_to_prompt?, model?, provider?, kind?, read_only?, tools?}`. Not for runs your own code drives |
 | `POST /api/branches/{id}/rerun` | `runs.fork`: `{at_step, changes?, remove_disruptions?}`: a fork with exact restore. Not for runs a Code connection drives |
 | `POST /api/experiments/start` | `experiments.start`: `{like, variants: [{name, changes?, remove_agents?, runner?}], runs?, max_cost_usd?, name?}`: the branch's team as `Baseline` and each variant, on paired seeds (3 runs each by default) |

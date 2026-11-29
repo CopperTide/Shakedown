@@ -99,12 +99,27 @@ def world_step(events, fault):
     return None
 
 
+def right_steps(events, step, source):
+    """The steps that name the cause. An API agent's action is two steps: the model call that
+    decides on it and the call that carries it out. For an agent's mistake they are one moment,
+    so both are right. For a fault of the world only the call that met it is.
+
+    This rule was set after two pilot answers (the cases marked `development`) and before the
+    main run."""
+    if source == "world":
+        return [step["seq"]]
+    before = [e for e in events if e["seq"] < step["seq"] and e["agent"] == step["agent"]]
+    decided = [e["seq"] for e in before if e["kind"] == "model_call"]
+    return [*decided[-1:], step["seq"]]
+
+
 def attempt(fault, source, task, run, step, change):
     out = {"fault": fault, "source": source, "task": task, "team": TEAM, "branch": run["id"],
            "run": run["run_id"], "status": run["status"], "kept": False}
     if step is None:
         return {**out, "why": "the fault never took effect"}
-    out.update(step=step["seq"], agent=step["agent"], steps=len(run["events"]))
+    out.update(step=step["seq"], agent=step["agent"], steps=len(run["events"]),
+               right_steps=right_steps(run["events"], step, source))
     if run["status"] != "failed":
         return {**out, "why": "the run did not fail its check"}
     out["confirming"] = passes_without_it(run["id"], step["seq"], change)

@@ -39,7 +39,7 @@ mod observability;
 mod recording;
 mod review;
 pub mod routes;
-mod rows;
+pub(crate) mod rows;
 pub(crate) mod runs;
 mod sandbox;
 mod stream;

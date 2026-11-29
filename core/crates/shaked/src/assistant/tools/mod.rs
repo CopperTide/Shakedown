@@ -30,7 +30,7 @@ use diagnosis::DIAGNOSIS;
 
 /// The operations that are tools of their own, in the order the model sees them. The order is
 /// part of the cached prompt: add new ones at the end.
-const DIRECT: [&str; 11] = [
+const DIRECT: [&str; 12] = [
     "runs.list",
     "runs.overview",
     "runs.steps",
@@ -42,6 +42,7 @@ const DIRECT: [&str; 11] = [
     "runs.start",
     "runs.fork",
     "experiments.start",
+    "runs.state",
 ];
 
 /// The most of a result the model is sent, in bytes.
