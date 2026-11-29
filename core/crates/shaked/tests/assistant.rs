@@ -197,7 +197,9 @@ fn an_edit_waits_then_is_made_exactly_as_shown() {
         let view = fx.ended().await;
         assert_eq!(of(&view, "tool")[0]["state"], "done");
         assert!(fx.scenario().contains("label: Renamed"));
-        assert!(fx.told(1)[0].contains("Renamed"), "{:?}", fx.told(1));
+        let told = fx.told(1);
+        assert!(told[0].starts_with("The person agreed"), "{told:?}");
+        assert!(told[0].contains("Renamed"));
         assert_eq!(fx.decide(&item, true, None).await.0, 409, "one yes, once");
     });
 }

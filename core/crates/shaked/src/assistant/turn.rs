@@ -39,6 +39,8 @@ const MAX_STEPS: usize = 40;
 /// runs it starts cost is agreed to call by call.
 const MAX_COST_USD: f64 = 3.0;
 const MAX_TOKENS: u64 = 16_000;
+/// What comes before the result of a call the person agreed to.
+const AGREED: &str = "The person agreed, and this has been done. Result:";
 /// What the model is told when what it asked for changed while the person decided.
 const CHANGED: &str =
     "This changed after it was shown to the person, so nothing was done. Read the \
@@ -485,7 +487,7 @@ impl Turn {
             false => self.run_call(tools, made.item, &made.name, input).await,
             true => self.run_apart(tools, made, input).await,
         };
-        (outcome.ok, outcome.text)
+        told(matches!(needs, Needs::Yes { .. }), outcome)
     }
 
     /// Runs a call that changes something in a task of its own. If the answer is stopped, the
@@ -678,6 +680,15 @@ fn last_answer(messages: &[Value]) -> String {
         .filter(|b| b["type"] == "text")
         .filter_map(|b| b["text"].as_str())
         .collect()
+}
+
+/// What the model reads of `outcome`. Some results show the change again, which reads like a
+/// proposal that still waits, so a call the person `agreed` to says first that it is done.
+fn told(agreed: bool, outcome: Outcome) -> (bool, String) {
+    match agreed && outcome.ok {
+        true => (true, format!("{AGREED}\n{}", outcome.text)),
+        false => (outcome.ok, outcome.text),
+    }
 }
 
 #[cfg(test)]
