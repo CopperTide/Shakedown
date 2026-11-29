@@ -327,6 +327,13 @@ fn variant(was: &Recorded, v: &Variant) -> Result<Team, OpError> {
     Ok(team)
 }
 
+/// How many runs `experiments.start` starts with `args`, the baseline's too.
+pub(crate) fn runs_of(args: &Value) -> usize {
+    let each = args["runs"].as_u64().unwrap_or(RUNS as u64) as usize;
+    let teams = args["variants"].as_array().map_or(0, Vec::len) + 1;
+    teams.saturating_mul(each)
+}
+
 fn results<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture<'a> {
     Box::pin(async move {
         let IdInput { id } = input(value)?;

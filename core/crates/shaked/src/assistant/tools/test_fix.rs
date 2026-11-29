@@ -7,7 +7,11 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{spec as tool, wait, Needs, Toolbox, TEST_FIX};
+use super::{
+    spec as tool,
+    stakes::{FromRun, Limit},
+    wait, Needs, Proposal, Stakes, Toolbox, TEST_FIX,
+};
 use crate::{
     api::branches::fork_for,
     compare::summary,
@@ -79,19 +83,21 @@ impl Input {
 pub(super) async fn needs(tools: &Toolbox, input: &Value) -> Needs {
     match checked(tools, input).await {
         Err(why) => Needs::Refused(why),
-        Ok(runs) => {
+        Ok((runs, stakes)) => {
             let mut input = input.clone();
             input["runs"] = json!(runs);
-            Needs::Yes {
+            Needs::Yes(Proposal {
                 access: "spend",
                 diff: None,
+                stakes,
                 input,
-            }
+            })
         }
     }
 }
 
-async fn checked(tools: &Toolbox, input: &Value) -> Result<usize, String> {
+/// How many reruns there are with the fix, and what they and the unchanged ones would use.
+async fn checked(tools: &Toolbox, input: &Value) -> Result<(usize, Stakes), String> {
     let i = Input::of(input)?;
     let ctx = tools.ctx();
     let trace = Trace::load(&ctx, &i.branch).await;
@@ -101,7 +107,12 @@ async fn checked(tools: &Toolbox, input: &Value) -> Result<usize, String> {
     }
     trace.step(i.at_step).ok_or("the branch has no such step")?;
     changes_to(&trace.branch.team, &i.changes).map_err(|e| e.message().to_string())?;
-    Ok(i.runs())
+    let from = FromRun {
+        branch: &i.branch,
+        runs: 2 * i.runs(),
+        limit: Limit::Kept,
+    };
+    Ok((i.runs(), from.stakes(&ctx).await?))
 }
 
 pub(super) async fn run(

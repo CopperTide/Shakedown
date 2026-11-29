@@ -74,7 +74,7 @@ fn restore<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFut
         let (name, manifest) = project.trashed(trash.as_deref())?;
         let files: Vec<&str> = manifest.files().collect();
         let listing: String = files.iter().map(|f| format!("{f}\n")).collect();
-        let policy = project.config.permissions.edit;
+        let policy = ctx.edit_policy(&project);
         if let ControlFlow::Break(mut proposal) = diff_first(policy, "", &listing, confirm) {
             proposal["trash"] = json!(name);
             return Ok(proposal);
@@ -145,7 +145,7 @@ async fn restore_table(
         .map(|i| i.file_name())
         .collect();
     let listing = files.join("\n");
-    let policy = ctx.project.current().await?.config.permissions.edit;
+    let policy = ctx.edit_policy(&ctx.project.current().await?);
     if let ControlFlow::Break(mut proposal) = diff_first(policy, "", &listing, confirm) {
         proposal["trash"] = json!(change.id);
         return Ok(proposal);

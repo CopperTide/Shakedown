@@ -183,7 +183,7 @@ fn put<'a>(ctx: &'a OpCtx<'a>, op: &'static Operation, value: Value) -> OpFuture
             Some(item) => item.body.to_yaml()?,
             None => String::new(),
         };
-        let policy = project.config.permissions.edit;
+        let policy = ctx.edit_policy(&project);
         let diff = match diff_first(policy, &old, &body.to_yaml()?, confirm) {
             ControlFlow::Continue(diff) => diff,
             ControlFlow::Break(proposal) => return Ok(proposal),

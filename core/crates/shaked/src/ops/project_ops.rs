@@ -111,7 +111,7 @@ fn update<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFutu
         let config: ProjectFile = parse("shakedown.yaml", &as_yaml(&body)?)?;
         let project = ctx.project.current().await?;
         let (old, new) = (to_yaml(&project.config)?, to_yaml(&config)?);
-        let policy = project.config.permissions.edit;
+        let policy = ctx.edit_policy(&project);
         if let ControlFlow::Break(proposal) = diff_first(policy, &old, &new, confirm) {
             return Ok(proposal);
         }

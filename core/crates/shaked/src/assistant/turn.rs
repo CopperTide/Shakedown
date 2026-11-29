@@ -28,7 +28,7 @@ use super::{
     router::{route, Asked, Plan, ReadFirst},
     screen::{Screen, Seen},
     session::Session,
-    tools::{Needs, Outcome, Toolbox, READ_RUN},
+    tools::{Needs, Outcome, Proposal, Toolbox, READ_RUN},
     transcript::{Approval, Body, End, ToolItem, ToolState},
 };
 use crate::{app::AppState, auth::Caller, text::cut_chars};
@@ -75,6 +75,7 @@ pub async fn run(
         session,
         spent: Arc::default(),
         stopped: stopped.clone(),
+        shown: AtomicBool::new(false),
         put: AtomicBool::new(false),
     };
     let text = question.text.clone();
@@ -82,7 +83,8 @@ pub async fn run(
         end = AssertUnwindSafe(turn.answer(question)).catch_unwind() => end,
         _ = stopped.wait_for(|s| *s) => Ok(End::Stopped),
     };
-    // Whatever happened, the conversation must be able to go on.
+    // Whatever happened, the question is there and the conversation must be able to go on.
+    turn.show_question(&text, None);
     let end = end.unwrap_or_else(|_| {
         eprintln!("shaked: the assistant's answer ended in a panic");
         turn.fail("Something went wrong in Shakedown. Try again.", true)
@@ -105,6 +107,8 @@ struct Turn {
     options: Options,
     spent: Arc<Mutex<Spent>>,
     stopped: watch::Receiver<bool>,
+    /// True once the question is shown.
+    shown: AtomicBool,
     /// True once the question is in what the model is sent.
     put: AtomicBool,
 }
@@ -117,6 +121,18 @@ struct Made {
 }
 
 impl Turn {
+    /// Shows the question, once. An answer can end while its screen is still looked up, and a
+    /// page that asked waits to see its question.
+    fn show_question(&self, text: &str, seeing: Option<String>) {
+        if !self.shown.swap(true, Ordering::Relaxed) {
+            self.session.show(Body::User {
+                text: text.into(),
+                seeing,
+                at: chrono::Utc::now(),
+            });
+        }
+    }
+
     /// Ends the answer: what it used is shown, and the conversation is saved.
     async fn close(&self, question: &str, end: End, started: Instant) {
         if !self.put.load(Ordering::Relaxed) {
@@ -162,11 +178,8 @@ impl Turn {
             ..crate::ops::OpCtx::as_caller(&self.state, self.caller.clone())
         };
         let seen = question.screen.look(&ctx).await;
-        self.session.show(Body::User {
-            text: question.text.clone(),
-            seeing: (!seen.label.is_empty()).then(|| seen.label.clone()),
-            at: chrono::Utc::now(),
-        });
+        let seeing = (!seen.label.is_empty()).then(|| seen.label.clone());
+        self.show_question(&question.text, seeing);
         let Some(models) = Models::of(&self.state, &self.caller).await else {
             return self.fail(NO_MODEL, false);
         };
@@ -468,26 +481,22 @@ impl Turn {
                 !tools.only_reads(&made.name, &made.input),
             ),
             Needs::Refused(why) => return self.refuse(&made, Outcome::error(why)),
-            Needs::Yes {
-                access,
-                diff,
-                input,
-            } => {
-                if let Err(answer) = self.ask(&made, access, diff.clone(), input).await {
+            Needs::Yes(proposal) => {
+                if let Err(answer) = self.ask(&made, proposal).await {
                     return (false, answer);
                 }
                 // A yes is for what was shown. Meanwhile someone may have changed the same thing.
                 if tools.needs(&made.name, &made.input).await != needs {
                     return self.refuse(&made, Outcome::error(CHANGED));
                 }
-                (input.clone(), true)
+                (proposal.input.clone(), true)
             }
         };
         let outcome = match changes {
             false => self.run_call(tools, made.item, &made.name, input).await,
             true => self.run_apart(tools, made, input).await,
         };
-        told(matches!(needs, Needs::Yes { .. }), outcome)
+        told(matches!(needs, Needs::Yes(_)), outcome)
     }
 
     /// Runs a call that changes something in a task of its own. If the answer is stopped, the
@@ -513,21 +522,16 @@ impl Turn {
 
     /// Shows the person what a call would do and waits for their decision; `Err` is what to
     /// tell the model when it is no.
-    async fn ask(
-        &self,
-        made: &Made,
-        access: &str,
-        diff: Option<String>,
-        input: &Value,
-    ) -> Result<(), String> {
+    async fn ask(&self, made: &Made, proposal: &Proposal) -> Result<(), String> {
         // Ready to take the decision before it can be made.
         let decided = self.session.wait_for(made.item);
         self.session.update(made.item, |t| {
             t.state = ToolState::Waiting;
-            t.input = input.clone();
+            t.input = proposal.input.clone();
             t.approval = Some(Approval {
-                access: access.into(),
-                diff,
+                access: proposal.access.into(),
+                facts: proposal.stakes.facts.clone(),
+                diff: proposal.diff.clone(),
             });
         });
         super::save(&self.state, &self.caller, &self.session).await;

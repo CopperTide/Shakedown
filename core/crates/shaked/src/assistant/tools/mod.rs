@@ -6,6 +6,7 @@
 
 mod catalog;
 mod diagnosis;
+mod stakes;
 mod test_fix;
 mod wait;
 
@@ -28,6 +29,7 @@ use crate::{
 };
 
 use diagnosis::DIAGNOSIS;
+pub use stakes::Stakes;
 
 /// The operations that are tools of their own, in the order the model sees them. The order is
 /// part of the cached prompt: add new ones at the end.
@@ -94,14 +96,20 @@ impl Outcome {
 #[derive(Debug, PartialEq)]
 pub enum Needs {
     Nothing,
-    /// The person's yes. `input` is exactly what then runs.
-    Yes {
-        access: &'static str,
-        diff: Option<String>,
-        input: Value,
-    },
+    /// The person's yes.
+    Yes(Proposal),
     /// It can't run, and why.
     Refused(String),
+}
+
+/// What the person decides on. A yes counts only while a new proposal is the same.
+#[derive(Debug, PartialEq)]
+pub struct Proposal {
+    pub access: &'static str,
+    pub diff: Option<String>,
+    pub stakes: Stakes,
+    /// Exactly what runs after the yes.
+    pub input: Value,
 }
 
 /// The tools of one answer. A copy works on a call in a task of its own, so stopping the answer
@@ -200,8 +208,8 @@ impl Toolbox {
         }
         let mut needs = catalog::needs(&ctx, op, args).await;
         // What is agreed to is the call as the model makes it, not the operation's input alone.
-        if let (USE, Needs::Yes { input: agreed, .. }) = (name, &mut needs) {
-            *agreed = json!({"name": mcp::tool_name(op), "arguments": agreed.take()});
+        if let (USE, Needs::Yes(p)) = (name, &mut needs) {
+            p.input = json!({"name": mcp::tool_name(op), "arguments": p.input.take()});
         }
         needs
     }

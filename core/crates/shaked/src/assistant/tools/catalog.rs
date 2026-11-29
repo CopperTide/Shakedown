@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 use serde_json::{json, Value};
 use shakedown_project::format::EditPolicy;
 
-use super::{spec, Needs, DIRECT, FIND, USE};
+use super::{spec, stakes, Needs, Proposal, Stakes, DIRECT, FIND, USE};
 use crate::{
     library::Index,
     ops::{self, delete_ops, mcp, Access, OpCtx, Operation},
@@ -139,14 +139,9 @@ pub(super) fn unknown(name: &str, input: &Value) -> String {
 /// What `op` needs before it runs on `args`. An edit that can show its change first is asked to,
 /// which changes nothing; the person then decides on exactly that change.
 pub(super) async fn needs(ctx: &OpCtx<'_>, op: &'static Operation, args: Value) -> Needs {
-    let yes = |access, diff, input| Needs::Yes {
-        access,
-        diff,
-        input,
-    };
     match op.access {
         Access::Read => Needs::Nothing,
-        Access::Spend => yes("spend", None, args),
+        Access::Spend => spending(ctx, op, args).await,
         Access::Delete => match still_used(ctx, op, &args).await {
             Some(why) => Needs::Refused(why),
             None => yes("delete", None, alone(args)),
@@ -158,6 +153,28 @@ pub(super) async fn needs(ctx: &OpCtx<'_>, op: &'static Operation, args: Value) 
             Err(why) => Needs::Refused(why),
             Ok(shown) => yes("edit", Some(diff_of(&shown)), agreed(args, &shown)),
         },
+    }
+}
+
+fn yes(access: &'static str, diff: Option<String>, input: Value) -> Needs {
+    Needs::Yes(Proposal {
+        access,
+        diff,
+        stakes: Stakes::default(),
+        input,
+    })
+}
+
+/// Asks about a call that spends money, with what it would use.
+async fn spending(ctx: &OpCtx<'_>, op: &'static Operation, input: Value) -> Needs {
+    match stakes::of(ctx, op.name, &input).await {
+        Err(why) => Needs::Refused(why),
+        Ok(stakes) => Needs::Yes(Proposal {
+            access: "spend",
+            diff: None,
+            stakes,
+            input,
+        }),
     }
 }
 
@@ -219,9 +236,16 @@ async fn asks_first(ctx: &OpCtx<'_>) -> bool {
     project.map_or(true, |p| p.config.permissions.edit == EditPolicy::DiffFirst)
 }
 
-/// What `op` says it would change, or why it can't. Only for a project that [`asks_first`]: any
-/// other would make the change.
+/// What `op` says it would change, or why it can't. Nothing is written, whatever the project
+/// says about edits.
 async fn preview(ctx: &OpCtx<'_>, op: &'static Operation, args: &Value) -> Result<Value, String> {
+    let ctx = &OpCtx {
+        project: ctx.project.clone(),
+        app: ctx.app,
+        caller: ctx.caller.clone(),
+        blind: ctx.blind,
+        preview: true,
+    };
     let mut args = args.clone();
     args["confirm"] = json!(false);
     let shown = (op.run)(ctx, op, args).await;

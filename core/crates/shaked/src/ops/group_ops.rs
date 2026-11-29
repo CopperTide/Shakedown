@@ -44,7 +44,7 @@ fn rename<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFutu
         let to = to.as_deref().map(str::trim).filter(|t| !t.is_empty());
         let project = ctx.project.current().await?;
         let (old, new) = both_sides(&project, &from, to)?;
-        let policy = project.config.permissions.edit;
+        let policy = ctx.edit_policy(&project);
         let diff = match diff_first(policy, &old, &new, confirm) {
             ControlFlow::Continue(diff) => diff,
             ControlFlow::Break(proposal) => return Ok(proposal),

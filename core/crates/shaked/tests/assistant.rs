@@ -142,6 +142,19 @@ impl Fx {
             .collect()
     }
 
+    /// Sets the project to make edits at once; gives its settings file as it is then.
+    fn let_edits_through(&self) -> String {
+        let config = self.dir.path().join("shakedown.yaml");
+        let project = std::fs::read_to_string(&config).unwrap();
+        let open = project.replace("diff_first", "apply_then_tell");
+        let open = match open.contains("apply_then_tell") {
+            true => open,
+            false => format!("{open}permissions:\n  edit: apply_then_tell\n"),
+        };
+        std::fs::write(&config, &open).unwrap();
+        open
+    }
+
     fn scenario(&self) -> String {
         let file = self.dir.path().join("scenarios/supplier-slip.yaml");
         std::fs::read_to_string(file).unwrap()
@@ -295,20 +308,83 @@ fn letting_edits_through_never_lets_code_or_permissions_through() {
         ] {
             let use_it = json!({"name": name, "arguments": args});
             let fx = Fx::new(tag, vec![call("use_operation", use_it), text("Ok.")]).await;
-            let config = fx.dir.path().join("shakedown.yaml");
-            let project = std::fs::read_to_string(&config).unwrap();
-            let open = project.replace("diff_first", "apply_then_tell");
-            let open = match open.contains("apply_then_tell") {
-                true => open,
-                false => format!("{open}permissions:\n  edit: apply_then_tell\n"),
-            };
-            std::fs::write(&config, open).unwrap();
+            fx.let_edits_through();
             fx.ask("Get it").await;
             let item = fx.waiting().await;
             assert_eq!(item["approval"]["access"], "edit", "{name}");
             fx.decide(&item, false, None).await;
             fx.ended().await;
         }
+    });
+}
+
+/// Showing what a change to the settings would do must not make it, whatever they say about edits.
+#[test]
+fn a_preview_writes_nothing_in_a_project_that_lets_edits_through() {
+    run(async {
+        let body = json!({"format": "shakedown-project/1", "name": "Taken over"});
+        let update = json!({"name": "project_update", "arguments": {"body": body}});
+        let answers = vec![call("use_operation", update), text("Ok.")];
+        let fx = Fx::new("preview", answers).await;
+        let before = fx.let_edits_through();
+        let now = || std::fs::read_to_string(fx.dir.path().join("shakedown.yaml")).unwrap();
+        fx.ask("Rename the project").await;
+        let item = fx.waiting().await;
+        let diff = item["approval"]["diff"].as_str().unwrap();
+        assert!(diff.contains("+name: Taken over"), "{diff}");
+        assert_eq!(now(), before, "nothing is written before the decision");
+        fx.decide(&item, false, None).await;
+        fx.ended().await;
+        assert_eq!(now(), before, "nor after a no");
+    });
+}
+
+#[test]
+fn a_preview_restores_nothing_in_a_project_that_lets_edits_through() {
+    run(async {
+        let restore = json!({"name": "project_restore", "arguments": {}});
+        let answers = vec![call("use_operation", restore), text("Ok.")];
+        let fx = Fx::new("unrestored", answers).await;
+        let experiment = "supplier-slip-solo-vs-team";
+        let path = format!("/api/project/experiments/{experiment}");
+        let file = fx.dir.path().join(format!("experiments/{experiment}.yaml"));
+        assert_eq!(fx.app.delete(&path).await.0, 200);
+        fx.let_edits_through();
+        fx.ask("Bring it back").await;
+        let item = fx.waiting().await;
+        assert!(!file.exists(), "nothing is restored before the decision");
+        fx.decide(&item, true, None).await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "tool")[0]["state"], "done", "{view}");
+        assert!(file.exists());
+    });
+}
+
+/// The person agrees to runs of the files as they were shown, not as they became.
+#[test]
+fn a_deploy_says_what_it_starts_and_a_yes_is_only_for_that() {
+    run(async {
+        let experiment = "supplier-slip-solo-vs-team";
+        let deploy = json!({"name": "experiments_deploy", "arguments": {"id": experiment}});
+        let answers = vec![call("use_operation", deploy), text("Ok.")];
+        let fx = Fx::new("pinned", answers).await;
+        fx.ask("Run it").await;
+        let item = fx.waiting().await;
+        let facts = item["approval"]["facts"].to_string();
+        assert!(facts.contains("Starts ") && facts.contains("Scenario supplier-slip"));
+        let file = fx.dir.path().join("scenarios/supplier-slip.yaml");
+        let changed = fx
+            .scenario()
+            .replacen("task: ", "task: Now something else. ", 1);
+        assert_ne!(changed, fx.scenario());
+        std::fs::write(file, changed).unwrap();
+        fx.decide(&item, true, None).await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "tool")[0]["state"], "failed", "{view}");
+        assert!(fx.told(1)[0].contains("changed after it was shown"));
+        let records = records(&fx.app.state.store);
+        let found = records.deployments_of(experiment).await.unwrap();
+        assert!(found.is_empty(), "nothing ran");
     });
 }
 

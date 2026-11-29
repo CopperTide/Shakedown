@@ -117,6 +117,9 @@ impl ToolState {
 pub struct Approval {
     /// `edit`, `spend` or `delete`.
     pub access: String,
+    /// What it would use and may spend, a line each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub facts: Vec<String>,
     /// The change it would make, as a unified diff.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diff: Option<String>,

@@ -5,7 +5,7 @@
 mod analytics_ops;
 mod data_ops;
 pub(crate) mod delete_ops;
-mod deploy;
+pub(crate) mod deploy;
 mod deploy_ops;
 mod docs_ops;
 mod error;
@@ -77,9 +77,20 @@ pub struct OpCtx<'a> {
     pub caller: Arc<Caller>,
     /// Evaluation only: runs are read without what their record says about planted disruptions.
     pub blind: bool,
+    /// Only to see what an edit would change: one that isn't confirmed writes nothing, also in a
+    /// project whose edits are made at once.
+    pub preview: bool,
 }
 
 impl<'a> OpCtx<'a> {
+    /// Whether `project`'s edits show their change first.
+    fn edit_policy(&self, project: &shakedown_project::Project) -> EditPolicy {
+        match self.preview {
+            true => EditPolicy::DiffFirst,
+            false => project.config.permissions.edit,
+        }
+    }
+
     /// The context of a running shaked, for the person at this machine.
     pub fn of(app: &'a Arc<AppState>) -> OpCtx<'a> {
         OpCtx::as_caller(app, Arc::new(Caller::person()))
@@ -92,6 +103,7 @@ impl<'a> OpCtx<'a> {
             app: Some(app),
             caller,
             blind: false,
+            preview: false,
         }
     }
 
@@ -102,6 +114,7 @@ impl<'a> OpCtx<'a> {
             app: None,
             caller: Arc::new(Caller::person()),
             blind: false,
+            preview: false,
         }
     }
 

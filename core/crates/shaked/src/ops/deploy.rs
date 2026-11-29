@@ -111,6 +111,47 @@ pub(crate) fn request(
     })
 }
 
+/// What deploying an experiment runs, for a person to decide on.
+pub(crate) struct Plan {
+    pub setups: Vec<String>,
+    pub scenario: String,
+    pub world: String,
+    pub per_setup: usize,
+    pub limit: Option<f64>,
+    /// The experiment and every item it names, as YAML.
+    pub files: Vec<String>,
+}
+
+/// What deploying experiment `id` would run; refused as deploying it would be.
+pub(crate) fn plan(project: &Project, id: &Id) -> Result<Plan, OpError> {
+    let exp = experiment_of(project, id)?;
+    let named = named_by(id, exp);
+    let items = named.iter().filter_map(|(kind, name)| {
+        let id = Id::parse(name).ok()?;
+        project.get(*kind, &id)
+    });
+    let files = items.map(|i| i.body.to_yaml());
+    Ok(Plan {
+        setups: exp.setups.clone(),
+        scenario: exp.scenario.clone(),
+        world: exp.world.clone(),
+        per_setup: usize::try_from(exp.repeats.per_setup).unwrap_or(usize::MAX),
+        limit: exp.budget.per_run_usd,
+        files: files.collect::<Result<_, _>>()?,
+    })
+}
+
+/// The experiment and every item it names.
+fn named_by(id: &Id, exp: &ExperimentFile) -> Vec<(Kind, String)> {
+    let mut named = vec![
+        (Kind::Experiment, id.to_string()),
+        (Kind::World, exp.world.clone()),
+        (Kind::Scenario, exp.scenario.clone()),
+    ];
+    named.extend(exp.setups.iter().map(|s| (Kind::Setup, s.clone())));
+    named
+}
+
 /// The id and file of the world experiment `id` runs.
 pub(crate) fn world_of<'a>(
     project: &'a Project,
@@ -163,13 +204,7 @@ fn named<'a, B: KindFile>(project: &'a Project, name: &str) -> Result<&'a B, OpE
 
 /// Refuses an experiment whose own file, world, scenario or setups have problems.
 fn no_problems(project: &Project, id: &Id, exp: &ExperimentFile) -> Result<(), OpError> {
-    let mut refs = vec![
-        (Kind::Experiment, id.to_string()),
-        (Kind::World, exp.world.clone()),
-        (Kind::Scenario, exp.scenario.clone()),
-    ];
-    refs.extend(exp.setups.iter().map(|s| (Kind::Setup, s.clone())));
-    for (kind, name) in refs {
+    for (kind, name) in named_by(id, exp) {
         let Ok(item) = Id::parse(&name) else { continue };
         if let Some(p) = project.problems_of(kind, &item).first() {
             return Err(unprocessable(format!(
