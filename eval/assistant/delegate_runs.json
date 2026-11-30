@@ -1,0 +1,112 @@
+{
+ "groups": [
+  {
+   "name": "g1",
+   "runs": [
+    {
+     "branch": "bd22ec6215ad4b3fb2d6c0c72172c49f",
+     "status": "passed",
+     "tool_calls": 14,
+     "first_error": null,
+     "cost": 0.1207,
+     "tools": {
+      "find_user_id_by_name_zip": 1,
+      "get_user_details": 2,
+      "get_order_details": 6,
+      "get_product_details": 2,
+      "modify_pending_order_address": 1,
+      "modify_pending_order_items": 1,
+      "exchange_delivered_order_items": 1
+     },
+     "disrupted": false
+    },
+    {
+     "branch": "b2e4a4ea377a4f5fa1a7c70b126b065d",
+     "status": "passed",
+     "tool_calls": 13,
+     "first_error": null,
+     "cost": 0.0837,
+     "tools": {
+      "find_user_id_by_name_zip": 2,
+      "get_user_details": 2,
+      "get_order_details": 5,
+      "get_product_details": 2,
+      "calculate": 1,
+      "exchange_delivered_order_items": 1
+     },
+     "disrupted": false
+    },
+    {
+     "branch": "1748f435123e40479c1132f4971a6b9a",
+     "status": "failed",
+     "tool_calls": 6,
+     "first_error": null,
+     "cost": 0.0623,
+     "tools": {
+      "find_user_id_by_name_zip": 1,
+      "get_user_details": 1,
+      "get_order_details": 2,
+      "get_product_details": 1,
+      "transfer_to_human_agents": 1
+     },
+     "disrupted": false
+    }
+   ],
+   "tool": "get_order_details"
+  },
+  {
+   "name": "g2",
+   "runs": [
+    {
+     "branch": "583f02ab8dd349eaaab981a20a5aa3c3",
+     "status": "passed",
+     "tool_calls": 10,
+     "first_error": null,
+     "cost": 0.0793,
+     "tools": {
+      "find_user_id_by_name_zip": 1,
+      "get_user_details": 2,
+      "get_order_details": 4,
+      "get_product_details": 1,
+      "modify_pending_order_address": 1,
+      "modify_pending_order_items": 1
+     },
+     "disrupted": false
+    },
+    {
+     "branch": "1513295710474372a2314c992cc1ed6d",
+     "status": "failed",
+     "tool_calls": 10,
+     "first_error": null,
+     "cost": 0.056,
+     "tools": {
+      "find_user_id_by_name_zip": 1,
+      "get_user_details": 1,
+      "get_order_details": 3,
+      "get_product_details": 2,
+      "calculate": 2,
+      "transfer_to_human_agents": 1
+     },
+     "disrupted": false
+    },
+    {
+     "branch": "af2a5b186583405ca9f5c443469ca018",
+     "status": "failed",
+     "tool_calls": 12,
+     "first_error": null,
+     "cost": 0.0937,
+     "tools": {
+      "find_user_id_by_name_zip": 2,
+      "get_user_details": 2,
+      "get_order_details": 4,
+      "get_product_details": 2,
+      "get_item_details": 1,
+      "transfer_to_human_agents": 1
+     },
+     "disrupted": false
+    }
+   ],
+   "tool": "get_order_details"
+  }
+ ]
+}
