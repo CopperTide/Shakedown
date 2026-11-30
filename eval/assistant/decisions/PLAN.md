@@ -163,3 +163,10 @@ options. No retail trace is that long, so the windows (200 steps, 50 overlap, th
 - `main_comparison.json` was written by the rule: `C.C1:jev` (development recall@3 1.00) against
   `last_write` (0.86). The best recall@1 on development was `C.C1:pplx` (0.71). By the plan that
   comparison is description only.
+
+**30 Nov, 3:55 a.m. ET, stages 9 to 12 ran once.** What differed from the table above:
+
+- Stage 10 also asked C1 of pplx, ultra, gemini and luna, and A2 of all six (seed 0). The plan
+  named only A1. Clef wasn't asked C1 (see note 3). B didn't run.
+- Stage 11 ran with seed 0 only, not 3 seeds, to save money.
+- After the results I also split them by kind of fault. That split wasn't planned. See RESULTS.md.
