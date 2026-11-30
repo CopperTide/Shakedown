@@ -204,6 +204,26 @@ describe('a request planned on another page', () => {
   });
 });
 
+describe('a note that doesn’t wait', () => {
+  it('stays after its answer ended, until something else is done on the page', async () => {
+    const calls = mockApi({
+      [`POST ${S}/c1/take`]: { do: { point: { note: 'It is here', wait: false } }, agreed: false, warned: false }, [`POST ${S}/c1`]: {},
+      [`POST ${S}/c2/take`]: { do: { look: {} }, agreed: false, warned: false }, [`POST ${S}/c2`]: {},
+    });
+    const h = hands();
+    h.update(source([mine('c1')]));
+    await later();
+    h.update([{ session: 's1', running: false, ui: [] }]);
+    h.update([]);
+    await later();
+    expect(getMarks().pointing?.note).toBe('It is here');
+    h.update(source([mine('c2')]));
+    await later(2 * SETTLE_MAX_MS);
+    expect(getMarks().pointing).toBeNull();
+    expect(posted(calls)).toContain(`${S}/c2`);
+  });
+});
+
 describe('withdrawn', () => {
   it('stops the work, takes the note away and sends nothing', async () => {
     const calls = mockApi({ [`POST ${S}/c1/take`]: { do: { point: { note: 'Press Deploy', wait: true } }, agreed: false, warned: false } });
@@ -282,17 +302,6 @@ describe('what it does', () => {
     answerNote(false);
     await later(10);
     expect(calls.at(-1)?.body).toMatchObject({ result: { error: NOT_PRESSED } });
-  });
-  it('a note that doesn’t wait stays until its answer ends', async () => {
-    const h = hands();
-    mockApi({ [`POST ${S}/c1/take`]: { do: { point: { note: 'This is the run list', wait: false } }, agreed: false, warned: false }, [`POST ${S}/c1`]: {} });
-    h.update(source([mine('c1')]));
-    await later(10);
-    expect(getMarks().pointing?.note).toBe('This is the run list');
-    h.update(source([], true));
-    expect(getMarks().pointing).not.toBeNull();
-    h.update(source([], false));
-    expect(getMarks().pointing).toBeNull();
   });
   it('opens a page of the app, but only the path when the screen isn’t shared', async () => {
     shared = false;

@@ -7,7 +7,7 @@ import { ApiError } from '@/api/client';
 import { asRecord } from '@/lib/record';
 import type { UiDo, UiRequest, UiResult, UiTake } from '@/model/assistant';
 import { STOPPED } from './act';
-import { getMarks, setMarks } from './marks';
+import { setMarks } from './marks';
 import { UNKNOWN, perform } from './perform';
 import { settle } from './settle';
 
@@ -57,8 +57,6 @@ export class Hands {
   /** Requests this tab has taken or tried to take. */
   private readonly tried = new Set<string>();
   private working: Working | null = null;
-  /** The conversation whose note still shows. */
-  private pointedFrom: string | null = null;
 
   constructor(private readonly page: string, private readonly shared: () => boolean, private readonly around: Around) {}
 
@@ -79,7 +77,6 @@ export class Hands {
     }
     const w = this.working;
     if (w && gone(w.session, w.call)) w.controller.abort();
-    if (this.pointedFrom && !sources.some((s) => s.session === this.pointedFrom && s.running)) this.unpoint();
     this.pump();
   }
 
@@ -103,11 +100,6 @@ export class Hands {
     if (w.taken) void sendUiResult(w.session, w.call, this.page, w.result ?? broke(w, LEFT)).catch(() => {});
     w.controller.abort();
   };
-
-  private unpoint() {
-    this.pointedFrom = null;
-    if (getMarks().pointing && !this.working) setMarks({ pointing: null });
-  }
 
   /** The next request for this tab, if one waits. It is never given again. */
   private claim(): Working | null {
@@ -160,10 +152,8 @@ export class Hands {
     const taken = await this.take(w);
     if (!taken || w.controller.signal.aborted) return;
     setMarks({ working: w.session });
-    this.pointedFrom = null;
     w.result = await this.doing(taken, w);
     w.holding = false;
-    if (getMarks().pointing) this.pointedFrom = w.session;
     if (!w.controller.signal.aborted) await this.deliver(w, w.result);
   }
 

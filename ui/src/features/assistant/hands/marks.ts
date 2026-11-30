@@ -9,7 +9,10 @@ export interface Pointing {
   /** What it points at; null for the page as a whole. */
   el: Element | null;
   note: string;
-  /** It waits for the person to press Next. */
+  /**
+   * It waits for the person to press Next, and goes when its request does. One that doesn't wait is
+   * what they asked to see: it stays after its answer ended, until they close it or the page moves on.
+   */
   wait: boolean;
 }
 

@@ -72,7 +72,7 @@ you, but it sees only the page's address.
 | `app_look` | Reads the page: its headings, text and controls. Each control has a ref, such as `e12`. |
 | `app_open` | Opens a page of the app (a path such as `/runs`), then looks. Opening changes nothing. |
 | `app_act` | Up to 10 steps in order: `click`, `fill`, `choose`, `press`. It stops at the first that fails, says how far it came, then looks. |
-| `app_point` | Highlights a control with a note. With `wait`, it goes on when you press **Next**, then looks. |
+| `app_point` | Highlights a control with a note. It stays until you close it, open another page or the assistant uses the page again. With `wait`, it goes on when you press **Next**, then looks. |
 
 - **What it never reads or touches:** the assistant's own panel (so it can't press its own **Approve**), password
   fields and the forms around them, and file inputs. On private pages (keys, tokens, models, observability, connecting

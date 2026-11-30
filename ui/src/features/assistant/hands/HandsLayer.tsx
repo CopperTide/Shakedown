@@ -7,15 +7,11 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { NO_CAPTURE, SURFACE, onSurface } from '../surface';
 import { type Pointing, useMarks } from './marks';
+import { type Box, NOTE_WIDTH, notePlace } from './notePlace';
 import { answerNote } from './perform';
 import { hands } from './useHands';
 
 const EVERY_MS = 250;
-const NOTE_WIDTH = 320;
-const NOTE_ROOM = 160;
-const GAP = 8;
-
-interface Box { top: number; left: number; width: number; height: number }
 
 const same = (a: Box | null, b: Box | null) => a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height);
 
@@ -51,14 +47,6 @@ function Flash({ el }: { el: Element }) {
     className="pointer-events-none fixed z-[60] rounded-md bg-copper/15 ring-2 ring-copper motion-safe:transition-all motion-safe:duration-150" />;
 }
 
-/** Below what it points at when there is room, else above; the page's top for the page as a whole. */
-function notePlace(box: Box | null): { top: number; left: number } {
-  const left = (x: number) => Math.max(GAP, Math.min(x, window.innerWidth - NOTE_WIDTH - GAP));
-  if (!box) return { top: 64, left: left((window.innerWidth - NOTE_WIDTH) / 2) };
-  const below = box.top + box.height + GAP;
-  return { top: below + NOTE_ROOM < window.innerHeight ? below : Math.max(GAP, box.top - NOTE_ROOM), left: left(box.left) };
-}
-
 function Note({ pointing }: { pointing: Pointing }) {
   const box = useBox(pointing.el);
   const text = useId();
@@ -75,7 +63,7 @@ function Note({ pointing }: { pointing: Pointing }) {
     <>
       {box && <div {...SURFACE} aria-hidden="true" style={around(box)} className="pointer-events-none fixed z-[60] rounded-md ring-2 ring-copper ring-offset-2 ring-offset-bg" />}
       <div {...SURFACE} role="dialog" aria-label="The assistant points here" aria-describedby={text} onKeyDown={onKeyDown}
-        style={{ ...notePlace(box), width: NOTE_WIDTH }}
+        style={{ ...notePlace(box, window.innerHeight), width: NOTE_WIDTH }}
         className={cn(NO_CAPTURE, 'fixed z-[61] grid gap-2 rounded-lg border border-copper bg-raised p-3 text-sm text-fg shadow-pop')}>
         <p id={text} className="break-words whitespace-pre-wrap">{pointing.note}</p>
         <div className="flex justify-end gap-2">

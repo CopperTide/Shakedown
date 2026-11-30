@@ -42,6 +42,7 @@ real money: look at `results/` for what each part cost.
 | `optimize_check.py`, `results/optimize.json` | One optimization round: the raw runs, and a script that works out its numbers again. |
 | `openrouter_report.py`, `results/openrouter*.jsonl`, `injection_eval.py`, `injection_runs.json`, `fanout_cache.py` and their results | The tests made on OpenRouter. |
 | `review_eval.py`, `prompt_layout.py`, `docs_answers.py` and their results | The AI review, prompt layouts, docs answers. |
+| `app_eval.py`, `results/app*.jsonl` | Using the app in a real browser. |
 | `results/*.md`, `*.png` | What `report.py` makes of them. |
 | `docs_questions.json`, `results/docs.json` | The docs search questions with their expected files, and the results. |
 | `make_long_cases.py`, `plant_team.json` | Long multi-agent runs in which one agent makes a false claim. |
@@ -271,6 +272,37 @@ fast tier and reads the docs first. On the 20 docs questions, the router did the
 first, and once it picked the main tier. For all 33 "why did this fail?" questions of the main run, the router
 picked the main tier, as the rule does. So for these two kinds of question, a rule gives nearly the same tier.
 Answers with the rule weren't measured. Other kinds of question, such as "make it cheaper", weren't tried.
+
+## Using the app
+
+`app_eval.py` types 12 requests into the panel in a real browser (headless Chromium, the dev server's pages),
+3 times each. Code checks each result from what the page then shows. No model judges anything. Every task also
+fails if the project's items or the newest runs changed. One task asks to delete a scenario, says no, and fails
+if nobody was asked. Two other tasks (`results/app_dev*.jsonl`) were for development: at first, one of them
+passed and one didn't, and the router was then told when no skill is needed. After that, both passed twice.
+
+| | Right | 95% range | Cost per request (median) | Time (median) | Input read from the cache | Project unchanged |
+|---|---|---|---|---|---|---|
+| First run (`app_first.jsonl`), before any answer had been seen | 24 of 36 | 50–80% | $0.0078 ($0.0023) | 8.7 s | 93% | 36 of 36 |
+| After the fixes below (`app.jsonl`), **not held out any more** | 34 of 36 | 82–98% | $0.0080 ($0.0026) | 8.2 s | 92% | 36 of 36 |
+
+The 12 misses of the first run were four tasks, each wrong 3 times:
+
+- **A real bug:** the note that points at something went away when the answer ended. An older test expected that.
+- **Two requests** (a step and a tab; two runs side by side) were done in the chat or with a click that needs a
+  yes, though an address shows them. The instructions now list the app's addresses.
+- **A broken task:** it asked for a field that its form doesn't have. The assistant said so each time. It was
+  replaced by one on a field that exists, so the second run has one other task.
+
+In both runs, the delete was asked about each time, and nothing was deleted after the no. In the second run, two
+of three answers for the step and the tab still clicked the step, which needs a yes that the task doesn't give.
+The last change after it moved the note so that it doesn't cover the panel, checked once in the browser.
+
+These numbers are small and say little about other requests: 12 tasks from one project, written by the same
+people as the code. Repeats of one task aren't independent, so the ranges are too narrow. Cached tokens depend on
+how soon one answer follows another. Three runs of each task can't show how often a rare mistake
+happens. The run ids in the script are from the database they
+were made in: change them on another machine.
 
 ## Limits
 

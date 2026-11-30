@@ -147,6 +147,21 @@ fn the_built_in_skills_name_only_what_exists() {
     }
 }
 
+/// The addresses in the instructions on using the app are pages that exist.
+#[test]
+fn the_instructions_name_only_pages_that_exist() {
+    let pages = pages();
+    let system = crate::assistant::prompt::SYSTEM;
+    let (_, part) = system.split_once("# Using the app").unwrap();
+    let (part, _) = part.split_once("\n# ").unwrap();
+    let named = quoted(part).inline;
+    let named: Vec<_> = named.iter().filter(|w| w.starts_with('/')).collect();
+    assert!(named.len() > 10, "{named:?}");
+    for address in named {
+        assert!(is_page(address, &pages), "no page {address}");
+    }
+}
+
 #[test]
 fn the_check_finds_what_does_not_exist() {
     let (known, pages) = (known(), pages());
