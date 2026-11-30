@@ -69,3 +69,7 @@ one at a time. We won't work around the limit, so Kimi's failed runs may take so
 runs in its own script at the same time. If a run ends with an error of the provider, it isn't
 a failed run. If a confirming rerun ends that way, it counts as not passed, so a case could be
 dropped for the wrong reason. Any such rerun will be listed with the results.
+
+**30 Nov, before any of Hydrogen's failed runs was made:** OpenRouter also turned down 79 of Hydrogen's
+first 288 calls (429) while its passed runs ran 4 at once. Hydrogen's later runs go one at a time
+too. The passed runs that were already under way went on.

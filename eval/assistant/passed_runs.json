@@ -414,5 +414,26 @@
   "run": "bce605d3aa0a48dab3f0b4bdae9ad7b5",
   "status": "passed",
   "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "96",
+  "team": "api-kimi",
+  "branch": "c14120f8eb714dd6aa22a7f55a4f2495",
+  "run": "31450e85942e460b95be7b4d78adae91",
+  "status": "passed"
+ },
+ {
+  "task": "102",
+  "team": "api-kimi",
+  "branch": "374fc07650034f7ea057347c6bb51e49",
+  "run": "1cb836842a3e4e029e6e8b4455a9bdee",
+  "status": "passed"
+ },
+ {
+  "task": "102",
+  "team": "api-kimi",
+  "branch": "d48a827e180e466fb80b337fd6536646",
+  "run": "559f0e23727a4bbd8120908d521ab990",
+  "status": "passed"
  }
 ]

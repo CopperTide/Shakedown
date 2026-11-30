@@ -46,9 +46,9 @@ TEAM = os.environ.get("CASES_TEAM", "api-sonnet")
 SET = os.environ.get("CASES_SET", "")
 CONFIRMING_RERUNS = 2
 MAX_COST = 0.50
-# OpenRouter allows a new account 20 Kimi requests a minute. One run at a time stays near that,
-# and a call it turns away waits as long as it asks.
-AT_ONCE = {"api-kimi": 1}.get(TEAM, 4)
+# OpenRouter allows a new account 20 requests a minute for each of these models. One run at a
+# time stays near that, and a call it turns away waits as long as it asks.
+AT_ONCE = {"api-kimi": 1, "api-hydrogen": 1}.get(TEAM, 4)
 
 # Faults of the world (benchmarks/retail/src/options.rs): the call they change is the cause.
 WORLD = {
