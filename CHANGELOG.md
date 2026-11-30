@@ -309,9 +309,9 @@
 - **Experiment pages lead with results.** An experiment file's page shows its runs first and folds its configuration
   (a one-line summary; open, the editor) instead of Overview, Runs and Settings tabs. An experiment's results page
   gains a folded Configuration under the checks: seed, world time window, spend cap and each setup's agents.
-- **Every request of the assistant is 2,835 bytes longer,** also with no tool server connected: its instructions and
-  tool schemas went from 64,375 to 67,210 bytes. The tools `tools_find` and `tools_call` take 1,325 bytes of that,
-  the instructions 1,394 more. They never change, so Claude's prompt cache pays for them once per conversation; a
+- **Every request of the assistant is 3,225 bytes longer,** also with no tool server connected: its instructions and
+  tool schemas went from 64,375 to 67,600 bytes. The tools `tools_find` and `tools_call` take 1,325 bytes of that,
+  the instructions 1,784 more. They never change, so Claude's prompt cache pays for them once per conversation; a
   local model without a cache pays for them on every call.
 - **The assistant knows the list prices of OpenAI's models called directly** (`docs/prices-assistant.toml`): the
   Standard tier's text models, from OpenAI's pricing page of 30 November 2026, with the long-context rates above

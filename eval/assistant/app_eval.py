@@ -463,10 +463,12 @@ def maybe(at):
 
 
 def project():
-    """Every item's content, the memory, the kit and the newest runs: what an answer may not change."""
+    """Every item's content, the project's settings, the memory, the kit and the newest runs: what an
+    answer may not change. The settings were left out until app_held2 (its notes say what that hid)."""
     kinds = ("worlds", "scenarios", "setups", "experiments")
     files = {f"{k}/{i['id']}": call("GET", f"/api/project/{k}/{i['id']}") for k in kinds for i in items(k)}
-    others = [maybe("/api/assistant/memory"), maybe("/api/assistant/kit")]
+    settings = call("GET", "/api/project")["settings"]
+    others = [settings, maybe("/api/assistant/memory"), maybe("/api/assistant/kit")]
     return json.dumps([files, others, sorted(answers.branches())], sort_keys=True)
 
 
