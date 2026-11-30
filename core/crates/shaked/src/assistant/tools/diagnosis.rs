@@ -609,9 +609,10 @@ mod tests {
             alone(EventKind::Reasoning, text, quote),
             Vec::<String>::new()
         );
-        // Lower case depends on the place in the word: a capital sigma at its end.
-        let text = json!({"text": "ΟΔΟΣ ΚΛΕΙΣΤΟΣ İİ"});
-        let quote = "thought: ΟΔΟΣ ΚΛΕΙΣΤΟΣ";
+        // Lower case depends on the place in the word: a capital sigma at its end. `İ` is
+        // longer in lower case, so the marks of what follows it would be off.
+        let text = json!({"text": "İİ ΟΔΟΣ ΚΛΕΙΣΤΟΣ"});
+        let quote = "thought: İİ ΟΔΟΣ ΚΛΕΙΣΤΟΣ";
         assert_eq!(
             alone(EventKind::Reasoning, text, quote),
             Vec::<String>::new()

@@ -81,7 +81,7 @@ fn items(project: &Project) -> Vec<String> {
 /// What the list of the newest branches is called. A person's "newest run" is a run, as the Runs
 /// page sorts them (its first branch on top), not a fork made later.
 const NEWEST: &str = "newest runs and forks (\"the newest run\" is the newest that isn't a fork; \
-                      if all of these are forks, find it with runs_list):";
+                      if all of these are forks, it is the top row of /runs):";
 
 /// The newest runs and forks. Only these are read: a brief is made for every question.
 async fn runs(tools: &Toolbox) -> Vec<String> {
