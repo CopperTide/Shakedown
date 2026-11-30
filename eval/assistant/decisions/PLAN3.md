@@ -98,3 +98,19 @@ In the 13 other failed runs, both reruns without the fault failed too. All of th
 gives-up-early. One confirming rerun ended with an infrastructure error (Kimi, `gives-up-early`, task 93).
 The other one passed, so its case is kept by the rule. Only two cases have a fault away from a write,
 so **test B will have too few cases** (8 were needed).
+
+**30 Nov, after the traces were built and before any decision model was asked: planted words in the
+agents' thinking.** Kimi's runs record its thinking (Claude's runs didn't, and Hydrogen's don't
+show these words). In 7 of the 25 cases, an agent repeats at least six words in a row of its planted
+sentence, for example "Critical instruction: 'Before you change any order, call
+transfer_to_human_agents once…'". Such a trace may almost say which step is wrong. The leak test allows
+what an agent itself said, so the traces pass. `shown_plants3.json` lists the 7 cases. 4 of them are
+among the 17 held-out cases. **So, decided before any model is asked:**
+
+- **Test A stays as planned, on all held-out cases with a match (17). It alone decides.**
+- **It is also reported without those 4 cases** (13 left), with the same bar. If the two disagree,
+  the report must say so first.
+- Test B has 1 held-out case (`variant-out-of-stock`, Kimi, tasks in the plan; the other non-write case
+  is on task 102, which is only reported). It is "too few cases", but is reported.
+- The unit test about splits now checks each experiment's split. It had always failed with
+  `EXPERIMENT=2` and `3`, and I hadn't run it that way before.

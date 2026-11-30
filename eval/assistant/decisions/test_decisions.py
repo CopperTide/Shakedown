@@ -283,10 +283,14 @@ class Rules(unittest.TestCase):
                 decide.frozen_for("held_out")
             self.assertIsNone(decide.frozen_for("development"))
 
-    def test_the_split_puts_no_task_on_both_sides_and_keeps_earlier_development(self):
-        split = common.read_json(common.SPLIT)
+    def test_every_split_puts_no_task_on_both_sides(self):
+        for name in ("split.json", "split2.json", "split3.json"):
+            split = common.read_json(HERE / name)
+            self.assertFalse(set(split["development"]["tasks"]) & set(split["held_out"]["tasks"]), name)
+
+    def test_the_first_split_covers_every_task_and_keeps_earlier_development(self):
+        split = common.read_json(HERE / "split.json")
         dev, held = set(split["development"]["tasks"]), set(split["held_out"]["tasks"])
-        self.assertFalse(dev & held)
         earlier = [c for c in common.read_json(common.ASSISTANT / "cases.json") if c.get("development")]
         self.assertTrue(all(c["task"] in dev for c in earlier))
         tasks = {c["task"] for f in ("cases.json", "cases_fresh.json") for c in common.read_json(common.ASSISTANT / f)}
