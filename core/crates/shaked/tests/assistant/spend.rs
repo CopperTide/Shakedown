@@ -5,11 +5,12 @@
 use std::{sync::Arc, time::Duration};
 
 use serde_json::{json, Value};
+use shaked::assistant::session::Session;
 
 use super::{call, calls, of, text, with_options, Fx, Via};
 use crate::support::fake_llm::{fake_streaming_llm, fake_streaming_llm_with};
 use crate::support::fake_prices::{hosts, HostPrice};
-use crate::support::run;
+use crate::support::{records, run};
 
 /// What the model is told when a call is the question's last.
 const LAST: &str = "This is your last step for this question.";
@@ -218,8 +219,9 @@ fn reads_and_an_edit() -> (u16, Value) {
 }
 
 /// Long reads and an edit in one reply, of a question that then has room only for a last call:
-/// the reads keep how they ended and the start of what they said, and the edit its whole
-/// result, in this answer and the next one.
+/// in that call the reads keep how they ended and the start of what they said, and the edit its
+/// whole result. Only that call is sent them short: the saved conversation, and so the next
+/// question and the conversation after a restart, keeps every result whole.
 #[test]
 fn a_left_out_step_keeps_what_was_done() {
     run(async {
@@ -240,11 +242,107 @@ fn a_left_out_step_keeps_what_was_done() {
         let told = fx.told(1);
         assert!(fx.sent(1).to_string().contains(LAST));
         is_left_out(&told);
-        fx.ask("Was it renamed?").await;
-        fx.ended().await;
-        is_left_out(&fx.told(2));
+        is_whole_after(&fx).await;
     });
 }
+
+/// The conversation of [`a_left_out_step_keeps_what_was_done`] keeps its results whole: as it
+/// is saved, and so after a restart, and in the next question.
+async fn is_whole_after(fx: &Fx) {
+    let store = records(&fx.app.state.store);
+    let (title, doc) = store.assistant_session(&fx.id).await.unwrap().unwrap();
+    let back = Session::open(&fx.id, &title, &doc).unwrap();
+    let after_restart = json!(back.messages()).to_string();
+    assert!(!after_restart.contains(LEFT_OUT), "whole after a restart");
+    fx.ask("Was it renamed?").await;
+    fx.ended().await;
+    let whole = fx.told(2);
+    assert_eq!(whole.len(), READS + 1);
+    for read in &whole[..READS] {
+        assert!(read.len() > 2_000 && !read.contains(LEFT_OUT), "{read}");
+    }
+}
+
+/// How many large edits [`a_step_of_large_changes_is_cut_to_their_starts`] makes.
+const EDITS: usize = 5;
+
+/// One reply of [`EDITS`] edits, each with a task of about 30,000 bytes that its result shows
+/// again, that cost `usd`.
+fn large_edits(usd: f64) -> (u16, Value) {
+    let edit = |n: usize| {
+        let task = format!(
+            "Keep SO-1001 on schedule, take {n}. {}",
+            "Check it. ".repeat(3_000)
+        );
+        let body = json!({"format": "shakedown-scenario/1", "label": format!("Take {n}"),
+            "world": "larkspur-plant", "task": task});
+        json!({"name": "scenarios_put", "arguments": {"id": "supplier-slip", "body": body}})
+    };
+    let ids: Vec<String> = (0..EDITS).map(|n| format!("e{n}")).collect();
+    let all: Vec<(&str, &str, Value)> = (0..EDITS)
+        .map(|n| (ids[n].as_str(), "use_operation", edit(n)))
+        .collect();
+    let mut step = calls(&all);
+    step.1["usage"]["cost"] = json!(usd);
+    step
+}
+
+/// A step of large changes, near the limit: nothing in it only reads, so its results are cut
+/// last, each to how it ended and its start, never to a line. The last call is still made.
+#[test]
+fn a_step_of_large_changes_is_cut_to_their_starts() {
+    run(async {
+        let answers = vec![large_edits(2.45), text("Five takes saved.")];
+        let via = Via::OpenRouter("anthropic/claude-opus-5.5");
+        let fx = Fx::via("largechanges", fake_streaming_llm(answers).await, via).await;
+        fx.let_edits_through();
+        let options = json!({"tier": "deep", "routing": "off", "brief": false});
+        let fx = with_options(fx, options).await;
+        fx.ask("Save five takes").await;
+        let view = fx.ended().await;
+        let answer = of(&view, "text").last().map(|t| t["text"].clone());
+        assert_eq!(answer, Some(json!("Five takes saved.")), "{view}");
+        let told = told_in(&fx.sent(1));
+        assert_eq!(told.len(), EDITS, "{told:?}");
+        for edit in &told {
+            assert!(edit.starts_with("Done."), "{edit}");
+            assert!(edit.contains("left out after its start"), "{edit}");
+            assert!(edit.len() < 1_000 && edit.contains("Check it."), "{edit}");
+        }
+    });
+}
+
+/// The same edits with room to read them: their results stay whole.
+#[test]
+fn large_changes_with_room_stay_whole() {
+    run(async {
+        let answers = vec![large_edits(0.5), text("Five takes saved.")];
+        let via = Via::OpenRouter("anthropic/claude-opus-5.5");
+        let fx = Fx::via("largeroom", fake_streaming_llm(answers).await, via).await;
+        fx.let_edits_through();
+        let options = json!({"tier": "deep", "routing": "off", "brief": false});
+        let fx = with_options(fx, options).await;
+        fx.ask("Save five takes").await;
+        fx.ended().await;
+        assert!(!fx.sent(1).to_string().contains(LAST));
+        let told = told_in(&fx.sent(1));
+        assert_eq!(told.len(), EDITS);
+        assert!(told.iter().all(|t| t.len() > 20_000), "{told:?}");
+    });
+}
+
+/// What `request` told the model of its calls: each result's text, also when it is in parts.
+fn told_in(request: &Value) -> Vec<String> {
+    let all = request["messages"].as_array().unwrap().iter();
+    let words = |m: &Value| match &m["content"] {
+        Value::Array(parts) => parts.iter().filter_map(|p| p["text"].as_str()).collect(),
+        content => content.as_str().unwrap_or_default().to_string(),
+    };
+    all.filter(|m| m["role"] == "tool").map(words).collect()
+}
+
+/// What a shortened result says.
+const LEFT_OUT: &str = "Its result was left out";
 
 /// How many reads [`a_left_out_step_keeps_what_was_done`] makes.
 const READS: usize = 12;

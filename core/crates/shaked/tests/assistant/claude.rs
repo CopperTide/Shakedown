@@ -431,6 +431,74 @@ fn question() -> Value {
     turn("user", said("Hi"))
 }
 
+/// A step that lists the worlds and writes so much that the question then has room only for a
+/// last call: 270,000 output tokens of Sonnet are $2.70.
+fn lists_at_length() -> Step {
+    let thinks = Message::thinks("I'll list the worlds.");
+    let listed = thinks.call("t1", "use_operation", worlds());
+    Step::Answer(listed.usage([10, 0, 0, 270_000]))
+}
+
+/// A last call that `last` answers, after [`lists_at_length`]: the conversation once it ended.
+async fn last_call_of(tag: &str, last: Message) -> (Value, FakeClaude) {
+    let claude = FakeClaude::scripted(vec![lists_at_length(), Step::Answer(last)]);
+    let fx = fx(tag, &claude, vec![], unrouted()).await;
+    fx.ask("How many worlds?").await;
+    let view = fx.ended().await;
+    claude.kept_the_rules();
+    let sent = blocks(&claude.seen()[1].body);
+    let last = |b: &Value| b["text"].as_str().is_some_and(|t| t.starts_with(LAST));
+    assert!(sent.iter().any(last), "{sent:?}");
+    (view, claude)
+}
+
+/// What the answer says of how it went, in its notices.
+fn notices(view: &Value) -> Vec<String> {
+    let text = |n: &&Value| n["text"].as_str().unwrap().to_string();
+    of(view, "notice").iter().map(text).collect()
+}
+
+/// A last call that runs out of room keeps the words that came, and says in plain words that
+/// the last answer ran out of room and that one can ask again to go on; with no words at all, it
+/// says that.
+#[test]
+fn a_last_answer_that_runs_out_of_room_keeps_its_words() {
+    run(async {
+        let mut cut = Message::thinks("Counting.").say("There is one world, larkspur-pl");
+        cut.stop = Some("max_tokens");
+        let (view, _) = last_call_of("lastcut", cut).await;
+        let texts = of(&view, "text");
+        assert_eq!(
+            texts.last().unwrap()["text"],
+            "There is one world, larkspur-pl"
+        );
+        let said = notices(&view).join(" ");
+        assert!(said.contains("last answer ran out of room"), "{said}");
+        assert!(said.contains("Ask again to go on"), "{said}");
+        assert!(!said.contains("Ask for a smaller part"), "{said}");
+        assert_eq!(of(&view, "end")[0]["end"], "limit");
+        let mut nothing = Message::thinks("Counting, and counting more.");
+        nothing.stop = Some("max_tokens");
+        let (view, _) = last_call_of("lastnothing", nothing).await;
+        let said = notices(&view).join(" ");
+        assert!(said.contains("before it wrote any words"), "{said}");
+        assert!(said.contains("Ask again to go on"), "{said}");
+    });
+}
+
+/// A last call that ends as usual is shown as it is, with no word of room.
+#[test]
+fn a_last_answer_that_ends_as_usual_is_unchanged() {
+    run(async {
+        let whole = Message::thinks("Counting.").say("There is one world.");
+        let (view, claude) = last_call_of("lastwhole", whole).await;
+        let texts = of(&view, "text");
+        assert_eq!(texts.last().unwrap()["text"], "There is one world.");
+        assert!(notices(&view).iter().all(|n| !n.contains("room")), "{view}");
+        assert_eq!(claude.seen()[1].body["max_tokens"], 8_000);
+    });
+}
+
 /// The call of the fake's own test, and its result.
 fn called() -> Value {
     json!({"type": "tool_use", "id": "t1", "name": "a", "input": {}})

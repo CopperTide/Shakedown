@@ -75,18 +75,25 @@ which that doesn't fit is made the last instead, also right after a provider fai
 when the prompt grew a little since the last check. When even the last call can't pay to read the results of the
 step before (several long results at once), the results of calls that only read are shortened: each keeps how its
 call ended (done or failed) and its first 200 characters, and, if that is still too much, only how it ended, in
-one line. A call that changes something or calls a tool server keeps its whole result, so the next question can
-still tell what was done. The shortened results stay so in the conversation. Only when not even that fits does
-the question stop at its limit without a last answer.
+one line. Only then are the results of calls that change something or call a tool server shortened too, never to
+a line: each keeps how it ended, the line that says you agreed, and the first 200 characters after it. Results are
+shortened only in what that last call is sent. The conversation keeps them whole, so the next question, and the
+conversation after a restart, reads all of them. Only when not even that fits does the question stop at its limit
+without a last answer. A last answer that runs out of its 8,000 tokens (Claude's thinking counts toward them) keeps
+the words it wrote, and a notice says that the last answer ran out of room and that you can ask again to go on;
+with no words at all, it says that.
 
 **A model without a price in `docs/prices.toml`** that you use through OpenRouter is priced from OpenRouter's own
 list of the hosts that serve it (`GET <base>/models/<author>/<slug>/endpoints`, with no key sent): at the
 highest price of any listed host for input, output, cache reads and cache writes, so the limit holds whichever host
 answers. A host that lists no cache price is taken to charge 1.25 times its input for a write and 0.1 times for a
-read, as `docs/prices.toml` does. The list is kept in memory for an hour. A question waits at most 2 seconds for
-it; a list that can't be had by then, or that is odd (a price missing, zero, negative or above $1,000 per million
-tokens), leaves the model priced as below, and is asked for again a minute later. What OpenRouter reports a call
-cost still settles each call. A Claude tier on OpenRouter is priced as on Claude's API.
+read, as `docs/prices.toml` does. The list is asked for again after an hour, at the start of a question. A price
+found once counts until a new one comes, so it never lapses in the middle of a question, and a failed fetch never
+takes it away. A question waits at most 2 seconds for the list. A host with an odd price (missing, zero, negative
+or above $1,000 per million tokens) may hide a dearer one: beside it, each kind of price is the dearer of the other
+hosts' highest and the dearest model's in `docs/prices.toml`. A list that can't be had in time, or whose hosts are
+all odd, leaves the model at the last price found or, without one, priced as below; it is asked for again a minute
+later. What OpenRouter reports a call cost still settles each call. A Claude tier on OpenRouter is priced as on Claude's API.
 
 **Any other model without a known price** (one called directly, such as OpenAI's) is priced like the dearest model
 in `docs/prices.toml` (now Claude Fable 5.1, $10 in and $50 out per million tokens), before its call and after it,
@@ -272,7 +279,9 @@ context. It uses them for questions that split into independent parts, such as t
 - **One that fails never fails the others.** A model call that fails ends its work like a limit (`error`), and
   it gets its last call to report from what it read. Only when the provider refused the prompt as too long (413,
   or 400 saying so) does every result it was given become a short error, the older ones too, since they are most
-  likely why. When the provider was overloaded or rate-limited, it waits 10 seconds first. What a failed or
+  likely why. When the provider refuses the last call itself as it is (400, such as an image it can't read), that
+  call is made once more with every result left out, since one of them may be why; refused again, the subagent
+  ends without a report. When the provider was overloaded or rate-limited, it waits 10 seconds first. What a failed or
   stopped subagent spent still counts. Stopping the answer stops them all.
 - **A report** is `{answer, claims: [{claim, evidence: [{branch, step, quote}], docs: [{file, from, to, quote}],
   results: [{experiment, quote}]}], open_questions}`. Each quote is looked up where it says: in its step (with the
@@ -335,8 +344,13 @@ is `{results: [...]}`, one per task, in order:
 ```
 
 `limit`, `error` and `found` come only when they apply; `limit` is `calls`, `cost`, `time`, `question` or `error`. A
-claim without any quote has `"problem": "it has no evidence"`, and one whose quotes are only ids has
-`"problem": "its quotes are only fields with an id: quote what the step says too"`. Each quote has `page` when it
+claim without any quote has `"problem": "it has no evidence"`, and one whose quotes prove nothing alone has
+`"problem": "its quotes are only ids, or a lone yes, no, type or role: quote what the step says too"`. A quote
+proves nothing alone when it is only fields with an id, or one field that is in nearly every result: a field
+`type` or `role`, or one whose value is only `true`, `false`, `null`, `ok`, `yes` or `no` and whose key shares no
+word with the claim (a word of 3 letters or more of either that starts the other). So `"ok": true` can't verify
+"Step 17 refunded the order twice", but `"refunded": false` can verify "The refund never happened". The same rule
+holds for `report_diagnosis`, with its headline and cause as the claim. Each quote has `page` when it
 holds and `problem` when it doesn't; a quote from a step or results that holds but recurs also has
 `"common": true`. A step's `page` is the run's page at that step, an experiment's is its page, and a doc's is the
 address that gives the lines as JSON (there is no docs page in the app). A report too long for its share has
@@ -389,7 +403,12 @@ tokens are hidden too.
 - **Which values.** An HTTP server's secret always is one. Of a program's variables, those are secret whose name
   has `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`, `PASSPHRASE`, `AUTH`, `COOKIE` or `CREDENTIAL` in it, or
   has `PASS`, `PWD`, `PIN`, `PRIVATE`, `SESSION` or `DSN` as a whole part between `_`, `-` or `.` (`DB_PASS`,
-  `MYSQL_PWD`, `SENTRY_DSN`, but not `COMPASS` or `SPIN_MODE`), in any case; whose
+  `MYSQL_PWD`, `SENTRY_DSN`, but not `COMPASS` or `SPIN_MODE`), in any case. Such a part also names ordinary
+  things, so it isn't enough when the value is a path, or a host or URL without a sign-in
+  (`SESSION_DIR=/var/lib/app/sessions`, `PRIVATE_REGISTRY=registry.internal.example`); for `PASS` and `PWD`,
+  only when it is an absolute path of two parts or more (`PWD=/Users/x/project`), since a password can be any
+  word (`DB_PASS=hunter2hunter2` is hidden). The longer names keep their rule: `DB_PASSWORD_FILE`'s path is
+  hidden. Also secret is a variable whose
   value is a URL with a user or password, or whose value looks random: at least 16 characters without a space,
   and either letters and digits with at least 3 bits of entropy a character (`q7Zp2Lx9Rk4mWv8T`, a UUID, a hex
   digest), or at least 32 characters of base64's alphabet with at least 3.5 bits (a key without digits); a URL's

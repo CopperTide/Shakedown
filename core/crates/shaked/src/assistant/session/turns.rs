@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use serde_json::{json, Value};
 
-use crate::assistant::prompt::inert;
+use crate::assistant::prompt::{inert, AGREED};
 
 /// Writes the calls and results of the open turn (after the last user turn that is only
 /// words) as words.
@@ -96,27 +96,31 @@ fn content(result: &Value) -> String {
     }
 }
 
-/// How much of a read's result a last call that can't pay to read it all keeps.
+/// How much of a step's results a last call that can't pay to read them all keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Keep {
-    /// How it ended, and the start of what it said.
+    /// Of each read, how it ended and the start of what it said.
     Start,
-    /// Only how it ended, in a line.
+    /// Of each read, only how it ended, in a line.
     Line,
+    /// The same, and of each call that changes something or calls outside, how it ended and
+    /// the start of what it said, after the line that says the person agreed. Never less: what
+    /// was done must stay known.
+    Changes,
 }
 
-/// How many characters of a read's result [`Keep::Start`] keeps.
+/// How many characters of a result [`Keep::Start`] keeps.
 const START: usize = 200;
 
 /// What the model is told of a read whose result it can't pay to read.
 const LEFT_OUT: &str = "the question is at its spending limit, and this is its last call. \
 Answer with what you have, and say what is still open.";
 
-/// Shortens each result of the last turn, if it is the results of a step, whose call only
-/// `reads` (its name and input): it keeps how the call ended and, as `keep` says, the start of
-/// what it said. A call that changes something, or calls outside, keeps its whole result. True
-/// when it changed any.
-pub(super) fn leave_out_results(
+/// Shortens the results of the last turn, if it is the results of a step, as `keep` says: those
+/// of calls that only `read` (by name and input), and with [`Keep::Changes`] the others too.
+/// Each keeps how its call ended. True when it changed any. It is for the copy a last call is
+/// sent: the conversation keeps every result whole.
+pub fn leave_out_results(
     messages: &mut [Value],
     keep: Keep,
     reads: &dyn Fn(&str, &Value) -> bool,
@@ -129,11 +133,16 @@ pub(super) fn leave_out_results(
     let mut changed = false;
     for result in blocks.filter(|b| b["type"] == "tool_result") {
         let call = calls.get(result["tool_use_id"].as_str().unwrap_or_default());
-        if call.is_some_and(|(name, input)| reads(name, input)) {
-            let short = shortened(result, keep);
-            changed |= result["content"] != short.as_str();
-            result["content"] = json!(short);
-        }
+        let read = call.is_some_and(|(name, input)| reads(name, input));
+        let keep = match (read, keep) {
+            (true, Keep::Changes) => Keep::Line,
+            (true, keep) => keep,
+            (false, Keep::Changes) => Keep::Start,
+            (false, _) => continue,
+        };
+        let short = shortened(result, keep);
+        changed |= result["content"] != short.as_str();
+        result["content"] = json!(short);
     }
     changed
 }
@@ -177,14 +186,24 @@ fn shortened(result: &Value, keep: Keep) -> String {
     };
     let left_out = text.starts_with(&format!("{ended}. Its result was left out"));
     match keep {
-        Keep::Start if left_out || text.chars().count() <= START => text,
-        Keep::Start => {
-            let start = crate::text::cut_chars(&text, START);
+        Keep::Start if left_out || start_of(&text) == text => text,
+        Keep::Start | Keep::Changes => {
+            let start = start_of(&text);
             format!(
                 "{ended}. Its result was left out after its start: {LEFT_OUT} It began:\n{start}"
             )
         }
         Keep::Line => format!("{ended}. Its result was left out: {LEFT_OUT}"),
+    }
+}
+
+/// The start of `text` that a shortened result keeps: [`START`] characters, after the line that
+/// says the person agreed when it begins with it.
+fn start_of(text: &str) -> String {
+    let start = |rest: &str| crate::text::cut_chars(rest, START);
+    match text.strip_prefix(AGREED) {
+        Some(rest) => format!("{AGREED}\n{}", start(rest.trim_start_matches('\n'))),
+        None => start(text),
     }
 }
 
@@ -358,6 +377,24 @@ mod tests {
         assert!(!line.contains('\n') && !line.contains("aaa"), "{line}");
         assert!(line.starts_with("Done. Its result was left out:"), "{line}");
         assert_eq!(told(&messages, 2), sent);
+    }
+
+    /// The last stage cuts a change too, to how it ended, the line that says the person agreed
+    /// and the start of what follows; never to a line. Reads become a line; a short change stays.
+    #[test]
+    fn the_last_stage_cuts_a_change_to_its_start() {
+        let mut messages = a_step();
+        let long = format!("{AGREED}\n{}", "c".repeat(5_000));
+        messages[2]["content"][2]["content"] = json!(long);
+        assert!(leave_out_results(&mut messages, Keep::Changes, &reads));
+        assert!(told(&messages, 0).starts_with("Done. Its result was left out:"));
+        let change = told(&messages, 2);
+        let kept = format!("It began:\n{AGREED}\n{}… (cut)", "c".repeat(200));
+        assert!(change.starts_with("Done. Its result was left out after its start"));
+        assert!(change.ends_with(&kept), "{change}");
+        let mut short = a_step();
+        leave_out_results(&mut short, Keep::Changes, &reads);
+        assert_eq!(told(&short, 2), told(&a_step(), 2));
     }
 
     #[test]

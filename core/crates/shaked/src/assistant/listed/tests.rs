@@ -17,9 +17,15 @@ pub struct Listing {
 
 /// A server that answers each model's list as `listings` says (404 for others), and what it
 /// was asked: the model and its `authorization` header. Its base URL, `…/v1`.
-pub async fn serve(
-    listings: HashMap<String, Listing>,
-) -> (String, Arc<Mutex<Vec<(String, Option<String>)>>>) {
+pub async fn serve(listings: HashMap<String, Listing>) -> (String, Asked) {
+    serve_changing(Arc::new(Mutex::new(listings))).await
+}
+
+/// What the server was asked: the model and its `authorization` header.
+pub type Asked = Arc<Mutex<Vec<(String, Option<String>)>>>;
+
+/// The same, answering from `listings` as they are when asked.
+pub async fn serve_changing(listings: Arc<Mutex<HashMap<String, Listing>>>) -> (String, Asked) {
     let seen = Arc::new(Mutex::new(vec![]));
     let asked = seen.clone();
     let list = move |Path((author, slug)): Path<(String, String)>, headers: HeaderMap| {
@@ -30,7 +36,8 @@ pub async fn serve(
                 .get("authorization")
                 .map(|v| v.to_str().unwrap().to_string());
             seen.lock().unwrap().push((model.clone(), key));
-            let Some(Listing { list, wait }) = listings.get(&model).cloned() else {
+            let listing = listings.lock().unwrap().get(&model).cloned();
+            let Some(Listing { list, wait }) = listing else {
                 return Err(axum::http::StatusCode::NOT_FOUND);
             };
             tokio::time::sleep(wait).await;
@@ -163,6 +170,88 @@ async fn an_odd_or_missing_list_leaves_the_model_as_before() {
     for model in &models {
         assert!(price(model).is_none(), "{}", model.name);
     }
+}
+
+/// Makes what was found for `model` as old as `age`.
+fn aged(model: &Model, age: Duration) {
+    let mut all = FOUND.lock().unwrap();
+    let found = all.get_mut(&key(model).unwrap()).unwrap();
+    found.at = Instant::now().checked_sub(age).unwrap();
+}
+
+/// A price found once still counts after the hour, while it is asked for again; a fetch that
+/// fails then keeps it, and is tried again only after a minute.
+#[tokio::test]
+async fn a_price_found_once_is_kept_when_its_list_goes_wrong() {
+    let list = Listing {
+        list: hosts(&[(1.0, 2.0, None, None)]),
+        wait: Duration::ZERO,
+    };
+    let lists = Arc::new(Mutex::new(HashMap::from([("c/kept".to_string(), list)])));
+    let (base, seen) = serve_changing(lists.clone()).await;
+    let model = routed(&base, "c/kept");
+    let http = reqwest::Client::new();
+    load(&http, [&model]).await;
+    let first = price(&model).unwrap();
+    lists.lock().unwrap().clear();
+    aged(&model, FRESH + Duration::from_secs(1));
+    assert_eq!(price(&model), Some(first.clone()), "an hour old");
+    load(&http, [&model]).await;
+    assert_eq!(seen.lock().unwrap().len(), 2, "asked for again");
+    assert_eq!(price(&model), Some(first.clone()), "after a failed fetch");
+    load(&http, [&model]).await;
+    assert_eq!(seen.lock().unwrap().len(), 2, "not again within a minute");
+    aged(&model, RETRY + Duration::from_secs(1));
+    load(&http, [&model]).await;
+    assert_eq!(seen.lock().unwrap().len(), 3, "again after a minute");
+    assert_eq!(price(&model), Some(first));
+}
+
+/// The price `list` gives a model of its own.
+async fn price_of(name: &str, list: Value) -> Option<Arc<Price>> {
+    let listing = Listing {
+        list,
+        wait: Duration::ZERO,
+    };
+    let (base, _) = serve(HashMap::from([(name.to_string(), listing)])).await;
+    let model = routed(&base, name);
+    load(&reqwest::Client::new(), [&model]).await;
+    price(&model)
+}
+
+/// A host with an odd price beside good ones: each kind is priced at the dearer of the good
+/// hosts' highest and the table's dearest model (Fable: $10, $50, $12.50 and $0.25).
+#[tokio::test]
+async fn an_odd_host_beside_good_ones_is_priced_at_the_dearer_of_them_and_the_table() {
+    let with_odd = |prices: &[(f64, f64, Option<f64>, Option<f64>)]| {
+        let mut list = hosts(prices);
+        let odd = json!({"pricing": {"prompt": "-1", "completion": "-1"}});
+        list["data"]["endpoints"].as_array_mut().unwrap().push(odd);
+        list
+    };
+    let dear = price_of("d/dear", with_odd(&[(150.0, 600.0, None, None)])).await;
+    let dear = dear.expect("priced");
+    assert!(close(dear.input_per_mtok, 150.0) && close(dear.output_per_mtok, 600.0));
+    assert!(close(dear.cache_write_per_mtok.unwrap(), 187.5), "{dear:?}");
+    assert!(close(dear.cache_read_per_mtok.unwrap(), 15.0), "{dear:?}");
+    let cheap = price_of("d/cheap", with_odd(&[(0.60, 2.50, Some(0.15), None)])).await;
+    let cheap = cheap.expect("priced");
+    assert!(close(cheap.input_per_mtok, 10.0) && close(cheap.output_per_mtok, 50.0));
+    assert!(
+        close(cheap.cache_write_per_mtok.unwrap(), 12.5),
+        "{cheap:?}"
+    );
+    assert!(close(cheap.cache_read_per_mtok.unwrap(), 0.25), "{cheap:?}");
+}
+
+/// Without an odd host the price is the hosts' own highest, as before, however cheap.
+#[tokio::test]
+async fn good_hosts_alone_are_priced_as_before() {
+    let list = hosts(&[(0.60, 2.50, Some(0.15), None), (0.80, 3.00, None, None)]);
+    let p = price_of("d/good", list).await.expect("priced");
+    assert!(close(p.input_per_mtok, 0.8) && close(p.output_per_mtok, 3.0));
+    assert!(close(p.cache_read_per_mtok.unwrap(), 0.15), "{p:?}");
+    assert!(close(p.cache_write_per_mtok.unwrap(), 1.0), "{p:?}");
 }
 
 /// The list is public: no key is sent for it. It is asked for once an hour, not for each

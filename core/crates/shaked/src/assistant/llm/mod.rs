@@ -127,6 +127,9 @@ pub struct Failure {
     pub unbilled: bool,
     /// True when the provider refused the prompt as too long to read (413, or 400 saying so).
     pub too_long: bool,
+    /// True when the provider refused the request as it was (400): sent the same, it fails the
+    /// same.
+    pub bad_request: bool,
 }
 
 impl Failure {
@@ -137,6 +140,7 @@ impl Failure {
             wait: None,
             unbilled: false,
             too_long: false,
+            bad_request: false,
         }
     }
 
@@ -226,6 +230,7 @@ pub(super) async fn opened(request: reqwest::RequestBuilder) -> Result<reqwest::
         wait,
         unbilled: unbilled(status),
         too_long: too_long(status, &body),
+        bad_request: status == 400,
     })
 }
 
