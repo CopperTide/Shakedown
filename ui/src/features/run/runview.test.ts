@@ -12,7 +12,7 @@ describe('timeline layout', () => {
     const q = lanes[1].marks;
     expect(q.filter((m) => m.kind === 'action' || m.kind === 'interlock').map(shapeOf)).toEqual(['read', 'write', 'gate-write', 'abnormal']);
     expect(shortLabel(q.find((m) => m.seq === 7)!)).toBe('ERP');
-    expect(shortLabel(lanes[0].marks.find((m) => m.kind === 'message')!)).toBe('→ quality');
+    expect(shortLabel(lanes[0].marks.find((m) => m.kind === 'message')!)).toBe('');
   });
   it('places marks by time, draws messages between lanes and labels only marks with room', () => {
     const l = layoutTimeline(lanes, span, 1000);

@@ -320,7 +320,7 @@ Logic lives in pure modules with tests, and components only render. For example:
   - Shapes: hollow circle for a read, solid square for a write (heavier), diamond for approvals, and
     an alarm-coloured triangle for a refusal or error. A model call is a thin tick.
   - Labels: an action carries its system kind ("ERP") where the label fits. The selected mark shows
-    the full "ERP write".
+    the full "ERP write". A message carries no text: whom it went to is in its hover text and the step panel.
   - Messages and handoffs are drawn as arrows between lanes.
   - ←/→ (h/l) move to the selected agent's previous or next step, staying on its lane; ↑/↓ (j/k), Home and End
     move through every agent's steps in order (`features/run/laneSteps.ts`, `useStepKeys.ts`). Not while typing
