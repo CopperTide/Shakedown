@@ -42,9 +42,10 @@ use crate::{
 pub const MAX_COST_USD: f64 = 3.0;
 /// The most tokens one of the answer's calls asks for.
 pub const MAX_TOKENS: u64 = 16_000;
-/// The most its last call asks for. That call only writes the answer from what was found. In
-/// the 741 questions of our evaluations (`eval/assistant/results`), all the calls of a question
-/// together wrote fewer than 8,000 tokens, Claude's thinking included, which counts toward it.
+/// The most its last call asks for, thinking included. That call only writes the answer from
+/// what was found. Last calls weren't measured on their own. In our evaluations, all of an
+/// answer's own calls together wrote fewer than 8,000 tokens in all 717 questions not on Kimi
+/// K3.1 Pro, and in 100 of 102 on it (the others: 8,832 and 9,219, over many calls).
 pub const LAST_TOKENS: u64 = 8_000;
 /// The most bytes a whole answer adds to what is sent: [`MAX_TOKENS`] at six bytes a token,
 /// for JSON's escapes and a thinking block's signature.
