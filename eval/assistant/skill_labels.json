@@ -1,0 +1,87 @@
+{
+  "written": "2026-11-29, before any question was asked of a router. The split into development and held_out was made at the same time and must not change after a result has been seen.",
+  "rule": [
+    "The label is the one built-in skill whose description (core/crates/shaked/kit/skills/*/SKILL.md, the 'Use when' sentence) names what the question asks for, as written. It is judged from the question, the page and the description alone, never from a router's answer.",
+    "none when the question asks only for a fact, a number, a list, a definition, an opinion on the product, small talk, or one action that a single tool does (open a page or tab, start, rerun, pause or stop a run). A skill that might be loosely useful is not enough.",
+    "diagnose-run: why a run or an agent failed or went wrong. Not: a fact about a run (its cost, its steps, whether a tool was called).",
+    "improve-team: make a team pass more often, cost less or run faster, or whether a change would help. Not: a single rerun.",
+    "build-experiment: create or change an experiment, setup or scenario file, compare setups, deploy an experiment. Not: reading what a file holds, or looking at results.",
+    "import-world: bring in one's own systems or a repo, install a runtime, start a new world, or try a ready-made example.",
+    "connect-agent: test one's own agent system (behind a URL, Claude Code, Codex, LangGraph, CrewAI, OpenAI Agents SDK) or let another agent use Shakedown over MCP.",
+    "walk-through: be shown around, ask where something is or how to do something in the app, or learn by doing. Not: asking the assistant to open one page or tab for them.",
+    "write-a-skill: have the assistant remember a way of working or a preference, save a checklist or procedure, or write or fix a skill or subagent.",
+    "If a question could fit two skills, the label is the one for what it asks to be done first. Questions marked hard share words with a skill they are not about, or are about a skill without its usual words; they were written to be near-misses."
+  ],
+  "pages": {
+    "{run}": "the run page of the first case in cases.json that is not for development: /runs/<run>/<branch>"
+  },
+  "questions": [
+    {"id": "dx-1", "split": "development", "page": "{run}", "skill": "diagnose-run", "q": "why'd this one fail"},
+    {"id": "dx-2", "split": "development", "page": "{run}", "skill": "diagnose-run", "q": "triage refunded the wrong order?? why"},
+    {"id": "dx-3", "split": "held_out", "page": "{run}", "skill": "diagnose-run", "q": "whats wrong in this branch, same task passed yesterday"},
+    {"id": "dx-4", "split": "held_out", "page": "{run}", "skill": "diagnose-run", "q": "can u figure out what broke here"},
+    {"id": "dx-5", "split": "held_out", "page": "{run}", "skill": "diagnose-run", "q": "resolver keeps saying out of stock but it isnt. whats going on"},
+    {"id": "dx-6", "split": "held_out", "page": "{run}", "skill": "diagnose-run", "q": "is step 14 where it went wrong or earlier"},
+    {"id": "dx-7", "split": "held_out", "page": "/runs", "skill": "diagnose-run", "q": "last retail run failed, what caused it", "hard": true},
+
+    {"id": "im-1", "split": "development", "page": "{run}", "skill": "improve-team", "q": "how do i get this team to pass more often"},
+    {"id": "im-2", "split": "development", "page": "/setups", "skill": "improve-team", "q": "too expensive. make it cheaper w/o losing pass rate"},
+    {"id": "im-3", "split": "held_out", "page": "/setups", "skill": "improve-team", "q": "would switching the resolver to haiku help or hurt"},
+    {"id": "im-4", "split": "held_out", "page": "/runs", "skill": "improve-team", "q": "runs take forever, any way to speed the team up"},
+    {"id": "im-5", "split": "held_out", "page": "{run}", "skill": "improve-team", "q": "is a 3rd agent worth it here or overkill"},
+    {"id": "im-6", "split": "held_out", "page": "{run}", "skill": "improve-team", "q": "this fails like half the time, fix it so it doesnt", "hard": true},
+
+    {"id": "bx-1", "split": "development", "page": "/experiments", "skill": "build-experiment", "q": "set up an experiment comparing the two setups on task 27"},
+    {"id": "bx-2", "split": "development", "page": "/scenarios", "skill": "build-experiment", "q": "add a scenario for refunds over 500"},
+    {"id": "bx-3", "split": "held_out", "page": "/experiments", "skill": "build-experiment", "q": "change the refund experiment to 10 runs per setup"},
+    {"id": "bx-4", "split": "held_out", "page": "/setups", "skill": "build-experiment", "q": "new setup like default but resolver on sonnet"},
+    {"id": "bx-5", "split": "held_out", "page": "/experiments", "skill": "build-experiment", "q": "deploy the refund experiment"},
+    {"id": "bx-6", "split": "held_out", "page": "/", "skill": "build-experiment", "q": "compare the gpt and claude setups on the pharma scenarios"},
+    {"id": "bx-7", "split": "held_out", "page": "/scenarios/retail-72", "skill": "build-experiment", "q": "rename this to Refund drill", "hard": true},
+
+    {"id": "iw-1", "split": "development", "page": "/worlds", "skill": "import-world", "q": "how do i bring our own postgres in"},
+    {"id": "iw-2", "split": "development", "page": "/worlds", "skill": "import-world", "q": "import github.com/acme/ops-agents"},
+    {"id": "iw-3", "split": "held_out", "page": "/get-started", "skill": "import-world", "q": "just want to try it w an example first"},
+    {"id": "iw-4", "split": "held_out", "page": "/worlds", "skill": "import-world", "q": "install the plant floor runtime"},
+    {"id": "iw-5", "split": "held_out", "page": "/worlds", "skill": "import-world", "q": "new world for our ticketing system pls"},
+    {"id": "iw-6", "split": "held_out", "page": "/", "skill": "import-world", "q": "we have an internal crm api, can my agents get a copy of it in here", "hard": true},
+
+    {"id": "ca-1", "split": "development", "page": "/", "skill": "connect-agent", "q": "how do i test my langgraph agent with this"},
+    {"id": "ca-2", "split": "development", "page": "/connect", "skill": "connect-agent", "q": "hook claude code up to shakedown"},
+    {"id": "ca-3", "split": "held_out", "page": "/setups", "skill": "connect-agent", "q": "our agent sits behind a url, can it run the scenarios"},
+    {"id": "ca-4", "split": "held_out", "page": "/setups", "skill": "connect-agent", "q": "want to try codex on the retail tasks"},
+    {"id": "ca-5", "split": "held_out", "page": "/", "skill": "connect-agent", "q": "can claude code call shakedown over mcp"},
+    {"id": "ca-6", "split": "held_out", "page": "/setups", "skill": "connect-agent", "q": "my crewai crew - can i plug it in?", "hard": true},
+
+    {"id": "wt-1", "split": "development", "page": "/", "skill": "walk-through", "q": "first time here, show me around"},
+    {"id": "wt-2", "split": "development", "page": "{run}", "skill": "walk-through", "q": "where do i see the event log"},
+    {"id": "wt-3", "split": "held_out", "page": "{run}", "skill": "walk-through", "q": "how do i fork a run from a step? show me"},
+    {"id": "wt-4", "split": "held_out", "page": "/", "skill": "walk-through", "q": "where are model keys set"},
+    {"id": "wt-5", "split": "held_out", "page": "/", "skill": "walk-through", "q": "new to this, walk me thru my first experiment"},
+    {"id": "wt-6", "split": "held_out", "page": "/runs", "skill": "walk-through", "q": "wheres the compare thing", "hard": true},
+
+    {"id": "ws-1", "split": "development", "page": "/", "skill": "write-a-skill", "q": "remember i always want costs in euros"},
+    {"id": "ws-2", "split": "development", "page": "{run}", "skill": "write-a-skill", "q": "keep a checklist of how i review refund runs so u do it the same way next time"},
+    {"id": "ws-3", "split": "held_out", "page": "/", "skill": "write-a-skill", "q": "write a skill for checking refund runs"},
+    {"id": "ws-4", "split": "held_out", "page": "/", "skill": "write-a-skill", "q": "the check-refunds skill kicks in way too often, fix it"},
+    {"id": "ws-5", "split": "held_out", "page": "/", "skill": "write-a-skill", "q": "make a subagent that reads a run and lists every refund call"},
+    {"id": "ws-6", "split": "held_out", "page": "{run}", "skill": "write-a-skill", "q": "from now on when i ask about failures look at the db writes first", "hard": true},
+
+    {"id": "no-1", "split": "development", "page": "{run}", "skill": null, "q": "what did this run cost", "hard": true},
+    {"id": "no-2", "split": "development", "page": "/", "skill": null, "q": "thx!"},
+    {"id": "no-3", "split": "development", "page": "{run}", "skill": null, "q": "show me the agent tab", "hard": true},
+    {"id": "no-4", "split": "development", "page": "/runs", "skill": null, "q": "list the failed runs from today"},
+    {"id": "no-5", "split": "development", "page": "/", "skill": null, "q": "whats a setup vs an experiment", "hard": true},
+    {"id": "no-6", "split": "held_out", "page": "{run}", "skill": null, "q": "how many steps did this take"},
+    {"id": "no-7", "split": "held_out", "page": "{run}", "skill": null, "q": "rerun this w the same seed", "hard": true},
+    {"id": "no-8", "split": "held_out", "page": "{run}", "skill": null, "q": "pause it"},
+    {"id": "no-9", "split": "held_out", "page": "/setups", "skill": null, "q": "which model does the resolver use"},
+    {"id": "no-10", "split": "held_out", "page": "/", "skill": null, "q": "open the pharma world", "hard": true},
+    {"id": "no-11", "split": "held_out", "page": "/experiments", "skill": null, "q": "results of the last experiment?"},
+    {"id": "no-12", "split": "held_out", "page": "/", "skill": null, "q": "is shakedown open source"},
+    {"id": "no-13", "split": "held_out", "page": "{run}", "skill": null, "q": "what does differing_rows mean"},
+    {"id": "no-14", "split": "held_out", "page": "/runs", "skill": null, "q": "stop everything thats running"},
+    {"id": "no-15", "split": "held_out", "page": "{run}", "skill": null, "q": "did the resolver call issue_refund at all", "hard": true},
+    {"id": "no-16", "split": "held_out", "page": "/", "skill": null, "q": "how much have i spent on runs this week"}
+  ]
+}

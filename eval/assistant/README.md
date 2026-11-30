@@ -43,6 +43,7 @@ real money: look at `results/` for what each part cost.
 | `openrouter_report.py`, `results/openrouter*.jsonl`, `injection_eval.py`, `injection_runs.json`, `fanout_cache.py` and their results | The tests made on OpenRouter. |
 | `review_eval.py`, `prompt_layout.py`, `docs_answers.py` and their results | The AI review, prompt layouts, docs answers. |
 | `app_eval.py`, `results/app*.jsonl` | Using the app in a real browser. |
+| `skill_eval.py`, `skill_labels.json`, `results/skills*.jsonl`, `stats.py` | The router's choice of a skill: the labelled questions, the raw answers and the statistics. |
 | `results/*.md`, `*.png` | What `report.py` makes of them. |
 | `docs_questions.json`, `results/docs.json` | The docs search questions with their expected files, and the results. |
 | `make_long_cases.py`, `plant_team.json` | Long multi-agent runs in which one agent makes a false claim. |
@@ -303,6 +304,22 @@ people as the code. Repeats of one task aren't independent, so the ranges are to
 how soon one answer follows another. Three runs of each task can't show how often a rare mistake
 happens. The run ids in the script are from the database they
 were made in: change them on another machine.
+
+## The router's choice of a skill
+
+`skill_eval.py` asks the router (gpt-oss-120b) and stops each answer once its plan shows. `skill_labels.json` has
+60 questions, each with the one skill that fits, or none, and the labelling rule. They were split before any
+result. Each of the 41 held-out questions was asked once (`results/skills.jsonl`), on the engine built for `46b3197a`:
+
+- **The right choice for 32 of 41** (95% range 63–88%), and for 7 of the 10 marked as hard.
+- **Where no skill fits, it chose none for 10 of 11.** It chose none for 5 questions with a fitting skill, and another
+  skill for 3.
+- **The router took 0.48 s** (median; 0.69 s at the 95th percentile). It never timed out.
+
+The same model wrote the questions and the labels, and nobody else checked them. Some labels can be argued about: "where
+are model keys set" is labelled `walk-through`, but a short answer may be better. Each question was asked once, so this
+says nothing about how often the choice changes. A wrong choice costs some tokens, and the assistant can still load
+another skill. Whether a skill makes the answer better wasn't measured.
 
 ## Limits
 
