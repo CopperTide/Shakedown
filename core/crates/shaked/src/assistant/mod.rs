@@ -9,8 +9,9 @@
 //!   which skill fits.
 //! - [`brief`]: what the project holds, sent with a question when it changed.
 //! - [`kit`]: skills, subagents, plugins and the memory: built in, and the project's own.
-//! - [`tools`]: what it can do. Operations of the registry, a few tools of its own, and
-//!   subagents that only read.
+//! - [`tools`]: what it can do. Operations of the registry, a few tools of its own, subagents
+//!   that only read, and the tools of MCP servers a person connected.
+//! - [`servers`]: the MCP client for those servers, over HTTP or a program's stdio.
 //! - [`spending`]: what a question has spent, subagents included, against its limit.
 //! - [`notes`], [`compact`]: making a long run, and a long conversation, short enough to read.
 //! - [`llm`]: streaming model calls laid out for the provider's prompt cache.
@@ -33,6 +34,7 @@ pub mod options;
 mod prompt;
 mod router;
 pub mod screen;
+pub mod servers;
 pub mod session;
 mod spending;
 mod tools;
@@ -68,6 +70,8 @@ pub struct Sessions {
     records: tokio::sync::Mutex<()>,
     /// How long a page may take over a request.
     app_limits: Mutex<Limits>,
+    /// The MCP servers in use.
+    pub servers: servers::Pool,
 }
 
 impl Sessions {

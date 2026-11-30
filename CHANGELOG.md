@@ -61,6 +61,14 @@
   `kit_save` after you see the diff, and listed in the brief and in `GET /api/assistant/kit`. The tool item's
   `subagents` gives the panel a row for each. Options `delegate` and `warm` turn each part off for the evaluation.
   See [docs/assistant.md](docs/assistant.md#subagents).
+- **MCP servers for the assistant.** A person connects servers over streamable HTTP (a URL, with an optional secret
+  sent as a header) or stdio (a command with arguments and variables) with `/api/assistant/servers` (list, add,
+  change, delete, test). They are kept in the database (migration shakedown 13), never in a project file. Secrets
+  are sealed and never shown, and a new URL or command line removes them. The assistant finds tools with
+  `tools_find` and calls one with `tools_call`; every call asks, with the server, the tool and all the arguments.
+  A lost call is an unknown outcome and is never sent again by itself. Programs get a clean environment and are
+  stopped after five idle minutes, on a change and when shaked stops, with what they started. Subagents and blind
+  conversations never get these tools. See [docs/assistant.md](docs/assistant.md#other-tools-mcp-servers).
 - **The answer goes on at the main tier** when the fast tier the router picked has three calls end in an error, or
   needs more than 8 model calls: once, and it says so. A tier fixed in the options never changes; `escalate: false`
   turns this off.

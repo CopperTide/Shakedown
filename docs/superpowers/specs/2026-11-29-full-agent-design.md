@@ -1,7 +1,7 @@
 # The assistant as a full agent: design
 
-Status: section 6 (MCP servers) isn't built yet, so neither is what other sections say about it. Section 5
-(subagents) and the escalation of section 7 are built in shaked; the page doesn't draw a row per subagent yet.
+Status: section 5 (subagents), section 6 (MCP servers) and the escalation of section 7 are built in shaked. The
+page doesn't draw a row per subagent yet, and Settings › Assistant has no page for tool servers yet (the routes exist).
 
 Approved in outline by Linus on 29 November 2026 ("don't pause to ask"). Every choice below that Linus
 did not name is the builder's, and is marked *(our call)* where another choice was close.

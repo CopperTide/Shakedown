@@ -3,13 +3,15 @@
 //! operation is found by what it does and called by name ([`catalog`]): a list of all their
 //! schemas would fill every prompt. A few tools exist only here: reading a whole run, testing a
 //! fix, waiting for runs, reporting a diagnosis whose evidence is checked, using the app the
-//! person has open, loading and saving skills ([`kit`]), and handing tasks to subagents that
-//! only read ([`delegate`]).
+//! person has open, loading and saving skills ([`kit`]), handing tasks to subagents that only
+//! read ([`delegate`]), and finding and calling the tools of MCP servers a person connected
+//! ([`external`]).
 
 pub(super) mod app;
 mod catalog;
 mod delegate;
 mod diagnosis;
+pub(super) mod external;
 mod import;
 mod kit;
 mod stakes;
@@ -112,6 +114,9 @@ enum Kind {
     App,
     /// Saving or deleting a skill, a subagent or the memory: it always asks, with a diff.
     Kit,
+    /// Calling a tool of an MCP server: it always asks, with the server, the tool and all the
+    /// arguments, since whatever it sends leaves shaked.
+    External,
 }
 
 /// The kind of tool `name`, under `options`; `None` for one that isn't offered.
@@ -126,6 +131,9 @@ fn kind(options: &Options, name: &str) -> Option<Kind> {
         TEST_FIX => Some(Kind::TestFix),
         USE => (!blind).then_some(Kind::Operation),
         kit::SAVE | kit::DELETE => (!blind).then_some(Kind::Kit),
+        // Listing a server's tools was agreed to when the person added it.
+        external::FIND => (!blind).then_some(Kind::Reads),
+        external::CALL => (!blind).then_some(Kind::External),
         _ if app::NAMES.contains(&name) => (!blind).then_some(Kind::App),
         _ => (mcp::by_tool(name).is_some_and(|op| direct(options).contains(&op.name)))
             .then_some(Kind::Operation),
@@ -150,6 +158,10 @@ fn specs_of(options: &Options) -> Vec<Value> {
     }
     if options.delegate {
         out.push(delegate::spec());
+    }
+    // A blind evaluation measures the assistant alone.
+    if !options.blind {
+        out.extend(external::specs());
     }
     out
 }
@@ -297,7 +309,7 @@ impl Toolbox {
             Some(Kind::Operation) => {
                 (self.operation(name, input)).is_some_and(|(op, _)| op.access == Access::Read)
             }
-            Some(Kind::TestFix | Kind::App | Kind::Kit) | None => false,
+            Some(Kind::TestFix | Kind::App | Kind::Kit | Kind::External) | None => false,
         }
     }
 
@@ -315,6 +327,7 @@ impl Toolbox {
             Some(Kind::TestFix) => test_fix::needs(self, input).await,
             Some(Kind::App) => app::needs(self, name, input),
             Some(Kind::Kit) => kit::needs(self, name, input).await,
+            Some(Kind::External) => external::needs(self, input).await,
             Some(Kind::Operation) => self.operation_needs(name, input).await,
         }
     }
@@ -351,9 +364,11 @@ impl Toolbox {
             FIND if !self.options.blind => Outcome::of(Ok(catalog::find(&self.options, &input))),
             DELEGATE if self.options.delegate => delegate::run(self, input, told.subagents).await,
             kit::LOAD => kit::load(self, &input).await,
+            external::FIND if !self.options.blind => external::find(self, &input).await,
             _ => match kind(&self.options, name) {
                 Some(Kind::App) => app::run(self, name, &input).await,
                 Some(Kind::Kit) => kit::run(self, name, input).await,
+                Some(Kind::External) => external::run(self, input).await,
                 _ => self.run_operation(name, input).await,
             },
         }
@@ -509,11 +524,54 @@ mod tests {
         assert_eq!(kind(&Options::default(), "kit_save"), Some(Kind::Kit));
     }
 
+    /// The tools of connected servers come through two tools whose schemas never change, so
+    /// the prompt is the same whatever is connected. A blind evaluation has neither.
+    #[test]
+    fn other_tools_are_two_fixed_tools_outside_blind_conversations() {
+        let blind = Options {
+            blind: true,
+            ..Options::default()
+        };
+        for name in [external::FIND, external::CALL] {
+            assert!(
+                names(&Options::default()).contains(&name.to_string()),
+                "{name}"
+            );
+            assert!(!names(&blind).contains(&name.to_string()), "{name}");
+            assert_eq!(kind(&blind, name), None);
+        }
+        let default = Options::default();
+        assert_eq!(kind(&default, external::CALL), Some(Kind::External));
+        assert_eq!(kind(&default, external::FIND), Some(Kind::Reads));
+    }
+
+    /// Subagents only read, and whatever a tool of a server does is unknown: they never get
+    /// these two.
+    #[test]
+    fn subagents_never_get_the_tools_of_servers() {
+        use crate::assistant::kit::{agent_tools, parse, Shape};
+        let theirs = agent_tools();
+        assert!(
+            !theirs.iter().any(|t| t.starts_with("tools_")),
+            "{theirs:?}"
+        );
+        let file = "---\nname: x\ndescription: d\ntier: fast\ntools: [tools_call]\n---\nGo.";
+        let why = parse(file, Shape::Agent, "x").err().unwrap();
+        assert!(why.contains("isn't a tool a subagent may use"), "{why}");
+    }
+
     /// New tools come after all the old ones, so the cached prompt before them stays the same.
     #[test]
     fn new_tools_come_after_the_old_ones() {
         let (now, before) = (names(&Options::default()), names(&first_only()));
-        let last = [kit::LOAD, kit::SAVE, kit::DELETE, DELEGATE];
+        let last = [
+            kit::LOAD,
+            kit::SAVE,
+            kit::DELETE,
+            DELEGATE,
+            external::FIND,
+            external::CALL,
+        ];
         let old = &before[..before.len() - last.len()];
         assert_eq!(now[..old.len()], *old);
         assert_eq!(old[0], "runs_list");

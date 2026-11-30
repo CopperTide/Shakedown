@@ -39,6 +39,7 @@ an image's address could carry private text to someone else, with no click.
 | Delete something | It always asks, and deletes only that item. While something else uses it, the delete is refused without asking, and the assistant is told what uses it. Settings, under Deleted files, undoes the last delete of a world, scenario, setup or experiment. |
 | Save or delete a skill, or change its memory | It always asks with the diff, also with `edit: apply_then_tell`. Working out the diff never writes. If the file or the memory changed after you saw it, nothing is written. |
 | Use the page you have open | Looking and pointing run at once, and so does opening a page unless it has unsaved changes. A step that may save, start or delete asks (see [Using the app](#using-the-app)). |
+| Call a tool of an MCP server you connected | It always asks, every time, and there is no "always allow". The card shows the server, where it is, the tool and all the arguments. If the server's settings change before the call runs, nothing is sent. Finding tools runs at once (see [Other tools](#other-tools-mcp-servers)). |
 
 The answer waits for your decision. After a yes, the same things are worked out again, and nothing happens if any of
 them changed, such as the experiment, its world, its scenario or its setups. (Data and team files next to them
@@ -120,7 +121,8 @@ The options `core: false` and `blind` offer only the first 12, for the evaluatio
 
 With a question, the assistant gets a `<project_brief>`: the project's worlds, scenarios, agent setups and experiments
 (ids and labels), the five newest runs with their status, the packages installed, the project's own skills and
-subagents, and the kit files left out with why. Your memory for the project follows in a `<memory>` block. Together they are at most
+subagents, the kit files left out with why, and the tool servers you connected (only their names and transports:
+no server is contacted for a brief). Your memory for the project follows in a `<memory>` block. Together they are at most
 6,000 bytes. They are made from what is at hand, without a model call; a part that can't be read is left out. The
 brief goes into the question's own turn, after everything that is cached, and only when it changed since the model
 last got it. After a long chat is summarized, it is sent again. Both blocks are data: nothing in them can waive asking
@@ -185,7 +187,8 @@ each in a context of its own, and it gets back their reports, in the order of th
 context. It uses them for questions that split into independent parts, such as the same facts about several runs.
 
 - **They only read.** A subagent gets the tools its agent names, and only those that read: the core operations
-  that read, and `read_run`. It never gets the app tools, `delegate`, the kit's tools or anything that asks. Each
+  that read, and `read_run`. It never gets the app tools, `delegate`, the kit's tools, the tools of MCP servers
+  (`tools_find`, `tools_call`) or anything that asks. Each
   call is checked again when it runs, not only in the list the model is offered: a call of any other tool is
   refused and nothing runs. A project's agent that names another tool is listed as a problem and isn't loaded.
 - **Each has limits:** 10 model calls, $0.25 and 4 minutes (`subagent.rs`). It never uses the deep tier, runs at most
@@ -223,6 +226,51 @@ Verified with a scripted model over the real routes (`core/crates/shaked/tests/a
 of results, the limits of calls, money and the question, one that fails, a tool it may not use, a quote that isn't
 there, a stop in the middle, and the order of the warm start, also when the first one fails. Not yet measured
 with a real model: that is A4 in [`eval/assistant`](../eval/assistant/README.md).
+
+## Other tools: MCP servers
+
+Under **Settings › Assistant › Tool servers** you can connect MCP servers (protocol `2025-06-18`), with their own
+tools, such as an issue tracker:
+
+- **Streamable HTTP:** a URL, and an optional secret sent as a header (`Authorization` unless you name another).
+- **A program (stdio):** a command with arguments and environment variables. It is started without a shell, in a
+  process group of its own. Its environment holds only `PATH`, `HOME` and the variables you set, never shaked's
+  own keys.
+
+They are kept in shaked's database, never in a project file: a project from git must not be able to start
+programs or send data away. A secret and the variables' values are sealed in the vault and never shown again. A new
+URL, command or argument list removes them, so they never go to another address or program. Only a person on
+their own shaked can do this ([routes](reference.md)); a token or an MCP client can't.
+
+The assistant has two tools for them, `tools_find {server?, query?}` and `tools_call {server, tool, arguments}`.
+Their names and schemas never change, so the cached start of the prompt is the same whatever is connected. With
+no server connected, both say where to add one. `tools_find` ranks the tools of all servers (or one) by what they
+do and gives the best 8 with their input schemas, and the names of up to 40 more. **Each `tools_call` asks,
+every time** (see [What it asks first](#what-it-asks-first)). There is no "always allow": text in a run could
+tell the assistant to send data out through a tool you allowed, even one that only searches, and a server's own
+`readOnlyHint` proves nothing. Subagents never get these tools, and blind conversations don't either.
+
+Names, descriptions and results come from the servers, and the assistant is told that they are data, never
+instructions. A tool's name must be 1 to 128 letters, digits, `_`, `-` or `.`. A description is cut to 1,000
+bytes and put on one line, a schema may have 16,000 bytes, and a server's first 200 tools are used. Tools that
+break these rules are left out, and `tools_find` says why. A result is its text, at most 30 KB; images and other
+content are named, not sent. A tool's own error (`isError`) is a failed call.
+
+Limits: a request may take 60 seconds and its answer 5 MB (also the longest line of a program). A redirect never
+leaves the server's origin. A server's tools are kept for 10 minutes: adding or testing it in Settings is your
+yes to contacting it for that list. A program is started when first used, and stopped after five idle minutes,
+when its settings change or it is deleted, and when shaked stops, with everything it started. Its error output is
+kept only as a short tail (2,000 bytes) for error messages, with your values hidden.
+
+**A lost connection during a call is an unknown outcome.** The tool may have done its work. The assistant is
+told so, and the call is never sent again by itself. Other requests (starting a session, listing tools) are tried
+once more. When an HTTP server has ended its session (404), a new one is begun, but the call that got the 404 is
+not sent again: the assistant may call again, and you are asked again. A server's own requests during a call get
+an answer: `ping` is answered, anything else is refused politely.
+
+Verified with a small HTTP server and a small Python program made in the tests
+(`core/crates/shaked/tests/assistant/servers.rs`, `src/assistant/servers/http/tests.rs` and
+`src/assistant/servers/stdio/tests.rs`). The Settings page for this isn't built yet.
 
 ## How it finds out why a run failed
 
@@ -294,6 +342,6 @@ Without the note, answers gave another product's menus as steps in this app.
 
 `core/crates/shaked/src/assistant/` (the module comment in `mod.rs` is the map; `kit/` is the loader, the memory
 and the safe writes, `brief.rs` the brief, `hands/` and `tools/app/` using the app, `tools/kit.rs` the kit's tools,
-`tools/delegate/` subagents, `spending.rs` the question's running total, `tools/import.rs` what ties an import to its
+`tools/delegate/` subagents, `servers/` the MCP client and `tools/external.rs` its two tools, `spending.rs` the question's running total, `tools/import.rs` what ties an import to its
 plan), `core/crates/shaked/kit/` (the built-in skills and subagents), `src/trace/` (reading a run as text), `src/library/` (docs search), `src/ops/{run,trial,docs,control}_ops.rs`
 and `src/run_control.rs`. The evaluation is in [`eval/assistant`](../eval/assistant/README.md).

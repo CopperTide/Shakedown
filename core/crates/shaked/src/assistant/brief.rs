@@ -35,6 +35,7 @@ pub async fn of(tools: &Toolbox, kit: &Kit) -> String {
     lines.extend(runs(tools).await);
     lines.extend(packages(tools));
     lines.extend(own(kit));
+    lines.extend(servers(tools).await);
     let memory = memory::read(&tools.state, &tools.caller).await;
     let memory = memory.map(|m| m.text).unwrap_or_default();
     blocks(&lines, &memory)
@@ -112,6 +113,28 @@ fn packages(tools: &Toolbox) -> Vec<String> {
         .chain(registry.builders());
     let names: Vec<&str> = all.map(|m| m.name.as_str()).collect();
     vec![cut(&format!("packages: {}", names.join(", ")), MAX_LINE)]
+}
+
+/// The tool servers the person connected, by name, with how each is reached. Only their
+/// settings are read: no server is contacted for a brief.
+async fn servers(tools: &Toolbox) -> Vec<String> {
+    let Ok(rows) = tools
+        .state
+        .store
+        .at(&tools.caller)
+        .assistant_servers()
+        .await
+    else {
+        return vec![];
+    };
+    let named: Vec<String> = (rows.iter())
+        .map(|r| format!("{} ({})", r.name, r.transport))
+        .collect();
+    let named = match named.is_empty() {
+        true => "none".to_string(),
+        false => named.join(", "),
+    };
+    vec![cut(&format!("tool servers: {named}"), MAX_LINE)]
 }
 
 /// The project's own skills and subagents, and the kit files that were left out.

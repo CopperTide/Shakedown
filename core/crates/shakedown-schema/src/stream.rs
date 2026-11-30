@@ -140,6 +140,10 @@ pub const BASE_FILES: Files = Files {
             "0012_assistant_memory.sql",
             include_str!("../migrations/shakedown/0012_assistant_memory.sql"),
         ),
+        (
+            "0013_assistant_servers.sql",
+            include_str!("../migrations/shakedown/0013_assistant_servers.sql"),
+        ),
     ],
     also_accept: &[],
 };

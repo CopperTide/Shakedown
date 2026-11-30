@@ -160,7 +160,7 @@ impl SubagentState {
 /// What the person is asked to allow.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Approval {
-    /// `edit`, `spend` or `delete`.
+    /// `edit`, `spend`, `delete`, `app` or `external`.
     pub access: String,
     /// What it would use and may spend, a line each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
