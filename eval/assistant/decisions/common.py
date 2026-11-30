@@ -8,21 +8,25 @@ cache_probe.py). `test_decisions.py` checks that by reading their source.
 
 import hashlib
 import json
+import os
 import pathlib
 import sys
 import time
 
 HERE = pathlib.Path(__file__).parent
 ASSISTANT = HERE.parent
-DATA = HERE / "data"
-RESULTS = HERE / "results"
+# EXPERIMENT=2 is the second one (PLAN2.md). It has files of its own, so the first one's data
+# and results stay as they are. Both spend from one ledger.
+SECOND = os.environ.get("EXPERIMENT") == "2"
+DATA = HERE / ("data2" if SECOND else "data")
+RESULTS = HERE / ("results2" if SECOND else "results")
 TRACES = DATA / "traces.json"  # what a model may see, with hashes
 LABELS = DATA / "labels.json"  # the right steps: never read by a script that asks a model
 AUDIT = DATA / "audit.json"  # what was left out of each trace and why; matches and why
 RAW = DATA / "raw"  # the recorded events, for the leak test only
-SPLIT = HERE / "split.json"
-FROZEN = HERE / "main_comparison.json"  # the main comparison, written before held-out runs
-LEDGER = RESULTS / "ledger.jsonl"  # every paid call of every stage
+SPLIT = HERE / ("split2.json" if SECOND else "split.json")
+FROZEN = HERE / ("second_comparison.json" if SECOND else "main_comparison.json")  # the main comparison, written before held-out runs
+LEDGER = HERE / "results/ledger.jsonl"  # every paid call of every stage
 
 # The whole experiment may spend at most this, across every stage and model (PLAN.md).
 TOTAL_LIMIT_USD = 5.00

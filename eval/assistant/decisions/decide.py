@@ -50,18 +50,18 @@ def load_cases(which):
             raise Stop(f"{cid}: its state no longer matches its hash; build the traces again")
     if which == "long":
         return {c: t for c, t in traces["cases"].items() if t["set"] in ("long", "probe")}
-    tasks = set(read_json(SPLIT)[SETS[which]]["tasks"])
-    return {c: t for c, t in traces["cases"].items()
-            if t["task"] in tasks and t["set"] in ("main", "fresh")}
+    side = read_json(SPLIT)[SETS[which]]
+    tasks, sets = set(side["tasks"]), side.get("sets", ["main", "fresh"])
+    return {c: t for c, t in traces["cases"].items() if t["task"] in tasks and t["set"] in sets}
 
 
 def state_for(design, case, forks):
-    if design != "B":
+    if design not in ("B", "E"):
         return case["state"]
     match = case.get("match") or {}
     if not match.get("steps") or (match.get("position_leak") and not forks):
         return None
-    return match["state_b"]
+    return match["state_b"] if design == "B" else designs.state_e(case, match["steps"])
 
 
 def planned(design, version, case, cid, seed, done):
@@ -70,7 +70,7 @@ def planned(design, version, case, cid, seed, done):
         return designs.calls_a(case, cid, version, seed, done)
     if design == "B":
         return designs.calls_b(case, cid, version, seed)
-    if design == "C":
+    if design in ("C", "E"):
         return designs.calls_c(case, cid, version, seed)
     raise ValueError(design)
 
@@ -250,8 +250,8 @@ def frozen_for(which):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--set", choices=["development", "held_out", "long"], required=True)
-    p.add_argument("--designs", nargs="+", choices=["A", "B", "C", "D"], default=["A"])
-    p.add_argument("--versions", nargs="*", help="only these versions (A1, A2, B1, C1)")
+    p.add_argument("--designs", nargs="+", choices=["A", "B", "C", "D", "E"], default=["A"])
+    p.add_argument("--versions", nargs="*", help="only these versions (A1, A2, B1, C1, E1, E2)")
     p.add_argument("--models", nargs="+", choices=list(MODELS), default=["jev"])
     p.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     p.add_argument("--cases", nargs="*", help="only these case ids")

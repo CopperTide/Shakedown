@@ -73,7 +73,27 @@ DECISION_KINDS = {"model_call", "reasoning", "handoff", "message", "report", "de
 HANDOVER_KINDS = {"handoff", "message", "report", "delegation"}
 C_THRESHOLD = 0.5  # a step at or above it counts as a likely cause; set on development only
 
-VERSIONS = {"A": ["A1", "A2"], "B": ["B1"], "C": ["C1"], "D": ["D1"]}
+# Design E (the second experiment, PLAN2.md): C's questions, with an independent passed run of the
+# same task and team in the state. E1 asks nothing else. E2 also asks this about each agent step.
+DIFFERS = ("differs", "agent", "passed_run did the same task and passed. Is step {sid} a difference "
+           "from passed_run that matters for the final check?",
+           "Yes, a difference that can change whether the check passes.",
+           "No: passed_run did the same, or the difference doesn't matter.", "true")
+PASSED_NOTE = ("passed_run is another run of the same task by the same team, which passed. Not every "
+               "difference matters.")
+
+VERSIONS = {"A": ["A1", "A2"], "B": ["B1"], "C": ["C1"], "D": ["D1"], "E": ["E1", "E2"]}
+
+
+def state_e(case, passed):
+    """Design E's state: the failed run as in A and C, then the matched passed run and its note."""
+    return {**case["state"], "note": PASSED_NOTE,
+            "passed_run": {s["id"]: f"[{s['agent']}] {s['text']}" for s in passed}}
+
+
+def asked_of_steps(version):
+    """The questions about each step that a version asks."""
+    return [*REASONING, DIFFERS] if version == "E2" else REASONING
 
 
 # ---------------------------------------------------------------- order
@@ -170,7 +190,7 @@ def reasoning_targets(step, kind):
 def calls_c(case, cid, version, seed, per_call=250):
     qs = {}
     for s in case["steps"]:
-        for name, kind, text, yes, no, _ in REASONING:
+        for name, kind, text, yes, no, _ in asked_of_steps(version):
             if reasoning_targets(s, kind):
                 qs[f"{name}_{s['id']}"] = {"type": "noul", "instructions": text.format(sid=s["id"]),
                                            "criteria": {"true": yes, "false": no}}
@@ -229,7 +249,7 @@ def read_a(case, answers, prefix="s", question="first_cause"):
 def read_c(case, answers, threshold=C_THRESHOLD):
     """C's answers: a step's score is its worst answer (1 - supported, else the bad side's
     probability). Ranked: steps at or above the threshold in time order, then the rest by score."""
-    bad_side = {name: bad for name, *_, bad in REASONING}
+    bad_side = {name: bad for name, *_, bad in [*REASONING, DIFFERS]}
     score = {}
     for got in answers.values():
         for q, a in got.items():

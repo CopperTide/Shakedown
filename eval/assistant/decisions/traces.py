@@ -39,7 +39,7 @@ import json
 import re
 import sys
 
-from common import (ASSISTANT, AUDIT, LABELS, RAW, SPLIT, TRACES, canonical, read_json, sha,
+from common import (ASSISTANT, AUDIT, LABELS, RAW, SECOND, SPLIT, TRACES, canonical, read_json, sha,
                     tokens, write_json)
 
 import make_cases  # noqa: E402  (the evaluation's own fault list, so the two can't drift apart)
@@ -48,6 +48,8 @@ import make_long_cases  # noqa: E402
 VERSION = "traces-1"
 STEP_CHARS = 2_000
 CASE_FILES = {"main": "cases.json", "fresh": "cases_fresh.json"}
+if SECOND:
+    CASE_FILES["e4"] = "cases_e4.json"
 LONG_TASK = "fire-and-rush"
 SETUP = "setup"  # core/crates/shaked/src/exec/setup.rs: SETUP_ACTOR
 
@@ -452,7 +454,8 @@ def match_of(case, branch, runs, taken, steps):
 def cases():
     out = []
     for name, file in CASE_FILES.items():
-        controls = read_json(ASSISTANT / file.replace("cases", "controls"))
+        controls_file = ASSISTANT / file.replace("cases", "controls")
+        controls = read_json(controls_file) if controls_file.exists() else {}
         for c in read_json(ASSISTANT / file):
             out.append({**c, "set": name, "controlled": (controls.get(c["branch"]) or {}).get("controlled")})
     for c in read_json(ASSISTANT / "long_attempts.json"):

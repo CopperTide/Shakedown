@@ -45,10 +45,11 @@ REPORT = RESULTS / "report.md"
 def load_cases():
     traces, labels, split = read_json(TRACES)["cases"], read_json(LABELS), read_json(SPLIT)
     where = {t: name for name in ("development", "held_out") for t in split[name]["tasks"]}
+    sets = {name: split[name].get("sets", ["main", "fresh"]) for name in ("development", "held_out")}
     out = {}
     for cid, c in traces.items():
         right = set(labels[cid]["right_steps"])
-        if c["set"] in ("main", "fresh") and right and c["task"] in where:
+        if right and c["task"] in where and c["set"] in sets[where[c["task"]]]:
             out[cid] = {**c, "where": where[c["task"]], "right": right,
                         "branch": labels[cid]["branch"], "controlled": labels[cid].get("controlled")}
     return out
@@ -87,14 +88,14 @@ def kept_of(pred_need, n):
 def decision_preds(preds, cases, rows):
     groups = defaultdict(list)
     for r in rows:
-        if r["design"] in "ABC" and r.get("answered"):
+        if r["design"] in "ABCE" and r.get("answered"):
             groups[r["design"], r["version"], r["model"], r["case"], r["seed"]].append(r)
     for (design, version, model, cid, seed), rs in groups.items():
         case = cases.get(cid)
         if not case or not call_names(design, version, case, cid) <= {r["call"] for r in rs}:
             continue  # not every call of the design was answered
         answers = {r["call"]: r["response"]["answers"] for r in rs}
-        got = (designs.read_c(case, answers) if design == "C" else
+        got = (designs.read_c(case, answers) if design in "CE" else
                designs.read_a(case, answers, prefix="f" if design == "B" else "s"))
         add(preds, f"{design}.{version}:{model}", cid, {
             **got, "cost": cost_of(rs), "seconds": sum(r["seconds"] or 0 for r in rs),
@@ -289,7 +290,7 @@ def heading(name, cases, cids):
 
 def main_table(preds, cases, where):
     cids = sorted(c for c in cases if cases[c]["where"] == where)
-    full = {m: p for m, p in preds.items() if all(p.get(c) for c in cids) and not m.startswith("B.")}
+    full = {m: p for m, p in preds.items() if all(p.get(c) for c in cids) and not m.startswith(("B.", "E."))}
     partial = {m: p for m, p in preds.items() if m not in full and any(p.get(c) for c in cids)}
     if not cids:
         return [f"\n### {where}: no cases with labels\n"]

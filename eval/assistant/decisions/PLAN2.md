@@ -54,3 +54,17 @@ That pattern was found after the fact, so it's only a guess. This experiment tes
   go into their own trace file, and experiment 1's files aren't rebuilt.
 - The risks in PLAN.md still hold, above all: few tasks, planted faults, short runs, and questions
   written with faults like ours in mind.
+
+## Notes added later
+
+**30 Nov, before any new failed run was made:**
+
+- **The sentence of `request-left-out-of-handoff` was reworded.** The first one used "they" and
+  "asks", which our own fixed wording also uses, so the leak test failed. That is how it should
+  work. The leak test itself wasn't changed. No run had used the first sentence: only the passed
+  runs, which have no planted fault, had been started.
+- **E1 and E2 are in `designs.py`.** These are the two wordings the plan allows. E1 only adds the
+  passed run and its note. E2 also asks about each agent step whether it differs from the passed run
+  in a way that matters. Their state is C's, then the note and the passed run.
+- **`EXPERIMENT=2`** makes the scripts use `data2/`, `results2/`, `split2.json` and
+  `second_comparison.json`. The spending ledger is shared with experiment 1.

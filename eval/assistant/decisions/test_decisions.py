@@ -190,6 +190,19 @@ class Designs(unittest.TestCase):
         answers = {"all": {"first_cause": {"type": "choice", "choice": "f2", "probabilities": {"f2": 0.8}}}}
         self.assertEqual(designs.read_a(case, answers, prefix="f")["top"], "s2")
 
+    def test_e_adds_the_passed_run_and_keeps_cs_questions(self):
+        case = {"state": {"about": "a", "outcome": "o", "steps": {"s1": "x"}},
+                "steps": [{"id": "s1", "agent": "triage", "kind": "model_call", "text": "x"}]}
+        state = designs.state_e(case, [{"id": "p1", "agent": "triage", "text": "y"}])
+        self.assertEqual({k: state[k] for k in case["state"]}, case["state"])
+        self.assertEqual(state["passed_run"], {"p1": "[triage] y"})
+        c1, e1, e2 = (designs.calls_c(case, "c", v, 0)["part0"] for v in ("C1", "E1", "E2"))
+        self.assertEqual(e1, c1)
+        self.assertEqual(set(e2) - set(c1), {"differs_s1"})
+        # Higher is worse for this question too: a step it names is ranked first.
+        got = designs.read_c(case, {"part0": {"differs_s1": {"type": "noul", "noul": 0.9}}})
+        self.assertEqual((got["top"], got["confidence"]), ("s1", 0.9))
+
     def test_c_puts_steps_over_the_threshold_first_in_time_order(self):
         case = {"steps": [{"id": f"s{n}"} for n in range(1, 5)]}
         answers = {"part0": {"supported_s2": {"type": "noul", "noul": 0.2},
