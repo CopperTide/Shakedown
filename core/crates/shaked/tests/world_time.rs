@@ -87,9 +87,13 @@ impl TimeFx {
         let ctx = self.fx.state.live.get(&self.branch).unwrap();
         ctx.stop_ticker().await;
         let last = ctx.world.advanced_to().unwrap_or(0);
-        while ctx.clock.now_ms() <= last {
+        for _ in 0..10_000 {
+            if ctx.clock.now_ms() > last {
+                return;
+            }
             tokio::time::sleep(Duration::from_millis(1)).await;
         }
+        panic!("the clock didn't move on in 10 s");
     }
 
     /// Waits for a tick to reach the clock part after the wall clock `after`, however busy the
@@ -285,8 +289,8 @@ async fn assert_offset_served(fx: &TimeFx) {
     assert_eq!(lean["events"][0]["payload"]["world_utc_offset_min"], -240);
 }
 
-/// Finishing a run on a wall clock first moves its clock parts on to the frozen clock, and records
-/// the move: the world is scored as it stands at the end, not at the last tick before it.
+/// Finishing a run on a wall clock first moves its clock parts on to the frozen clock, when they
+/// are behind it, and records the move: the world is scored as it stands at the end, not at the last tick before it.
 #[test]
 fn a_finished_runs_clock_parts_are_scored_at_the_frozen_clock() {
     run(async {
