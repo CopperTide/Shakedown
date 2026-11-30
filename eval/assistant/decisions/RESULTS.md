@@ -1,6 +1,6 @@
 # Decision models as an index of failed runs: results (30 Nov 2026)
 
-The cost was $1.17 of the $5 limit. PLAN.md says what was decided before the results, and what
+The step experiment cost $1.17 of the $5 limit. PLAN.md says what was decided before the results, and what
 went wrong. `python3 report.py` prints all the tables. Held-out is 15 cases from only 4 tasks, and
 8 of the 15 are lost writes. All faults were planted by us, and all runs are short (about 5,000 to
 20,000 tokens).
@@ -63,6 +63,22 @@ made side by side would take less time than in a row, but would cost the same.
 **Caching:** one long trace (about 34,000 tokens) was asked 5 times with other questions. No
 model reported cached tokens, and neither time nor price fell. H6's cache part isn't supported.
 That could mean that they don't cache, or that they don't report it.
+
+## A second use: choosing the skill (`skill_decide.py`, its own file and limits)
+
+**No real gain was shown.** On the 41 held-out questions, Jev with one choice question was right
+37 times (0.77 to 0.96) and the router (`gpt-oss-120b`) 32 times (0.63 to 0.88). They differed on
+9 questions: only Jev was right on 7, only the router on 2. The exact sign test gives p = 0.18.
+
+Description only:
+
+- Jev needed 0.16 s (median) and $0.00004 a question. The router needed 0.48 s. Its cost wasn't
+  in this table because its saved rows don't give it on its own.
+- The router's call also picks the tier and what to read first. Jev only picked the skill.
+- The 25 answers with a probability of 0.95 or more were all right, and so were 12 of the other 16.
+  I looked at this after the result, so any threshold needs new questions.
+- The router also had the screen's text, and Jev had only the page's path.
+- One model wrote the questions and the labels, and nobody else checked them.
 
 ## What was decided from this
 

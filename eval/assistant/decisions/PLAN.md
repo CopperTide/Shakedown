@@ -170,3 +170,9 @@ options. No retail trace is that long, so the windows (200 steps, 50 overlap, th
   named only A1. Clef wasn't asked C1 (see note 3). B didn't run.
 - Stage 11 ran with seed 0 only, not 3 seeds, to save money.
 - After the results I also split them by kind of fault. That split wasn't planned. See RESULTS.md.
+
+**A correction about times (30 Nov, about 4:00 a.m. ET).** I typed the times in these notes and in
+`main_comparison.json` and `skill_comparison.json` (3:45, 3:50, 3:55, 4:05) without checking the
+clock, so some are wrong. The times of the local commits are the ones to trust: `387c5001` before
+any held-out step call and `498cc77f` before any held-out skill question. The files themselves
+stay as they were, because the rows keep the hash of the file they were run under.
