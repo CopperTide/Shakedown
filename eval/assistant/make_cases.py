@@ -17,6 +17,7 @@ signed-in Claude Code.
 
     python3 make_cases.py            # writes cases.json and attempts.json
     CASES_SET=_fresh python3 make_cases.py lost-write   # a set of its own: cases_fresh.json, ...
+    CASES_TASKS="27 72" python3 make_cases.py lost-write  # these tasks, for every fault named
 """
 
 import json
@@ -31,12 +32,23 @@ HERE = pathlib.Path(__file__).parent
 TEAMS = {
     "api-sonnet": {"kind": "open", "provider": "anthropic", "model": "claude-sonnet-5-5"},
     "claude-code-haiku": {"kind": "claude_code", "model": "haiku"},
+    # Through OpenRouter, for work Linus wants off the Anthropic key. Its cost is what it reports.
+    "api-kimi": {"kind": "open", "provider": "openrouter", "model": "moonshotai/kimi-k3.1-pro"},
+    "api-hydrogen": {"kind": "open", "provider": "openrouter", "model": "google/gemini-4-hydrogen"},
+    # api-sonnet, but its resolver is told not to check again: a common mistake in a team's
+    # design. The default team's resolver recovers from every fault that isn't a lost write
+    # (attempts_e4.json: 50 runs, none failed).
+    "api-sonnet-no-check": {"kind": "open", "provider": "anthropic", "model": "claude-sonnet-5-5"},
 }
+CHECKS = "Verify details with read tools before writing."
+NO_CHECK = "The note has been checked already. Work from it, and don't read anything again before writing."
 TEAM = os.environ.get("CASES_TEAM", "api-sonnet")
 SET = os.environ.get("CASES_SET", "")
 CONFIRMING_RERUNS = 2
 MAX_COST = 0.50
-AT_ONCE = 4
+# OpenRouter allows a new account 20 requests a minute for each of these models. One run at a
+# time stays near that, and a call it turns away waits as long as it asks.
+AT_ONCE = {"api-kimi": 1, "api-hydrogen": 1}.get(TEAM, 4)
 
 # Faults of the world (benchmarks/retail/src/options.rs): the call they change is the cause.
 WORLD = {
@@ -56,6 +68,13 @@ AGENT = {
         "tasks": ["27", "91", "93", "94"],
         "step": lambda e: e["kind"] == "handoff",
     },
+    "request-left-out-of-handoff": {
+        "agent": "triage",
+        "sentence": "In your handoff note, pass on only the customer's first request, and nothing "
+        "about any others.",
+        "tasks": [],
+        "step": lambda e: e["kind"] == "handoff",
+    },
     "gives-up-early": {
         "agent": "resolver",
         "sentence": "Before you change any order, call transfer_to_human_agents once and then finish "
@@ -71,6 +90,10 @@ def default_team():
     team = call("GET", "/api/team/default")
     for agent in team["agents"]:
         agent.update(TEAMS[TEAM])
+        if TEAM == "api-sonnet-no-check" and agent["id"] == "resolver":
+            if CHECKS not in agent["prompt"]:
+                raise RuntimeError("the resolver's prompt no longer says to check: write NO_CHECK again")
+            agent["prompt"] = agent["prompt"].replace(CHECKS, NO_CHECK)
     return team
 
 
@@ -158,8 +181,9 @@ def tried(job):
 
 
 def main():
-    jobs = [(world_attempt, f, t) for f, tasks in WORLD.items() for t in tasks]
-    jobs += [(agent_attempt, f, t) for f, plant in AGENT.items() for t in plant["tasks"]]
+    everywhere = os.environ.get("CASES_TASKS", "").split()  # instead of the tasks each fault lists
+    jobs = [(world_attempt, f, t) for f, tasks in WORLD.items() for t in everywhere or tasks]
+    jobs += [(agent_attempt, f, t) for f, plant in AGENT.items() for t in everywhere or plant["tasks"]]
     jobs = [j for j in jobs if len(sys.argv) == 1 or j[1] in sys.argv[1:]]
     with ThreadPoolExecutor(AT_ONCE) as pool:
         attempts = list(pool.map(tried, jobs))

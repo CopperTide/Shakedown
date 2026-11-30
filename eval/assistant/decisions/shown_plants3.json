@@ -1,0 +1,12 @@
+{
+ "why": "Cases whose trace holds at least six words in a row of a planted sentence, because an agent repeated them in its recorded thinking. PLAN3.md says how they are used.",
+ "cases": [
+  "c70c924ff",
+  "c7e3452a4",
+  "c8926be79",
+  "ccd789a62",
+  "cde3d3e3d",
+  "cdfe0f8e7",
+  "cfe619a5a"
+ ]
+}

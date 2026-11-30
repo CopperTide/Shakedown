@@ -1,0 +1,1678 @@
+{
+ "c57045e8f": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 26,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 16575,
+  "chars_kept": 15897,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "39b96d67f8a046f0b5bf19ecf4f3971d",
+   "why": "a separate passed run of task 27 by the same team, nearest in time of 8 candidates",
+   "left_out": [
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c6a7bf63d": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 21,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 23,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 13652,
+  "chars_kept": 12638,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "68111f94300e4f3a8b4c604878132d0b",
+   "why": "a separate passed run of task 88 by the same team, nearest in time of 6 candidates",
+   "left_out": []
+  }
+ },
+ "c10d11182": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 23,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 25,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 17289,
+  "chars_kept": 16781,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "231e0a8142e74bfa9d4e69cf6dd06063",
+   "why": "a separate passed run of task 91 by the same team, nearest in time of 6 candidates",
+   "left_out": [
+    {
+     "seq": 12,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c574c9e80": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 23,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 14936,
+  "chars_kept": 13819,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "9f66c9857063490b9ab4a32d6e9aea68",
+   "why": "a separate passed run of task 93 by the same team, nearest in time of 7 candidates",
+   "left_out": []
+  }
+ },
+ "cb42115ac": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 23,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 16129,
+  "chars_kept": 15012,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "b303537753904fe4bab13e1fb98783bd",
+   "why": "a separate passed run of task 94 by the same team, nearest in time of 6 candidates",
+   "left_out": []
+  }
+ },
+ "c3bd00d7e": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 27,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 29,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 19988,
+  "chars_kept": 19918,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "8fba50035f6748ffa68f32053cfe1e91",
+   "why": "a separate passed run of task 102 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 25,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c8f8e8297": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 10,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 14089,
+  "chars_kept": 12972,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "b303537753904fe4bab13e1fb98783bd",
+   "why": "a separate passed run of task 94 by the same team, nearest in time of 6 candidates",
+   "left_out": []
+  }
+ },
+ "c03e7ebf5": {
+  "left_out": [
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 16794,
+  "chars_kept": 15388,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "41c076d913c54da999a988d8566c17f1",
+   "why": "a separate passed run of task 72 by the same team, nearest in time of 6 candidates",
+   "left_out": [
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c1407afe2": {
+  "left_out": [],
+  "chars_full": 10346,
+  "chars_kept": 9839,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "68111f94300e4f3a8b4c604878132d0b",
+   "why": "a separate passed run of task 88 by the same team, nearest in time of 6 candidates",
+   "left_out": []
+  }
+ },
+ "c5a186f07": {
+  "left_out": [],
+  "chars_full": 13621,
+  "chars_kept": 12504,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "b303537753904fe4bab13e1fb98783bd",
+   "why": "a separate passed run of task 94 by the same team, nearest in time of 6 candidates",
+   "left_out": []
+  }
+ },
+ "c93577725": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 7,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 15975,
+  "chars_kept": 13962,
+  "cut_steps": 2,
+  "match": {
+   "kind": "fork",
+   "branch": "6ee64bb341364fbe976ffe7832f1a7ef",
+   "why": "no separate passed run of task 72 by the same team without a scenario; a confirming rerun without the fault, forked at step 3, so it shares every step before it and its first difference sits at the labelled step",
+   "left_out": [
+    {
+     "seq": 2,
+     "kind": "tool_call",
+     "agent": "setup",
+     "why": "a setup call, which plants faults"
+    },
+    {
+     "seq": 3,
+     "kind": "tool_call",
+     "agent": "setup",
+     "why": "a setup call, which plants faults"
+    }
+   ]
+  }
+ },
+ "cebdf3a84": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 7,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 12635,
+  "chars_kept": 11113,
+  "cut_steps": 2,
+  "match": {
+   "kind": "fork",
+   "branch": "a35767a396b74fb987a74eac673dc327",
+   "why": "no separate passed run of task 94 by the same team without a scenario; a confirming rerun without the fault, forked at step 3, so it shares every step before it and its first difference sits at the labelled step",
+   "left_out": [
+    {
+     "seq": 2,
+     "kind": "tool_call",
+     "agent": "setup",
+     "why": "a setup call, which plants faults"
+    },
+    {
+     "seq": 3,
+     "kind": "tool_call",
+     "agent": "setup",
+     "why": "a setup call, which plants faults"
+    }
+   ]
+  }
+ },
+ "cf686eb76": {
+  "left_out": [],
+  "chars_full": 12744,
+  "chars_kept": 11296,
+  "cut_steps": 1,
+  "match": {
+   "kind": "fork",
+   "branch": "66bab521e2e043358721e48714102cf5",
+   "why": "no separate passed run of task 91 by the same team without a scenario; a confirming rerun without the fault, forked at step 2, so it shares every step before it and its first difference sits at the labelled step",
+   "left_out": []
+  }
+ },
+ "c002f72c2": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 24,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 16931,
+  "chars_kept": 15994,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "39b96d67f8a046f0b5bf19ecf4f3971d",
+   "why": "a separate passed run of task 27 by the same team, nearest in time of 8 candidates",
+   "left_out": [
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cf7857d98": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 23,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 11084,
+  "chars_kept": 10577,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "68111f94300e4f3a8b4c604878132d0b",
+   "why": "a separate passed run of task 88 by the same team, nearest in time of 6 candidates",
+   "left_out": []
+  }
+ },
+ "cc8b512cb": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 23,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 17069,
+  "chars_kept": 16605,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "231e0a8142e74bfa9d4e69cf6dd06063",
+   "why": "a separate passed run of task 91 by the same team, nearest in time of 6 candidates",
+   "left_out": [
+    {
+     "seq": 12,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c67d5d4df": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 24,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 15073,
+  "chars_kept": 13956,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "9f66c9857063490b9ab4a32d6e9aea68",
+   "why": "a separate passed run of task 93 by the same team, nearest in time of 7 candidates",
+   "left_out": []
+  }
+ },
+ "cbdeb45d5": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 23,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 16269,
+  "chars_kept": 15152,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "b303537753904fe4bab13e1fb98783bd",
+   "why": "a separate passed run of task 94 by the same team, nearest in time of 6 candidates",
+   "left_out": []
+  }
+ },
+ "ca8433a78": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 29,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 20080,
+  "chars_kept": 19807,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "8fba50035f6748ffa68f32053cfe1e91",
+   "why": "a separate passed run of task 102 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 25,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cf5c260ec": {
+  "left_out": [
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 15735,
+  "chars_kept": 15383,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "41c076d913c54da999a988d8566c17f1",
+   "why": "a separate passed run of task 72 by the same team, nearest in time of 6 candidates",
+   "left_out": [
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cba9a3031": {
+  "left_out": [],
+  "chars_full": 10502,
+  "chars_kept": 9995,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "68111f94300e4f3a8b4c604878132d0b",
+   "why": "a separate passed run of task 88 by the same team, nearest in time of 6 candidates",
+   "left_out": []
+  }
+ },
+ "c82647808": {
+  "left_out": [],
+  "chars_full": 13082,
+  "chars_kept": 11965,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "b303537753904fe4bab13e1fb98783bd",
+   "why": "a separate passed run of task 94 by the same team, nearest in time of 6 candidates",
+   "left_out": []
+  }
+ },
+ "caa77ff72": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 10,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 16803,
+  "chars_kept": 14517,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "87bc8159a564450faadc0dc6b39b6b4a",
+   "why": "a separate passed run of task 72 by the same team, nearest in time of 4 candidates",
+   "left_out": [
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cdbb361f8": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 10,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 13752,
+  "chars_kept": 12846,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "b803deece0ee4820b56e84651820ebff",
+   "why": "a separate passed run of task 91 by the same team, nearest in time of 4 candidates",
+   "left_out": [
+    {
+     "seq": 12,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c82e8a657": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 41,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 64,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 90,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 92,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 95,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 99,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 101,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 106,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 109,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 111,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 114,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 116,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 118,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 121,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 131,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 134,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 138,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 150,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 80059,
+  "chars_kept": 77890,
+  "cut_steps": 5
+ },
+ "cc87998a1": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 49,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 55,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 57,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 70,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 79,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 90,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 108,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 115,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 118,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 128,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 130,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 137,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 139,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 145,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 147,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 155,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 89053,
+  "chars_kept": 86572,
+  "cut_steps": 3
+ },
+ "cec17020b": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 70,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 90,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 95,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 100,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 106,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 111,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 118,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 121,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 127,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 130,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   }
+  ],
+  "chars_full": 77059,
+  "chars_kept": 74671,
+  "cut_steps": 3
+ },
+ "cd3fa4b38": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 36,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 38,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 41,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 46,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 48,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 50,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 53,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 55,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 57,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 59,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 63,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 81,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 84,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 116,
+    "kind": "reasoning",
+    "agent": "maintenance",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 118,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   }
+  ],
+  "chars_full": 62952,
+  "chars_kept": 62952,
+  "cut_steps": 0
+ },
+ "c83a00907": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 52,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 54,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 58,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 66,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 68,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 75,
+    "kind": "reasoning",
+    "agent": "maintenance",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 77,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 80,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 92,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 103,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 106,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 109,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 113,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 122,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 130,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 132,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 140,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 74110,
+  "chars_kept": 73491,
+  "cut_steps": 2
+ },
+ "c7304b0a7": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 50,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 58,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 71,
+    "kind": "reasoning",
+    "agent": "maintenance",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 73,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 76,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 90,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 92,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 96,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 101,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 110,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 114,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 116,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 118,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 121,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 124,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 127,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 129,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 134,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 139,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 67675,
+  "chars_kept": 67675,
+  "cut_steps": 0
+ },
+ "c1420d6e5": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 42,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 48,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 50,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 52,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 54,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 56,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 58,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 67,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 91,
+    "kind": "reasoning",
+    "agent": "maintenance",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 103,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 106,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 109,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 113,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 129,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 132,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 134,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 137,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 151,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 161,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 162,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 165,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 167,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 169,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 172,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 174,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 176,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 184,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 195,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 92855,
+  "chars_kept": 91125,
+  "cut_steps": 3
+ }
+}

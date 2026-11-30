@@ -1,0 +1,33 @@
+{
+ "version": "split-2",
+ "fixed": "2026-11-30, with PLAN2.md, while the passed runs were being made and before any new failed run existed (the commit's time shows when)",
+ "rule": "PLAN2.md and its notes. Development: tasks 27, 72 and 102. Held-out: the other seven tasks. Test 1 uses only its new cases (e5). Test 2 uses those with an independent passed run, old and new.",
+ "development": {
+  "tasks": [
+   "27",
+   "72",
+   "102"
+  ],
+  "sets": [
+   "main",
+   "fresh",
+   "e5"
+  ]
+ },
+ "held_out": {
+  "tasks": [
+   "81",
+   "86",
+   "88",
+   "91",
+   "93",
+   "94",
+   "96"
+  ],
+  "sets": [
+   "main",
+   "fresh",
+   "e5"
+  ]
+ }
+}

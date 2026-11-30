@@ -1,0 +1,12 @@
+{
+  "method": "S1 jev seed 0",
+  "baseline": "router (saved): gpt-oss-120b, skills.jsonl, repeat 0",
+  "metric": "right out of 41 held-out questions",
+  "claims": {
+    "real gain": "more right, and an exact sign test on the questions where they differ with p below 0.05",
+    "otherwise": "no real gain shown; that doesn't show they are equal"
+  },
+  "decided_on": "development (19 questions): S1 with clef, jev, pplx and ultra and S2 with pplx and ultra all tied with the router at 18 right, so development couldn't separate them. Jev was taken because it is the model of the main comparison (one model for both jobs) and fast. That tie-break wasn't written down before development.",
+  "written": "2026-11-30 04:05 ET",
+  "limits": "The router also read the screen's text; the decision model got only the page's path. One model wrote the questions and the labels, and nobody else checked them. The held-out questions have been used once before, for the router, and I had seen the router's total (32 of 41)."
+}

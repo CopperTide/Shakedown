@@ -1,0 +1,10 @@
+{
+ "method": "E.E1:jev",
+ "baseline": "C.C1:jev",
+ "metric": "recall@1",
+ "real_gain": 0.2,
+ "decided_on": "development (7 cases with an independent passed run, tasks 27, 72 and 102)",
+ "written": "2026-11-30 04:37 ET",
+ "why": "By the rule in PLAN2.md: E1 has the higher development recall@1 (0.71; E2 0.57; C1 0.10).",
+ "cases": "held-out cases with an independent passed run only (test 2). Test 1 (C1 against last_write on e5) has one held-out case and is reported apart as too few cases."
+}

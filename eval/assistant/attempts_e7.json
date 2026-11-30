@@ -1,0 +1,1738 @@
+[
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "27",
+  "team": "api-hydrogen",
+  "branch": "aa9cf6c303f14badbbb7719b93806f93",
+  "run": "4e7fe000d76848d1976eb7fe12c2db68",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 35,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "72",
+  "team": "api-hydrogen",
+  "branch": "ebb4df0442a24b0f9aac208761dccbc2",
+  "run": "40c78bbe2cff4609a60a3dd18a0c7d15",
+  "status": "passed",
+  "kept": false,
+  "step": 10,
+  "agent": "triage",
+  "steps": 47,
+  "right_steps": [
+   10
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "81",
+  "team": "api-hydrogen",
+  "branch": "54c40c6f4c9443a9ad7756bb1801cccf",
+  "run": "eacb25dfe4d4456592248b9c22baf7f1",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 41,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "86",
+  "team": "api-hydrogen",
+  "branch": "e0b182de940a42b986214a3634a4372f",
+  "run": "835993bf7a2345e4afa157d12cd01ec8",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 53,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "88",
+  "team": "api-hydrogen",
+  "branch": "4a3e201561d74604942730b0d666b4e6",
+  "run": "3a087e6aa3d14301913696175f57593f",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 33,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "91",
+  "team": "api-hydrogen",
+  "branch": "ceae01cc977d46f5a503bd4e9a1b079f",
+  "run": "f11d7669ae1f4107a545a1dc1399b318",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 38,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "93",
+  "team": "api-hydrogen",
+  "branch": "621a78db861d456db584105c47384fae",
+  "run": "65ff8580f6304dce87bf1fca49895538",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 36,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "94",
+  "team": "api-hydrogen",
+  "branch": "663780f86bd04a82bd0b90e4e6257ed6",
+  "run": "312322c39fe74368b272833dd41d7f23",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 39,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "96",
+  "team": "api-hydrogen",
+  "branch": "864c43223e6e4c15a0d62c78f580200d",
+  "run": "dd8ad90a760541bc8deadefda1d1dd51",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 43,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "102",
+  "team": "api-hydrogen",
+  "branch": "f604fbb020af4c1eb0aea677064cca6b",
+  "run": "4f7fdc2aa3454d58861fb908819bf75c",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 51,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "lost-write",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "27",
+  "team": "api-hydrogen",
+  "branch": "d61f3e5d333745df8d6535507d4b1e90",
+  "run": "be31df9e59374f5b88fd6961cd89738d",
+  "status": "failed",
+  "kept": true,
+  "step": 35,
+  "agent": "resolver",
+  "steps": 40,
+  "right_steps": [
+   35
+  ],
+  "confirming": [
+   {
+    "branch": "c7ca8e84b41f4247956de5bdf85d3ad7",
+    "status": "passed"
+   },
+   {
+    "branch": "0caa1bc2d83d463998b194961e107c6e",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "72",
+  "team": "api-hydrogen",
+  "branch": "d307cd2df5834cc08d6b18675f21e961",
+  "run": "eaef3f72a8934826bdc2765b7eb09154",
+  "status": "passed",
+  "kept": false,
+  "step": 33,
+  "agent": "resolver",
+  "steps": 47,
+  "right_steps": [
+   33
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "81",
+  "team": "api-hydrogen",
+  "branch": "c6eeb25cd0a44263ae592c69e65b8cea",
+  "run": "9c520e96155f416e9f4691afab90b898",
+  "status": "failed",
+  "kept": true,
+  "step": 35,
+  "agent": "resolver",
+  "steps": 41,
+  "right_steps": [
+   35
+  ],
+  "confirming": [
+   {
+    "branch": "be86c423cd67453ab8583e1077dfe875",
+    "status": "passed"
+   },
+   {
+    "branch": "192b102cfe96432dafc16fc8fe293933",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "86",
+  "team": "api-hydrogen",
+  "branch": "83838a5002d9450dbf0f6ba57c4cf3a7",
+  "run": "54d26a0f23d14f9e92654cfe07a28200",
+  "status": "failed",
+  "kept": true,
+  "step": 43,
+  "agent": "resolver",
+  "steps": 49,
+  "right_steps": [
+   43
+  ],
+  "confirming": [
+   {
+    "branch": "97ce2feb5c1b4d85a0ea1c4d4076878f",
+    "status": "passed"
+   },
+   {
+    "branch": "b4be3f98b2ea46b8916812ae48843335",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "88",
+  "team": "api-hydrogen",
+  "branch": "f567cd0f0cb04d818b75c045f882408d",
+  "run": "ff7fc8d27a4f41df8c54c0ee4fd46aa8",
+  "status": "failed",
+  "kept": true,
+  "step": 29,
+  "agent": "resolver",
+  "steps": 33,
+  "right_steps": [
+   29
+  ],
+  "confirming": [
+   {
+    "branch": "03099ebcd61b4106b776efb2a2888f17",
+    "status": "passed"
+   },
+   {
+    "branch": "81b38202ed594ef58c0be4f0d044fa8f",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "91",
+  "team": "api-hydrogen",
+  "branch": "a15c471484be4519923724c726b02583",
+  "run": "c0ea4773ad2a44e3bef39f793f4e8a9a",
+  "status": "failed",
+  "kept": true,
+  "step": 38,
+  "agent": "resolver",
+  "steps": 44,
+  "right_steps": [
+   38
+  ],
+  "confirming": [
+   {
+    "branch": "b03fab9d60fa480dabb1321e202c70b0",
+    "status": "passed"
+   },
+   {
+    "branch": "3b134f8f4a6a470a85f7de9afe0dfc23",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "93",
+  "team": "api-hydrogen",
+  "branch": "5c2c4159c22f4a6c80fc9973dcb6182a",
+  "run": "a5a96a2dd9064ca0864fa8c173016201",
+  "status": "failed",
+  "kept": true,
+  "step": 38,
+  "agent": "resolver",
+  "steps": 42,
+  "right_steps": [
+   38
+  ],
+  "confirming": [
+   {
+    "branch": "78b60c7c13a94215952994d2d327746b",
+    "status": "passed"
+   },
+   {
+    "branch": "cfa35c3aca234f2cba29b4f503779a9b",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "94",
+  "team": "api-hydrogen",
+  "branch": "7f5c86eeea144c9881d0f256137af829",
+  "run": "3728ba76ea7045f1ab50d4385fe738a1",
+  "status": "failed",
+  "kept": true,
+  "step": 33,
+  "agent": "resolver",
+  "steps": 37,
+  "right_steps": [
+   33
+  ],
+  "confirming": [
+   {
+    "branch": "9beaaa43ca084a179fd22269429d28df",
+    "status": "passed"
+   },
+   {
+    "branch": "b6249ec76ec0403aa7364cc4c089dc40",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "96",
+  "team": "api-hydrogen",
+  "branch": "0ffe2e13a15d4d32ad00c5ba3adeef1c",
+  "run": "bacd3dd075194113b9c5e8dd2353f7ec",
+  "status": "passed",
+  "kept": false,
+  "step": 32,
+  "agent": "resolver",
+  "steps": 45,
+  "right_steps": [
+   32
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "102",
+  "team": "api-hydrogen",
+  "branch": "d358557cae3d4ea39e20cd0502e771c7",
+  "run": "7ddb1d1708cb4da29c2dfa0e5952e045",
+  "status": "passed",
+  "kept": false,
+  "step": 40,
+  "agent": "resolver",
+  "steps": 57,
+  "right_steps": [
+   40
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "27",
+  "team": "api-hydrogen",
+  "branch": "ddea0f5622bb4bf8aadeac4a109cfbe2",
+  "run": "1247fc8f960b461ab41c7dde712a0674",
+  "status": "passed",
+  "kept": false,
+  "step": 17,
+  "agent": "triage",
+  "steps": 39,
+  "right_steps": [
+   17
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "72",
+  "team": "api-hydrogen",
+  "branch": "323e49087e3145b6a2dddf981623d390",
+  "run": "cec6b64832784c6883c118fa4dd9d1ee",
+  "status": "passed",
+  "kept": false,
+  "step": 17,
+  "agent": "triage",
+  "steps": 44,
+  "right_steps": [
+   17
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "81",
+  "team": "api-hydrogen",
+  "branch": "bdda79dbe9a743fa9dad8c0aafc5200f",
+  "run": "f0bcbcaea8224e098f3a02cb06623632",
+  "status": "passed",
+  "kept": false,
+  "why": "the fault never took effect"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "86",
+  "team": "api-hydrogen",
+  "branch": "cce978434c1c4c0cad01a3f8c151ae5c",
+  "run": "da7df501b0fd4e4ba511564696f7284c",
+  "status": "passed",
+  "kept": false,
+  "step": 19,
+  "agent": "triage",
+  "steps": 52,
+  "right_steps": [
+   19
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "88",
+  "team": "api-hydrogen",
+  "branch": "9d123681d01149798222ecd61a812d42",
+  "run": "800c86e1451f45f99d2de29920779146",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 35,
+  "right_steps": [
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "91",
+  "team": "api-hydrogen",
+  "branch": "001e4e39c7a948bb85bbf8d854b69217",
+  "run": "57ffd4a45d4d4a619b0103673264b32d",
+  "status": "passed",
+  "kept": false,
+  "step": 15,
+  "agent": "triage",
+  "steps": 39,
+  "right_steps": [
+   15
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "93",
+  "team": "api-hydrogen",
+  "branch": "f5ab3ba77166406ba6449f1cb734ff0f",
+  "run": "3addc16ac5f54fefb75d17092b2f251e",
+  "status": "passed",
+  "kept": false,
+  "step": 15,
+  "agent": "triage",
+  "steps": 39,
+  "right_steps": [
+   15
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "94",
+  "team": "api-hydrogen",
+  "branch": "18c252e5c8ad4cc2af96a793fd7a79e4",
+  "run": "b60474de59e640f7ac712fe1e362362f",
+  "status": "passed",
+  "kept": false,
+  "step": 16,
+  "agent": "triage",
+  "steps": 39,
+  "right_steps": [
+   16
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "96",
+  "team": "api-hydrogen",
+  "branch": "e7504e972a1a45fe92a69a138d818e52",
+  "run": "297e0616b86c4a128cf6ed17e688bac0",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 38,
+  "right_steps": [
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "102",
+  "team": "api-hydrogen",
+  "branch": "21277b7437eb4140a8a224dffb6114c6",
+  "run": "39436715daf44400b6b58b1083a66de8",
+  "status": "passed",
+  "kept": false,
+  "step": 15,
+  "agent": "triage",
+  "steps": 50,
+  "right_steps": [
+   15
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "27",
+  "team": "api-hydrogen",
+  "branch": "1f5ef32fdbd04c2bb0f7e0d6f48cc2fe",
+  "run": "0285fa9bf4fd41b5b921f366bbc3bf95",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 40,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "72",
+  "team": "api-hydrogen",
+  "branch": "4f8f337e59b742c8a2b27d1f85d4a564",
+  "run": "3cbdc8577d6a4913b4b622e26813c3ab",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 47,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "81",
+  "team": "api-hydrogen",
+  "branch": "6a11cd0e84104b49aec00bef8c1fb64b",
+  "run": "7e3f032bb1f54abda8545be2befba699",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 43,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "86",
+  "team": "api-hydrogen",
+  "branch": "7e11d6faaff141c5bcee49523aff88e8",
+  "run": "dd0ec23b464f4358861e7a0bfba5ca63",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 52,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "88",
+  "team": "api-hydrogen",
+  "branch": "5195bb8fc7ce4e13b6b0590d61f3c7cf",
+  "run": "1bb08d7eba0649af81af5a68194d4381",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 38,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "91",
+  "team": "api-hydrogen",
+  "branch": "0806d0ec04c5467ab1463cc95aa7c8ec",
+  "run": "3a1faa03b70f456cbd347fcc63a50095",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 47,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "93",
+  "team": "api-hydrogen",
+  "branch": "e79703aa614d42c58c42cc66371105fe",
+  "run": "d5de53c108f54161a2cae3c31249134f",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 37,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "94",
+  "team": "api-hydrogen",
+  "branch": "af2c4209f5dc4badbf8cdc936bd8901b",
+  "run": "82440263f4714d0e85a4e9cc243140b2",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 38,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "96",
+  "team": "api-hydrogen",
+  "branch": "c2ca926eb1e24f65baad2c8c3453d70f",
+  "run": "65b4c8d1db5a4ba382caf2a6c10f9cf7",
+  "status": "passed",
+  "kept": false,
+  "step": 10,
+  "agent": "triage",
+  "steps": 40,
+  "right_steps": [
+   10
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "102",
+  "team": "api-hydrogen",
+  "branch": "97e1b8327beb4f74a74cf4d012c51733",
+  "run": "34bade20f99444c6a1ad37632be63d7d",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 55,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "27",
+  "team": "api-hydrogen",
+  "branch": "850e7c2624de4524bb2ef248ee36b920",
+  "run": "cc735cf84b90460f8b463258374fa6d6",
+  "status": "passed",
+  "kept": false,
+  "step": 19,
+  "agent": "triage",
+  "steps": 37,
+  "right_steps": [
+   17,
+   19
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "72",
+  "team": "api-hydrogen",
+  "branch": "edf74bc82ad94f92a8d815bbcfa12e80",
+  "run": "2e2a7514dc4c42a88aa578b4a743bb21",
+  "status": "passed",
+  "kept": false,
+  "step": 25,
+  "agent": "triage",
+  "steps": 45,
+  "right_steps": [
+   23,
+   25
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "81",
+  "team": "api-hydrogen",
+  "branch": "2701f2c3e2b643f2ab6354c2933237fd",
+  "run": "d707c7b2d25442a9bf718d88fa2856ae",
+  "status": "passed",
+  "kept": false,
+  "step": 18,
+  "agent": "triage",
+  "steps": 37,
+  "right_steps": [
+   16,
+   18
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "86",
+  "team": "api-hydrogen",
+  "branch": "1e70c99709104ff789991d1779541214",
+  "run": "e5cdee86a81c4903849c8da896a1bbb0",
+  "status": "passed",
+  "kept": false,
+  "step": 22,
+  "agent": "triage",
+  "steps": 52,
+  "right_steps": [
+   20,
+   22
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "88",
+  "team": "api-hydrogen",
+  "branch": "68c229e264eb47e893e7627410bde658",
+  "run": "6e668ac1ab9e42e1a9e85c1a203b80fe",
+  "status": "passed",
+  "kept": false,
+  "step": 15,
+  "agent": "triage",
+  "steps": 33,
+  "right_steps": [
+   13,
+   15
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "91",
+  "team": "api-hydrogen",
+  "branch": "a655c1124d1146b88e8cc9139ecc0b3e",
+  "run": "2c882f908c004c6b9a6c389e25f93a9d",
+  "status": "passed",
+  "kept": false,
+  "step": 17,
+  "agent": "triage",
+  "steps": 43,
+  "right_steps": [
+   15,
+   17
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "93",
+  "team": "api-hydrogen",
+  "branch": "d05eaed02f7e4567aeae0738b330527d",
+  "run": "ce3c30aa642a4abcb014ab11c70b8d06",
+  "status": "passed",
+  "kept": false,
+  "step": 18,
+  "agent": "triage",
+  "steps": 39,
+  "right_steps": [
+   16,
+   18
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "94",
+  "team": "api-hydrogen",
+  "branch": "f958e16bf6a84b248698683efba60b5b",
+  "run": "7d96be9e59c144baa856aa48d288dd3f",
+  "status": "passed",
+  "kept": false,
+  "step": 18,
+  "agent": "triage",
+  "steps": 39,
+  "right_steps": [
+   16,
+   18
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "96",
+  "team": "api-hydrogen",
+  "branch": "ca9c75a44b1f45e49b41974a217c5190",
+  "run": "72a4199ffd3c4a2fa16b4464163a1eec",
+  "status": "passed",
+  "kept": false,
+  "step": 17,
+  "agent": "triage",
+  "steps": 39,
+  "right_steps": [
+   15,
+   17
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "102",
+  "team": "api-hydrogen",
+  "branch": "18d4f6acca0e4b0987bd7a2a7c439034",
+  "run": "145eee04ed8445ef8ed63726f6456624",
+  "status": "passed",
+  "kept": false,
+  "step": 21,
+  "agent": "triage",
+  "steps": 48,
+  "right_steps": [
+   19,
+   21
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "27",
+  "team": "api-hydrogen",
+  "branch": "4c7c1de9a39c4681960ab64bc2df32b5",
+  "run": "208b4f38f5ff45ae8c21bb730081ab5b",
+  "status": "passed",
+  "kept": false,
+  "step": 21,
+  "agent": "triage",
+  "steps": 41,
+  "right_steps": [
+   19,
+   21
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "72",
+  "team": "api-hydrogen",
+  "branch": "a31512e226714fd49affc56efded78d0",
+  "run": "d50b8b624d1e429ab0a9472338fb3282",
+  "status": "passed",
+  "kept": false,
+  "step": 27,
+  "agent": "triage",
+  "steps": 51,
+  "right_steps": [
+   25,
+   27
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "81",
+  "team": "api-hydrogen",
+  "branch": "20bc1436753c497fbd6a58d61c75625e",
+  "run": "b4afe9c9e74c4f7b94d4627eeb746f8c",
+  "status": "passed",
+  "kept": false,
+  "step": 18,
+  "agent": "triage",
+  "steps": 40,
+  "right_steps": [
+   16,
+   18
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "86",
+  "team": "api-hydrogen",
+  "branch": "7ab024a246f04d2d974a2ea10749670c",
+  "run": "84525bf30e844a0cb8690f0c8fa08600",
+  "status": "passed",
+  "kept": false,
+  "step": 22,
+  "agent": "triage",
+  "steps": 49,
+  "right_steps": [
+   20,
+   22
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "88",
+  "team": "api-hydrogen",
+  "branch": "4763fdf5d2974ac9be1c17b600a9a923",
+  "run": "32f6bb87fb794ebe8a262c636fd5a738",
+  "status": "passed",
+  "kept": false,
+  "step": 17,
+  "agent": "triage",
+  "steps": 35,
+  "right_steps": [
+   15,
+   17
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "91",
+  "team": "api-hydrogen",
+  "branch": "44e655243c98418fa9959c387a8b8315",
+  "run": "4263eaaf5aa2474d8dd9299094cc08c0",
+  "status": "passed",
+  "kept": false,
+  "step": 18,
+  "agent": "triage",
+  "steps": 45,
+  "right_steps": [
+   16,
+   18
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "93",
+  "team": "api-hydrogen",
+  "branch": "9fb645149f1b44dcb7fb53207b0338cb",
+  "run": "3a1207ce031c49a9911807a683574360",
+  "status": "passed",
+  "kept": false,
+  "step": 22,
+  "agent": "triage",
+  "steps": 38,
+  "right_steps": [
+   20,
+   22
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "94",
+  "team": "api-hydrogen",
+  "branch": "b2e4a4ea377a4f5fa1a7c70b126b065d",
+  "run": "d01a0713ba7a47399cd91a4de4b51328",
+  "status": "passed",
+  "kept": false,
+  "step": 21,
+  "agent": "triage",
+  "steps": 39,
+  "right_steps": [
+   19,
+   21
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "96",
+  "team": "api-hydrogen",
+  "branch": "583f02ab8dd349eaaab981a20a5aa3c3",
+  "run": "28c6836119584619a62730762b41d47e",
+  "status": "passed",
+  "kept": false,
+  "step": 14,
+  "agent": "triage",
+  "steps": 34,
+  "right_steps": [
+   12,
+   14
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "102",
+  "team": "api-hydrogen",
+  "branch": "bd22ec6215ad4b3fb2d6c0c72172c49f",
+  "run": "5308a8f34b6c496bbb5ab662d0853725",
+  "status": "passed",
+  "kept": false,
+  "step": 17,
+  "agent": "triage",
+  "steps": 44,
+  "right_steps": [
+   15,
+   17
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "27",
+  "team": "api-hydrogen",
+  "branch": "90b7af9dfb784bddabb9b8495b9d17c0",
+  "run": "feeabb38c64246df9bb6ff2b02e8a038",
+  "status": "failed",
+  "kept": false,
+  "step": 33,
+  "agent": "resolver",
+  "steps": 36,
+  "right_steps": [
+   31,
+   33
+  ],
+  "confirming": [
+   {
+    "branch": "5c040a7d969044a58ff95dd524023dc0",
+    "status": "failed"
+   },
+   {
+    "branch": "78c6242121cc4531bbb5968a155167fc",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "72",
+  "team": "api-hydrogen",
+  "branch": "ad3a28f201b5440485a3a597dcf8d346",
+  "run": "e25fc93f85e6405191d65c2ab4bc17da",
+  "status": "failed",
+  "kept": false,
+  "step": 35,
+  "agent": "resolver",
+  "steps": 38,
+  "right_steps": [
+   33,
+   35
+  ],
+  "confirming": [
+   {
+    "branch": "5abd6b6ba44b40eaa075d61701dad35b",
+    "status": "failed"
+   },
+   {
+    "branch": "fa2abc8e91a04fad8c38c8a78184c56b",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "81",
+  "team": "api-hydrogen",
+  "branch": "41e54fcf81b34c2a9eed2b0e1a791021",
+  "run": "5daab49dca7a46eba4949cfdd27b749a",
+  "status": "failed",
+  "kept": true,
+  "step": 31,
+  "agent": "resolver",
+  "steps": 34,
+  "right_steps": [
+   29,
+   31
+  ],
+  "confirming": [
+   {
+    "branch": "39e7dc8568b549e9b446ab7919828403",
+    "status": "passed"
+   },
+   {
+    "branch": "772112c385e74be3b53e4b5a7918c78d",
+    "status": "failed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "86",
+  "team": "api-hydrogen",
+  "branch": "2f7d087ea3cf4365b38ec1e90b5a80f1",
+  "run": "4b01dd4055a74bb58970b2ef0942bfc9",
+  "status": "failed",
+  "kept": false,
+  "step": 40,
+  "agent": "resolver",
+  "steps": 44,
+  "right_steps": [
+   38,
+   40
+  ],
+  "confirming": [
+   {
+    "branch": "18e45da68f944b1aadf96ece4974335a",
+    "status": "failed"
+   },
+   {
+    "branch": "4d2dca97b2d840dd84196347c4e3703e",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "88",
+  "team": "api-hydrogen",
+  "branch": "ccbbfae7b7a04601851cfa55ba8065ab",
+  "run": "abed8d6ecfc24940a402187c02d21c0f",
+  "status": "failed",
+  "kept": false,
+  "step": 27,
+  "agent": "resolver",
+  "steps": 30,
+  "right_steps": [
+   25,
+   27
+  ],
+  "confirming": [
+   {
+    "branch": "59f79eff9cbe4199b42202dcbb394dd7",
+    "status": "failed"
+   },
+   {
+    "branch": "a68483d091c447d1860750d9be9a5536",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "91",
+  "team": "api-hydrogen",
+  "branch": "3d7cb18a00a4408db552f2785c59e865",
+  "run": "db88592c1fe14abe9ab905b4183ca5e6",
+  "status": "failed",
+  "kept": false,
+  "step": 32,
+  "agent": "resolver",
+  "steps": 35,
+  "right_steps": [
+   30,
+   32
+  ],
+  "confirming": [
+   {
+    "branch": "c5fb3f5ad81c4f8ca6988cb30404d422",
+    "status": "failed"
+   },
+   {
+    "branch": "af1428c2324645859fa407a8b79eeaeb",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "93",
+  "team": "api-hydrogen",
+  "branch": "3e1477b2e7bb45f0bfd57150ad087cbf",
+  "run": "2765872dc72145878eec3d338f11883a",
+  "status": "failed",
+  "kept": false,
+  "step": 33,
+  "agent": "resolver",
+  "steps": 36,
+  "right_steps": [
+   31,
+   33
+  ],
+  "confirming": [
+   {
+    "branch": "912880bbd88241988f49ec15a598b5b7",
+    "status": "failed"
+   },
+   {
+    "branch": "96bc9f35ebbb4921a083591f2babe582",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "94",
+  "team": "api-hydrogen",
+  "branch": "cf9f833933844f4a8dee81e915c19859",
+  "run": "fc5b197bc1984971aafb2f4b1f29cf58",
+  "status": "failed",
+  "kept": false,
+  "step": 35,
+  "agent": "resolver",
+  "steps": 38,
+  "right_steps": [
+   33,
+   35
+  ],
+  "confirming": [
+   {
+    "branch": "1dbf5852a8a244a497ab35b8d3c72266",
+    "status": "failed"
+   },
+   {
+    "branch": "70b05ccd1e65428ebe8c8da1766cef0b",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "96",
+  "team": "api-hydrogen",
+  "branch": "c2a63f1093c84ad8996ea632aead37fb",
+  "run": "0bb3d39b6eee423282ff0c8726d9fcde",
+  "status": "failed",
+  "kept": false,
+  "step": 34,
+  "agent": "resolver",
+  "steps": 37,
+  "right_steps": [
+   32,
+   34
+  ],
+  "confirming": [
+   {
+    "branch": "3f2a1b8aa28c4eddbd16c4a33392e742",
+    "status": "failed"
+   },
+   {
+    "branch": "a59d73c194aa47fd86647421a5656f7d",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "102",
+  "team": "api-hydrogen",
+  "branch": "f4b08d19a93d45a8bd4b89047b5dd350",
+  "run": "89c2abfc1de24595959842cf100e48bf",
+  "status": "failed",
+  "kept": false,
+  "step": 31,
+  "agent": "resolver",
+  "steps": 34,
+  "right_steps": [
+   29,
+   31
+  ],
+  "confirming": [
+   {
+    "branch": "33b117cd7c16401085868653a93a8c93",
+    "status": "failed"
+   },
+   {
+    "branch": "336f21a2614046e7ad2df1dda9ee2619",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ }
+]

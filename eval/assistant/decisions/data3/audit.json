@@ -1,0 +1,4913 @@
+{
+ "c3955f815": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 5,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 8,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 11,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 17,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 20,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 25,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 28,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 31,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 40,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 42,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 44,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 47,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 30834,
+  "chars_kept": 25288,
+  "cut_steps": 6,
+  "match": {
+   "kind": "independent",
+   "branch": "e83a7ff41c8040618b96983ce0ee7601",
+   "why": "a separate passed run of task 27 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 16,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 19,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 25,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 28,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 35,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 38,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 41,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c6ee38b70": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 5,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 8,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 11,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 17,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 20,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 23,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 26,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 29,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 32,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 38,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 41,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 44,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 47,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 50,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 53,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 56,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 57,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 59,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 61,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 64,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 67,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 68,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 71,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 69199,
+  "chars_kept": 36505,
+  "cut_steps": 9,
+  "match": {
+   "kind": "independent",
+   "branch": "9c02421190f741fc987978dc9542484b",
+   "why": "a separate passed run of task 72 by the same team, nearest in time of 4 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 17,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 21,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 26,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 29,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 36,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 40,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 43,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 47,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c7b157221": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 5,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 8,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 11,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 15,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 19,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 22,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 25,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 30,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 33,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 36,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 39,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 42,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 44,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 46,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 49,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 22629,
+  "chars_kept": 19523,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "af9c6c84653f47b39bb5d9cfeb4c45af",
+   "why": "a separate passed run of task 81 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 8,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 11,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 14,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 17,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 20,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 24,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 29,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 35,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 38,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 41,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 44,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 47,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c60368511": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 5,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 8,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 11,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 17,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 20,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 23,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 26,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 29,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 40,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 46,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 49,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 51,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 53,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 56,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 31685,
+  "chars_kept": 22695,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "1e5133e5fc2f4b988b56764c1b0f9634",
+   "why": "a separate passed run of task 86 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 12,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 15,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 18,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 22,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 25,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 28,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 39,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 42,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 45,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 48,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 51,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 55,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 58,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 62,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 65,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c63d6e48b": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 5,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 8,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 11,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 17,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 20,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 23,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 28,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 31,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 40,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 42,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 45,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 24340,
+  "chars_kept": 19682,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "6dac83a91b7e4cfdbb70cf3a77e44f37",
+   "why": "a separate passed run of task 88 by the same team, nearest in time of 6 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 16,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 20,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 23,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 29,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 36,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 39,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 42,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 45,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c62149b09": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 5,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 8,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 11,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 17,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 20,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 23,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 26,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 31,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 40,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 46,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 49,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 51,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 54,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 57,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 44805,
+  "chars_kept": 29905,
+  "cut_steps": 7,
+  "match": {
+   "kind": "independent",
+   "branch": "cf91faa380bb4367bfd522a8ed03f7d3",
+   "why": "a separate passed run of task 91 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 17,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 21,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 24,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 28,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 33,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 37,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 40,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 44,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 47,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 50,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 54,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 57,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 60,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 64,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c9bb5b91b": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 5,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 8,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 11,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 17,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 20,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 23,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 26,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 29,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 40,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 46,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 49,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 51,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 53,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 27886,
+  "chars_kept": 24210,
+  "cut_steps": 5,
+  "match": {
+   "kind": "independent",
+   "branch": "e8595d80a8c2423a95c3a7b3a0c293d1",
+   "why": "a separate passed run of task 93 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 11,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 14,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 17,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 21,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 24,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 27,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 35,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 38,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 43,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 47,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 51,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 55,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 58,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cf9808a75": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 5,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 8,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 11,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 17,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 20,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 23,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 26,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 29,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 32,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 40,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 46,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 49,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 52,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 54,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 57,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 29002,
+  "chars_kept": 25037,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "431a20f208e1415ab3be8d7ffb5480d8",
+   "why": "a separate passed run of task 94 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 14,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 18,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 21,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 24,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 29,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 35,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 38,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 41,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 45,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 49,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 52,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cdd8da96e": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 5,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 8,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 11,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 17,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 20,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 23,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 26,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 31,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 40,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 46,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 49,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 52,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 55,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 57,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 59,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 62,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 65,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 68,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 57763,
+  "chars_kept": 32944,
+  "cut_steps": 4,
+  "match": {
+   "kind": "independent",
+   "branch": "d48a827e180e466fb80b337fd6536646",
+   "why": "a separate passed run of task 102 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 16,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 19,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 22,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 25,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 30,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 33,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 36,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 39,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 42,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 45,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 48,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 51,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 54,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 57,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cb79db887": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 5,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 8,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 12,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 15,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 17,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 19,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 22,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 27,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 30,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 33,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 36,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 39,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 42,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 45,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 35992,
+  "chars_kept": 22346,
+  "cut_steps": 5,
+  "match": {
+   "kind": "independent",
+   "branch": "9c02421190f741fc987978dc9542484b",
+   "why": "a separate passed run of task 72 by the same team, nearest in time of 4 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 17,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 21,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 26,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 29,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 36,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 40,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 43,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 47,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c7e3452a4": {
+  "left_out": [
+   {
+    "seq": 4,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 7,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 10,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 16,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 19,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 25,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 28,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 31,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 40,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 46,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 49,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 52,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 32505,
+  "chars_kept": 27039,
+  "cut_steps": 4,
+  "match": {
+   "kind": "independent",
+   "branch": "d48a827e180e466fb80b337fd6536646",
+   "why": "a separate passed run of task 102 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 16,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 19,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 22,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 25,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 30,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 33,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 36,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 39,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 42,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 45,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 48,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 51,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 54,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 57,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "ccd789a62": {
+  "left_out": [
+   {
+    "seq": 4,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 7,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 10,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 16,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 19,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 24,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 27,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 32176,
+  "chars_kept": 16541,
+  "cut_steps": 4,
+  "match": {
+   "kind": "independent",
+   "branch": "9c02421190f741fc987978dc9542484b",
+   "why": "a separate passed run of task 72 by the same team, nearest in time of 4 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 17,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 21,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 26,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 29,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 36,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 40,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 43,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 47,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cfe619a5a": {
+  "left_out": [
+   {
+    "seq": 4,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 7,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 10,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 16,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 19,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 22,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 25,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 28,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 33,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 36,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 21857,
+  "chars_kept": 15148,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "1e5133e5fc2f4b988b56764c1b0f9634",
+   "why": "a separate passed run of task 86 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 12,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 15,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 18,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 22,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 25,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 28,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 39,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 42,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 45,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 48,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 51,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 55,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 58,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 62,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 65,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c70c924ff": {
+  "left_out": [
+   {
+    "seq": 4,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 7,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 10,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 16,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 19,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 22,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 27,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 30,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 25508,
+  "chars_kept": 16460,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "cf91faa380bb4367bfd522a8ed03f7d3",
+   "why": "a separate passed run of task 91 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 17,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 21,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 24,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 28,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 33,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 37,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 40,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 44,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 47,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 50,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 54,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 57,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 60,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 64,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cdfe0f8e7": {
+  "left_out": [
+   {
+    "seq": 4,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 7,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 10,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 16,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 19,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 22,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 27,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 30,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 23596,
+  "chars_kept": 15824,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "e8595d80a8c2423a95c3a7b3a0c293d1",
+   "why": "a separate passed run of task 93 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 11,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 14,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 17,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 21,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 24,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 27,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 32,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 35,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 38,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 43,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 47,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 51,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 55,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 58,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cde3d3e3d": {
+  "left_out": [
+   {
+    "seq": 4,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 7,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 10,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 16,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 19,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 24,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 27,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 20133,
+  "chars_kept": 13536,
+  "cut_steps": 4,
+  "match": {
+   "kind": "independent",
+   "branch": "c14120f8eb714dd6aa22a7f55a4f2495",
+   "why": "a separate passed run of task 96 by the same team, nearest in time of 6 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 16,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 19,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 24,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 27,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 30,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 33,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 36,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 39,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 42,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 45,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c8926be79": {
+  "left_out": [
+   {
+    "seq": 4,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 7,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 10,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 16,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 19,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 22,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 25,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 28,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 31,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 36,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 39,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 25098,
+  "chars_kept": 19760,
+  "cut_steps": 4,
+  "match": {
+   "kind": "independent",
+   "branch": "d48a827e180e466fb80b337fd6536646",
+   "why": "a separate passed run of task 102 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 4,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 7,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 10,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 13,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 16,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 19,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 22,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 25,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 30,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 33,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 36,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 39,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 42,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 45,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 48,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 51,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 54,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 57,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cddcac3db": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 13,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 20,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 25,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 36,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 38,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 22446,
+  "chars_kept": 20519,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "1573a0a69fe44f85987e750ae20cfe9a",
+   "why": "a separate passed run of task 27 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 24,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 30,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 41,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c5a23922a": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 17,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 36,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 17876,
+  "chars_kept": 17755,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "9e3aa0d0abff46abbb46c0648167bfbf",
+   "why": "a separate passed run of task 81 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 22,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 37,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c9eedd1bf": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 21,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 42,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 44,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 19828,
+  "chars_kept": 19191,
+  "cut_steps": 1,
+  "match": {
+   "kind": "independent",
+   "branch": "bacce57e2eaf4eea9fc513e3bc7722a1",
+   "why": "a separate passed run of task 86 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 23,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 26,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 49,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "cbfc6e1fb": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 15,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 28,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 30,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 16008,
+  "chars_kept": 14624,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "f6ebfecf573e4abcb137327d8ae19f37",
+   "why": "a separate passed run of task 88 by the same team, nearest in time of 6 candidates",
+   "left_out": [
+    {
+     "seq": 14,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 20,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 30,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "ce7c8a10c": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 11,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 16,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 19,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 39,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 22033,
+  "chars_kept": 20714,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "f2812c64d2374aa3bb5df3b38c5f8ce4",
+   "why": "a separate passed run of task 91 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 19,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 24,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 39,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 44,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c4ade8a5d": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 15,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 18,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 21,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 37,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 39,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 22077,
+  "chars_kept": 19843,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "9877c37f6d254873a30f9bb5154e8ca9",
+   "why": "a separate passed run of task 93 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 17,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 20,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 24,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 29,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 40,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "ceff4849f": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 15,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 18,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 21,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 32,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   }
+  ],
+  "chars_full": 21028,
+  "chars_kept": 18555,
+  "cut_steps": 3,
+  "match": {
+   "kind": "independent",
+   "branch": "f2808f5e078e419fa522fed9784007de",
+   "why": "a separate passed run of task 94 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 18,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 23,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 29,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 42,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c256bdde8": {
+  "left_out": [
+   {
+    "seq": 16,
+    "kind": "reasoning",
+    "agent": "triage",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 21,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 30,
+    "kind": "reasoning",
+    "agent": "resolver",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 15585,
+  "chars_kept": 14657,
+  "cut_steps": 2,
+  "match": {
+   "kind": "independent",
+   "branch": "9e3aa0d0abff46abbb46c0648167bfbf",
+   "why": "a separate passed run of task 81 by the same team, nearest in time of 5 candidates",
+   "left_out": [
+    {
+     "seq": 22,
+     "kind": "reasoning",
+     "agent": "triage",
+     "why": "the same thought as in its model call"
+    },
+    {
+     "seq": 37,
+     "kind": "reasoning",
+     "agent": "resolver",
+     "why": "the same thought as in its model call"
+    }
+   ]
+  }
+ },
+ "c82e8a657": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 34,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 41,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 64,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 90,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 92,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 95,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 99,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 101,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 106,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 109,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 111,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 114,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 116,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 118,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 121,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 131,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 134,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 138,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 150,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 80059,
+  "chars_kept": 77890,
+  "cut_steps": 5
+ },
+ "cc87998a1": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 49,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 55,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 57,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 70,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 79,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 90,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 108,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 115,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 118,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 128,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 130,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 137,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 139,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 145,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 147,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 155,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 89053,
+  "chars_kept": 86572,
+  "cut_steps": 3
+ },
+ "cec17020b": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 70,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 90,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 95,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 100,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 106,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 111,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 118,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 121,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 127,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 130,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   }
+  ],
+  "chars_full": 77059,
+  "chars_kept": 74671,
+  "cut_steps": 3
+ },
+ "cd3fa4b38": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 36,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 38,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 41,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 46,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 48,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 50,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 53,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 55,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 57,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 59,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 63,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 81,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 84,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 116,
+    "kind": "reasoning",
+    "agent": "maintenance",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 118,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   }
+  ],
+  "chars_full": 62952,
+  "chars_kept": 62952,
+  "cut_steps": 0
+ },
+ "c83a00907": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 52,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 54,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 58,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 66,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 68,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 75,
+    "kind": "reasoning",
+    "agent": "maintenance",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 77,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 80,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 92,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 103,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 106,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 109,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 113,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 122,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 130,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 132,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 140,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 74110,
+  "chars_kept": 73491,
+  "cut_steps": 2
+ },
+ "c7304b0a7": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 43,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 50,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 58,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 71,
+    "kind": "reasoning",
+    "agent": "maintenance",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 73,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 76,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 90,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 92,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 96,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 101,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 110,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 114,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 116,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 118,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 121,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 124,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 127,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 129,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 134,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 139,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 67675,
+  "chars_kept": 67675,
+  "cut_steps": 0
+ },
+ "c1420d6e5": {
+  "left_out": [
+   {
+    "seq": 2,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 3,
+    "kind": "tool_call",
+    "agent": "setup",
+    "why": "a setup call, which plants faults"
+   },
+   {
+    "seq": 4,
+    "kind": "world_event",
+    "agent": null,
+    "why": "the world event that says a fault fired"
+   },
+   {
+    "seq": 8,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 14,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 42,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 48,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 50,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 52,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 54,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 56,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 58,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 67,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 91,
+    "kind": "reasoning",
+    "agent": "maintenance",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 103,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 106,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 109,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 113,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 129,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 132,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 134,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 137,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 151,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 161,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 162,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 165,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 167,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 169,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 172,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 174,
+    "kind": "world_view",
+    "agent": null,
+    "why": "bookkeeping"
+   },
+   {
+    "seq": 176,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 184,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   },
+   {
+    "seq": 195,
+    "kind": "reasoning",
+    "agent": "scheduler",
+    "why": "the same thought as in its model call"
+   }
+  ],
+  "chars_full": 92855,
+  "chars_kept": 91125,
+  "cut_steps": 3
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "version": "split-3",
+ "fixed": "2026-11-30, with PLAN3.md, before any failed run of experiment 3 exists (the commit's time shows when)",
+ "rule": "PLAN3.md. No development: nothing is tuned. Held-out: tasks 81, 86, 88, 91, 93, 94 and 96. 'development' here holds tasks 27, 72 and 102, which are only reported.",
+ "development": {
+  "tasks": [
+   "27",
+   "72",
+   "102"
+  ],
+  "sets": [
+   "e6",
+   "e7"
+  ]
+ },
+ "held_out": {
+  "tasks": [
+   "81",
+   "86",
+   "88",
+   "91",
+   "93",
+   "94",
+   "96"
+  ],
+  "sets": [
+   "e6",
+   "e7"
+  ]
+ }
+}
