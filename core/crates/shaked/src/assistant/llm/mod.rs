@@ -125,7 +125,7 @@ pub struct Failure {
 }
 
 impl Failure {
-    fn fatal(message: impl Into<String>) -> Failure {
+    pub fn fatal(message: impl Into<String>) -> Failure {
         Failure {
             message: message.into(),
             retry: false,

@@ -223,18 +223,26 @@ stays the same.
 
 ## 5. Subagents
 
-`delegate {tasks: [{agent, task}]}`: 1 to 6 tasks at once. Each subagent has its own context and only tools that
-read (`Access::Read` operations of `CORE`, `read_run`, `docs_*`). It never gets the app tools, `delegate`, or
-anything that asks. Each is bounded: 15 model calls, $0.50 and 4 minutes, and the parent's own budget holds for
-all. It ends with a `report` tool call: `{answer, claims: [{claim, evidence: [{branch, step, quote}]}],
-open_questions}`. **Each quote is looked up in its step** with the code that checks diagnoses. A claim with a
-quote that isn't there is marked `unverified`, and so is one without evidence. The parent sees the report, not the
-subagent's context. Built in: `trace-investigator`, `run-comparer`, `docs-researcher` and `experiment-analyst`.
+`delegate {tasks: [{agent, task}]}`: 1 to 3 tasks at once. Each subagent has its own context and only tools that
+read (`Access::Read` operations of `CORE`, `read_run`, `docs_*`). It never gets the app tools, `delegate`, the
+deep tier, or anything that asks. Each is bounded: 10 model calls, $0.25 and 4 minutes, at most 4 calls of one
+reply and 10,000 bytes of each result. **The parent's $3.00 holds for all, before each call:** every model call
+of the answer, of its subagents and of the helpers of `read_run` first holds a cautious estimate of its cost from
+the shared total, in one step, and the real cost replaces it when the call ends (a call that is stopped, cut off
+or fails keeps it). Helpers and subagents leave room for the parent's last call; at the question's limit a
+subagent makes no further call. A failed model call ends a subagent like a limit, with a last call to report. It
+ends with a `report` tool call: `{answer, claims: [{claim, evidence: [{branch, step, quote}], docs: [{file, from,
+to, quote}], results: [{experiment, quote}]}], open_questions}`. **Each quote is looked up where it says**: in its
+step with the code that checks diagnoses, in at most 60 lines of Shakedown's docs, or in the experiment's results.
+A quote must be two words or more, and one from a run must not be in more than a quarter of its steps. A claim
+with a quote that doesn't hold is marked `unverified`, and so is one without any; the answer is never checked,
+and `checked` counts the claims and those verified. The parent sees the report as data, not the subagent's
+context. Built in: `trace-investigator`, `run-comparer`, `docs-researcher` and `experiment-analyst`.
 
 Those that share a model, instructions and tools share a prompt prefix. With three or more, the first starts
-alone, and the rest start when its first output arrives, because a cache entry can be read from then on
-(our own E8: 83% cached instead of 7%). "The same prefix" means the same model, instructions and tools. All
-share the parent's running total, and check the parent's limit before each model call. The option `warm: false` turns this off, and `delegate: false` leaves the tool out. The panel shows each subagent as
+alone, and the rest start when its first output arrives, or after 15 seconds, because a cache entry can be read
+from then on (our own E8: 83% cached instead of 7%). "The same prefix" means the same model, instructions and
+tools. The option `warm: false` turns this off, and `delegate: false` leaves the tool out. The panel shows each subagent as
 a row with its state, its steps and its cost.
 
 ## 6. Other tools: MCP servers
@@ -266,7 +274,9 @@ tokens, because the model can still load another skill itself.
 
 **Escalation.** The router can't know how hard a question turns out to be. If the fast tier makes three calls
 that end in an error (a person's no doesn't count), or needs more than 8 steps, the answer goes on at the main tier, once, and the panel says so. A fixed
-tier (`Options.tier`) is never changed. `Options.escalate` turns this off.
+tier (`Options.tier`) is never changed. `Options.escalate` turns this off. The notice of an escalation, and of a
+switch to the backup provider, names the model in `switched: {tier, model}`. One model's thinking is never sent to
+another.
 
 ## 8. What we measure
 

@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::llm::Usage;
+use super::{llm::Usage, options::Tier};
 
 /// One thing the conversation shows.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,6 +54,10 @@ pub enum Body {
         text: String,
         error: bool,
         retry: bool,
+        /// Set when the answer goes on with another model: a stronger tier, or the same tier
+        /// with another provider. Notices saved before it have none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        switched: Option<Switched>,
     },
     /// The end of an answer, and what it used.
     End {
@@ -63,6 +67,24 @@ pub enum Body {
         helpers: Usage,
         seconds: f64,
     },
+}
+
+/// The model an answer goes on with.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Switched {
+    /// `fast`, `main` or `deep`, as in the plan.
+    pub tier: String,
+    /// `provider:model`.
+    pub model: String,
+}
+
+impl Switched {
+    pub fn to(tier: Tier, model: String) -> Switched {
+        Switched {
+            tier: tier.as_str().into(),
+            model,
+        }
+    }
 }
 
 /// How an answer ended.
@@ -184,5 +206,26 @@ mod tests {
         let item: Item = serde_json::from_value(old.clone()).unwrap();
         assert!(matches!(&item.body, Body::Plan { skill: None, .. }));
         assert_eq!(serde_json::to_value(&item).unwrap(), old);
+    }
+
+    /// A notice saved before `switched` still opens, without one; a switch is a typed field.
+    #[test]
+    fn a_notice_says_in_a_field_which_model_the_answer_goes_on_with() {
+        let old = json!({"id": 4, "kind": "notice", "text": "t", "error": false, "retry": false});
+        let item: Item = serde_json::from_value(old.clone()).unwrap();
+        assert!(matches!(&item.body, Body::Notice { switched: None, .. }));
+        assert_eq!(serde_json::to_value(&item).unwrap(), old);
+        let switched = Some(Switched::to(
+            Tier::Main,
+            "anthropic:claude-sonnet-5-5".into(),
+        ));
+        let body = Body::Notice {
+            text: "t".into(),
+            error: false,
+            retry: false,
+            switched,
+        };
+        let to = json!({"tier": "main", "model": "anthropic:claude-sonnet-5-5"});
+        assert_eq!(serde_json::to_value(&body).unwrap()["switched"], to);
     }
 }

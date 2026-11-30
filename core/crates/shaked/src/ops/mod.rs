@@ -8,7 +8,7 @@ mod data_ops;
 pub(crate) mod delete_ops;
 pub(crate) mod deploy;
 mod deploy_ops;
-mod docs_ops;
+pub(crate) mod docs_ops;
 mod error;
 mod example_ops;
 mod explore_ops;

@@ -300,13 +300,11 @@ fn answered(server: &str, tool: &str, result: &Value) -> Outcome {
             text: format!("Error: {tool} on {server} answered with an error: {text}"),
             shown,
             ok: false,
-            usage: Default::default(),
         },
         false => Outcome {
             text: format!("{tool} on {server} answered ({DATA})\n{text}"),
             shown,
             ok: true,
-            usage: Default::default(),
         },
     }
 }

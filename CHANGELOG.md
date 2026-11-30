@@ -53,10 +53,13 @@
 - **A web page elsewhere can't change anything** in a local Shakedown: every request to `/api` that isn't a `GET`
   answers 403 to another origin. Programs, pages on this machine and `SHAKEDOWN_CORS_ORIGIN` aren't affected.
 - **Subagents.** With `delegate`, the assistant hands 1 to 3 tasks to subagents that work at the same time, each in
-  its own context, and only read. Each has 10 model calls, $0.25 and 4 minutes, never the deep tier, and all share the question's
-  $3.00; at a limit of its own, it gets one last call to report. Each claim in a report says whether its quotes were found in their
-  steps (`verified`). One that fails fails no other, and stopping the answer stops them all. Subagents with one prompt
-  start after the first one's answer begins, so they read its cache entry. Four are built in (`trace-investigator`,
+  its own context, and only read. Each has 10 model calls, $0.25 and 4 minutes, never the deep tier, and all share the
+  question's $3.00; at a limit of its own, or after a model call that failed, it gets one last call to report. Each
+  claim in a report says whether its quotes hold where they say: in a step of a run, in lines of the docs or in an
+  experiment's results (`verified`, with a `page` for each quote that holds), and `checked` counts them. A quote must
+  be two words or more, and one from a run specific to its step. Reports reach the assistant whole, each in its
+  share, cut by their fields. One that fails fails no other, and stopping the answer stops them all. Subagents with
+  one prompt start after the first one's answer begins, or after 15 seconds, so they read its cache entry. Four are built in (`trace-investigator`,
   `run-comparer`, `docs-researcher`, `experiment-analyst`); a project adds its own in `assistant/agents/`, saved with
   `kit_save` after you see the diff, and listed in the brief and in `GET /api/assistant/kit`. The tool item's
   `subagents` gives the panel a row for each. Options `delegate` and `warm` turn each part off for the evaluation.
@@ -71,7 +74,12 @@
   conversations never get these tools. See [docs/assistant.md](docs/assistant.md#other-tools-mcp-servers).
 - **The answer goes on at the main tier** when the fast tier the router picked has three calls end in an error, or
   needs more than 8 model calls: once, and it says so. A tier fixed in the options never changes; `escalate: false`
-  turns this off.
+  turns this off. This notice, and the one for a switch of provider, name the model in `switched: {tier, model}`.
+  One model's thinking is never sent to another.
+- **A question's $3.00 holds before each call.** Every model call of the answer, of its subagents and of the helpers
+  that read runs first holds the most it can cost from the question's total, in one step, and room is kept for the
+  answer's last call. A call that is stopped or cut off counts at that estimate. See
+  [docs/assistant.md](docs/assistant.md#what-it-asks-first).
 - **An import from git is tied to its plan.** The assistant can confirm one only with the full commit that its plan
   named. For everyone, a full SHA as `ref` imports exactly that commit or nothing.
 - **The assistant is an agent.** It sees what you see, reads runs step by step, tests fixes against a control,

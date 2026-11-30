@@ -13,8 +13,10 @@ use crate::{model::Event, ops::OpCtx, trace::Trace};
 
 pub const DIAGNOSIS: &str = "report_diagnosis";
 
-/// Shorter quotes are found nearly anywhere, so they prove nothing.
+/// Shorter quotes, or those of fewer words (runs of letters and digits), are found nearly
+/// anywhere, so they prove nothing.
 const MIN_QUOTE: usize = 8;
+const MIN_WORDS: usize = 2;
 
 pub(super) fn spec() -> Value {
     let about = "Shows the person your diagnosis of a run as a card, once you have read the steps that \
@@ -154,19 +156,40 @@ fn problems(d: &Diagnosis, trace: &Trace) -> Vec<String> {
 }
 
 /// What is wrong with `quote` as evidence from step `step` of `trace`, if anything: the step
-/// must exist and record the quote, which must be long enough to prove something.
+/// must exist and record the quote, which must say something.
 pub(super) fn quote_problem(trace: &Trace, step: i64, quote: &str) -> Option<String> {
-    let plain_quote = plain(quote);
-    match trace.step(step) {
-        None => Some(format!("there is no step {step}")),
-        Some(_) if plain_quote.chars().count() < MIN_QUOTE => {
-            Some(format!("the quote from step {step} is too short"))
-        }
-        Some(event) if !holds(event, &plain_quote) => {
-            Some(format!("step {step} doesn't contain {quote:?}"))
-        }
-        Some(_) => None,
+    let Some(event) = trace.step(step) else {
+        return Some(format!("there is no step {step}"));
+    };
+    if let Some(why) = says_nothing(quote) {
+        return Some(format!("the quote from step {step} {why}"));
     }
+    (!holds(event, &plain(quote))).then(|| format!("step {step} doesn't contain {quote:?}"))
+}
+
+/// Why `quote` says nothing, if it doesn't: shorter quotes, or a single word such as a field's
+/// name, are found nearly anywhere. An id with its field (`"order":"#W1"`) says something.
+pub(super) fn says_nothing(quote: &str) -> Option<&'static str> {
+    let plain = plain(quote);
+    let words = plain.split(|c: char| !c.is_alphanumeric());
+    match () {
+        _ if plain.chars().count() < MIN_QUOTE => Some("is too short"),
+        _ if words.filter(|w| !w.is_empty()).count() < MIN_WORDS => {
+            Some("is a single word: quote at least two, such as a field with its value")
+        }
+        _ => None,
+    }
+}
+
+/// Why `quote`, though in its step, says nothing about that step, if it doesn't: it is in more
+/// than a quarter of the run's steps, and in more than two.
+pub(super) fn too_common(trace: &Trace, quote: &str) -> Option<String> {
+    let plain = plain(quote);
+    let steps = trace.steps().count();
+    let found = trace.steps().filter(|e| holds(e, &plain)).count();
+    (found > (steps / 4).max(2)).then(|| {
+        format!("{quote:?} is in {found} of the run's {steps} steps, so it isn't specific")
+    })
 }
 
 /// True when `quote` (plain) is in something the step recorded: a text, or a value as JSON, as
@@ -175,7 +198,8 @@ fn holds(step: &Event, quote: &str) -> bool {
     in_a_value(&step.payload, quote)
 }
 
-fn in_a_value(v: &Value, quote: &str) -> bool {
+/// True when `quote` (plain) is in a text of `v`, or in a part of it as JSON.
+pub(super) fn in_a_value(v: &Value, quote: &str) -> bool {
     let inside = match v {
         Value::String(s) => return plain(s).contains(quote),
         Value::Array(all) => all.iter().any(|v| in_a_value(v, quote)),
@@ -191,7 +215,7 @@ fn in_a_value(v: &Value, quote: &str) -> bool {
 }
 
 /// Lower case, with each run of spaces and line breaks as one space.
-fn plain(text: &str) -> String {
+pub(super) fn plain(text: &str) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
     words.join(" ").to_lowercase()
 }
@@ -240,6 +264,33 @@ mod tests {
     #[test]
     fn a_short_quote_proves_nothing() {
         assert!(found(17, "#W1")[0].contains("too short"));
+    }
+
+    /// A field's name alone is in nearly every step that calls a tool; with its value it says
+    /// something.
+    #[test]
+    fn a_single_word_proves_nothing() {
+        assert!(found(17, "\"result\"")[0].contains("single word"));
+        assert!(found(17, "\"order\":\"#W1\"").is_empty());
+    }
+
+    /// A quote in many of the run's steps isn't specific to the one it names.
+    #[test]
+    fn a_quote_in_many_steps_is_not_specific() {
+        let mut trace = trace();
+        let call = json!({"name": "look", "result": "{\"status\": \"ok\"}"});
+        for seq in 20..24 {
+            trace.events.push(testkit::event(
+                seq,
+                Some("a"),
+                EventKind::ToolCall,
+                call.clone(),
+            ));
+        }
+        assert!(too_common(&trace, "\"status\": \"ok\"")
+            .unwrap()
+            .contains("4 of the run's 6"));
+        assert_eq!(too_common(&trace, "return requested"), None);
     }
 
     #[test]

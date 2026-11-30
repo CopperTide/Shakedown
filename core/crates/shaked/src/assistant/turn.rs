@@ -30,9 +30,12 @@ use super::{
     router::{route, Asked, Plan, ReadFirst},
     screen::{Screen, Seen},
     session::Session,
-    spending::Spending,
-    tools::{tool_result, unusable, Needs, Outcome, Proposal, Told, Toolbox, READ_RUN},
-    transcript::{Approval, Body, End, Subagent, ToolItem, ToolState},
+    spending::{bytes_of, estimate, Measured, Spending},
+    tools::{
+        tool_result, unusable, Needs, Outcome, Proposal, Told, Toolbox, MAX_RESULT, MAX_SHOWN,
+        READ_RUN,
+    },
+    transcript::{Approval, Body, End, Subagent, Switched, ToolItem, ToolState},
 };
 use crate::{app::AppState, auth::Caller, text::cut_chars};
 
@@ -53,6 +56,8 @@ current version, then make the call again if it still makes sense.";
 const UNKNOWN: &str =
     "This broke while it was running, so its outcome is unknown. Check what is there \
 before you make it again.";
+/// Why a call that no longer fits isn't made.
+const AT_LIMIT: &str = "This question has reached its spending limit. Ask again to go on.";
 /// How much of the last answer a router is shown, in characters.
 const MAX_CONTEXT: usize = 600;
 
@@ -80,6 +85,7 @@ pub async fn run(
         caller,
         session,
         spending: Spending::default(),
+        measured: Mutex::default(),
         stopped: stopped.clone(),
         shown: AtomicBool::new(false),
         put: AtomicBool::new(false),
@@ -105,6 +111,8 @@ struct Turn {
     session: Arc<Session>,
     options: Options,
     spending: Spending,
+    /// Its prompt as the provider last counted it.
+    measured: Mutex<Measured>,
     stopped: watch::Receiver<bool>,
     /// True once the question is shown.
     shown: AtomicBool,
@@ -165,6 +173,7 @@ impl Turn {
             text: text.into(),
             error: true,
             retry,
+            switched: None,
         });
         End::Failed
     }
@@ -322,14 +331,12 @@ impl Turn {
         let mut made_before = HashSet::new();
         for step in 1..=MAX_STEPS {
             tier = self.tier_for(&models, tier, step, (seen, question)).await;
-            let last = step == MAX_STEPS || self.spending.is_spent();
-            if last {
-                self.session.push(
-                    "user",
-                    vec![json!({"type": "text", "text": prompt::LAST_STEP})],
-                );
-            }
-            let reply = match self.call_or_switch(&mut models, tools, tier, &specs).await {
+            let Some(last) = self.next_call(models.at(tier), &specs, step == MAX_STEPS) else {
+                self.say_limit();
+                return End::Limit;
+            };
+            let call = (tier, specs.as_slice(), last);
+            let reply = match self.call_or_switch(&mut models, tools, call).await {
                 Ok(reply) => reply,
                 Err(f) => return self.fail(f.message, f.retry),
             };
@@ -371,11 +378,7 @@ impl Turn {
         let calls = reply.tool_calls();
         if last && !calls.is_empty() {
             // The calls are answered when the turn closes, so the conversation can go on.
-            self.session.show(Body::Notice {
-                text: "Stopped at the limit for one question. Ask again to go on.".into(),
-                error: false,
-                retry: false,
-            });
+            self.say_limit();
         }
         match calls.is_empty() {
             _ if last => return Some(End::Limit),
@@ -405,11 +408,12 @@ impl Turn {
         let main = models.at(Tier::Main).label();
         self.session.show(Body::Notice {
             text: format!(
-                "The fast model is having trouble with this ({why}), so the answer goes on \
-                 with the main model, {main}."
+                "The Fast model is having trouble with this ({why}), so the answer goes on \
+                 with the Standard model, {main}."
             ),
             error: false,
             retry: false,
+            switched: Some(Switched::to(Tier::Main, main)),
         });
         Tier::Main
     }
@@ -452,34 +456,69 @@ impl Turn {
         &self,
         models: &mut Models,
         tools: &Toolbox,
-        tier: Tier,
-        specs: &[Value],
+        (tier, specs, last): (Tier, &[Value], bool),
     ) -> Result<Reply, Failure> {
-        let failure = match self.call(models.at(tier), specs).await {
+        let failure = match self.call(models.at(tier), specs, last).await {
             Ok(reply) => return Ok(reply),
             Err(f) => f,
         };
         let Some(backup) = models.backup.take() else {
             return Err(failure);
         };
-        let text = format!(
-            "{} Going on with {} instead.",
-            failure.message,
-            backup.at(tier).label()
-        );
+        let to = backup.at(tier).label();
         self.session.show(Body::Notice {
-            text,
+            text: format!("{} Going on with {to} instead.", failure.message),
             error: false,
             retry: false,
+            switched: Some(Switched::to(tier, to)),
         });
         *models = *backup;
         tools.use_models(models);
-        self.call(models.at(tier), specs).await
+        self.call(models.at(tier), specs, last).await
     }
 
-    /// One model call, its words shown as they come.
-    async fn call(&self, model: &Model, specs: &[Value]) -> Result<Reply, Failure> {
+    /// Whether the next call must be the last, or `None` when not even a last one fits: what it
+    /// may cost and, unless it is the last anyway, what a last call after it may cost. The
+    /// model is told when it is the last.
+    fn next_call(&self, model: &Model, specs: &[Value], last: bool) -> Option<bool> {
+        let (now, then) = self.estimates(model, specs);
+        let last = match () {
+            _ if !last && self.spending.fits(now + then) => false,
+            _ if self.spending.fits(now) => true,
+            _ => return None,
+        };
+        if last {
+            let text = json!({"type": "text", "text": prompt::LAST_STEP});
+            self.session.push("user", vec![text]);
+        }
+        Some(last)
+    }
+
+    /// What the next call may cost, and a last one after it, which reads one more full result.
+    fn estimates(&self, model: &Model, specs: &[Value]) -> (f64, f64) {
+        let messages = self.session.messages();
+        let bytes = bytes_of(prompt::system(&self.options), specs, &messages);
+        let measured = *self.measured.lock().unwrap_or_else(|e| e.into_inner());
+        let cost = |bytes| estimate(model, measured.tokens(bytes), MAX_TOKENS);
+        (cost(bytes), cost(bytes + MAX_RESULT))
+    }
+
+    fn say_limit(&self) {
+        self.session.show(Body::Notice {
+            text: "Stopped at the limit for one question. Ask again to go on.".into(),
+            error: false,
+            retry: false,
+            switched: None,
+        });
+    }
+
+    /// One model call, its words shown as they come. It first holds what it may cost, and
+    /// keeps back what a last call after it may cost, unless it is the `last`.
+    async fn call(&self, model: &Model, specs: &[Value], last: bool) -> Result<Reply, Failure> {
         self.session.use_model(&model.label());
+        let (now, then) = self.estimates(model, specs);
+        let hold = (self.spending.hold_own(now, (!last).then_some(then)))
+            .ok_or_else(|| Failure::fatal(AT_LIMIT))?;
         let messages = self.session.messages();
         let call = Call {
             model,
@@ -493,7 +532,10 @@ impl Turn {
         let mut open = None;
         let mut show = |delta: Delta| open = Some(self.stream(open, delta));
         let reply = llm::call(&self.state.stream_http, &call, &mut show).await?;
-        self.spending.add(&reply.usage, false);
+        let bytes = bytes_of(call.system, specs, &messages);
+        let mut measured = self.measured.lock().unwrap_or_else(|e| e.into_inner());
+        measured.counted(&reply.usage, bytes);
+        hold.settle(&reply.usage);
         Ok(reply)
     }
 
@@ -721,7 +763,6 @@ impl Running {
             subagents: &subagents,
         };
         let outcome = self.tools.run(name, input, &told).await;
-        self.tools.spending.add(&outcome.usage, true);
         update(&|t| {
             t.state = state_of(outcome.ok);
             t.progress = None;
@@ -758,9 +799,6 @@ fn state_of(ok: bool) -> ToolState {
         false => ToolState::Failed,
     }
 }
-
-/// The largest result a page is sent whole, in bytes of JSON.
-const MAX_SHOWN: usize = 40_000;
 
 /// The result a page draws; a very large one as the start of its text.
 fn shown(outcome: &Outcome) -> Value {

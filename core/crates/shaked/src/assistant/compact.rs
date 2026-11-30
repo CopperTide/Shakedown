@@ -78,6 +78,7 @@ fn start_over(session: &Session, summary: &str) {
         text: "This chat got long, so earlier messages were summarized.".into(),
         error: false,
         retry: false,
+        switched: None,
     });
 }
 

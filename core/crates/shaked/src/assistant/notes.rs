@@ -14,9 +14,10 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use super::{
-    llm::{self, Call, Model, Usage},
+    llm::{self, Call, Model},
     options::NotesMode,
     prompt::inert,
+    spending::{bytes_of, estimate, Measured, Spending},
 };
 use crate::{
     app::AppState,
@@ -34,6 +35,8 @@ const VERSION: &str = "1";
 const AT_ONCE: usize = 6;
 /// A run up to this long is given whole.
 const FITS: usize = CHUNK_BYTES;
+/// The longest notes a helper writes on one chunk, in tokens.
+const MAX_TOKENS: u64 = 6_000;
 /// How much of a step a note quotes when a helper's notes can't be had.
 const FALLBACK_LINE: usize = 160;
 
@@ -74,12 +77,11 @@ struct StepNote {
 }
 
 /// A run made short enough to read.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Short {
     pub text: String,
     /// How it was made short, for the person.
     pub how: String,
-    pub usage: Usage,
 }
 
 /// What reads runs: the helper model, and where notes are kept.
@@ -90,6 +92,8 @@ pub struct Reader<'a> {
     pub mode: NotesMode,
     /// True where kept notes may be used (not where shaked serves others).
     pub keep: bool,
+    /// The question's: each helper's call holds what it may cost there first.
+    pub spending: &'a Spending,
 }
 
 impl Reader<'_> {
@@ -101,7 +105,6 @@ impl Reader<'_> {
             return Short {
                 text: whole.to_string(),
                 how: "Read every step".into(),
-                ..Short::default()
             };
         }
         match self.mode {
@@ -120,10 +123,9 @@ impl Reader<'_> {
             .map(|c| self.read(ticket, c).boxed())
             .collect();
         let mut reads = stream::iter(reading).buffered(AT_ONCE);
-        let (mut parts, mut usage) = (vec![], Usage::default());
+        let mut parts = vec![];
         let (mut reused, mut failed) = (0, 0);
         while let Some(read) = reads.next().await {
-            usage.add(&read.usage);
             reused += usize::from(read.kept);
             failed += usize::from(read.failed);
             parts.push(read.text);
@@ -133,7 +135,6 @@ impl Reader<'_> {
         Short {
             text: format!("{INTRO}\n\n{}", bounded(&parts)),
             how,
-            usage,
         }
     }
 
@@ -147,24 +148,23 @@ impl Reader<'_> {
                 ..Read::default()
             };
         }
-        let (answer, usage) = self.ask(ticket, chunk).await;
-        let Some(notes) = answer else {
+        let Some(notes) = self.ask(ticket, chunk).await else {
             return Read {
                 text: outline(chunk),
                 failed: true,
-                usage,
                 ..Read::default()
             };
         };
         self.store(&key, &notes).await;
         Read {
             text: render(chunk, &notes),
-            usage,
             ..Read::default()
         }
     }
 
-    async fn ask(&self, ticket: &str, chunk: &Chunk) -> (Option<Notes>, Usage) {
+    /// A helper's notes on `chunk`; `None` when it failed, or when the question can't pay for
+    /// its call.
+    async fn ask(&self, ticket: &str, chunk: &Chunk) -> Option<Notes> {
         let text = format!(
             "<task>\n{}\n</task>\n<steps>\n{}\n</steps>",
             inert(&cut(ticket, 4_000)),
@@ -177,14 +177,18 @@ impl Reader<'_> {
             tools: &[],
             system: SYSTEM,
             messages: &messages,
-            max_tokens: 6_000,
+            max_tokens: MAX_TOKENS,
             cache: true,
             schema: Some(&schema),
         };
-        match llm::call(&self.state.http, &call, &mut |_| {}).await {
-            Ok(reply) => (parse(&reply.text(), chunk), reply.usage),
-            Err(_) => (None, Usage::default()),
-        }
+        let bytes = bytes_of(SYSTEM, std::slice::from_ref(&schema), &messages);
+        let prompt = Measured::default().tokens(bytes);
+        let hold = self
+            .spending
+            .hold(estimate(self.model, prompt, MAX_TOKENS))?;
+        let reply = llm::call(&self.state.http, &call, &mut |_| {}).await.ok()?;
+        hold.settle(&reply.usage);
+        parse(&reply.text(), chunk)
     }
 
     async fn kept(&self, key: &str) -> Option<Notes> {
@@ -245,7 +249,6 @@ can be wrong: read the steps themselves (runs_steps) before you say what caused 
 #[derive(Default)]
 struct Read {
     text: String,
-    usage: Usage,
     kept: bool,
     failed: bool,
 }
@@ -324,7 +327,6 @@ fn truncated(whole: &str) -> Short {
     Short {
         text: format!("{start}\n\n[the middle is left out]\n\n{end}"),
         how: "Read the start and the end".into(),
-        ..Short::default()
     }
 }
 

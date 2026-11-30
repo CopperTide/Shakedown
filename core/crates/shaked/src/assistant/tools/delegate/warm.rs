@@ -4,11 +4,16 @@
 //! begins to stream, or when its call ends in any way. Nothing ever waits for nothing: a group
 //! too small, or a conversation without the cache, starts at once.
 
+use std::time::Duration;
+
 use tokio::sync::watch;
 
 /// The fewest subagents with one prefix that start one after another (our own E8: 83% of the
 /// prompt read from the cache instead of 7%).
 pub const WARM_FROM: usize = 3;
+/// The longest the others wait. A prompt is cached once the provider has read it, which takes
+/// seconds; longer waits only cost time.
+pub const WARM_WAIT: Duration = Duration::from_secs(15);
 
 /// What a subagent gives those that wait for it: the word to start.
 #[derive(Default)]
@@ -32,10 +37,15 @@ pub struct Start {
 }
 
 impl Start {
-    /// Waits for the word to start, if there is one to wait for.
+    /// Waits for the word to start, if there is one to wait for, at most [`WARM_WAIT`]: a first
+    /// call that stalls, or goes straight to its tool calls, must not keep the others waiting.
     pub async fn ready(&mut self) {
+        self.ready_within(WARM_WAIT).await;
+    }
+
+    async fn ready_within(&mut self, wait: Duration) {
         if let Some(mut after) = self.after.take() {
-            let _ = after.wait_for(|go| *go).await;
+            let _ = tokio::time::timeout(wait, after.wait_for(|go| *go)).await;
         }
     }
 }
@@ -96,5 +106,16 @@ mod tests {
         for start in &mut dropped[1..] {
             start.ready().await;
         }
+    }
+
+    /// When the first one says nothing for long, the rest start anyway.
+    #[tokio::test]
+    async fn the_rest_wait_for_a_silent_first_one_only_so_long() {
+        let mut silent = starts(&["a"; 3], true);
+        let wait = Duration::from_millis(50);
+        let waited = tokio::time::timeout(wait * 20, silent[1].ready_within(wait)).await;
+        assert!(waited.is_ok(), "it never started");
+        assert!(silent[0].warm.0.is_some(), "the first one is still working");
+        assert_eq!(WARM_WAIT.as_secs(), 15);
     }
 }

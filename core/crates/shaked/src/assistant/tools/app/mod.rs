@@ -143,7 +143,6 @@ fn said(tools: &Toolbox, name: &str, input: &Value, report: Report) -> Outcome {
             text,
             shown,
             ok: true,
-            usage: Default::default(),
         },
         Err(why) => Outcome {
             text: format!("Error: {text}"),

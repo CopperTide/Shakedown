@@ -22,6 +22,7 @@ use super::{
     hands::{Given, Requests},
     llm::Usage,
     options::Options,
+    tools::only_reads,
     transcript::{Body, Item, SubagentState, ToolItem, ToolState},
 };
 
@@ -387,6 +388,7 @@ impl Session {
                 text: "Shakedown was restarted before this answer was finished.".into(),
                 error: true,
                 retry: true,
+                switched: None,
             });
         }
     }
@@ -394,15 +396,18 @@ impl Session {
     /// Marks every open call as stopped, and answers those the model still waits for: a
     /// conversation with a call and no result is refused by every provider. `why` says what
     /// became of a call from the state it was in, for the person and for the model.
-    fn close_open_calls(&self, why: impl Fn(Option<ToolState>) -> &'static str) {
-        let unanswered = unanswered(&self.state().saved);
+    /// A call that only reads (`reads`) changed nothing, whatever became of it.
+    fn close_open_calls(&self, why: impl Fn(Option<ToolState>, bool) -> &'static str) {
+        let options = self.options();
+        let unanswered = unanswered(&self.state().saved, &options);
         let open: Vec<u64> = (self.state().saved.items.iter())
             .filter(|i| matches!(&i.body, Body::Tool(t) if t.state.is_open()))
             .map(|i| i.id)
             .collect();
         for id in open {
             self.update(id, |t| {
-                t.result = Some(why(Some(t.state)).into());
+                let reads = only_reads(&options, &t.name, &t.input);
+                t.result = Some(why(Some(t.state), reads).into());
                 t.state = ToolState::Stopped;
                 t.progress = None;
                 let rows = t.subagents.iter_mut().flatten();
@@ -412,16 +417,23 @@ impl Session {
                 }
             });
         }
-        let results = unanswered.into_iter().map(|(id, state)| {
-            json!({"type": "tool_result", "tool_use_id": id, "content": why(state), "is_error": true})
+        let results = unanswered.into_iter().map(|(id, state, reads)| {
+            let why = why(state, reads);
+            json!({"type": "tool_result", "tool_use_id": id, "content": why, "is_error": true})
         });
         self.push("user", results.collect());
     }
 }
 
+/// What became of a call that only reads, when its answer ended or shaked stopped first.
+const ONLY_READ: &str =
+    "This call only reads, and its result was lost when the answer ended. Nothing changed: \
+     make it again if you still need what it reads.";
+
 /// What became of a call that was in `state` when its answer ended.
-fn after_end(state: Option<ToolState>) -> &'static str {
+fn after_end(state: Option<ToolState>, reads: bool) -> &'static str {
     match state {
+        _ if reads => ONLY_READ,
         Some(ToolState::Waiting) => {
             "The answer ended while this call waited for the person. It never ran."
         }
@@ -434,8 +446,9 @@ fn after_end(state: Option<ToolState>) -> &'static str {
 
 /// What became of a call that was in `state` when shaked stopped. Only one that still waited
 /// for the person, or was refused by them, surely never ran. Of any other the result is lost.
-fn after_restart(state: Option<ToolState>) -> &'static str {
+fn after_restart(state: Option<ToolState>, reads: bool) -> &'static str {
     match state {
+        _ if reads => ONLY_READ,
         Some(ToolState::Waiting) => {
             "Shakedown was restarted while this call waited for the person. It never ran."
         }
@@ -461,8 +474,8 @@ fn body_mut(s: &mut State, id: u64) -> Option<&mut Body> {
 /// The last turn's tool calls, when it is the model's, so nothing has answered them: each one's
 /// id and the state its item is in. A turn's calls are shown in order and nothing is shown after
 /// them while it waits for results, so they are the last items. A call that isn't shown yet has
-/// no state.
-fn unanswered(saved: &Saved) -> Vec<(Value, Option<ToolState>)> {
+/// no state. Whether each only reads is known from the call itself, under `options`.
+fn unanswered(saved: &Saved, options: &Options) -> Vec<(Value, Option<ToolState>, bool)> {
     let last = saved.messages.last().filter(|m| m["role"] == "assistant");
     let blocks = last.and_then(|m| m["content"].as_array());
     let calls = (blocks.into_iter().flatten()).filter(|b| b["type"] == "tool_use");
@@ -473,7 +486,9 @@ fn unanswered(saved: &Saved) -> Vec<(Value, Option<ToolState>)> {
     let mut out: Vec<_> = (calls.rev())
         .map(|call| {
             let item = shown.next().filter(|t| call["name"] == t.name.as_str());
-            (call["id"].clone(), item.map(|t| t.state))
+            let name = call["name"].as_str().unwrap_or_default();
+            let reads = only_reads(options, name, &call["input"]);
+            (call["id"].clone(), item.map(|t| t.state), reads)
         })
         .collect();
     out.reverse();
@@ -663,6 +678,40 @@ mod tests {
         assert!(told.iter().all(|t| t.contains("may have")), "{told:?}");
     }
 
+    /// A call that only reads, such as `delegate`, changed nothing however it ended, and the
+    /// model is told so after a stop and after a restart.
+    #[test]
+    fn a_call_that_only_reads_changed_nothing() {
+        let delegated = |s: &Session| {
+            let tasks = json!({"tasks": []});
+            let used = json!({"type": "tool_use", "id": "d", "name": "delegate", "input": tasks});
+            s.push("assistant", vec![used]);
+            s.show(Body::Tool(ToolItem {
+                name: "delegate".into(),
+                input: tasks,
+                state: ToolState::Running,
+                progress: None,
+                subagents: None,
+                approval: None,
+                result: None,
+                seconds: None,
+            }));
+        };
+        let s = session();
+        delegated(&s);
+        let (back, said) = reopened(&s);
+        assert!(
+            said[0].contains("only read") && !said[0].contains("may have"),
+            "{said:?}"
+        );
+        assert_eq!(back.view()["items"][0]["result"], json!(said[0]));
+        let s = session();
+        s.begin("Go").unwrap();
+        delegated(&s);
+        s.finish(&Usage::default());
+        assert!(told(&s)[0].contains("Nothing changed"));
+    }
+
     /// When the answer ends first, the same difference is told.
     #[test]
     fn an_end_says_which_calls_may_still_finish() {
@@ -683,6 +732,7 @@ mod tests {
             text: "This chat got long.".into(),
             error: false,
             retry: false,
+            switched: None,
         });
         let (title, doc) = s.document();
         let back = Session::open("s", &title, &doc).unwrap();

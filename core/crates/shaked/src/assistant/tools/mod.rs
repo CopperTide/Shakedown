@@ -25,7 +25,7 @@ use tokio::sync::watch;
 
 use super::{
     hands::Tab,
-    llm::{Model, Usage, BAD_INPUT},
+    llm::{Model, BAD_INPUT},
     models::Models,
     notes::Reader,
     options::{NotesMode, Options, Tier},
@@ -57,7 +57,9 @@ fn direct(options: &Options) -> &'static [&'static str] {
 }
 
 /// The most of a result the model is sent, in bytes.
-const MAX_RESULT: usize = 30_000;
+pub const MAX_RESULT: usize = 30_000;
+/// The largest result a page is sent whole, in bytes of JSON.
+pub const MAX_SHOWN: usize = 40_000;
 
 pub const READ_RUN: &str = "read_run";
 pub const TEST_FIX: &str = "test_fix";
@@ -65,15 +67,14 @@ pub const WAIT: &str = "wait_for_runs";
 const FIND: &str = "find_operations";
 const USE: &str = "use_operation";
 
-/// What a call came to.
+/// What a call came to. The model calls a tool makes itself count in the question's spending
+/// as they end.
 pub struct Outcome {
     /// For the model: the result, or the error.
     pub text: String,
     /// For the person: what to draw.
     pub shown: Value,
     pub ok: bool,
-    /// The model calls it made itself.
-    pub usage: Usage,
 }
 
 impl Outcome {
@@ -83,7 +84,6 @@ impl Outcome {
                 text: cut(&v.to_string(), MAX_RESULT),
                 shown: v,
                 ok: true,
-                usage: Usage::default(),
             },
             Err(why) => Outcome::error(why),
         }
@@ -95,7 +95,6 @@ impl Outcome {
             text: format!("Error: {why}"),
             shown: Value::String(why),
             ok: false,
-            usage: Usage::default(),
         }
     }
 }
@@ -137,6 +136,28 @@ fn kind(options: &Options, name: &str) -> Option<Kind> {
         _ if app::NAMES.contains(&name) => (!blind).then_some(Kind::App),
         _ => (mcp::by_tool(name).is_some_and(|op| direct(options).contains(&op.name)))
             .then_some(Kind::Operation),
+    }
+}
+
+/// The operation a call is of under `options`, and its input: directly, or through
+/// `use_operation`.
+fn operation(options: &Options, name: &str, input: &Value) -> Option<(&'static Operation, Value)> {
+    if name == USE && !options.blind {
+        return catalog::called(input);
+    }
+    let op = mcp::by_tool(name).filter(|op| direct(options).contains(&op.name))?;
+    Some((op, input.clone()))
+}
+
+/// True for a call that only reads under `options`: it runs beside others, and stopping it
+/// changes nothing.
+pub fn only_reads(options: &Options, name: &str, input: &Value) -> bool {
+    match kind(options, name) {
+        Some(Kind::Reads) => true,
+        Some(Kind::Operation) => {
+            operation(options, name, input).is_some_and(|(op, _)| op.access == Access::Read)
+        }
+        Some(Kind::TestFix | Kind::App | Kind::Kit | Kind::External) | None => false,
     }
 }
 
@@ -293,24 +314,13 @@ impl Toolbox {
         kind(&self.options, name).is_some()
     }
 
-    /// The operation a call is of, and its input: directly, or through `use_operation`.
     fn operation(&self, name: &str, input: &Value) -> Option<(&'static Operation, Value)> {
-        if name == USE && !self.options.blind {
-            return catalog::called(input);
-        }
-        let op = mcp::by_tool(name).filter(|op| direct(&self.options).contains(&op.name))?;
-        Some((op, input.clone()))
+        operation(&self.options, name, input)
     }
 
     /// True for a call that only reads, so it can run beside others.
     pub fn only_reads(&self, name: &str, input: &Value) -> bool {
-        match kind(&self.options, name) {
-            Some(Kind::Reads) => true,
-            Some(Kind::Operation) => {
-                (self.operation(name, input)).is_some_and(|(op, _)| op.access == Access::Read)
-            }
-            Some(Kind::TestFix | Kind::App | Kind::Kit | Kind::External) | None => false,
-        }
+        only_reads(&self.options, name, input)
     }
 
     /// True for a call that runs in a task of its own, so stopping the answer never leaves it
@@ -406,13 +416,13 @@ impl Toolbox {
             model: &model,
             mode: self.options.notes,
             keep: !self.state.store.layer().policy().serves_others,
+            spending: &self.spending,
         };
         let short = reader.short(trace, told).await;
         Outcome {
             shown: json!({"how": short.how, "page": trace.page(None)}),
             text: short.text,
             ok: true,
-            usage: short.usage,
         }
     }
 }

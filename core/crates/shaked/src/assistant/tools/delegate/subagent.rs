@@ -1,7 +1,7 @@
 //! One subagent: its own conversation with the model, only tools that read, and limits of its
-//! own. It ends with a checked report or, when it has none, with why and what it found. Each
-//! call adds to the question's spending as it ends, so the parent's limit sees it at once and a
-//! stopped subagent's spending still counts.
+//! own. It ends with a checked report or, when it has none, with why and what it found. Its
+//! spending is a part of the question's: each of its calls, and of its tools, holds what it may
+//! cost there first, so a stopped subagent's calls still count.
 
 use std::time::{Duration, Instant};
 
@@ -15,6 +15,7 @@ use super::{
 };
 use crate::assistant::{
     llm::{self, Call, Delta, Failure, Model, Reply, Stop, Usage},
+    spending::{bytes_of, estimate, Measured},
     tools::{tool_result, unusable, Needs, Told, Toolbox},
     transcript::Subagent as Row,
 };
@@ -22,7 +23,8 @@ use crate::text::{cut, one_line};
 
 /// The most model calls one subagent makes, its last one included.
 pub const MAX_CALLS: u32 = 10;
-/// The most one subagent's model calls, and those of its tools, may cost, in dollars.
+/// The most one subagent's model calls, and those of its tools, may cost, in dollars. It is
+/// checked between calls, so the call that reaches it can go over it.
 pub const MAX_COST_USD: f64 = 0.25;
 /// The most calls of one reply that run, and the most of each result it reads, in bytes. With
 /// `MAX_CALLS`, this bounds its context, and so what one model call can cost.
@@ -42,6 +44,8 @@ report tool.";
 const CUT_OFF: &str = "Your reply was cut off at its length limit. Make it shorter.";
 const LAST_CALL: &str = "This is your last call. Call report now, alone, with what you have; say \
 in open_questions what you couldn't settle.";
+/// What takes the place of results it was given before a model call failed: they may be why.
+const LEFT_OUT: &str = "Error: this result was left out after a model call failed.";
 
 /// Why a subagent had to stop before it reported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +55,8 @@ pub enum Limit {
     Time,
     /// The question's own limit, which its subagents share.
     Question,
+    /// A model call failed.
+    Error,
 }
 
 impl Limit {
@@ -60,6 +66,7 @@ impl Limit {
             Limit::Cost => "cost",
             Limit::Time => "time",
             Limit::Question => "question",
+            Limit::Error => "error",
         }
     }
 
@@ -72,13 +79,17 @@ impl Limit {
             Limit::Cost => format!("You have spent your ${MAX_COST_USD:.2}."),
             Limit::Time => format!("Your {} minutes are up.", MAX_TIME.as_secs() / 60),
             Limit::Question => "The assistant has spent what it may on this question.".into(),
+            Limit::Error => "Your last model call failed, and the results before it are left \
+                             out."
+                .into(),
         }
     }
 }
 
 /// A subagent, and all it was given.
 pub struct Subagent<'a> {
-    pub tools: &'a Toolbox,
+    /// Its tools, with its own part of the question's spending.
+    pub tools: Toolbox,
     pub model: Model,
     /// Its instructions: the same for every task of its agent.
     pub system: String,
@@ -110,15 +121,33 @@ struct Work {
     messages: Vec<Value>,
     started: Instant,
     steps: u32,
-    usage: Usage,
+    /// Its prompt as the provider last counted it.
+    measured: Measured,
     /// Its own words.
     said: String,
 }
 
 /// What came of one of its calls.
 enum Answer {
-    Told(bool, String, Usage),
+    Told(bool, String),
     Reported(Report),
+}
+
+/// What comes after a step.
+enum Next {
+    Go,
+    Ended(Ended),
+    /// Its last call, at this limit.
+    Last(Limit),
+    /// Its last call, after a model call failed.
+    Failed(Failure),
+}
+
+/// Why a model call wasn't answered.
+enum Missed {
+    /// The question can't pay for it: it isn't made.
+    Spent,
+    Failed(Failure),
 }
 
 impl Subagent<'_> {
@@ -128,61 +157,72 @@ impl Subagent<'_> {
         let mut w = Work::new(&self.task);
         let deadline = tokio::time::Instant::from_std(w.started + MAX_TIME);
         loop {
-            match self.limit(&w) {
-                // The others share this limit: one more call of each would go far over it.
-                Some(Limit::Question) => {
-                    let why = Limit::Question.why();
-                    return w.ended(Some(Limit::Question), Some(why));
+            let next = match self.limit(&w) {
+                Some(limit) => Next::Last(limit),
+                None => match tokio::time::timeout_at(deadline, self.step(&mut w, &mut warm)).await
+                {
+                    Ok(next) => next,
+                    Err(_) => Next::Last(Limit::Time),
+                },
+            };
+            let (limit, why) = match next {
+                Next::Go => continue,
+                Next::Ended(ended) => return ended,
+                Next::Last(limit) => (limit, limit.why()),
+                Next::Failed(f) => {
+                    let why = format!("{} It said: {}", Limit::Error.why(), f.message);
+                    (Limit::Error, why)
                 }
-                Some(limit) => return self.last_call(&mut w, &mut warm, limit).await,
-                None => {}
-            }
-            match tokio::time::timeout_at(deadline, self.step(&mut w, &mut warm)).await {
-                Ok(None) => {}
-                Ok(Some(ended)) => return ended,
-                Err(_) => return self.last_call(&mut w, &mut warm, Limit::Time).await,
-            }
+            };
+            return self.last_call(&mut w, &mut warm, limit, &why).await;
         }
     }
 
-    /// The limit reached before the next call, if one is: then it is the last.
+    /// The limit of its own reached before the next call, if one is: then it is the last.
     fn limit(&self, w: &Work) -> Option<Limit> {
         match () {
             _ if w.steps + 1 >= MAX_CALLS => Some(Limit::Calls),
-            _ if w.usage.cost_usd >= MAX_COST_USD => Some(Limit::Cost),
+            _ if self.tools.spending.used().cost_usd >= MAX_COST_USD => Some(Limit::Cost),
             _ if w.started.elapsed() >= MAX_TIME => Some(Limit::Time),
-            _ if self.tools.spending.is_spent() => Some(Limit::Question),
             _ => None,
         }
     }
 
-    /// One model call and the calls it asks for; `Some` once the subagent has ended.
-    async fn step(&self, w: &mut Work, warm: &mut Warm) -> Option<Ended> {
+    /// One model call and the calls it asks for.
+    async fn step(&self, w: &mut Work, warm: &mut Warm) -> Next {
         self.doing("thinking".into());
         let reply = match self.call(w, warm).await {
             Ok(reply) => reply,
-            Err(f) => return Some(w.ended(None, Some(f.message))),
+            Err(Missed::Spent) => return Next::Ended(self.at_question_limit(w)),
+            Err(Missed::Failed(f)) => return Next::Failed(f),
         };
         match reply.stop {
             Stop::Refused => {
                 let why = "The model declined this task.".to_string();
-                return Some(w.ended(None, Some(why)));
+                return Next::Ended(self.ended(w, None, Some(why)));
             }
             Stop::Length => {
                 w.heard(&reply, true);
                 w.tell(CUT_OFF);
-                return None;
+                return Next::Go;
             }
             Stop::End | Stop::Tools => w.heard(&reply, false),
         }
         self.answer(w, reply.tool_calls()).await
     }
 
-    /// Runs the calls of one reply, all at once; `Some` once one of them is a report that fits.
-    async fn answer(&self, w: &mut Work, calls: Vec<(String, String, Value)>) -> Option<Ended> {
+    /// The end at the question's limit: the others share it, so no call is made, not even to
+    /// report.
+    fn at_question_limit(&self, w: &Work) -> Ended {
+        self.ended(w, Some(Limit::Question), Some(Limit::Question.why()))
+    }
+
+    /// Runs the calls of one reply, all at once; it has ended once one of them is a report that
+    /// fits.
+    async fn answer(&self, w: &mut Work, calls: Vec<(String, String, Value)>) -> Next {
         if calls.is_empty() {
             w.tell(NO_REPORT);
-            return None;
+            return Next::Go;
         }
         let running = (calls.iter().enumerate())
             .map(|(at, (_, name, input))| self.nth(at, name, input.clone()));
@@ -190,25 +230,22 @@ impl Subagent<'_> {
         for ((id, ..), answer) in calls.iter().zip(join_all(running).await) {
             match answer {
                 Answer::Reported(fits) => report = report.or(Some(fits)),
-                Answer::Told(ok, text, usage) => {
-                    w.usage.add(&usage);
-                    results.push(tool_result(id, (ok, text)));
-                }
+                Answer::Told(ok, text) => results.push(tool_result(id, (ok, text))),
             }
         }
         self.show(w);
         if let Some(report) = report {
-            return Some(w.reported(report, None));
+            return Next::Ended(self.reported(w, report, None));
         }
         w.messages.push(json!({"role": "user", "content": results}));
-        None
+        Next::Go
     }
 
     /// Call number `at` of one reply. Only the first few run, besides a report.
     async fn nth(&self, at: usize, name: &str, input: Value) -> Answer {
         if at >= MAX_AT_ONCE && name != REPORT {
             let why = format!("Error: only {MAX_AT_ONCE} calls run at once. Make this one again.");
-            return Answer::Told(false, why, Usage::default());
+            return Answer::Told(false, why);
         }
         self.one(name, input).await
     }
@@ -218,11 +255,11 @@ impl Subagent<'_> {
         if name == REPORT {
             return match report::checked(&self.tools.ctx(), input).await {
                 Ok(report) => Answer::Reported(report),
-                Err(why) => Answer::Told(false, format!("Error: {why}"), Usage::default()),
+                Err(why) => Answer::Told(false, format!("Error: {why}")),
             };
         }
         if let Some(why) = self.refused(name, &input).await {
-            return Answer::Told(false, format!("Error: {why}"), Usage::default());
+            return Answer::Told(false, format!("Error: {why}"));
         }
         self.doing(one_line(&format!("{name} {input}"), 80));
         let doing = |what: String| self.doing(format!("{name}: {what}"));
@@ -232,8 +269,7 @@ impl Subagent<'_> {
             subagents: &rows,
         };
         let outcome = self.tools.run(name, input, &told).await;
-        self.tools.spending.add(&outcome.usage, true);
-        Answer::Told(outcome.ok, cut(&outcome.text, MAX_READ), outcome.usage)
+        Answer::Told(outcome.ok, cut(&outcome.text, MAX_READ))
     }
 
     /// Why it may not make this call, if it may not. This is checked when the call runs, not
@@ -259,32 +295,44 @@ impl Subagent<'_> {
         })
     }
 
-    /// The call made once a limit is reached: it must report with what it has.
-    async fn last_call(&self, w: &mut Work, warm: &mut Warm, limit: Limit) -> Ended {
-        w.close_calls(&limit.why());
-        w.tell(&format!("{} {LAST_CALL}", limit.why()));
+    /// The call made once a limit is reached, told `why`: it must report with what it has.
+    async fn last_call(&self, w: &mut Work, warm: &mut Warm, limit: Limit, why: &str) -> Ended {
+        if limit == Limit::Error {
+            w.leave_out_results();
+        }
+        w.close_calls(why);
+        w.tell(&format!("{why} {LAST_CALL}"));
         self.doing("writing its report".into());
         let reply = match tokio::time::timeout(LAST_CALL_TIME, self.call(w, warm)).await {
             Ok(Ok(reply)) => reply,
-            Ok(Err(f)) => return w.ended(Some(limit), Some(f.message)),
-            Err(_) => return w.ended(Some(limit), Some("its last call took too long".into())),
+            Ok(Err(Missed::Spent)) => return self.at_question_limit(w),
+            Ok(Err(Missed::Failed(f))) => return self.ended(w, Some(limit), Some(f.message)),
+            Err(_) => {
+                let why = "its last call took too long".to_string();
+                return self.ended(w, Some(limit), Some(why));
+            }
         };
         w.heard(&reply, true);
         let calls = reply.tool_calls();
         let Some((_, _, input)) = calls.into_iter().find(|(_, name, _)| name == REPORT) else {
-            return w.ended(
-                Some(limit),
-                Some("it didn't report in its last call".into()),
-            );
+            let why = "it didn't report in its last call".to_string();
+            return self.ended(w, Some(limit), Some(why));
         };
         match report::checked(&self.tools.ctx(), input).await {
-            Ok(report) => w.reported(report, Some(limit)),
-            Err(why) => w.ended(Some(limit), Some(why)),
+            Ok(report) => self.reported(w, report, Some(limit)),
+            Err(why) => self.ended(w, Some(limit), Some(why)),
         }
     }
 
-    /// One model call. Those that wait for it may start once its answer begins, or ends.
-    async fn call(&self, w: &mut Work, warm: &mut Warm) -> Result<Reply, Failure> {
+    /// One model call, once what it may cost is held. Those that wait for it may start once its
+    /// answer begins, or once it ends in any way.
+    async fn call(&self, w: &mut Work, warm: &mut Warm) -> Result<Reply, Missed> {
+        let bytes = bytes_of(&self.system, &self.specs, &w.messages);
+        let cost = estimate(&self.model, w.measured.tokens(bytes), MAX_TOKENS);
+        let Some(hold) = self.tools.spending.hold(cost) else {
+            warm.go();
+            return Err(Missed::Spent);
+        };
         let call = Call {
             model: &self.model,
             tools: &self.specs,
@@ -297,16 +345,20 @@ impl Subagent<'_> {
         let mut heard = |_: Delta| warm.go();
         let reply = llm::call(&self.tools.state.stream_http, &call, &mut heard).await;
         warm.go();
-        let reply = reply?;
-        self.tools.spending.add(&reply.usage, true);
+        let Ok(reply) = reply else {
+            drop(hold);
+            self.show(w);
+            return reply.map_err(Missed::Failed);
+        };
+        hold.settle(&reply.usage);
+        w.measured.counted(&reply.usage, bytes);
         w.steps += 1;
-        w.usage.add(&reply.usage);
         self.show(w);
         Ok(reply)
     }
 
     fn show(&self, w: &Work) {
-        let (steps, cost) = (w.steps, w.usage.cost_usd);
+        let (steps, cost) = (w.steps, self.tools.spending.used().cost_usd);
         self.board.change(self.at, |row| {
             row.steps = steps;
             row.cost_usd = cost;
@@ -315,6 +367,27 @@ impl Subagent<'_> {
 
     fn doing(&self, what: String) {
         self.board.change(self.at, |row| row.doing = Some(what));
+    }
+
+    fn reported(&self, w: &Work, report: Report, limit: Option<Limit>) -> Ended {
+        Ended {
+            report: Some(report),
+            found: None,
+            ..self.ended(w, limit, None)
+        }
+    }
+
+    /// The end without a report, or (with no `error`) the start of one with it.
+    fn ended(&self, w: &Work, limit: Option<Limit>, error: Option<String>) -> Ended {
+        let said = w.said.trim();
+        Ended {
+            report: None,
+            limit,
+            error,
+            found: (!said.is_empty()).then(|| cut(said, MAX_FOUND)),
+            steps: w.steps,
+            usage: self.tools.spending.used(),
+        }
     }
 }
 
@@ -325,7 +398,7 @@ impl Work {
             messages: vec![json!({"role": "user", "content": [{"type": "text", "text": task}]})],
             started: Instant::now(),
             steps: 0,
-            usage: Usage::default(),
+            measured: Measured::default(),
             said: String::new(),
         }
     }
@@ -365,24 +438,33 @@ impl Work {
         }
     }
 
-    fn reported(&self, report: Report, limit: Option<Limit>) -> Ended {
-        Ended {
-            report: Some(report),
-            found: None,
-            ..self.ended(limit, None)
+    /// Makes the results it was given last short errors: a prompt too long to send, or one the
+    /// provider refused, is most likely theirs.
+    fn leave_out_results(&mut self) {
+        let last = self.messages.last_mut().filter(|m| m["role"] == "user");
+        let blocks = last.and_then(|m| m["content"].as_array_mut());
+        let results = (blocks.into_iter().flatten()).filter(|b| b["type"] == "tool_result");
+        for result in results {
+            result["content"] = json!(LEFT_OUT);
+            result["is_error"] = json!(true);
         }
     }
+}
 
-    /// The end without a report, or (with no `error`) the start of one with it.
-    fn ended(&self, limit: Option<Limit>, error: Option<String>) -> Ended {
-        let said = self.said.trim();
-        Ended {
-            report: None,
-            limit,
-            error,
-            found: (!said.is_empty()).then(|| cut(said, MAX_FOUND)),
-            steps: self.steps,
-            usage: self.usage.clone(),
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// After a failed call, the results it was last given become short errors; its words stay.
+    #[test]
+    fn a_failed_call_leaves_out_the_last_results() {
+        let mut w = Work::new("t");
+        w.messages.push(json!({"role": "user", "content": [
+            tool_result("a", (true, "x".repeat(MAX_READ))), {"type": "text", "text": "Note"}]}));
+        w.leave_out_results();
+        let last = &w.messages[1]["content"];
+        assert_eq!(last[0]["content"], LEFT_OUT);
+        assert_eq!(last[0]["is_error"], true);
+        assert_eq!(last[1]["text"], "Note");
     }
 }
