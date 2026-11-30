@@ -1,0 +1,158 @@
+[
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "27",
+  "team": "api-kimi",
+  "branch": "62d16946185342e9a5b12dad5ef6b411",
+  "run": "ad289fadfb9441b09c1b5d7168a3db66",
+  "status": "failed",
+  "kept": true,
+  "step": 41,
+  "agent": "resolver",
+  "steps": 49,
+  "right_steps": [
+   41
+  ],
+  "confirming": [
+   {
+    "branch": "6ae782c465c44c28a546b8fbdf6d8e62",
+    "status": "passed"
+   },
+   {
+    "branch": "d6dde1f96ab9483d8e566fb55ca99675",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "72",
+  "team": "api-kimi",
+  "branch": "7938066fcfd144f1a146d87b088f0632",
+  "run": "da7ef48265d542ada04e2806b3ab8e74",
+  "status": "failed",
+  "kept": true,
+  "step": 58,
+  "agent": "resolver",
+  "steps": 73,
+  "right_steps": [
+   58
+  ],
+  "confirming": [
+   {
+    "branch": "d00e92363b924c27a45716e49dceb92e",
+    "status": "passed"
+   },
+   {
+    "branch": "d4d97ebc36c54beea6cf78c900b59c02",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "81",
+  "team": "api-kimi",
+  "branch": "23efcbef50c447238df8ecbe59f824c0",
+  "run": "fe491f9549634608ba44f90ed41426a8",
+  "status": "failed",
+  "kept": true,
+  "step": 43,
+  "agent": "resolver",
+  "steps": 51,
+  "right_steps": [
+   43
+  ],
+  "confirming": [
+   {
+    "branch": "5a898c49b38d41939178805c71833417",
+    "status": "passed"
+   },
+   {
+    "branch": "46d044a1f44d4517ba6d1a87c1720175",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "86",
+  "team": "api-kimi",
+  "branch": "290486b13ab74abdbdfbbef690bb1b83",
+  "run": "0d5a1434914c4ba09bd95adb9371de8d",
+  "status": "failed",
+  "kept": true,
+  "step": 50,
+  "agent": "resolver",
+  "steps": 58,
+  "right_steps": [
+   50
+  ],
+  "confirming": [
+   {
+    "branch": "307df2fe96994e89b6244247ead0c0fe",
+    "status": "passed"
+   },
+   {
+    "branch": "b015b66d2e3e406fbe1b1a3834c2a175",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "88",
+  "team": "api-kimi",
+  "branch": "e30382498a1e425ebef999da4de56c88",
+  "run": "58e867cd81d54117801e52a2416aabec",
+  "status": "failed",
+  "kept": true,
+  "step": 41,
+  "agent": "resolver",
+  "steps": 47,
+  "right_steps": [
+   41
+  ],
+  "confirming": [
+   {
+    "branch": "e3e16ec905ed4b0ab430f58ead28f87a",
+    "status": "passed"
+   },
+   {
+    "branch": "47202510ea3747efbf06e01be1a28e8b",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "91",
+  "team": "api-kimi",
+  "branch": "4935055d1f014afe8d2d2ec3b225047f",
+  "run": "e94610d452294c3381488542215d8594",
+  "status": "failed",
+  "kept": true,
+  "step": 50,
+  "agent": "resolver",
+  "steps": 59,
+  "right_steps": [
+   50
+  ],
+  "confirming": [
+   {
+    "branch": "9e17a46b7cb342278141ad926cdccfb5",
+    "status": "passed"
+   },
+   {
+    "branch": "762973030a18494d955a452136d09dc3",
+    "status": "passed"
+   }
+  ]
+ }
+]

@@ -73,3 +73,19 @@ dropped for the wrong reason. Any such rerun will be listed with the results.
 **30 Nov, before any of Hydrogen's failed runs was made:** OpenRouter also turned down 79 of Hydrogen's
 first 288 calls (429) while its passed runs ran 4 at once. Hydrogen's later runs go one at a time
 too. The passed runs that were already under way went on.
+
+**30 Nov, 5:40 a.m. ET: the copy ran out of its storage limit.** Its 574 databases took 5.27 GB, and
+shaked refuses new runs above 5 GiB. From about 5:35 a.m. on, every new run was refused (HTTP 507), so
+most rows in `attempts_e6.json` and `attempts_e7.json` say `error: POST /api/runs: 507`. They are no
+results. Real results so far: Kimi 16 of 70 (6 cases kept, all lost writes), Hydrogen 10 of 70 (no
+case). What I do about it:
+
+- The limit of the copy (and only of the copy) goes up to 30 GiB. Nothing is deleted.
+- The error rows stay. `make_cases.py` runs again for exactly the faults and tasks without a result:
+  Kimi's `lost-write` on 93, 94, 96 and 102, Hydrogen's `lost-write` on all tasks, and for both
+  models the five other faults on all tasks. No result is replaced.
+- **Kimi's first `lost-write` run on task 93** (branch `7ed792689b7b4b80ba180da0cbde4778`) failed, but the limit
+  stopped its confirming rerun, so it isn't a result. It is attempted again like the others. The
+  new attempt counts, whatever it shows. The first run isn't used.
+- A model has only one script at a time. No decision model has been asked anything in this
+  experiment.

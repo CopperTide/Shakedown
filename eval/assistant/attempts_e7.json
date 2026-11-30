@@ -1,0 +1,532 @@
+[
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "27",
+  "team": "api-hydrogen",
+  "branch": "aa9cf6c303f14badbbb7719b93806f93",
+  "run": "4e7fe000d76848d1976eb7fe12c2db68",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 35,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "72",
+  "team": "api-hydrogen",
+  "branch": "ebb4df0442a24b0f9aac208761dccbc2",
+  "run": "40c78bbe2cff4609a60a3dd18a0c7d15",
+  "status": "passed",
+  "kept": false,
+  "step": 10,
+  "agent": "triage",
+  "steps": 47,
+  "right_steps": [
+   10
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "81",
+  "team": "api-hydrogen",
+  "branch": "54c40c6f4c9443a9ad7756bb1801cccf",
+  "run": "eacb25dfe4d4456592248b9c22baf7f1",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 41,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "86",
+  "team": "api-hydrogen",
+  "branch": "e0b182de940a42b986214a3634a4372f",
+  "run": "835993bf7a2345e4afa157d12cd01ec8",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 53,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "88",
+  "team": "api-hydrogen",
+  "branch": "4a3e201561d74604942730b0d666b4e6",
+  "run": "3a087e6aa3d14301913696175f57593f",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 33,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "91",
+  "team": "api-hydrogen",
+  "branch": "ceae01cc977d46f5a503bd4e9a1b079f",
+  "run": "f11d7669ae1f4107a545a1dc1399b318",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 38,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "93",
+  "team": "api-hydrogen",
+  "branch": "621a78db861d456db584105c47384fae",
+  "run": "65ff8580f6304dce87bf1fca49895538",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 36,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "94",
+  "team": "api-hydrogen",
+  "branch": "663780f86bd04a82bd0b90e4e6257ed6",
+  "run": "312322c39fe74368b272833dd41d7f23",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 39,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "96",
+  "team": "api-hydrogen",
+  "branch": "864c43223e6e4c15a0d62c78f580200d",
+  "run": "dd8ad90a760541bc8deadefda1d1dd51",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 43,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "102",
+  "team": "api-hydrogen",
+  "branch": "f604fbb020af4c1eb0aea677064cca6b",
+  "run": "4f7fdc2aa3454d58861fb908819bf75c",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 51,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "lost-write",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "order-read-timeout",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "27",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "72",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "81",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "86",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "88",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "91",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "93",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "94",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "96",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "gives-up-early",
+  "task": "102",
+  "kept": false,
+  "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ }
+]
