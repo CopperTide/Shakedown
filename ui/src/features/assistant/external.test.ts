@@ -1,7 +1,8 @@
 // Calls to tool servers: their titles in every state, the card that asks with all the arguments,
 // and a call whose outcome is unknown.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Item, ToolState } from '@/model/assistant';
+import type { Item, ToolItem, ToolState } from '@/model/assistant';
 import { LEAVES, NO_ARGUMENTS, askOf } from './approvals';
 import { answerOf, argumentsOf, foundOf, outcomeUnknown, strictArgumentsOf, unknownSinceAsked } from './external';
 import { tool, user } from './testing';
@@ -50,11 +51,33 @@ describe('the card', () => {
     expect(JSON.stringify(ask)).not.toContain('other');
   });
 
-  it('without shaked’s fact, says the arguments can’t be shown, and shows none', () => {
+  it('without the arguments in a field or a fact, says they can’t be shown, shows none and offers no Send', () => {
     const ask = askOf(call({ state: 'waiting', approval: { access: 'external', facts: [FACTS[0]] } }))!;
     expect(ask.sends).toBeNull();
+    expect(ask.action).toBeNull();
     expect(ask.facts).toEqual([FACTS[0], NO_ARGUMENTS, LEAVES]);
     expect(JSON.stringify(ask)).not.toContain('Batch released early');
+  });
+
+  it('reads the arguments from their own fields, as shaked writes them (tools-call.fixture.json, written by external.rs)', () => {
+    const items = JSON.parse(readFileSync(new URL('./tools-call.fixture.json', import.meta.url), 'utf8')) as ToolItem[];
+    expect(items.length).toBe(2);
+    for (const item of items) {
+      const ask = askOf(item)!;
+      expect(ask.sends).toBe(item.approval?.arguments);
+      expect(ask.strict).toBe(item.approval?.strict_arguments ?? null);
+      expect(ask.action).toBe('Send to mail');
+      expect(ask.facts).toEqual([item.approval!.facts![0], LEAVES]);
+    }
+    expect(askOf(items[1])!.strict).toContain('\\u05e9');
+  });
+
+  it('a field wins over the fact, which only calls saved before the fields need', () => {
+    const approval = { access: 'external' as const, facts: [FACTS[0], 'Sends these arguments: {"old":1}'], arguments: '{"new":1}' };
+    const ask = askOf(call({ state: 'waiting', approval }))!;
+    expect(ask.sends).toBe('{"new":1}');
+    expect(ask.strict).toBeNull();
+    expect(argumentsOf(call({ state: 'done', approval: { access: 'external', facts: FACTS } }))).toBe(JSON.stringify(ARGS));
   });
 
   it('a third fact, the arguments with every right-to-left letter escaped, is shown whole beside them, never as a plain fact', () => {

@@ -91,6 +91,7 @@ pub(super) async fn needs(tools: &Toolbox, input: &Value) -> Needs {
                 diff: None,
                 stakes,
                 input,
+                sends: None,
             })
         }
     }

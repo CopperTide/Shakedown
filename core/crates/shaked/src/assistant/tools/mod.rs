@@ -33,7 +33,7 @@ use super::{
     prompt,
     session::Session,
     spending::Spending,
-    transcript::Subagent,
+    transcript::{Approval, Subagent},
 };
 use crate::{
     app::AppState,
@@ -254,6 +254,30 @@ pub struct Proposal {
     pub stakes: Stakes,
     /// Exactly what runs after the yes.
     pub input: Value,
+    /// For a call to a tool server, what it sends.
+    pub sends: Option<Sends>,
+}
+
+/// All the arguments of a call to a tool server, as the person reads them: JSON, what isn't
+/// plainly readable escaped; and again with every right-to-left letter escaped, when there is one.
+#[derive(Debug, PartialEq)]
+pub struct Sends {
+    pub arguments: String,
+    pub strict: Option<String>,
+}
+
+impl Proposal {
+    /// What the person is shown to decide on.
+    pub fn approval(&self) -> Approval {
+        let sends = self.sends.as_ref();
+        Approval {
+            access: self.access.into(),
+            facts: self.stakes.facts.clone(),
+            diff: self.diff.clone(),
+            arguments: sends.map(|s| s.arguments.clone()),
+            strict_arguments: sends.and_then(|s| s.strict.clone()),
+        }
+    }
 }
 
 /// The tools of one answer. A copy works on a call in a task of its own, so stopping the answer

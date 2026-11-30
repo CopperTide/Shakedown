@@ -33,7 +33,7 @@ an image's address could carry private text to someone else, with no click.
 | Change a project file | You see the exact change first. Working out what to show never writes, whatever the project's edit setting says. With `edit: apply_then_tell`, edits to worlds, scenarios, setups and experiments are made at once. |
 | Add the example | You see the items it would add, a line each. Working that out reads only the project and your own keys. |
 | Import from git | It asks before it fetches the plan, and again before it imports. The second time, it must name the full commit that the plan in this chat named. Any other ref, or an import without a plan, is refused without asking. The import takes exactly that commit, also when the branch has moved on. |
-| Install, or anything else that may contact another address | It asks before anything is contacted, so it can't show the change first. |
+| Install, or anything else that may contact another address | It asks before anything is contacted, so it can't show the change first. Three things contact another address without asking: finding the tools of a tool server you added, which may start its program and sends its secret (adding or testing it was your yes, see [Other tools](#other-tools-mcp-servers)); OpenRouter's public list of a model's prices, with no key and nothing of the conversation (see below); and, only with the experimental options `step_checks` and `decide_skill`, a decision model (see [Decision models](#decision-models)). |
 | Start runs, or spend money on them | It always asks. For new runs, reruns, experiments and fix tests, shaked itself works out the run or files it would use and the spending limit that applies (a rerun keeps its run's; a run or an experiment started like a recorded run has the limit you name, else that run's; a deployed experiment has its own. A new run with none of these has `SHAKEDOWN_MAX_COST_USD`). The `spend` setting and an experiment's `per_deployment_usd` are stored but not enforced yet. |
 | Pause, resume or stop a run | It always asks. The card names the run, how it stands now, what would be done and the run's spending limit. |
 | Delete something | It always asks, and deletes only that item. While something else uses it, the delete is refused without asking, and the assistant is told what uses it. Settings, under Deleted files, undoes the last delete of a world, scenario, setup or experiment. |
@@ -65,10 +65,7 @@ its prompt may cost. A call that doesn't fit isn't made: a router's or a summary
 goes on without it.
 
 **A question gets its last answer, with one known exception (below).** The answer's calls ask for at most 16,000 tokens, and its last call
-for at most 8,000, thinking included: it only writes the answer from what was found. We didn't measure last calls
-on their own. In our evaluations (`eval/assistant/results`), all of an answer's own calls together, without its
-helpers, wrote fewer than 8,000 tokens in all 717 questions not on Kimi K3.1 Pro, and in 100 of the 102 on it (the
-other two wrote 8,832 and 9,219 over many calls). Each call of the answer's own keeps back what a last call after it can cost:
+for at most 8,000, thinking included: it only writes the answer from what was found. Each call of the answer's own keeps back what a last call after it can cost:
 after a whole answer (16,000 tokens, counted as 96 KB) and a whole result (30 KB) more, at the dearest model the
 answer may use by then. That is every tier with `routing: step`, the main tier too when the fast one may hand
 over, and the same tiers on the backup provider. Helpers and subagents can't use what is kept back. A call for
@@ -91,25 +88,33 @@ with no words at all, it says that.
 list of the hosts that serve it (`GET <base>/models/<author>/<slug>/endpoints`, with no key sent): at the
 highest price of any listed host for input, output, cache reads and cache writes, so the limit holds whichever host
 answers. A host that lists no cache price is taken to charge 1.25 times its input for a write and 0.1 times for a
-read, as `docs/prices.toml` does. The list is asked for again after an hour, at the start of a question. A price
-found once counts until a new one comes, so it never lapses in the middle of a question, and a failed fetch never
-takes it away. A question waits at most 2 seconds for the list. A host with an odd price (missing, zero, negative
+read, as `docs/prices.toml` does. The list is asked for at the start of a question, beside the look at your
+screen, and again after an hour; only for the models this question may use (a router only when the question is
+routed). Only a question that a model without a price may answer waits for it, at most 2 seconds. A router's list
+comes in the background, so a question on Claude or a local model never waits: until it is there, the router is
+priced as below. A price found once counts until a new one comes, so it never lapses in the middle of a question,
+and a failed fetch never takes it away. A host with an odd price (missing, zero, negative
 or above $1,000 per million tokens) may hide a dearer one: beside it, each kind of price is the dearer of the other
-hosts' highest and the dearest model's in `docs/prices.toml`. A list that can't be had in time, or whose hosts are
+hosts' highest and Claude Fable's. A list that can't be had in time, or whose hosts are
 all odd, leaves the model at the last price found or, without one, priced as below; it is asked for again a minute
 later. What OpenRouter reports a call cost still settles each call. A Claude tier on OpenRouter is priced as on Claude's API.
 
-**Any other model without a known price** (one called directly, such as OpenAI's) is priced like the dearest model
-in `docs/prices.toml` (now Claude Fable 5.1, $10 in and $50 out per million tokens), before its call and after it,
-for the tokens it used. Its cost is still shown as unknown; only the limit counts it. A model dearer than that can
-cost more than the limit says. A model on your own server (`local:<name>`) costs its declared rate
+**OpenAI's models called directly** have their Standard list prices in `docs/prices.toml`, with the long-context
+rates above 272,000 input tokens. A cache write is priced at the 12-hour rate, the dearer of the two (shaked asks
+for no cache duration), and a model without a cached price reads its cache at the full input price.
+
+**Any other model without a known price** (one called directly that `docs/prices.toml` doesn't list) is priced like
+Claude's dearest model, Claude Fable 5.1 ($10 in and $50 out per million tokens), before its call and after it,
+for the tokens it used (`Prices::stand_in`). A model in the table that costs more, such as OpenAI's pro models, is
+priced at its own price. An unknown model's cost is still shown as unknown; only the limit counts it. An unknown
+model dearer than Fable can cost more than the limit says. A model on your own server (`local:<name>`) costs its declared rate
 (`SHAKEDOWN_LOCAL_PRICE_<NAME>`), or nothing, so a free local model is never held back, and is never looked up.
 Runs it starts cost extra.
 
 The worst case, from the code: $3.00, plus what a provider bills above an estimate. That can happen in three ways:
 a prompt with more than one token per three bytes (text in some scripts), a cache that the provider dropped before
-its 5 minutes, so tokens priced as reads are written again, and a model called directly that is dearer than
-Fable. How many calls an answer gets before its last one, counted by the answer's own code (`spending/tests.rs`)
+its 5 minutes, so tokens priced as reads are written again, and a model called directly that the table doesn't
+list and that is dearer than Fable. How many calls an answer gets before its last one, counted by the answer's own code (`spending/tests.rs`)
 with a prompt that grows 4,000 tokens a step, a cold cache on the first call and a warm one after, and answers of
 1,000 tokens (at most 39: the 40th call is the last). Claude is billed at its list price; Kimi is held at its
 dearest host's ($4.60 in and $23.00 out a million) and billed at its cheapest's ($0.60, $0.15 cached, $2.50):
@@ -119,6 +124,16 @@ dearest host's ($4.60 in and $23.00 out a million) and billed at its cheapest's 
 | 20,000 tokens | 39 | 39 | 35 | 39 |
 | 60,000 tokens | 39 | 39 | 29 | 39 |
 | 150,000 tokens | 39 | 39 | 17 | 39 |
+
+OpenAI called directly reports no cache writes: it is billed at its list price, the new part of the prompt as fresh
+input, and held with that part at the 12-hour cache write. A model the table doesn't list is held and counted at
+Fable's price:
+
+| Prompt | GPT-6.1 Sol | GPT-5.1 | GPT-4.1 mini | An unlisted model |
+|---|---|---|---|---|
+| 20,000 tokens | 39 | 39 | 39 | 9 |
+| 60,000 tokens | 39 | 39 | 39 | 0 |
+| 150,000 tokens | 31 | 39 | 39 | 0 |
 
 A subagent's call at its largest prompt (about 170,000 tokens: 9 replies of 4,000 tokens and 4 results of 10,000
 bytes each) and 4,000 tokens out holds about $0.46 on Sonnet without a warm cache. Held amounts are let go as each
@@ -384,7 +399,13 @@ tools, such as an issue tracker:
   of its own, in an empty folder of its own (readable only by you, removed when the program ends), never in
   shaked's working folder: there, a project's files could change what it runs (`python3 -m srv` would find a
   planted `srv.py`, `npx` the project's `node_modules`). Its environment holds only `PATH` (its absolute folders),
-  `HOME` and the variables you set, never shaked's own keys. An argument that looks like a path relative to a
+  `HOME` and the variables you set, never shaked's own keys. Proxy and certificate settings (`HTTPS_PROXY`,
+  `HTTP_PROXY`, `NO_PROXY`, `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`) aren't passed on either:
+  a proxy URL can hold a password. Behind a company proxy, `npx -y` or `uvx` then can't fetch what they run. Add
+  the ones you need as the server's own variables. Under launchd or systemd, shaked's `PATH` is short
+  (`/usr/bin:/bin:/usr/sbin:/sbin`), so `npx` from nvm or Homebrew isn't found. Give its full path as the command
+  (`which npx` prints it), and a `PATH` variable with that folder: `npx` starts `node` through `PATH`.
+  An argument that looks like a path relative to a
   folder (it starts with `./`, `../` or `~/`, also after `--flag=` or a `:`, or names a file such as `server.py`
   or `build/index.js` without being absolute) finds nothing in that empty folder. Settings keeps it, since it may
   be no path, and its answer has a warning for each such argument in `warnings` (an empty list otherwise). A
@@ -519,9 +540,15 @@ back to exactly what is sent, so two different inputs never read the same; what 
   arguments with every string and key strict and every right-to-left letter escaped, also in a string of nothing
   else, so nothing can hide in the order or pass for Latin.
 
+The approval also has `<json>` and `<strict json>` as fields of their own, `arguments` and `strict_arguments` (the
+second only when the third fact is there). The facts stay, for older pages and other clients; a call saved before
+the fields has only the facts.
+
 The page should draw the facts as plain text in a left-to-right block, never as Markdown, each on its own line.
 Of the item's raw `input`, it may draw `server` and `tool` (plain ASCII) and `id` and `version`;
-`input.arguments` only as the second or third fact shows it, or escaped to ASCII the same way.
+`input.arguments` only as `arguments` and `strict_arguments` show it (for a call saved before them, as the second
+and third fact show it), or escaped to ASCII the same way. Shakedown's page reads the fields; without them and
+without the second fact, it says that the arguments can't be shown and offers no Send, only No.
 
 Verified with a small HTTP server and a small Python program made in the tests
 (`core/crates/shaked/tests/assistant/servers.rs`, and the tests in `src/assistant/servers/`).
@@ -589,7 +616,8 @@ tried live, so the safe form is used.
 
 A decision model answers fixed questions about a state with probabilities. It writes no text. The assistant can
 use one, Jev 1.14 (`typesafe/jev-1.14`, $0.042 per million input tokens, output free), for two things. **Both are
-off.** They are options of a conversation (`POST /api/assistant/sessions`), and Settings has no switch for them:
+off, and both are experimental.** They are options of a conversation (`POST /api/assistant/sessions`), and the app
+has no switch for them:
 
 | Option | What it does |
 |---|---|
@@ -607,26 +635,27 @@ that don't keep or train on what they get (`data_collection: deny`). Without tha
   the last results.) These parts of the record are left out: the prompts the agents were set up with, the
   scenario, a task's setup calls, world events that are or name a disruption, and rows that a package keeps for
   itself. What an agent or a system itself said stays in, even if it repeats one of these.
-- **`decide_skill` sends what the router already gets:** the question, the text of the screen, the last answer
-  and the skills' descriptions. Now they also go to Jev's host.
+- **`decide_skill` sends the router's input:** the question, the text of the screen, the last answer and the
+  skills' descriptions. With a router on OpenRouter, they now also go to Jev's host. With `fast_router: true`, the
+  fastest tier routes (Claude's own Haiku, when you use Claude directly), so this sends them to OpenRouter, where
+  nothing of the question went before.
 
-**Step checks.** The questions are those of design C1 in `eval/assistant/decisions`, word for word. They ask
-whether a decision is supported by what its agent had seen, whether a step contradicts an earlier result, whether
-a system's answer conflicts with another answer or the check, and whether a handover is wrong or incomplete.
+**Step checks.** Fixed questions (`decide/checks.rs`) ask whether a decision is supported by what its agent had
+seen, whether a step contradicts an earlier result, whether a system's answer conflicts with another answer or the
+check, and whether a handover is wrong or incomplete.
 
-- **What Jev reads:** the same state as in that experiment. The task comes first, then each step with at most
-  2,000 characters, then the failed check. A step is named by its record number (`s17`), so hints point to real
-  steps. In the experiment, steps were numbered anew.
+- **What Jev reads:** the task first, then each step with at most 2,000 characters, then the failed check. A step
+  is named by its record number (`s17`), so hints point to real steps.
 - **What the assistant reads:** the run, as without the option, then a block of at most 5 lines. It names up to
   three steps, what stood out at each and how likely that is. It also says how many steps were checked and names
   those that weren't. It tells the assistant that these are guesses, not evidence, and that they can be wrong or
-  miss the cause. The assistant must read the steps before it names one. In our test, a model that read only the
-  top steps did worse, so nothing is hidden. A subagent gets the block too, after its 10,000 bytes of the result.
+  miss the cause. The assistant must read the steps before it names one. The block hides no step: the whole run
+  is read as without it. A subagent gets the block too, after its 10,000 bytes of the result.
 - **Order:** steps at 0.5 or more come first, in the order of the run. The rest follow, the most likely first.
 - **What you see:** the line of the tool call, such as "Read every step. Jev checked 31 steps". Other forms are
   "Jev checked 8 of 31 steps", "Jev checked 31 steps earlier" and "Jev couldn't check the steps".
 - **Long runs:** a call has at most 64 questions (a host refused 65), and a state at most 400,000 bytes. That is
-  100,000 tokens at 4 bytes a token, or 150,000 at the 2.7 bytes a token of our densest request. A longer run is
+  100,000 tokens at 4 bytes a token, and more for denser text. A longer run is
   read in windows that overlap by a quarter. Each window starts with the task and ends with the failed check. A
   step is asked about once, in the window with the most steps before it.
 - **Limits:** a run gets at most 16 calls, four at a time. That is 1,024 questions, or about 500 steps, starting
@@ -635,7 +664,7 @@ a system's answer conflicts with another answer or the check, and whether a hand
   run's calls takes a while (259 ms for 5,000 steps on a debug build), so it is done on a thread of its own and
   the read never waits for it.
 - **Cost:** at that price, one call can't cost more than $0.011, since Jev reads at most 262,144 tokens, so one `read_run` can't
-  cost more than $0.18. The 22 short runs of the experiment cost about $0.0003 each, for one call.
+  cost more than $0.18.
 - **Kept:** answers are kept like notes, in the database and only where the assistant runs. Their key is a hash
   of the state, the questions, the model, the hosts allowed, a version, the base URL they came from and the dated
   version of the model that gave them (`typesafe/jev-1.14-20261014`). They are used again only for exactly the
@@ -644,9 +673,9 @@ a system's answer conflicts with another answer or the check, and whether a hand
   is a run of its own. In a blind conversation the state has only what that conversation
   can read (a long ticket is cut later than in the overview), and forks can't be read there at all.
 
-**The skill.** The question is that of design S1, word for word, with the router's skills in the router's order
-and `none`. Jev reads what the router reads: the question, the screen and the last answer, cut and made inert in
-the same way. In the comparison, it had only the page's path. Its answer decides the skill, also when it is
+**The skill.** One fixed question (`decide/skill.rs`) offers the router's skills in the router's order, and
+`none`. Jev reads what the router reads: the question, the screen and the last answer, cut and made inert in
+the same way. Its answer decides the skill, also when it is
 `none` or the router failed. If it gives no good answer within 1.5 seconds, the router's choice stands. A `/name`
 at the start of a question always wins, and then nothing is asked. With `routing: off`, nothing is asked either.
 
@@ -682,14 +711,13 @@ With `decide_skill`, `skill_by` is the model that chose the skill, or that none 
 gave no answer. There is none for a `/name`, or when neither answered. `decisions` is the part of `helpers` that
 went to decision models.
 
-**What is known.** In the experiment (15 held-out failed runs, all with planted faults), a right step was among
-the first three in 0.91 of the runs. The rule "the last write first" had one in 0.80. For the skill, Jev was
-right on 37 of 41 questions and the router on 32. **Neither showed a real gain**
-([results](../eval/assistant/decisions/RESULTS.md)). Nobody has measured yet whether the hints help the assistant
-or how well windows work, and skills with the router's full input are also untested. The API wasn't called while
-this was built. A fake server verified the rest in `core/crates/shaked/tests/assistant/decide.rs` and
-`decide/skill.rs`, and unit tests compare a real run and its real answers from the experiment. One test checks
-that with both options off, every request is byte for byte what it was before.
+**What is known.** Both options are off and experimental, and the app has no switch for them. The hints were
+measured: with them and without them, the assistant named a right step in 0.90 of its answers (+0.00
+[−0.12, +0.10], on Kimi, 25 cases; [results](../eval/assistant/decisions/RESULTS4.md)). How well windows work, and
+skills with the router's full input, are untested. A fake server verifies the code in
+`core/crates/shaked/tests/assistant/decide.rs` and `decide/skill.rs`, and unit tests use a real run and its real
+answers. One test checks that with both options off, every request is byte for byte what it was before decision
+models, for a run whose text doesn't hold `<step_checks`. Such text is made inert with the options off too.
 
 ## Context and prompt caching
 

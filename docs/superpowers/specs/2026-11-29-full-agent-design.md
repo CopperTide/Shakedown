@@ -1,7 +1,8 @@
 # The assistant as a full agent: design
 
 Status: section 5 (subagents), section 6 (MCP servers) and the escalation of section 7 are built in shaked. The
-page doesn't draw a row per subagent yet, and Settings › Assistant has no page for tool servers yet (the routes exist).
+page draws a row per subagent (`DelegateCard.tsx`), and Settings › Assistant has a page for tool servers
+(`ToolServers.tsx`).
 
 Approved in outline by Linus on 29 November 2026 ("don't pause to ask"). Every choice below that Linus
 did not name is the builder's, and is marked *(our call)* where another choice was close.
@@ -229,7 +230,7 @@ deep tier, or anything that asks. Each is bounded: 10 model calls, $0.25 and 4 m
 reply and 10,000 bytes of each result. **The parent's $3.00 holds for all, before each call:** every model call
 of the answer, its routers, the summary of a long chat, its subagents and the helpers of `read_run` first holds a
 cautious estimate of its cost from the shared total, in one step (what the cache can still hold priced as a read,
-with a margin; a model without a known price at the dearest listed one's; a free local one at nothing), and the
+with a margin; a model without a known price at Claude Fable's; a free local one at nothing), and the
 real cost replaces it when the call ends. A call that is stopped, cut off or fails keeps it, unless the provider
 surely didn't bill it (no connection, 401, 429, 529 before anything streamed): then it costs nothing. The parent
 keeps back its last call at the dearest model it may use, and makes it without the last results when only that
@@ -311,8 +312,12 @@ are off by default:
   decides the skill, also when it is `none`. Without a good answer in 1.5 seconds, the router's choice stands. A
   `/name` wins. The plan item names who chose in `skill_by`. Nothing is asked with `routing: off`.
 
-With both options off, every request stays the same byte for byte. Step checks send run content to OpenRouter and
-the model's host, and the docs say so.
+With both options off, every request stays the same byte for byte, except that text a tool read with
+`<step_checks` in it is made inert (`&lt;step_checks`), so it can't pass for hints. Step checks send run content to
+OpenRouter and the model's host, and the docs say so. Apart from these options, a question may also ask
+OpenRouter's public price list of a model (`GET …/models/<author>/<slug>/endpoints`, no key, nothing of the
+conversation) for a model on OpenRouter that `docs/prices.toml` doesn't list: it waits for it at most 2 seconds
+only when such a model may answer, and fetches a router's list in the background.
 
 ## 8. What we measure
 

@@ -226,6 +226,14 @@ pub struct Approval {
     /// The change it would make, as a unified diff.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diff: Option<String>,
+    /// For a call to a tool server: all its arguments as JSON, what isn't plainly readable
+    /// escaped. A fact says the same, for pages and clients that don't read this; calls saved
+    /// before it have only the fact.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<String>,
+    /// The same with every right-to-left letter escaped too, when the arguments have one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strict_arguments: Option<String>,
 }
 
 #[cfg(test)]

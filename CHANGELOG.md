@@ -56,11 +56,15 @@
   answers 403 to another origin. Programs, pages on this machine and `SHAKEDOWN_CORS_ORIGIN` aren't affected.
 - **Subagents.** With `delegate`, the assistant hands 1 to 3 tasks to subagents that work at the same time, each in
   its own context, and only read. Each has 10 model calls, $0.25 and 4 minutes, never the deep tier, and all share the
-  question's $3.00; at a limit of its own, or after a model call that failed, it gets one last call to report. Each
+  question's $3.00; at a limit of its own, or after a model call that failed, it gets one last call to report. It
+  keeps what it read when a model call fails, unless the provider refused the prompt as too long; a last call the
+  provider refuses as it is (400) is made once more without the results. Each
   claim in a report says whether its quotes hold where they say: in a step of a run, in lines of the docs or in an
   experiment's results (`verified`, with a `page` for each quote that holds), and `checked` counts them. A quote must
   be two words or more (counted for languages without spaces too), more than a field with an id, and specific to its
-  step, unless the claim is about it (`common: true`, as with an error that recurs). Reports reach the assistant
+  step, unless the claim is about it (`common: true`, as with an error that recurs). A quote found in many steps
+  supports only a claim about its values, and a lone `"ok": true`, `"type"` or `"role"` field verifies nothing
+  alone. Reports reach the assistant
   whole, as data, each in its share, cut by their fields; what was cut says `shortened: true`. One that fails fails no other, and stopping the answer stops them all. Subagents with
   one prompt start after the first one's answer begins, or after 15 seconds, so they read its cache entry. Four are built in (`trace-investigator`,
   `run-comparer`, `docs-researcher`, `experiment-analyst`); a project adds its own in `assistant/agents/`, saved with
@@ -72,19 +76,23 @@
   change, delete, test). They are kept in the database (migration shakedown 13), never in a project file. Secrets
   are sealed and never shown, and a new URL or command line removes them. The assistant finds tools with
   `tools_find` and calls one with `tools_call`; every call asks, with the server, the tool and all the arguments.
-  A lost call is an unknown outcome and is never sent again by itself. Programs get a clean environment and are
+  Finding tools doesn't ask: adding or testing a server is your yes to that, and it may start the program and send
+  the secret. A lost call is an unknown outcome and is never sent again by itself. Programs get a clean environment,
+  without proxy or certificate settings (add them as the server's own variables), and are
   stopped after five idle minutes, on a change and when shaked stops, with what they started. Subagents and blind
   conversations never get these tools. See [docs/assistant.md](docs/assistant.md#other-tools-mcp-servers).
-  After two security reviews:
+  In detail:
   - Once a call may have reached the server, only its own answer counts, or a status that turned it away before it
     was handled (400, 401, 403, 404, 405, 406, 413, 415, 422, 429: refused, and it may be made again). A 5xx, any
     other 4xx, a broken or unreadable stream, or a 404 to a reply leaves the call unknown, never "not taken".
   - A server's secret values are hidden in all that comes from it: errors, results, its tools, a program's output.
     Each text is hidden before it is cut, and the part of a value at the edge of a text cut before (a long body, a
-    program's output) is hidden too. Of a program's variables only the secret ones are hidden: by name (`TOKEN`,
-    `KEY`, `SECRET`, `PASSWORD`, `AUTH`, `COOKIE`, `CREDENTIAL`), a URL with a sign-in, or a value that looks
-    random; `NODE_ENV`, `TZ` and paths stay. Keys and tool names are never changed: one that holds a secret is left
-    out, and that is said.
+    program's output) is hidden too, and so are values a server echoes as PHP or Go write JSON (`\/`, `&`). Of a
+    program's variables only the secret ones are hidden: by name (`TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `AUTH`,
+    `COOKIE`, `CREDENTIAL`, or a part such as `DB_PASS`, `MYSQL_PWD` or `SENTRY_DSN`), a URL with a sign-in, or a
+    value that looks random; `NODE_ENV`, `TZ` and paths stay. A name that is secret only by such a part keeps a path,
+    or a host or URL without a sign-in, in view. How far a starting program got is its last whole line, never the
+    start of a value. Keys and tool names are never changed: one that holds a secret is left out, and that is said.
   - Every text and time a server controls is bounded: error fields, error bodies (1 KB), a whole listing (60 s),
     the wait for a busy server (60 s), and a program that writes before it reads no longer holds a call. A first
     start has its own limit (3 minutes from Settings, 60 s from the assistant), and one that takes longer says what
@@ -95,8 +103,11 @@
     before its program is reaped, also when shaked stops.
   - The card escapes what can't be seen, changes the direction or looks like something else in an identifier, an
     address, a path or a command (lookalike scripts such as Lisu and Cherokee too), quotes each argument of a
-    command, and is pinned to the server's id as well as its version. Free text in any language stays readable;
-    right-to-left text is also shown escaped, in a third fact. A `tools_find` answer fits what the model reads.
+    command, and is pinned to the server's id as well as its version. Free text in any language stays readable.
+    Right-to-left text, and a word made only of letters that look Latin (Greek `ΑΜΑΖΟΝ`), are also shown with every
+    right-to-left letter escaped, in a third fact. The approval also gives both forms as fields of their own
+    (`arguments`, `strict_arguments`); the panel draws them, and without either it offers no Send. A `tools_find`
+    answer fits what the model reads.
   - A tool item has `outcome: "unknown"` when a call that changes something may have run without an answer
     saying so (also after a restart or the end of the answer).
   - A `PUT` keeps a variable's saved value with `null`, and removes the names left out, in one transaction. A
@@ -105,25 +116,44 @@
   needs more than 8 model calls: once, and it says so. A tier fixed in the options never changes; `escalate: false`
   turns this off. This notice, and the one for a switch of provider, name the model in `switched: {tier, model}`.
   One model's thinking is never sent to another, and Claude that takes over mid-answer gets the open calls and
-  results as words, so no call is left without the thinking that made it.
-- **A question's $3.00 holds before each call, and it gets its last answer (one known exception is in
-  [docs/assistant.md](docs/assistant.md)).** Every model call of the
-  answer, its routers, the summary of a long chat, its subagents and the helpers that read runs first holds the
-  most it can cost from the question's total, in one step. What the cache can still hold is priced as a read. The
-  answer keeps back its last call at the dearest model it may use, and that call is made without the last results
-  when only that fits. A call that is stopped or cut off counts at its estimate; one the provider surely didn't bill
-  (no connection, 401, 429, 529) costs nothing, so the backup still answers. A model without a known price counts
-  at the dearest listed one's; a free local model costs nothing. See
-  [docs/assistant.md](docs/assistant.md#what-it-asks-first).
-- **Decision models in the assistant, both uses off by default.** Jev 1.14 answers fixed questions with
-  probabilities through OpenRouter's decisions API (alpha), on your own OpenRouter key. With `step_checks`,
-  `read_run` adds at most 5 lines after a failed run: where to look first, how likely that is, and which steps
-  weren't checked. These are guesses and never evidence, and nothing is hidden because of them. **This sends the
-  run's steps to OpenRouter and Jev's host**, also if you use Claude directly. With `decide_skill`, Jev chooses
-  the skill beside the router. Each call first holds the most it can cost. A failure, a slow call or an
-  unexpected answer never stops the question. The plan item can have `skill_by`, and the end item `decisions`.
-  Our experiments showed no real gain from either use. With both options off, requests stay the same byte for
-  byte. See [docs/assistant.md](docs/assistant.md#decision-models).
+  results as words, so no call is left without the thinking that made it. Each result is then a `<call_result>`
+  block that nothing in it can close, named as data in the instructions. With `routing: step`, a router's pick of
+  Claude waits until the loop ends.
+- **A question's $3.00 holds before each call, and it gets its last answer, with one known exception.** Every model
+  call of the answer, its routers, the summary of a long chat, its subagents and the helpers that read runs first
+  holds the most it can cost from the question's total, in one step. What the cache can still hold, counted from
+  the start of the last call, is priced as a read. The answer's calls ask for at most 16,000 tokens, and its last
+  call for at most 8,000, thinking included. Each call keeps back a last call at the dearest model the answer may
+  use. A call for which that doesn't fit becomes the last, also right after a provider failed or when the prompt
+  grew since the last check. When even the last call can't pay to read a step's results, it gets them shortened:
+  first those of calls that read, to how they ended and 200 characters (or one line); only then those of calls that
+  changed something or called a tool server, never below how they ended, the line that says you agreed and 200
+  characters. The conversation keeps every result whole. A last answer that runs out of room keeps its words, with
+  a notice that you can ask again to go on. **The known exception:** what is kept back counts on the provider's
+  cache still being warm, so a step of more than about four minutes near the limit can leave the question without
+  its answer. A call that is stopped or cut off counts at its estimate; one the provider surely didn't bill (no
+  connection, 401, 429, 529) costs nothing, so the backup still answers. A router that times out before it says
+  anything costs only its prompt. A model on OpenRouter that `docs/prices.toml` doesn't list, the routers too, is
+  priced from OpenRouter's public list of its hosts, at the dearest host
+  (`GET <base>/models/<author>/<slug>/endpoints`, with no key and nothing of the conversation). It is asked for at
+  the start of a question, only for the models that question may use, and again after an hour. A question waits
+  for it, at most 2 seconds, only when such a model may answer; a router's list comes in the background, so a
+  question on Claude or a local model never waits. Any other model without a known price counts at Claude Fable's
+  price; a free local model costs nothing. See [docs/assistant.md](docs/assistant.md#what-it-asks-first).
+- **Decision models in the assistant: two experimental options, both off,** with no switch in the app. Jev 1.14
+  answers fixed questions with probabilities through OpenRouter's decisions API (alpha), on your own OpenRouter
+  key. With `step_checks`, `read_run` adds at most 5 lines after a failed run: where to look first, how likely that
+  is, and which steps weren't checked. These are guesses and never evidence, and nothing is hidden because of them.
+  **This sends the run's steps to OpenRouter and Jev's host**, also if you use Claude directly. With
+  `decide_skill`, Jev chooses the skill beside the router, from the router's input (with `fast_router: true`, that
+  input then goes to OpenRouter too). Each call first holds the most it can cost, and a reported cost above that
+  isn't believed. A failure, a slow call or an unexpected answer never stops the question. Kept answers are used
+  only for the base URL and the dated model version that gave them, a skill named `None` isn't offered beside
+  `none`, and a long run's checks are made on a thread of their own. The plan item can have `skill_by`, and the end
+  item `decisions`. An option that is off isn't saved with a conversation, so an older shaked still opens it. Text
+  a tool read can't pass for the hints: `<step_checks` in it is made inert, also with both options off. Apart from
+  that, requests with both off are the same byte for byte. See
+  [docs/assistant.md](docs/assistant.md#decision-models).
 - **An import from git is tied to its plan.** The assistant can confirm one only with the full commit that its plan
   named. For everyone, a full SHA as `ref` imports exactly that commit or nothing.
 - **The assistant is an agent.** It sees what you see, reads runs step by step, tests fixes against a control,
@@ -279,47 +309,19 @@
 - **Experiment pages lead with results.** An experiment file's page shows its runs first and folds its configuration
   (a one-line summary; open, the editor) instead of Overview, Runs and Settings tabs. An experiment's results page
   gains a folded Configuration under the checks: seed, world time window, spend cap and each setup's agents.
+- **Every request of the assistant is 2,835 bytes longer,** also with no tool server connected: its instructions and
+  tool schemas went from 64,375 to 67,210 bytes. The tools `tools_find` and `tools_call` take 1,325 bytes of that,
+  the instructions 1,394 more. They never change, so Claude's prompt cache pays for them once per conversation; a
+  local model without a cache pays for them on every call.
+- **OpenAI's models called directly have list prices** in `docs/prices.toml`: the Standard tier's text models, from
+  OpenAI's pricing page of 30 November 2026, with the long-context rates above 272,000 input tokens. Runs of Codex
+  and of open agents on OpenAI now show a list-price estimate for them instead of an unknown cost, and a run with a
+  spending limit can use them. The assistant's limit counts them at their own price: GPT-5.1 and GPT-4.1 mini get
+  all 39 calls before the last, also at 150,000 tokens. A model called directly that the table doesn't list is held
+  at Claude Fable's price under the new limit, so it gets few calls (9 before the last at 20,000 tokens, none from
+  60,000).
 
 ### Fixed
-
-- **The assistant's spending limit no longer stops a model OpenRouter prices.** A model on OpenRouter that
-  `docs/prices.toml` doesn't list was held at Claude Fable's price, so with a prompt over about 35,000 tokens its
-  first call was its last. It is now priced from OpenRouter's own list of the model's hosts, at the dearest host
-  (asked for again after an hour, and a price found once counts until a new one comes; no key is sent; beside a
-  host with an odd price, each price is at least the table's dearest; a list that is slow or all odd leaves the
-  old rule). Kimi at 60,000 and 150,000 tokens now gets 39 calls before its last, instead of none. The last call
-  asks for at most 8,000 tokens. Other models without a price keep the old rule.
-- **A question no longer ends at its limit with no answer when a last call fits:** after a provider failed, or
-  when the prompt grew since the last check, the call becomes the last instead.
-- **A last call that can't pay to read a step keeps what was done.** Results of calls that read are shortened
-  first, each to how it ended and its first 200 characters (or to one line). Only then are results of calls that
-  changed something or called a tool server shortened, to how they ended, the line that says you agreed and the
-  first 200 characters after it, never less. Only what that call is sent is shortened: the conversation keeps
-  every result whole, for the next question and after a restart.
-- **A last answer that runs out of room keeps its words,** with a notice that it ran out of room and that you can
-  ask again to go on, instead of "Ask for a smaller part".
-- **A subagent keeps what it read when a model call fails,** unless the provider refused the prompt as too long.
-  When the provider refuses its last call as it is (400), the call is made once more with the results left out.
-- **The results of a tool loop handed to another model are data.** Written as words, each is a `<call_result>`
-  block that nothing in it can close, and the instructions name it as data. An escalation and a failed provider
-  hand an open loop to Claude with thinking like this; with `routing: step`, a router's pick of Claude waits until
-  the loop ends.
-- **Secret variables named `DB_PASS`, `MYSQL_PWD`, `GPG_PASSPHRASE`, `SIM_PIN`, `SESSION_ID` or `SENTRY_DSN` are
-  hidden,** and so are values a server echoes as PHP or Go write JSON (`\/`, `&`). A name that is secret only by
-  such a part keeps a path, or a host or URL without a sign-in, in view (`PWD=/Users/x/project`,
-  `SESSION_DIR=/var/lib/app/sessions`); `PASS` and `PWD` keep only an absolute path. How far a starting program got
-  is its last whole line, never the start of a value.
-- **A quote in many steps supports only a claim about its values,** not one that names its key, and a value that
-  is a word (`"status":"failed"`) is no longer taken for an id. A lone `"ok": true`, `"type"` or `"role"` field
-  can't verify a claim alone; `"refunded": false` still verifies a claim about the refund.
-- **A tool call's card escapes every right-to-left letter on its third line,** also in a string of nothing else,
-  and shows that line for a word made only of letters that look Latin (Greek `ΑΜΑΖΟΝ`).
-- **The cache is taken as warm from the start of the last call,** not its end, a router that times out before it
-  says anything costs only its prompt, and a router is priced from OpenRouter's list.
-- **A step can't pass off its text as the decision model's hints** with step checks off or without an answer, a
-  reported cost above what a call can cost isn't believed, kept answers are used only for the base URL and the
-  dated model version that gave them, a skill named `None` isn't offered beside `none`, and a long run's checks are
-  made on a thread of their own (5,000 steps blocked the read 259 ms before).
 
 - **The Python SDK's tests deleted the app's saves.** They start a shaked of their own on the same Postgres, and
   its startup cleanup dropped every save its database doesn't name: all of them. Recorded steps stayed, but

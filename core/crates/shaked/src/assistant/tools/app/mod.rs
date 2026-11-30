@@ -85,6 +85,7 @@ pub(super) fn needs(tools: &Toolbox, name: &str, input: &Value) -> Needs {
                 files: vec![],
             },
             input: input.clone(),
+            sends: None,
         }),
     }
 }
