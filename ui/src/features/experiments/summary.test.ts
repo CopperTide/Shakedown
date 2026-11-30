@@ -33,10 +33,10 @@ describe('experiment summary', () => {
   });
 
   it('a_stop_at_the_cap_and_a_stop_by_you', () => {
-    const capped = experiment('c', [setup('S', [row('r1', [fork('b0', null, 'budget_exceeded', { error: 'spend estimate passed its limit', checks_passed: 14, checks_total: 17, cost_usd: 4.02, world_end: '20:44' })])])]);
+    const capped = experiment('c', [setup('S', [row('r1', [fork('b0', null, 'budget_exceeded', { error: 'spend estimate passed its limit', scored: true, checks_passed: 14, checks_total: 17, cost_usd: 4.02, world_end: '20:44' })])])]);
     const sm = summaryOf(capped);
     expect(sm.said).toMatchObject({ status: 'stopped', reason: 'Spend cap' });
-    expect(piecesOf(sm, 'list').map((p) => p.text)).toEqual(['Cap 20:44', '$4.02']);
+    expect(piecesOf(sm, 'list').map((p) => p.text)).toEqual(['20:44', '14/17', '$4.02']);
     const byYou = experiment('y', [setup('S', [row(null, [])])], { status: 'stopped', error: 'stopped' });
     expect(experimentSaid(byYou, byYou.setups[0].runs)).toEqual({ status: 'stopped', reason: 'By you' });
   });
@@ -64,5 +64,18 @@ describe('experiment summary', () => {
     const r = { ...row('r1', [fork('b0', null, 'passed', { checks_passed: 3, checks_total: 3 })]), forks: undefined, result_branch_id: undefined };
     expect(forksOf(r).map((f) => [f.branch_id, f.status, f.checks_passed])).toEqual([['b0', 'passed', 3]]);
     expect(treeOf(r)[0].result).toBe(true);
+  });
+});
+
+describe('checks grid', () => {
+  it('counts_each_check_once_per_run_that_reached_the_end', async () => {
+    const { checkCells } = await import('./ResultView');
+    const e = day3();
+    const r = e.setups[0].runs[0];
+    r.outcome!.checks = [{ name: 'storm', passed: true }, { name: 'storm', passed: false, detail: 'late' }, { name: 'feed', passed: true }];
+    expect(checkCells(e)).toEqual([
+      { name: 'storm', passed: 0, runs: 1, safety: false, detail: 'late' },
+      { name: 'feed', passed: 1, runs: 1, safety: false, detail: '' },
+    ]);
   });
 });

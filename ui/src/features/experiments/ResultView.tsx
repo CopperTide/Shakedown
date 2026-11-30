@@ -111,14 +111,22 @@ export function SetupLines({ e }: { e: Experiment }) {
 interface CheckCell { name: string; passed: number; runs: number; safety: boolean; detail: string }
 
 /** Each check over the runs that reached the end: passed in how many, and its detail for one run. */
+/** One run's checks by name, each counted once: failed when any of its entries failed. */
+function runChecks(r: RunRow): Map<string, Omit<CheckCell, 'name' | 'runs'> & { passed: number }> {
+  const out = new Map<string, Omit<CheckCell, 'name' | 'runs'>>();
+  for (const c of r.outcome?.checks ?? []) {
+    const was = out.get(c.name);
+    out.set(c.name, { passed: c.passed && was?.passed !== 0 ? 1 : 0, safety: !!c.safety, detail: c.detail || was?.detail || '' });
+  }
+  return out;
+}
+
 export function checkCells(e: Experiment): CheckCell[] {
   const cells = new Map<string, CheckCell>();
-  for (const r of e.setups.flatMap((s) => s.runs)) {
-    if (rowSaid(r).status !== 'done') continue;
-    for (const c of r.outcome?.checks ?? []) {
-      const cell = cells.get(c.name) ?? { name: c.name, passed: 0, runs: 0, safety: !!c.safety, detail: '' };
-      cells.set(c.name, { ...cell, passed: cell.passed + (c.passed ? 1 : 0), runs: cell.runs + 1, detail: c.detail ?? cell.detail });
-    }
+  const done = e.setups.flatMap((s) => s.runs).filter((r) => rowSaid(r).status === 'done');
+  for (const [name, c] of done.flatMap((r) => [...runChecks(r)])) {
+    const cell = cells.get(name) ?? { name, passed: 0, runs: 0, safety: c.safety, detail: '' };
+    cells.set(name, { ...cell, passed: cell.passed + c.passed, runs: cell.runs + 1, detail: c.detail || cell.detail });
   }
   return [...cells.values()];
 }

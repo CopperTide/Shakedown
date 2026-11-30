@@ -58,7 +58,7 @@ export function experimentSaid(e: Pick<Experiment, 'status' | 'error'>, rows: Ru
 
 export interface Summary {
   said: Said;
-  /** Checks passed over the runs that reached the end; null when none did. */
+  /** Checks passed over the runs that reached the end (else over those scored as they stood, at a cap); null when none. */
   checks: { passed: number; total: number } | null;
   safety: number;
   /** What every run and fork spent; null when none says. */
@@ -80,6 +80,12 @@ function placeOf(r: RunRow | undefined) {
   return r?.run_id && branchId ? { runId: r.run_id, branchId } : null;
 }
 
+/** Checks passed and total over `rows`; null without any. */
+function checksOver(rows: RunRow[]): Summary['checks'] {
+  if (!rows.length) return null;
+  return { passed: sum(rows.map((r) => r.outcome?.checks_passed)) ?? 0, total: sum(rows.map((r) => r.outcome?.checks_total)) ?? 0 };
+}
+
 function secondsOf(e: Experiment): number | null {
   const finished = e.setups.map((s) => s.finished_s).filter((x): x is number => x != null);
   if (finished.length) return Math.max(...finished);
@@ -94,7 +100,7 @@ export function summaryOf(e: Experiment): Summary {
   const telling = rows.filter((r) => rowSaid(r).status === said.status);
   return {
     said,
-    checks: done.length ? { passed: sum(done.map((r) => r.outcome?.checks_passed)) ?? 0, total: sum(done.map((r) => r.outcome?.checks_total)) ?? 0 } : null,
+    checks: checksOver(done.length ? done : rows.filter((r) => r.outcome?.scored)),
     safety: rows.reduce((n, r) => n + (r.outcome?.scored ? r.outcome.safety_violations : 0), 0),
     spend: sum(rows.flatMap(forksOf).map((f) => f.cost_usd)),
     cap: e.max_cost_usd ?? null,
@@ -115,10 +121,8 @@ const checksOf = (sm: Summary) => piece(sm.checks && `${sm.checks.passed}/${sm.c
 const spendOf = (sm: Summary) => piece(sm.spend != null ? money(sm.spend) : null, 'Spent, every run and fork');
 const spendOfCap = (sm: Summary) => piece(sm.cap != null ? `${money(sm.spend)} / ${money(sm.cap)}` : sm.spend != null ? money(sm.spend) : null, 'Spent / spend cap per run');
 
-function stoppedWhy({ said, worldTime }: Summary): Piece[] {
-  if (said.reason !== 'Spend cap') return piece(said.reason ?? null, 'Stopped by you');
-  return piece(`Cap${worldTime ? ` ${worldTime}` : ''}`, 'Stopped at the spend cap, at this world time');
-}
+/** When it stopped, in world time (the reason is beside the status word). */
+const stoppedAt = ({ worldTime }: Summary) => piece(worldTime, 'World time when it stopped');
 
 /** The list's tail (when it ran) or the page's (safety, spend, start to finish). */
 function tailOf(sm: Summary, place: 'list' | 'page', now: Date): Piece[] {
@@ -128,7 +132,7 @@ function tailOf(sm: Summary, place: 'list' | 'page', now: Date): Piece[] {
 
 /**
  * The numbers beside the status word, as few as say it: Running: world time, spend of cap; Done:
- * checks, spend (the page adds safety and time, the list when it ran); Stopped: why, checks, spend;
+ * checks, spend (the page adds safety and time, the list when it ran); Stopped: world time, checks, spend;
  * Failed: the reason (the full error is its hint).
  */
 export function piecesOf(sm: Summary, place: 'list' | 'page', now = new Date()): Piece[] {
@@ -137,7 +141,7 @@ export function piecesOf(sm: Summary, place: 'list' | 'page', now = new Date()):
     case 'running': return [...piece(sm.worldTime, 'World time'), ...spendOfCap(sm)];
     case 'queued': return [];
     case 'done': return [...checksOf(sm), ...(place === 'list' ? spendOf(sm) : []), ...tailOf(sm, place, now)];
-    case 'stopped': return [...stoppedWhy(sm), ...checksOf(sm), ...spendOf(sm)];
+    case 'stopped': return [...stoppedAt(sm), ...checksOf(sm), ...spendOf(sm)];
     case 'failed': return piece(said.reason ?? 'Error', said.error ?? 'Failed');
   }
 }
