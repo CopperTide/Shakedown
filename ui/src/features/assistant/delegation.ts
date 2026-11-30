@@ -3,8 +3,7 @@
 // state this page doesn't know, or a result cut to text still draws.
 import { plural } from '@/lib/plural';
 import { asRecord } from '@/lib/record';
-import { path } from '@/lib/url';
-import type { RunSummary } from '@/model/types';
+import { inApp, isUnder, qs } from '@/lib/url';
 import type { ToolItem } from '@/model/assistant';
 import { humanized } from './operations';
 import { toolTitle } from './toolTitles';
@@ -12,6 +11,7 @@ import { toolTitle } from './toolTitles';
 type Obj = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const count = (v: unknown) => { const n = num(v); return n !== null && n >= 0 ? Math.floor(n) : null; };
 const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(asRecord) : []);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && !!s.trim()) : []);
 /** The first letter in upper case: shaked's reasons are written to go after a colon. */
@@ -19,16 +19,28 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const DELEGATE = 'delegate';
 
-/** A quote and the step it is from. `problem`: why it doesn't hold, as shaked found it. */
-export interface Quote { branch: string; step: number | null; quote: string; problem: string }
+/** Where a quote is from: a run's step, lines of Shakedown's docs, or an experiment's results. */
+export type Source =
+  | { kind: 'step'; branch: string; step: number | null }
+  | { kind: 'docs'; file: string; from: number | null; to: number | null }
+  | { kind: 'results'; experiment: string };
+/**
+ * A quote, where it is from, and what shaked found. `page`, once the quote holds: for a step or an
+ * experiment its page in the app, for the docs the address of the checked lines; null when it
+ * doesn't hold, or when an older shaked didn't say. `problem`: why it doesn't hold.
+ */
+export interface Quote { source: Source; quote: string; page: string | null; problem: string }
 /** `verified` only when shaked says so; `problem`: why a claim without evidence isn't. */
-export interface Claim { claim: string; verified: boolean; problem: string; evidence: Quote[] }
-export interface Report { answer: string; claims: Claim[]; openQuestions: string[] }
+export interface Claim { claim: string; verified: boolean; problem: string; quotes: Quote[] }
+/** `…LeftOut`: how many shaked left out to fit the report in its share. */
+export interface Report { answer: string; claims: Claim[]; openQuestions: string[]; claimsLeftOut: number; openQuestionsLeftOut: number }
+/** How many claims the report has, and how many of them hold. */
+export interface Checked { claims: number; verified: number }
 
 /** One subagent. `state` is shaked's word, also one this page doesn't know. */
 export interface Subagent {
   agent: string; task: string; state: string; steps: number | null; cost: number | null; doing: string;
-  report: Report | null; limit: string; error: string; found: string;
+  report: Report | null; checked: Checked | null; limit: string; error: string; found: string;
 }
 
 /** `cut`: the result came as text, too long to send whole, so only the rows are known. */
@@ -38,19 +50,57 @@ export interface Delegation { subagents: Subagent[]; cut: boolean }
 const OPEN = new Set(['waiting', 'working']);
 export const isOpen = (state: string) => OPEN.has(state);
 
-function quoteOf(q: Obj): Quote {
-  return { branch: str(q.branch), step: num(q.step), quote: str(q.quote), problem: str(q.problem) };
+/** A page of the app; never one of shaked's own addresses, which give JSON. */
+function appPage(v: unknown): string | null {
+  const page = inApp(v);
+  return page && !isUnder(page, ['/api']) ? page : null;
+}
+
+/** The address of a docs quote's lines, made from its own fields, once shaked found them there. */
+function docsPage(source: Source & { kind: 'docs' }, found: boolean): string | null {
+  const { file, from, to } = source;
+  return found && file && from !== null && to !== null && to >= from ? `/api/docs/read${qs({ file, from, lines: to - from + 1 })}` : null;
+}
+
+function quoteOf(source: Source, q: Obj): Quote {
+  const page = source.kind === 'docs' ? docsPage(source, typeof q.page === 'string') : appPage(q.page);
+  return { source, quote: str(q.quote), page, problem: str(q.problem) };
+}
+
+/** Its quotes in the order shaked checks them: steps, then the docs, then results. */
+function quotesOf(c: Obj): Quote[] {
+  return [
+    ...list(c.evidence).map((q) => quoteOf({ kind: 'step', branch: str(q.branch), step: num(q.step) }, q)),
+    ...list(c.docs).map((q) => quoteOf({ kind: 'docs', file: str(q.file), from: count(q.from), to: count(q.to) }, q)),
+    ...list(c.results).map((q) => quoteOf({ kind: 'results', experiment: str(q.experiment) }, q)),
+  ];
 }
 
 function claimOf(c: Obj): Claim {
-  return { claim: str(c.claim), verified: c.verified === true, problem: str(c.problem), evidence: list(c.evidence).map(quoteOf) };
+  return { claim: str(c.claim), verified: c.verified === true, problem: str(c.problem), quotes: quotesOf(c) };
 }
 
 function reportOf(v: unknown): Report | null {
   if (!v || typeof v !== 'object') return null;
   const r = asRecord(v);
-  const claims = list(r.claims).map(claimOf).filter((c) => c.claim);
-  return { answer: str(r.answer), claims, openQuestions: strings(r.open_questions) };
+  return {
+    answer: str(r.answer), claims: list(r.claims).map(claimOf).filter((c) => c.claim), openQuestions: strings(r.open_questions),
+    claimsLeftOut: count(r.claims_left_out) ?? 0, openQuestionsLeftOut: count(r.open_questions_left_out) ?? 0,
+  };
+}
+
+/** shaked's count; a result from before it has none, so its report's own claims are counted. */
+function checkedOf(v: unknown, report: Report | null): Checked | null {
+  const [claims, verified] = [count(asRecord(v).claims), count(asRecord(v).verified)];
+  if (claims !== null && verified !== null && verified <= claims) return { claims, verified };
+  return report && { claims: report.claims.length, verified: report.claims.filter((c) => c.verified).length };
+}
+
+/** A row's task is only its start: the whole task is in the call's input, so that comes first. */
+const CUT = '… (cut)';
+function taskOf(...tasks: unknown[]): string {
+  const task = tasks.map(str).find(Boolean) ?? '';
+  return task.endsWith(CUT) ? `${task.slice(0, -CUT.length)}…` : task;
 }
 
 /** A row that is still open on a call that ended was cut short: shaked stops them all at the end. */
@@ -64,14 +114,15 @@ export function delegationOf(t: ToolItem): Delegation {
   const [rows, tasks] = [list(t.subagents), list(asRecord(t.input).tasks)];
   const results = list(asRecord(t.result).results);
   const callOpen = t.state === 'waiting' || t.state === 'running';
-  const count = Math.max(rows.length, results.length, tasks.length);
-  const subagents = Array.from({ length: count }, (_, at): Subagent => {
+  const length = Math.max(rows.length, results.length, tasks.length);
+  const subagents = Array.from({ length }, (_, at): Subagent => {
     const [row, result, task] = [rows[at] ?? {}, results[at] ?? {}, tasks[at] ?? {}];
-    const pick = (key: string) => str(row[key]) || str(result[key]) || str(task[key]);
+    const report = reportOf(result.report);
     return {
-      agent: pick('agent') || 'subagent', task: pick('task'), state: stateOf(row, result, callOpen),
+      agent: str(row.agent) || str(result.agent) || str(task.agent) || 'subagent', task: taskOf(task.task, result.task, row.task),
+      state: stateOf(row, result, callOpen),
       steps: num(row.steps) ?? num(result.steps), cost: num(row.cost_usd) ?? num(asRecord(result.usage).cost_usd),
-      doing: callOpen ? str(row.doing) : '', report: reportOf(result.report),
+      doing: callOpen ? str(row.doing) : '', report, checked: checkedOf(result.checked, report),
       limit: str(result.limit), error: str(result.error), found: str(result.found),
     };
   });
@@ -108,20 +159,37 @@ export function doingText(doing: string): string {
 }
 
 const LIMITS: Record<string, string> = {
-  calls: 'Used all its model calls', cost: 'Reached its cost limit', time: 'Ran out of time', question: 'The question reached its own limit',
+  calls: 'Used all its model calls', cost: 'Reached its cost limit', time: 'Ran out of time',
+  question: 'The question reached its own limit', error: 'A model call failed',
 };
 export const limitText = (limit: string) => (Object.hasOwn(LIMITS, limit) ? LIMITS[limit] : `Reached a limit (${limit})`);
 
-export const unverified = (r: Report | null) => (r ? r.claims.filter((c) => !c.verified).length : 0);
+/** "2 of 3 claims checked", for its row. */
+export const checkedShort = (c: Checked) => (c.claims ? `${c.verified} of ${plural(c.claims, 'claim')} checked` : 'no checked claims');
 
-/** "3 claims, 1 unverified". */
-export function claimsText(r: Report): string {
-  if (!r.claims.length) return 'no claims';
-  const open = unverified(r);
-  return `${plural(r.claims.length, 'claim')}${open ? `, ${open} unverified` : ''}`;
+/** What shaked checked, in a sentence: "2 of 3 claims checked: their quotes are in the record." */
+export function checkedText(c: Checked): string {
+  if (!c.claims) return 'The answer has no checked claims.';
+  if (!c.verified) return `${checkedShort(c)}: none has its quotes in the record.`;
+  return `${checkedShort(c)}: ${c.verified === 1 ? 'its quotes are' : 'their quotes are'} in the record.`;
+}
+
+/** What shaked left out to fit the report in its share; '' when nothing. */
+export function leftOutText(r: Report): string {
+  const parts = [r.claimsLeftOut > 0 && plural(r.claimsLeftOut, 'more claim'), r.openQuestionsLeftOut > 0 && plural(r.openQuestionsLeftOut, 'more open question')]
+    .filter((p): p is string => !!p);
+  if (!parts.length) return '';
+  const one = r.claimsLeftOut + r.openQuestionsLeftOut === 1;
+  return `${cap(parts.join(' and '))} ${one ? 'was' : 'were'} left out: the report was too long to send whole.`;
 }
 
 export type Tone = 'quiet' | 'warn' | 'alarm';
+
+/** "Reported · 2 of 3 claims checked": loud while some don't hold. */
+function reportedLine(s: Subagent, limit: string): { text: string; tone: Tone } {
+  const text = ['Reported', s.checked && checkedShort(s.checked), limit].filter(Boolean).join(' · ');
+  return { text, tone: s.checked && s.checked.verified < s.checked.claims ? 'warn' : 'quiet' };
+}
 
 /** The line under a subagent's name: what it does now or how it ended, and how loud to say it. */
 export function stateLine(s: Subagent): { text: string; tone: Tone } {
@@ -129,10 +197,7 @@ export function stateLine(s: Subagent): { text: string; tone: Tone } {
   switch (s.state) {
     case 'waiting': return { text: 'Waiting to start', tone: 'quiet' };
     case 'working': return { text: s.doing ? doingText(s.doing) : 'Starting', tone: 'quiet' };
-    case 'reported': {
-      const text = [s.report ? `Reported · ${claimsText(s.report)}` : 'Reported', limit].filter(Boolean).join(' · ');
-      return { text, tone: unverified(s.report) ? 'warn' : 'quiet' };
-    }
+    case 'reported': return reportedLine(s, limit);
     case 'failed': return { text: [limit, cap(s.error)].filter(Boolean).join(' · ') || 'Ended without a report', tone: 'alarm' };
     case 'stopped': return { text: 'Stopped before it ended', tone: 'warn' };
     case 'unknown': return { text: 'Its state isn’t known', tone: 'quiet' };
@@ -142,30 +207,15 @@ export function stateLine(s: Subagent): { text: string; tone: Tone } {
 
 /** What an unverified claim means, and why it is one, from what shaked found. */
 export function unverifiedWhy(c: Claim): string {
-  const failed = c.evidence.filter((q) => q.problem).length;
-  const why = !c.evidence.length ? 'no evidence was given'
-    : failed ? `${c.evidence.length === 1 ? 'its quote' : `${failed} of its ${c.evidence.length} quotes`} ${failed === 1 ? 'was' : 'were'} not found in the step named`
+  const failed = c.quotes.filter((q) => q.problem).length;
+  const why = !c.quotes.length ? 'no evidence was given'
+    : failed ? `${c.quotes.length === 1 ? 'its quote' : `${failed} of its ${c.quotes.length} quotes`} ${failed === 1 ? 'doesn’t' : 'don’t'} hold`
     : c.problem || 'it wasn’t checked';
   return `No proof in the record: ${why}.`;
 }
 
 /** Why one quote doesn't hold, as a sentence. */
 export const quoteProblem = (q: Quote) => cap(q.problem);
-
-/** The branches its quotes name, to find their runs. */
-export function quotedBranches(subagents: Subagent[]): string[] {
-  const all = subagents.flatMap((s) => s.report?.claims.flatMap((c) => c.evidence.map((q) => q.branch)) ?? []);
-  return [...new Set(all.filter(Boolean))].sort();
-}
-
-/** Each branch's run: a step's page needs both. */
-export const runOfBranch = (runs: RunSummary[]) => new Map(runs.flatMap((r) => (r.branches ?? []).map((b) => [b.id, r.id] as const)));
-
-/** The page of a quote's step, as the diagnosis card links its evidence; null while its run isn't known. */
-export function stepPage(q: Quote, runs: Map<string, string>): string | null {
-  const run = runs.get(q.branch);
-  return run && q.step !== null ? `${path`/runs/${run}/${q.branch}`}?step=${q.step}` : null;
-}
 
 const NEWS: Record<string, string> = { working: 'started', reported: 'reported back', failed: 'failed', stopped: 'was stopped' };
 

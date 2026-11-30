@@ -1,7 +1,7 @@
 // The conversation as the page follows it: each event from shaked turned into the next state. An
 // item that didn't change keeps its identity, so only what changed is drawn again.
 import { asRecord } from '@/lib/record';
-import type { AssistantEvent, Item, SessionView, ToolItem, UiRequest, Usage, UserItem } from '@/model/assistant';
+import type { AssistantEvent, Item, SessionView, Switched, ToolItem, UiRequest, Usage, UserItem } from '@/model/assistant';
 
 export interface Conversation {
   title: string;
@@ -88,22 +88,27 @@ export function lastQuestion(c: Conversation): UserItem | null {
   return item?.kind === 'user' ? item : null;
 }
 
-/** shaked's notice that the fast model handed the answer over: "… goes on with the main model, NAME." */
-const HANDED_OVER = /\bmain model\b(?:, (\S+?)\.?$)?/;
+/** A notice's `switched`, when it is well formed. */
+function switchOf(item: Item): Switched | null {
+  if (item.kind !== 'notice') return null;
+  const { tier, model } = asRecord(item.switched);
+  return typeof tier === 'string' && typeof model === 'string' && tier && model ? { tier, model } : null;
+}
 
 /**
- * The model the answer planned by `planId` went on with, when the fast one handed it over: its
- * name, or '' when the notice doesn't give one. Null when the plan held to the end.
+ * The models the answer planned by `planId` went on with, in order: to a stronger tier, or to
+ * another provider. Only shaked's typed field counts; a notice saved before it switches nothing.
  */
-export function switchedTo(items: Item[], planId: number): string | null {
+export function switchesAfter(items: Item[], planId: number): Switched[] {
   const from = items.findIndex((i) => i.id === planId);
+  const switches: Switched[] = [];
   for (let at = from + 1; from >= 0 && at < items.length; at++) {
     const item = items[at];
     if (item.kind === 'user' || item.kind === 'plan') break;
-    const handed = item.kind === 'notice' && !item.error ? HANDED_OVER.exec(item.text) : null;
-    if (handed) return handed[1] ?? '';
+    const to = switchOf(item);
+    if (to) switches.push(to);
   }
-  return null;
+  return switches;
 }
 
 /** Whether a call that may have changed something (`changes`) ended between two states of one conversation. */

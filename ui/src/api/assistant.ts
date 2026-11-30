@@ -2,7 +2,7 @@
 // waits, and stopping; its kit and its memory. shaked works on the answer itself, so a page that
 // leaves changes nothing.
 import type {
-  AssistantStatus, Memory, Screen, ServerSettings, ServerTest, SessionSummary, SessionView, ToolServer, UiResult, UiTake,
+  AssistantStatus, DocsExcerpt, Memory, Screen, ServerSettings, ServerTest, SessionSummary, SessionView, ToolServer, UiResult, UiTake,
 } from '@/model/assistant';
 import { del, get, path, post, request } from './client';
 import { api } from './core';
@@ -11,6 +11,8 @@ const json = (method: string, body: unknown): RequestInit => ({ method, headers:
 const at = (id: string, what = '') => path`/api/assistant/sessions/${id}` + what;
 
 export const status = () => get<AssistantStatus>('/api/assistant');
+/** The lines a subagent quoted from the docs, at the address `delegation.ts` makes for them. */
+export const readDocs = (address: string) => get<DocsExcerpt>(address);
 export const listSessions = () => get<SessionSummary[]>('/api/assistant/sessions');
 /** A new conversation, saved with its first question. */
 export const createSession = () => post<SessionView>('/api/assistant/sessions', {});

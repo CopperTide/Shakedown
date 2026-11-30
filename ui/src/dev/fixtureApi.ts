@@ -22,6 +22,7 @@ import { comparison, runs, team, v1Detail, v2Detail, views } from '@/features/wo
 import type { BranchDetail, Health } from '@/model/types';
 import type { BuiltWorld } from '@/model/world';
 import { assistantResponse, installAssistantStream } from './assistantApi';
+import { DOCS_LINES } from './assistantData';
 import { DEFS, WV_RECORDED, syntheticAt, syntheticScreen, viewBranches } from './worldViews';
 
 const branches: Record<string, BranchDetail> = { [v1Detail.id]: v1Detail, [v2Detail.id]: v2Detail, ...viewBranches(team) };
@@ -90,6 +91,8 @@ const ROUTES: Route[] = [
   [/^\/api\/templates\/([^/]+)$/, () => builderForm],
   [/^\/api\/worlds$/, () => allWorlds()],
   [/^\/api\/worlds\/([^/]+)$/, (m) => worldRow(decodeURIComponent(m[1]))],
+  // The lines a subagent quoted from the docs; any other file is missing.
+  [/^\/api\/docs\/read$/, (_m, url) => (url.searchParams.get('file') === DOCS_LINES.file ? DOCS_LINES : null)],
 ];
 
 function answer(path: string, url: URL): Response {

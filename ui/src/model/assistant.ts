@@ -45,13 +45,19 @@ export interface ToolItem {
 export type SubagentState = 'waiting' | 'working' | 'reported' | 'failed' | 'stopped';
 /** One subagent of a `delegate` call (`transcript.rs` `Subagent`). `doing`: a tool call, or `thinking`, while it works. */
 export interface SubagentRow { agent: string; task: string; state: SubagentState; steps: number; cost_usd: number; doing?: string }
-export interface NoticeItem { id: number; kind: 'notice'; text: string; error: boolean; retry: boolean }
+/** The model an answer goes on with: `tier` is `fast`, `main` or `deep`, `model` is `provider:model`. */
+export interface Switched { tier: string; model: string }
+/** `switched`: set when the answer goes on with another model; notices saved before it have none. */
+export interface NoticeItem { id: number; kind: 'notice'; text: string; error: boolean; retry: boolean; switched?: Switched }
 export interface EndItem { id: number; kind: 'end'; end: 'done' | 'stopped' | 'failed' | 'limit'; usage: Usage; helpers: Usage; seconds: number }
 
 export type Item = UserItem | PlanItem | ThinkingItem | TextItem | ToolItem | NoticeItem | EndItem;
 
 /** What a tab is asked to do on its page, after the person's yes. It never says what: the tab takes that. */
 export interface UiRequest { call: string; page: string }
+
+/** Lines of Shakedown's docs (`GET /api/docs/read`). `lines`: the first and the last. `note`: set when the text isn't about Shakedown. */
+export interface DocsExcerpt { file: string; lines: [number, number]; total_lines: number; note?: string; text: string }
 
 /** A whole conversation. `ui`: what waits for a tab now. */
 export interface SessionView { id: string; title: string; running: boolean; items: Item[]; usage: Usage; ui?: UiRequest[] }
