@@ -219,7 +219,7 @@ The options `core: false` and `blind` offer only the first 12, for the evaluatio
 ## The project brief
 
 With a question, the assistant gets a `<project_brief>`: the project's worlds, scenarios, agent setups and experiments
-(ids and labels), the five newest runs with their status, the packages installed, the project's own skills and
+(ids and labels), the five newest runs and forks with their status, the packages installed, the project's own skills and
 subagents, the kit files left out with why, and the tool servers you connected (only their names and transports:
 no server is contacted for a brief). Your memory for the project follows in a `<memory>` block. Together they are at most
 6,000 bytes. They are made from what is at hand, without a model call; a part that can't be read is left out. The

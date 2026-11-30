@@ -78,7 +78,12 @@ fn items(project: &Project) -> Vec<String> {
     kinds.into_iter().map(line).collect()
 }
 
-/// The newest runs. Only these are read: a brief is made for every question.
+/// What the list of the newest branches is called. A person's "newest run" is a run, as the Runs
+/// page sorts them (its first branch on top), not a fork made later.
+const NEWEST: &str = "newest runs and forks (\"the newest run\" is the newest that isn't a fork; \
+                      if all of these are forks, find it with runs_list):";
+
+/// The newest runs and forks. Only these are read: a brief is made for every question.
 async fn runs(tools: &Toolbox) -> Vec<String> {
     let records = tools.state.store.at(&tools.caller);
     let Ok(newest) = records.newest_branches(RUNS).await else {
@@ -86,7 +91,7 @@ async fn runs(tools: &Toolbox) -> Vec<String> {
     };
     let mut out = vec![match newest.is_empty() {
         true => "newest runs: none".to_string(),
-        false => "newest runs:".to_string(),
+        false => NEWEST.to_string(),
     }];
     out.extend(newest.iter().map(run));
     out
