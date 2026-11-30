@@ -36,6 +36,10 @@ pub enum Body {
         /// saved before skills have none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         skill: Option<String>,
+        /// With the option `decide_skill`, the model that chose the skill or that none fits: a
+        /// decision model, or the router when that gave no answer.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        skill_by: Option<String>,
         /// The routing model, when one decided.
         router: Option<String>,
         seconds: f64,
@@ -63,10 +67,22 @@ pub enum Body {
     End {
         end: End,
         usage: Usage,
-        /// The part of `usage` that went to helpers: routing and reading runs.
+        /// The part of `usage` that went to helpers: routing, reading runs, summaries, subagents
+        /// and decision models.
         helpers: Usage,
+        /// The part of `helpers` that went to a decision model, when one was asked.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        decisions: Option<Decisions>,
         seconds: f64,
     },
+}
+
+/// What the calls to a decision model used.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Decisions {
+    /// `provider:model`.
+    pub model: String,
+    pub usage: Usage,
 }
 
 /// The model an answer goes on with.
@@ -226,6 +242,21 @@ mod tests {
         let item: Item = serde_json::from_value(old.clone()).unwrap();
         assert!(matches!(&item.body, Body::Plan { skill: None, .. }));
         assert_eq!(serde_json::to_value(&item).unwrap(), old);
+    }
+
+    /// What decision models add is there only when one was asked, so conversations saved
+    /// before them still open, and those without them are saved as before.
+    #[test]
+    fn what_decision_models_add_is_optional() {
+        let usage = json!(Usage::default());
+        let plan = json!({"id": 3, "kind": "plan", "tier": "main", "model": "m",
+            "read_first": [], "router": null, "seconds": 0.1});
+        let end = json!({"id": 4, "kind": "end", "end": "done", "usage": usage,
+            "helpers": usage, "seconds": 0.1});
+        for old in [plan, end] {
+            let item: Item = serde_json::from_value(old.clone()).unwrap();
+            assert_eq!(serde_json::to_value(&item).unwrap(), old);
+        }
     }
 
     /// A notice saved before `switched` still opens, without one; a switch is a typed field.

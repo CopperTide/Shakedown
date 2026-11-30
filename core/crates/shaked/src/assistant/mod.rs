@@ -7,6 +7,8 @@
 //! - [`screen`]: what the person is looking at, so their question can leave it out.
 //! - [`router`], [`models`]: how strong a model a question needs, what to read first, and
 //!   which skill fits.
+//! - [`decide`]: decision models, which answer fixed questions with probabilities: hints on
+//!   where to look first in a failed run, and which skill fits. Both are off by default.
 //! - [`brief`]: what the project holds, sent with a question when it changed.
 //! - [`kit`]: skills, subagents, plugins and the memory: built in, and the project's own.
 //! - [`tools`]: what it can do. Operations of the registry, a few tools of its own, subagents
@@ -14,6 +16,7 @@
 //! - [`servers`]: the MCP client for those servers, over HTTP or a program's stdio.
 //! - [`spending`]: what a question has spent, subagents included, against its limit.
 //! - [`notes`], [`compact`]: making a long run, and a long conversation, short enough to read.
+//! - [`kept`]: what was made of a run, kept for later questions.
 //! - [`llm`]: streaming model calls laid out for the provider's prompt cache.
 //!
 //! Reads run right away. Whatever changes files, starts runs, spends money or deletes waits for
@@ -25,7 +28,9 @@
 
 mod brief;
 mod compact;
+mod decide;
 pub mod hands;
+mod kept;
 pub mod kit;
 pub mod llm;
 mod models;

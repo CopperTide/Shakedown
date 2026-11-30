@@ -330,12 +330,14 @@ fn answered(server: &str, tool: &str, result: &Value) -> Outcome {
         true => Outcome {
             text: format!("Error: {tool} on {server} answered with an error: {text}"),
             shown,
+            after: None,
             ok: false,
             unknown: false,
         },
         false => Outcome {
             text: format!("{tool} on {server} answered ({DATA})\n{text}"),
             shown,
+            after: None,
             ok: true,
             unknown: false,
         },

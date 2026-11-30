@@ -112,6 +112,15 @@
   (no connection, 401, 429, 529) costs nothing, so the backup still answers. A model without a known price counts
   at the dearest listed one's; a free local model costs nothing. See
   [docs/assistant.md](docs/assistant.md#what-it-asks-first).
+- **Decision models in the assistant, both uses off by default.** Jev 1.14 answers fixed questions with
+  probabilities through OpenRouter's decisions API (alpha), on your own OpenRouter key. With `step_checks`,
+  `read_run` adds at most 5 lines after a failed run: where to look first, how likely that is, and which steps
+  weren't checked. These are guesses and never evidence, and nothing is hidden because of them. **This sends the
+  run's steps to OpenRouter and Jev's host**, also if you use Claude directly. With `decide_skill`, Jev chooses
+  the skill beside the router. Each call first holds the most it can cost. A failure, a slow call or an
+  unexpected answer never stops the question. The plan item can have `skill_by`, and the end item `decisions`.
+  Our experiments showed no real gain from either use. With both options off, requests stay the same byte for
+  byte. See [docs/assistant.md](docs/assistant.md#decision-models).
 - **An import from git is tied to its plan.** The assistant can confirm one only with the full commit that its plan
   named. For everyone, a full SHA as `ref` imports exactly that commit or nothing.
 - **The assistant is an agent.** It sees what you see, reads runs step by step, tests fixes against a control,

@@ -84,6 +84,7 @@ pub(super) async fn load(tools: &Toolbox, input: &Value) -> Outcome {
         Some(skill) => Outcome {
             text: skill.given(),
             shown: json!({"name": skill.name, "from": skill.from.label()}),
+            after: None,
             ok: true,
             unknown: false,
         },

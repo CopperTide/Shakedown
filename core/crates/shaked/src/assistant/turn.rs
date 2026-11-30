@@ -20,7 +20,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
 use super::{
-    brief, compact,
+    brief, compact, decide,
     hands::Tab,
     kit::Kit,
     llm::{self, Call, Delta, Failure, Model, Reply, Stop},
@@ -35,7 +35,9 @@ use super::{
         tool_result, unusable, Needs, Outcome, Proposal, Told, Toolbox, MAX_RESULT, MAX_SHOWN,
         READ_RUN,
     },
-    transcript::{Approval, Body, CallOutcome, End, Subagent, Switched, ToolItem, ToolState},
+    transcript::{
+        Approval, Body, CallOutcome, Decisions, End, Subagent, Switched, ToolItem, ToolState,
+    },
 };
 use crate::{app::AppState, auth::Caller, text::cut_chars};
 
@@ -168,10 +170,20 @@ impl Turn {
             end,
             usage: usage.clone(),
             helpers,
+            decisions: self.decisions(),
             seconds: started.elapsed().as_secs_f64(),
         });
         self.session.finish(&usage);
         super::save(&self.state, &self.caller, &self.session).await;
+    }
+
+    /// What decision models used, when one was asked.
+    fn decisions(&self) -> Option<Decisions> {
+        let usage = self.spending.decisions();
+        (usage.calls > 0).then(|| Decisions {
+            model: decide::label(),
+            usage,
+        })
     }
 
     fn fail(&self, text: impl Into<String>, retry: bool) -> End {
@@ -251,6 +263,7 @@ impl Turn {
             caller: self.caller.clone(),
             options: self.options.clone(),
             models: Arc::new(Mutex::new(models.clone())),
+            decider: models.decider.clone(),
             spending: self.spending.clone(),
             stopped: self.stopped.clone(),
             agreed: None,
@@ -276,16 +289,38 @@ impl Turn {
                 None => &kit.skills,
             },
         };
-        let mut plan = match self.options.routing {
-            Routing::Off => Plan::unrouted(Tier::Main),
-            Routing::Question | Routing::Step => {
-                route(&self.state.http, &models.routers, &asked, &self.spending).await
-            }
-        };
+        let started = Instant::now();
+        let routed = self.routed(models, &asked);
+        let (mut plan, picked) = tokio::join!(routed, self.picked(models, &asked));
+        if self.options.decide_skill {
+            plan.seconds = started.elapsed().as_secs_f64();
+            plan.skill_by = named.is_none().then(|| plan.router.clone()).flatten();
+        }
+        if let Some(decide::skill::Pick(skill)) = picked {
+            plan.skill = skill;
+            plan.skill_by = Some(decide::label());
+        }
         plan.tier = self.options.tier.unwrap_or(plan.tier);
         plan.skill = named.or(plan.skill);
         self.show_plan(models, &plan);
         plan
+    }
+
+    async fn routed(&self, models: &Models, asked: &Asked<'_>) -> Plan {
+        match self.options.routing {
+            Routing::Off => Plan::unrouted(Tier::Main),
+            Routing::Question | Routing::Step => {
+                route(&self.state.http, &models.routers, asked, &self.spending).await
+            }
+        }
+    }
+
+    /// The skill a decision model picked beside the router, if it has a say: with routing off,
+    /// nothing is picked.
+    async fn picked(&self, models: &Models, asked: &Asked<'_>) -> Option<decide::skill::Pick> {
+        let on = self.options.decide_skill && self.options.routing != Routing::Off;
+        let decider = models.decider.as_ref().filter(|_| on)?;
+        decide::skill::choose(decider, &self.state.http, asked, &self.spending).await
     }
 
     fn show_plan(&self, models: &Models, plan: &Plan) {
@@ -294,6 +329,7 @@ impl Turn {
             model: models.at(plan.tier).label(),
             read_first: plan.read_first.iter().map(|r| r.as_str().into()).collect(),
             skill: plan.skill.clone(),
+            skill_by: plan.skill_by.clone(),
             router: plan.router.clone(),
             seconds: plan.seconds,
         });
@@ -316,7 +352,7 @@ impl Turn {
     async fn read_one(&self, tools: &Toolbox, name: &'static str, input: Value) -> Option<String> {
         let item = self.show_call(name, &input, ToolState::Running);
         let outcome = self.run_call(tools, item, name, input.clone()).await;
-        let text = format!("{name}({input}):\n{}", outcome.text);
+        let text = format!("{name}({input}):\n{}", outcome.read(usize::MAX));
         outcome.ok.then_some(text)
     }
 
@@ -705,7 +741,7 @@ impl Turn {
             true => self.run_call(tools, made.item, &made.name, input).await,
             false => self.run_changing(tools, made, input).await,
         };
-        (outcome.ok, outcome.text)
+        (outcome.ok, outcome.read(usize::MAX))
     }
 
     /// Runs a call that may change something: apart from the answer, unless it ends with it.

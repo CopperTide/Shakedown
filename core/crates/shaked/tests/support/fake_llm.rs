@@ -11,6 +11,8 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
 
+use super::fake_decisions::Decisions;
+
 /// A request the server got.
 #[derive(Debug, Clone)]
 pub struct Seen {
@@ -27,6 +29,8 @@ pub struct FakeLlm {
     pub seen: Arc<Mutex<Vec<Seen>>>,
     /// Its answers, for a test that only knows them after it started; none for `fake_llm_with`.
     pub answers: Arc<Mutex<Vec<(u16, Value)>>>,
+    /// Its decisions API, which counts in none of the above.
+    pub decisions: Decisions,
     _stop: oneshot::Sender<()>,
 }
 
@@ -68,6 +72,8 @@ async fn serve(
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}/v1", l.local_addr().unwrap());
     let (stop, stopped) = oneshot::channel::<()>();
+    let decisions = Decisions::default();
+    let app = app.merge(decisions.router());
     let serve = axum::serve(l, app).with_graceful_shutdown(async {
         let _ = stopped.await;
     });
@@ -76,6 +82,7 @@ async fn serve(
         base,
         seen,
         answers,
+        decisions,
         _stop: stop,
     }
 }

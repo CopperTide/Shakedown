@@ -11,9 +11,9 @@
 use futures_util::{future::BoxFuture, stream, FutureExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 
 use super::{
+    kept::{self, Kept},
     llm::{self, Call, Model},
     options::NotesMode,
     prompt::inert,
@@ -21,7 +21,6 @@ use super::{
 };
 use crate::{
     app::AppState,
-    auth::Caller,
     text::{cut, last_bytes, one_line},
     trace::{
         chunks::{chunks, Chunk, CHUNK_BYTES},
@@ -87,11 +86,9 @@ pub struct Short {
 /// What reads runs: the helper model, and where notes are kept.
 pub struct Reader<'a> {
     pub state: &'a AppState,
-    pub caller: &'a Caller,
+    pub kept: Kept<'a>,
     pub model: &'a Model,
     pub mode: NotesMode,
-    /// True where kept notes may be used (not where shaked serves others).
-    pub keep: bool,
     /// The question's: each helper's call holds what it may cost there first.
     pub spending: &'a Spending,
 }
@@ -141,7 +138,7 @@ impl Reader<'_> {
     /// The notes on one chunk: kept ones, else a helper's, else the chunk's lines cut short.
     async fn read(&self, ticket: &str, chunk: &Chunk) -> Read {
         let key = key(self.model, ticket, chunk);
-        if let Some(notes) = self.kept(&key).await {
+        if let Some(notes) = self.kept.get::<Notes>(&key).await {
             return Read {
                 text: render(chunk, &notes),
                 kept: true,
@@ -155,7 +152,7 @@ impl Reader<'_> {
                 ..Read::default()
             };
         };
-        self.store(&key, &notes).await;
+        self.kept.put(&key, &notes).await;
         Read {
             text: render(chunk, &notes),
             ..Read::default()
@@ -189,24 +186,6 @@ impl Reader<'_> {
         let reply = llm::call(&self.state.http, &call, &mut |_| {}).await;
         hold.ended(reply.as_ref().map(|r| &r.usage));
         parse(&reply.ok()?.text(), chunk)
-    }
-
-    async fn kept(&self, key: &str) -> Option<Notes> {
-        if !self.keep {
-            return None;
-        }
-        let doc = self.state.store.at(self.caller).assistant_note(key).await;
-        serde_json::from_str(&doc.ok()??).ok()
-    }
-
-    /// Keeps the notes. They are a cache: failing to keep them costs only a later call.
-    async fn store(&self, key: &str, notes: &Notes) {
-        if let (true, Ok(doc)) = (self.keep, serde_json::to_string(notes)) {
-            let records = self.state.store.at(self.caller);
-            if let Err(e) = records.keep_assistant_note(key, &doc).await {
-                eprintln!("shaked: the assistant's notes were not kept: {e:#}");
-            }
-        }
     }
 }
 
@@ -255,14 +234,8 @@ struct Read {
 
 /// The hash notes are kept under: everything they were made from.
 fn key(model: &Model, ticket: &str, chunk: &Chunk) -> String {
-    let mut hash = Sha256::new();
     let (ticket, steps) = (inert(ticket), inert(&chunk.text));
-    for part in [VERSION, SYSTEM, &model.label(), &ticket, &steps] {
-        // Each part's length first, so no two lists of parts read the same.
-        hash.update((part.len() as u64).to_le_bytes());
-        hash.update(part.as_bytes());
-    }
-    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
+    kept::key(&[VERSION, SYSTEM, &model.label(), &ticket, &steps])
 }
 
 fn schema() -> Value {

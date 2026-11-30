@@ -142,6 +142,7 @@ fn said(tools: &Toolbox, name: &str, input: &Value, report: Report) -> Outcome {
         Ok(_) => Outcome {
             text,
             shown,
+            after: None,
             ok: true,
             unknown,
         },

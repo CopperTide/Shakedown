@@ -6,6 +6,8 @@ mod support;
 
 #[path = "assistant/app.rs"]
 mod app;
+#[path = "assistant/decide.rs"]
+mod decide;
 #[path = "assistant/delegate.rs"]
 mod delegate;
 #[path = "assistant/escalate.rs"]

@@ -70,11 +70,22 @@ impl Tally {
     }
 }
 
+/// Who a call is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum By {
+    Answer,
+    Helper,
+    /// A decision model: a helper whose usage is also counted on its own.
+    Decision,
+}
+
 #[derive(Default)]
 struct Spent {
     all: Tally,
-    /// The part that went to routing, reading runs, summaries and subagents.
+    /// The part that went to routing, reading runs, summaries, subagents and decision models.
     helpers: Usage,
+    /// The helpers' part that went to decision models.
+    decisions: Usage,
     /// The estimates of the calls under way.
     held: f64,
     /// What the answer keeps back for its own last call: no helper may use it.
@@ -102,12 +113,15 @@ impl Spending {
 
     /// Adds `usage`, and `assumed` for a model without a price, and lets go of `held`, in one
     /// step.
-    fn book(&self, usage: &Usage, helper: bool, (held, assumed): (f64, f64)) {
+    fn book(&self, usage: &Usage, by: By, (held, assumed): (f64, f64)) {
         let mut spent = self.spent();
         spent.held -= held;
         spent.all.add(usage, assumed);
-        if helper {
+        if by != By::Answer {
             spent.helpers.add(usage);
+        }
+        if by == By::Decision {
+            spent.decisions.add(usage);
         }
         if let Some(part) = &self.part {
             part.lock()
@@ -137,11 +151,24 @@ impl Spending {
     /// Holds `estimate` for a helper's or a subagent's call, if it fits beside the calls under
     /// way and what the answer keeps back; `None` at the limit.
     pub fn hold(&self, estimate: Estimate) -> Option<Hold> {
+        self.hold_for(estimate, By::Helper)
+    }
+
+    /// The same for a decision model's call, which costs at most `most`.
+    pub fn hold_decision(&self, most: f64) -> Option<Hold> {
+        let estimate = Estimate {
+            most,
+            unpriced: None,
+        };
+        self.hold_for(estimate, By::Decision)
+    }
+
+    fn hold_for(&self, estimate: Estimate, by: By) -> Option<Hold> {
         let mut spent = self.spent();
         let kept = spent.kept;
         spent
             .fits(estimate.most + kept)
-            .then(|| self.held(&mut spent, estimate, true))
+            .then(|| self.held(&mut spent, estimate, by))
     }
 
     /// Holds `estimate` for the answer's own call and keeps `then` back for its last one, or,
@@ -151,7 +178,7 @@ impl Spending {
         let then = then.unwrap_or(0.0);
         spent.fits(estimate.most + then).then(|| {
             spent.kept = then;
-            self.held(&mut spent, estimate, false)
+            self.held(&mut spent, estimate, By::Answer)
         })
     }
 
@@ -160,12 +187,12 @@ impl Spending {
         self.spent().fits(cost)
     }
 
-    fn held(&self, spent: &mut Spent, estimate: Estimate, helper: bool) -> Hold {
+    fn held(&self, spent: &mut Spent, estimate: Estimate, by: By) -> Hold {
         spent.held += estimate.most;
         Hold {
             spending: self.clone(),
             estimate,
-            helper,
+            by,
             open: true,
         }
     }
@@ -175,6 +202,11 @@ impl Spending {
         let spent = self.spent();
         (spent.all.usage.clone(), spent.helpers.clone())
     }
+
+    /// The decision models' part of the helpers' usage.
+    pub fn decisions(&self) -> Usage {
+        self.spent().decisions.clone()
+    }
 }
 
 /// An estimate held for one model call until it ends.
@@ -182,7 +214,7 @@ impl Spending {
 pub struct Hold {
     spending: Spending,
     estimate: Estimate,
-    helper: bool,
+    by: By,
     open: bool,
 }
 
@@ -196,7 +228,7 @@ impl Hold {
             _ => 0.0,
         };
         let held = (self.estimate.most, assumed);
-        self.spending.book(usage, self.helper, held);
+        self.spending.book(usage, self.by, held);
     }
 
     /// The call ended as `ended` says: with a reply's usage, or failed. A failure the provider
@@ -220,7 +252,7 @@ impl Drop for Hold {
                 ..Usage::default()
             };
             let held = (self.estimate.most, 0.0);
-            self.spending.book(&usage, self.helper, held);
+            self.spending.book(&usage, self.by, held);
         }
     }
 }
