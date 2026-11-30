@@ -68,3 +68,25 @@ That pattern was found after the fact, so it's only a guess. This experiment tes
   in a way that matters. Their state is C's, then the note and the passed run.
 - **`EXPERIMENT=2`** makes the scripts use `data2/`, `results2/`, `split2.json` and
   `second_comparison.json`. The spending ledger is shared with experiment 1.
+
+**30 Nov, after the first new runs and before any decision model was asked: the data changes.**
+
+- **What happened:** all 20 passed runs were made (19 passed). All 50 runs with a planted fault
+  passed too, so no case was kept (`attempts_e4.json`; in one of them the fault never took effect).
+  The default team's resolver is told "Verify details with read tools before writing", and it
+  recovered every time. This is a result of its own: **in these 50 runs, no fault away from a write
+  broke the team that checks.** It also means that the test needs other failures. The runs so far
+  cost $9.06.
+- **What changes:** the same faults and tasks, with a team whose resolver isn't told to check:
+  "Verify details with read tools before writing." becomes "The note has been checked already.
+  Work from it, and don't read anything again before writing." Only that sentence differs
+  (`api-sonnet-no-check`). It is a common mistake in a team's design. New passed runs with that team
+  are made for the matches. The kept cases go into `cases_e5.json`, and "e4" above now means "e5".
+  The rule for keeping a case, the questions, the tests and the bars stay as they were.
+- **What this means for the claim:** the result only holds for failures of a team that doesn't
+  check its handoff note. For the team that does, these faults didn't make it fail.
+- **If too few cases are kept again,** I won't change the team a second time. Test 1 is then
+  reported as "too few cases" (see "New data"), and so is test 2.
+- **Costs:** the $12 limit for runs was nearly used up by the first two batches. The new runs may
+  cost about $10 more, so the limit for all runs is now $22. Linus allowed $50 to $100 for the
+  Anthropic key on 29 Nov.

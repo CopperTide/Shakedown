@@ -49,7 +49,7 @@ VERSION = "traces-1"
 STEP_CHARS = 2_000
 CASE_FILES = {"main": "cases.json", "fresh": "cases_fresh.json"}
 if SECOND:
-    CASE_FILES["e4"] = "cases_e4.json"
+    CASE_FILES["e5"] = "cases_e5.json"
 LONG_TASK = "fire-and-rush"
 SETUP = "setup"  # core/crates/shaked/src/exec/setup.rs: SETUP_ACTOR
 

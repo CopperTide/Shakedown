@@ -32,7 +32,13 @@ HERE = pathlib.Path(__file__).parent
 TEAMS = {
     "api-sonnet": {"kind": "open", "provider": "anthropic", "model": "claude-sonnet-5-5"},
     "claude-code-haiku": {"kind": "claude_code", "model": "haiku"},
+    # api-sonnet, but its resolver is told not to check again: a common mistake in a team's
+    # design. The default team's resolver recovers from every fault that isn't a lost write
+    # (attempts_e4.json: 50 runs, none failed).
+    "api-sonnet-no-check": {"kind": "open", "provider": "anthropic", "model": "claude-sonnet-5-5"},
 }
+CHECKS = "Verify details with read tools before writing."
+NO_CHECK = "The note has been checked already. Work from it, and don't read anything again before writing."
 TEAM = os.environ.get("CASES_TEAM", "api-sonnet")
 SET = os.environ.get("CASES_SET", "")
 CONFIRMING_RERUNS = 2
@@ -79,6 +85,10 @@ def default_team():
     team = call("GET", "/api/team/default")
     for agent in team["agents"]:
         agent.update(TEAMS[TEAM])
+        if TEAM == "api-sonnet-no-check" and agent["id"] == "resolver":
+            if CHECKS not in agent["prompt"]:
+                raise RuntimeError("the resolver's prompt no longer says to check: write NO_CHECK again")
+            agent["prompt"] = agent["prompt"].replace(CHECKS, NO_CHECK)
     return team
 
 
