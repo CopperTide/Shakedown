@@ -109,6 +109,29 @@ fn a_call_that_surely_wasnt_billed_costs_nothing() {
     assert!((cost(&spending) - 0.6).abs() < 1e-9);
 }
 
+/// A decision model's call counts like any helper's, in its part too, and also on its own. It
+/// can't use what the answer keeps back either.
+#[test]
+fn a_decision_models_calls_are_helpers_with_a_count_of_their_own() {
+    let spending = Spending::default();
+    let part = spending.part();
+    spending.hold(est(0.2)).unwrap().settle(&costing(0.1));
+    part.hold_decision(0.5).unwrap().settle(&costing(0.25));
+    drop(spending.hold_decision(0.5));
+    let (all, helpers) = spending.totals();
+    let decisions = spending.decisions();
+    assert_eq!((all.calls, helpers.calls, decisions.calls), (3, 3, 2));
+    assert!((helpers.cost_usd - 0.85).abs() < 1e-9);
+    assert!(
+        (decisions.cost_usd - 0.75).abs() < 1e-9,
+        "one kept its estimate"
+    );
+    assert!((part.used().cost_usd - 0.25).abs() < 1e-9);
+    let own = spending.hold_own(est(0.5), Some(1.0)).unwrap();
+    assert!(spending.hold_decision(0.7).is_none());
+    own.settle(&costing(0.1));
+}
+
 /// What the answer keeps back for its last call no helper may use; the last call may.
 #[test]
 fn room_is_kept_for_the_answers_last_call() {

@@ -31,6 +31,11 @@ pub struct Options {
     pub warm: bool,
     /// Go on at the main tier when the fast tier struggles with a question.
     pub escalate: bool,
+    /// When a failed run is read, have a decision model check its agents' steps and say where
+    /// to look first. The run's steps go to OpenRouter and the model's host.
+    pub step_checks: bool,
+    /// Let a decision model choose the skill, beside the router.
+    pub decide_skill: bool,
 }
 
 impl Default for Options {
@@ -48,6 +53,8 @@ impl Default for Options {
             delegate: true,
             warm: true,
             escalate: true,
+            step_checks: false,
+            decide_skill: false,
         }
     }
 }

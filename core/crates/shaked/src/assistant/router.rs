@@ -33,7 +33,7 @@ const MAX_TOKENS: u64 = 1_024;
 const MAX_SEEN: usize = 1_500;
 const MAX_QUESTION: usize = 2_000;
 
-const SYSTEM: &str = "You route questions to an assistant inside Shakedown, a tool that runs teams of AI \
+pub(super) const SYSTEM: &str = "You route questions to an assistant inside Shakedown, a tool that runs teams of AI \
 agents in a copy of a company's systems, records every step, and can rewind and rerun them. You never answer \
 the question. You always call the tool `route` once.\n\
 \n\
@@ -88,6 +88,8 @@ pub struct Plan {
     pub docs_query: Option<String>,
     /// The skill to load before the first call: one of those it was asked about.
     pub skill: Option<String>,
+    /// The model that chose the skill, or that none fits, when a decision model could have.
+    pub skill_by: Option<String>,
     /// The model that decided; `None` when none did.
     pub router: Option<String>,
     pub seconds: f64,
@@ -102,6 +104,7 @@ impl Plan {
             read_first: vec![],
             docs_query: None,
             skill: None,
+            skill_by: None,
             router: None,
             seconds: 0.0,
             usage: Usage::default(),
@@ -142,6 +145,24 @@ pub struct Asked<'a> {
     pub skills: &'a [Doc],
 }
 
+/// What is asked as a router reads it: each part cut, and unable to open or end a block.
+pub struct Parts {
+    pub seen: String,
+    pub question: String,
+    pub context: String,
+}
+
+impl Asked<'_> {
+    pub fn parts(&self) -> Parts {
+        let part = |text: &str, max| inert(&cut_chars(text, max));
+        Parts {
+            seen: part(&self.seen.text, MAX_SEEN),
+            question: part(self.question, MAX_QUESTION),
+            context: part(self.context, MAX_SEEN),
+        }
+    }
+}
+
 /// Asks `routers` in turn how to work on a question. Each call first holds what it may cost
 /// from the question's `spending`; one that can't is not made.
 pub async fn route(
@@ -168,9 +189,11 @@ pub async fn route(
 }
 
 fn question(asked: &Asked<'_>) -> String {
-    let seen = inert(&cut_chars(&asked.seen.text, MAX_SEEN));
-    let question = inert(&cut_chars(asked.question, MAX_QUESTION));
-    let context = inert(&cut_chars(asked.context, MAX_SEEN));
+    let Parts {
+        seen,
+        question,
+        context,
+    } = asked.parts();
     let before = match context.is_empty() {
         true => String::new(),
         false => format!("<before>\n{context}\n</before>\n"),
@@ -184,13 +207,16 @@ fn skills(all: &[Doc]) -> String {
     if all.is_empty() {
         return String::new();
     }
-    // Whole, because its end says when the skill doesn't apply.
-    let about = |s: &Doc| inert(&one_line(&s.description, MAX_DESCRIPTION));
     let lines: Vec<String> = all
         .iter()
         .map(|s| format!("- {}: {}", s.name, about(s)))
         .collect();
     format!("<skills>\n{}\n</skills>\n", lines.join("\n"))
+}
+
+/// When to use `skill`, whole, because its end says when it doesn't apply.
+pub(super) fn about(skill: &Doc) -> String {
+    inert(&one_line(&skill.description, MAX_DESCRIPTION))
 }
 
 async fn ask(
@@ -262,6 +288,7 @@ fn plan(answer: Answer, asked: &Asked<'_>, model: &Model, started: Instant, usag
         read_first,
         docs_query,
         skill,
+        skill_by: None,
         router: Some(model.label()),
         seconds: started.elapsed().as_secs_f64(),
         usage,

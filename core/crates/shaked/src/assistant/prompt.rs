@@ -157,26 +157,32 @@ const BLOCKS: [&str; 11] = [
 /// `data` unable to open or close any block: the `<` of a tag that names one, in any case and
 /// with any spaces, becomes `&lt;`. Every other `<` (code, HTML in a ticket) stays.
 pub fn inert(data: &str) -> String {
+    inert_to(data, &BLOCKS)
+}
+
+/// [`inert`] for `blocks`, each named in lowercase.
+pub fn inert_to(data: &str, blocks: &[&str]) -> String {
     let mut out = String::with_capacity(data.len());
     let mut rest = data;
     while let Some(at) = rest.find('<') {
         out.push_str(&rest[..at]);
         rest = &rest[at + 1..];
-        out.push_str(if names_block(rest) { "&lt;" } else { "<" });
+        let named = names_block(rest, blocks);
+        out.push_str(if named { "&lt;" } else { "<" });
     }
     out.push_str(rest);
     out
 }
 
-/// True when `tag`, what follows a `<`, opens or closes one of [`BLOCKS`]. Slashes, spaces and
+/// True when `tag`, what follows a `<`, opens or closes one of `blocks`. Slashes, spaces and
 /// what can't be seen (control and zero-width characters) may come before its name.
-fn names_block(tag: &str) -> bool {
+fn names_block(tag: &str, blocks: &[&str]) -> bool {
     let hidden = |c: char| c == '/' || c.is_whitespace() || c.is_control() || !c.is_ascii();
     let name = tag
         .trim_start_matches(hidden)
         .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
         .next();
-    BLOCKS.contains(&name.unwrap_or_default().to_ascii_lowercase().as_str())
+    blocks.contains(&name.unwrap_or_default().to_ascii_lowercase().as_str())
 }
 
 #[cfg(test)]

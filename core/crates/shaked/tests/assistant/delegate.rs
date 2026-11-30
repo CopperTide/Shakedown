@@ -14,7 +14,7 @@ use super::{call, calls, of, text, with_options, Fx, Via};
 use crate::support::fake_llm::{fake_streaming_llm, fake_streaming_llm_with, StreamAnswerer};
 use crate::support::{records, run, team_of};
 
-type Scripted = (Duration, (u16, Value));
+pub(super) type Scripted = (Duration, (u16, Value));
 
 /// The task of a subagent's request, or `None` for the parent's; and how many turns it had.
 fn who(body: &Value) -> (Option<String>, usize) {
@@ -45,7 +45,7 @@ fn scripted(
 }
 
 /// The parent answers with `parent`, by its turn.
-fn script(
+pub(super) fn script(
     parent: Vec<(u16, Value)>,
     sub: impl Fn(&str, usize) -> Scripted + Send + Sync + 'static,
 ) -> StreamAnswerer {
@@ -69,7 +69,7 @@ async fn priced(tag: &str, answerer: StreamAnswerer) -> Fx {
     with_options(fx, json!({"routing": "off"})).await
 }
 
-fn now(answer: (u16, Value)) -> Scripted {
+pub(super) fn now(answer: (u16, Value)) -> Scripted {
     (Duration::ZERO, answer)
 }
 
@@ -78,14 +78,14 @@ fn costing(mut answer: (u16, Value), usd: f64) -> (u16, Value) {
     answer
 }
 
-fn delegate<T: AsRef<str>>(tasks: &[(&str, T)]) -> (u16, Value) {
+pub(super) fn delegate<T: AsRef<str>>(tasks: &[(&str, T)]) -> (u16, Value) {
     let tasks: Vec<Value> = (tasks.iter())
         .map(|(agent, task)| json!({"agent": agent, "task": task.as_ref()}))
         .collect();
     call("delegate", json!({ "tasks": tasks }))
 }
 
-fn report(answer: &str, claims: Value) -> (u16, Value) {
+pub(super) fn report(answer: &str, claims: Value) -> (u16, Value) {
     let report = json!({"answer": answer, "claims": claims, "open_questions": []});
     call("report", report)
 }
@@ -95,7 +95,7 @@ fn refused() -> (u16, Value) {
 }
 
 /// The `delegate` item once the answer ended, and its results.
-async fn delegated(fx: &Fx) -> (Value, Vec<Value>) {
+pub(super) async fn delegated(fx: &Fx) -> (Value, Vec<Value>) {
     let view = fx.ended().await;
     let item = of(&view, "tool")[0].clone();
     assert_eq!(item["name"], "delegate", "{view}");
@@ -110,7 +110,7 @@ fn states(item: &Value) -> Vec<String> {
 }
 
 /// The requests of the subagent whose task names `task`, or (`None`) of the parent, in order.
-fn requests_of(fx: &Fx, task: Option<&str>) -> Vec<(Instant, Value)> {
+pub(super) fn requests_of(fx: &Fx, task: Option<&str>) -> Vec<(Instant, Value)> {
     let seen = fx.llm.seen.lock().unwrap();
     let of_it = seen.iter().filter(|s| match (who(&s.body).0, task) {
         (Some(asked), Some(task)) => asked.contains(task),
@@ -121,7 +121,7 @@ fn requests_of(fx: &Fx, task: Option<&str>) -> Vec<(Instant, Value)> {
 }
 
 /// What a request told the model of its calls.
-fn tool_messages(body: &Value) -> Vec<String> {
+pub(super) fn tool_messages(body: &Value) -> Vec<String> {
     let all = body["messages"].as_array().unwrap().iter();
     let tool = all.filter(|m| m["role"] == "tool");
     tool.map(|m| m["content"].as_str().unwrap().to_string())

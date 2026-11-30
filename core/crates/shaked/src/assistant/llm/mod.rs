@@ -199,7 +199,7 @@ async fn once(
 }
 
 /// Sends `request`; its answer when it is a 2xx, else why not.
-async fn opened(request: reqwest::RequestBuilder) -> Result<reqwest::Response, Failure> {
+pub(super) async fn opened(request: reqwest::RequestBuilder) -> Result<reqwest::Response, Failure> {
     let sent = request.send().await;
     let response = sent.map_err(|e| Failure {
         // Only a connection never made surely sent nothing.

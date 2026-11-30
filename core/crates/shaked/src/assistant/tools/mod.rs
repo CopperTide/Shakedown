@@ -14,6 +14,7 @@ mod diagnosis;
 pub(super) mod external;
 mod import;
 mod kit;
+mod read_run;
 mod stakes;
 mod test_fix;
 mod wait;
@@ -24,10 +25,10 @@ use serde_json::{json, Value};
 use tokio::sync::watch;
 
 use super::{
+    decide::Decider,
     hands::Tab,
     llm::{Model, BAD_INPUT},
     models::Models,
-    notes::Reader,
     options::{NotesMode, Options, Tier},
     prompt,
     session::Session,
@@ -39,7 +40,6 @@ use crate::{
     auth::Caller,
     ops::{self, mcp, Access, Agreed, OpCtx, Operation},
     text::cut,
-    trace::Trace,
 };
 
 pub use delegate::DELEGATE;
@@ -72,6 +72,8 @@ const USE: &str = "use_operation";
 pub struct Outcome {
     /// For the model: the result, or the error.
     pub text: String,
+    /// For the model, after `text`, however much of that it is given.
+    pub after: Option<String>,
     /// For the person: what to draw.
     pub shown: Value,
     pub ok: bool,
@@ -84,6 +86,7 @@ impl Outcome {
         match result {
             Ok(v) => Outcome {
                 text: cut(&v.to_string(), MAX_RESULT),
+                after: None,
                 shown: v,
                 ok: true,
                 unknown: false,
@@ -92,11 +95,17 @@ impl Outcome {
         }
     }
 
+    /// What the model reads: at most `max` bytes of `text`, then `after`.
+    pub fn read(&self, max: usize) -> String {
+        cut(&self.text, max) + self.after.as_deref().unwrap_or_default()
+    }
+
     /// A call that failed. Its error is cut to [`MAX_RESULT`], whoever wrote it.
     pub fn error(why: impl Into<String>) -> Outcome {
         let why = cut(&why.into(), MAX_RESULT);
         Outcome {
             text: format!("Error: {why}"),
+            after: None,
             shown: Value::String(why),
             ok: false,
             unknown: false,
@@ -204,13 +213,7 @@ fn specs_of(options: &Options) -> Vec<Value> {
 fn own_specs(options: &Options) -> Vec<Value> {
     let mut out = vec![];
     if options.notes != NotesMode::Off {
-        out.push(spec(
-            READ_RUN,
-            READ_RUN_ABOUT,
-            json!({
-            "branch": {"type": "string", "description": "The branch to read."}}),
-            &["branch"],
-        ));
+        out.push(read_run::spec());
     }
     out.extend([test_fix::spec(), wait::spec(), diagnosis::spec()]);
     // Other operations can read the record as it is, and so can a page of the app, so a blind
@@ -260,6 +263,8 @@ pub struct Toolbox {
     /// The models of the answer: the fastest reads runs, and subagents use their tier's. They
     /// are others once the answer goes on with another provider.
     pub models: Arc<Mutex<Models>>,
+    /// The decision model; `None` without an OpenRouter key.
+    pub decider: Option<Decider>,
     /// What the question has used so far, subagents included.
     pub spending: Spending,
     /// True once the person stopped the answer: work in several parts starts no further one.
@@ -380,7 +385,7 @@ impl Toolbox {
     pub async fn run(&self, name: &str, input: Value, told: &Told<'_>) -> Outcome {
         let doing = told.doing;
         match name {
-            READ_RUN => self.read_run(&input, doing).await,
+            READ_RUN => read_run::run(self, &input, doing).await,
             TEST_FIX => Outcome::of(test_fix::run(self, input, doing).await),
             WAIT => Outcome::of(wait::run(self, input, doing).await),
             DIAGNOSIS => Outcome::of(diagnosis::check(&self.ctx(), input).await),
@@ -409,42 +414,7 @@ impl Toolbox {
             None => Outcome::error(catalog::unknown(name, &input)),
         }
     }
-
-    async fn read_run(&self, input: &Value, told: &(dyn Fn(String) + Sync)) -> Outcome {
-        let Some(id) = input["branch"].as_str() else {
-            return Outcome::error("branch is missing");
-        };
-        match Trace::load(&self.ctx(), id).await {
-            Ok(trace) => self.short(&trace, told).await,
-            Err(e) => Outcome::error(e.message()),
-        }
-    }
-
-    /// `trace` made short enough to read.
-    async fn short(&self, trace: &Trace, told: &(dyn Fn(String) + Sync)) -> Outcome {
-        let model = self.helper();
-        let reader = Reader {
-            state: &self.state,
-            caller: &self.caller,
-            model: &model,
-            mode: self.options.notes,
-            keep: !self.state.store.layer().policy().serves_others,
-            spending: &self.spending,
-        };
-        let short = reader.short(trace, told).await;
-        Outcome {
-            shown: json!({"how": short.how, "page": trace.page(None)}),
-            text: short.text,
-            ok: true,
-            unknown: false,
-        }
-    }
 }
-
-const READ_RUN_ABOUT: &str = "Reads a whole run, however long. A short run comes back as its exact steps. \
-For a long one, helpers read every step and you get their notes with step numbers. Use it when you don't \
-know where a run went wrong. Notes are an index, not evidence: then read the steps that matter with \
-runs_steps. Takes up to a minute for a very long run.";
 
 /// A tool with the given properties.
 fn spec(name: &str, about: &str, properties: Value, required: &[&str]) -> Value {

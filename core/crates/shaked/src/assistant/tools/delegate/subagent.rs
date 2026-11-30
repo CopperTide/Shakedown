@@ -276,7 +276,7 @@ impl Subagent<'_> {
             subagents: &rows,
         };
         let outcome = self.tools.run(name, input, &told).await;
-        Answer::Told(outcome.ok, cut(&outcome.text, MAX_READ))
+        Answer::Told(outcome.ok, outcome.read(MAX_READ))
     }
 
     /// Why it may not make this call, if it may not. This is checked when the call runs, not

@@ -275,7 +275,7 @@ hidden in all that comes from it, each text before it is cut; keys and tool name
 free text of any language readable and escapes what can't be seen, changes the direction or looks like something
 else in an identifier, an address, a path or a command; right-to-left text is shown escaped too.
 
-## 7. The decision model
+## 7. Routing and decision models
 
 The small router model still decides once per question, so a conversation keeps its model and cache. It now also
 picks `skill` (one, or none) from the built-in names and the project's. Its text is loaded before the first call
@@ -289,6 +289,30 @@ tier (`Options.tier`) is never changed. `Options.escalate` turns this off. The n
 switch to the backup provider, names the model in `switched: {tier, model}`. One model's thinking is never sent to
 another; a model with thinking that takes over mid-answer gets the open calls and results as words, so no
 `tool_use` is open without the thinking that made it.
+
+**Decision models** answer typed questions with probabilities and write no text. They are neither routers nor
+LLMs. There is one shared client (`assistant/decide/`) for OpenRouter's alpha decisions API. It uses only the
+caller's own OpenRouter key and base URL, `typesafe/jev-1.14`, and hosts that keep nothing. A call has at most 64
+questions, a time limit and no retry. Each call first holds the most it can cost from the question's total, then
+settles at its reported cost, or under the rules of section 5 when it fails. Its usage counts as a helper's, and
+on its own in the end item's `decisions`. Answers are read strictly, and no failure stops a question. Both uses
+are off by default:
+
+- **`step_checks`, an index and never a filter.** When `read_run` reads a run that failed its check, design C1's
+  questions are asked of each agent step, word for word, about the tested state. The task is its first step and
+  the failed check its last, also in each window of a long run (at most 400,000 bytes, overlapping by a quarter).
+  Both count in the limit. Steps are named by their record number. A run gets at most 16 calls, four at a time.
+  They run while the run is read and end at most 3 seconds later. The hints are a block of at most 5 lines after
+  the run's text. It holds only our own words and numbers, and names the steps that weren't checked. Quotes are
+  looked up in the record, so a hint can't verify a claim or a diagnosis. Answers are kept like notes. The
+  record's own account of a planted fault is never sent. The state uses only the `Trace` the reader was given, so blind and other
+  conversations send the same bytes.
+- **`decide_skill`.** Design S1's question runs beside the router, on the same input and skills. Its answer
+  decides the skill, also when it is `none`. Without a good answer in 1.5 seconds, the router's choice stands. A
+  `/name` wins. The plan item names who chose in `skill_by`. Nothing is asked with `routing: off`.
+
+With both options off, every request stays the same byte for byte. Step checks send run content to OpenRouter and
+the model's host, and the docs say so.
 
 ## 8. What we measure
 

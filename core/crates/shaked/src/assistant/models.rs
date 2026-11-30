@@ -11,7 +11,7 @@ use crate::{
     providers::{self, keys, ProviderConfig, ANTHROPIC, OPENROUTER},
 };
 
-use super::{llm::Model, options::Tier};
+use super::{decide::Decider, llm::Model, options::Tier};
 
 /// What to say when there is no model to call.
 pub const NO_MODEL: &str = "The assistant needs a model: add a key in Connections & models";
@@ -46,6 +46,8 @@ pub struct Models {
     deep: Model,
     /// Models that can route a question, the first one tried first.
     pub routers: Vec<Model>,
+    /// The decision model, on the same key as the open routers; `None` without that key.
+    pub decider: Option<Decider>,
     /// The same tiers on another provider, for when this one fails.
     pub backup: Option<Box<Models>>,
 }
@@ -74,6 +76,7 @@ impl Models {
             true => vec![models.fast.clone()],
             false => routers,
         };
+        models.decider = Decider::of(config);
         if models.main.is_claude() {
             let top = models.deep.name.clone();
             models.backup = Models::claude(config, OPENROUTER, Some(&top)).map(Box::new);
@@ -115,6 +118,7 @@ impl Models {
             main: tier(1, "medium"),
             deep: tier(2, "medium"),
             routers: vec![],
+            decider: None,
             backup: None,
         })
     }
@@ -132,6 +136,7 @@ impl Models {
             main: model.clone(),
             deep: model,
             routers: vec![],
+            decider: None,
             backup: None,
         }
     }
