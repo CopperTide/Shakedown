@@ -104,8 +104,8 @@ you, but it sees only the page's address.
 
 | Tool | Does |
 |---|---|
-| `app_look` | Reads the page: its headings, text and controls. Each control has a ref, such as `e12`. |
-| `app_open` | Opens a page of the app (a path such as `/runs`), then looks. Opening changes nothing. |
+| `app_look` | Reads the page: its headings, text and controls. Each control has a ref, such as `e12`. It starts with what the page says it shows, as `[shown]` lines (`[shown] Filter: Scenario: 27`, `[shown] Tab: Event log`, `[shown] Section: Checks`), and marks the selected tab and the current item of a list. |
+| `app_open` | Opens a page of the app (a path such as `/runs`), then looks. Opening changes nothing. A path may hold the view the page keeps in its address, such as `/runs?scenario=27`. |
 | `app_act` | Up to 10 steps in order: `click`, `fill`, `choose`, `press`. It stops at the first that fails, says how far it came, then looks. |
 | `app_point` | Highlights a control with a note. It stays until you close it, open another page or the assistant uses the page again. With `wait`, it goes on when you press **Next**, then looks. |
 
@@ -130,6 +130,14 @@ you, but it sees only the page's address.
   again. If an act breaks without saying how far it came, the assistant must look first. If it says how far it came,
   the step that broke may still have been done, unless the page says that it wasn't. When the answer ends or is
   stopped, what still waits is withdrawn.
+- **On the page, not in the chat:** asked to show, filter, sort, search or find something on the page, the assistant
+  does it there, also when nothing matches, then says in a line what the page shows. A fact, a count or a reason is
+  answered in the chat. It points only when you ask how to do something or want to learn the app.
+- **Views in the address:** the assistant knows the parameters pages keep in their address, and opens a view
+  whole. `/runs` takes `scenario` (the task's id), `setup`, `model`, `from` and `to`; no control on the page sets
+  them. A run's page takes `step`, `fork=1` (the rerun panel) and the event log's `action`, `agent`, `outcome` and
+  `q`. `/compare` takes `branches` and `/experiments/compare` takes `ids`. A test reads the UI's code, so a
+  parameter renamed or added there fails until the instructions name it or list it as left out.
 - **Short looks:** the first look at a page is sent whole, at most 14,000 characters. A later look at the same page
   is sent as the lines that changed, when that is at most 60% as long. After a summary of a long chat, the next look
   is whole again. The option `full_looks` sends every look whole.

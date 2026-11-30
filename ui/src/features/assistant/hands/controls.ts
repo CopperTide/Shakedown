@@ -145,10 +145,12 @@ export function isDisabled(el: Element): boolean {
 
 const expanded = (el: Element) => (el.tagName === 'SUMMARY' ? String(!!el.closest('details')?.open) : el.getAttribute('aria-expanded'));
 
-/** "(selected)", "(expanded)" and the like, each with how it is told. Checked and pressed are the value. */
+/** "(selected)", "(current)", "(expanded)" and the like, each with how it is told. Checked and pressed are the value. */
 const STATES: [string, (el: Element) => boolean][] = [
   ['disabled', isDisabled],
   ['selected', (el) => el.getAttribute('aria-selected') === 'true' || (el instanceof HTMLOptionElement && el.selected)],
+  // The open section, page or step of a list of them (`aria-current="page"`, as the app's navigation sets it).
+  ['current', (el) => !['', 'false'].includes(el.getAttribute('aria-current') ?? '')],
   ['expanded', (el) => expanded(el) === 'true'],
   ['collapsed', (el) => expanded(el) === 'false'],
 ];

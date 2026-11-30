@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 // Reading the page: what the assistant is shown, and what it never is.
-import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import Runs from '@/features/runs/RunsPage';
 import { reportOnScreen } from '@/hooks/useOnScreen';
+import { mockApi } from '../testing';
 import { MAX_NEAR, stepKind } from './controls';
 import { DOCK_PAGE, MAX_LOOK, MAY_BE_LOADING, look } from './look';
 import { setPlace } from './where';
@@ -60,6 +64,30 @@ describe('what a page reads', () => {
       'In app: free', 'Away: asks', 'File: asks', 'New tab: asks', 'API: asks', 'Tab: free', 'Opens: free', 'Pick: asks',
       'Item: asks', 'Save: asks', 'Find: free', 'Name: asks', 'Model: asks',
     ]);
+  });
+});
+
+describe('what a page is narrowed to', () => {
+  afterEach(() => ['filter', 'tab', 'form'].forEach((id) => reportOnScreen(id, null)));
+  it('starts with what the page says it shows, as the screen gives it, but not unsaved work twice', () => {
+    reportOnScreen('filter', 'Filter: Scenario: 27 · Model: gpt-5');
+    reportOnScreen('tab', 'Tab: Event log');
+    reportOnScreen('form', 'Unsaved changes: yes');
+    const l = page('<p>[shown] Tab: Agent</p>');
+    expect(l.lines).toEqual(['[shown] Filter: Scenario: 27 · Model: gpt-5', '[shown] Tab: Event log', '\\[shown] Tab: Agent']);
+    expect(look(true).lines.slice(0, 2)).toEqual([MAY_BE_LOADING, '[shown] Filter: Scenario: 27 · Model: gpt-5']);
+  });
+  it('says which section or page of a list is the current one', () => {
+    const l = page('<nav><a href="/runs" aria-current="page">Runs</a><button aria-current="false">Worlds</button><button aria-current="step">Checks</button></nav>');
+    expect(l.lines.map((x) => x.replace(/^\[e\d+\] /, ''))).toEqual(['link "Runs" → /runs (current)', 'button "Worlds"', 'button "Checks" (current)']);
+  });
+  it('gives the filter of the runs list from its address, which has no control for it', async () => {
+    mockApi({ 'GET /api/runs': [] });
+    render(<TooltipProvider><MemoryRouter initialEntries={['/runs?scenario=27&model=gpt-5']}><Runs /></MemoryRouter></TooltipProvider>);
+    await waitFor(() => expect(look().lines[0]).toBe('[shown] Filter: Scenario: 27 · Model: gpt-5'));
+    cleanup();
+    vi.unstubAllGlobals();
+    expect(look().lines).toEqual([]);
   });
 });
 
