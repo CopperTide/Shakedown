@@ -9,7 +9,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::spec as tool;
-use crate::{assistant::servers::hide::looks_random, model::Event, ops::OpCtx, trace::Trace};
+use crate::{
+    assistant::servers::hide::looks_random,
+    model::Event,
+    ops::OpCtx,
+    trace::{
+        step::{shown, LABELS},
+        Trace,
+    },
+};
 
 pub const DIAGNOSIS: &str = "report_diagnosis";
 
@@ -355,10 +363,20 @@ fn value_of(piece: &str) -> &str {
     }
 }
 
-/// True when `quote` (plain) is in something the step recorded: a text, or a value as JSON, as
-/// the steps show it. Words that only the display adds, such as who called, prove nothing.
+/// True when `quote` (plain) is in something the step recorded (a text, or a value as JSON), or
+/// in the step's text as the steps show it, if it says something without the words that only
+/// the display adds: those, and a step's number and who did it, prove nothing.
 fn holds(step: &Event, quote: &str) -> bool {
     in_a_value(&step.payload, quote)
+        || (plain(&shown(step)).contains(quote) && says_nothing(&without_labels(quote)).is_none())
+}
+
+/// `quote` (plain) without the display's words ([`LABELS`]), where they are whole words.
+fn without_labels(quote: &str) -> String {
+    let start = format!(" {quote} ");
+    LABELS.iter().fold(start, |rest, label| {
+        rest.replace(&format!(" {} ", plain(label)), " ")
+    })
 }
 
 /// True when `quote` (plain) is in a text of `v`, or in a part of it as JSON.
@@ -408,6 +426,63 @@ mod tests {
             "branch": "b", "headline": "h", "cause": "c", "step": 17, "source": "agent",
             "confidence": "high", "evidence": [{"step": step, "quote": quote}]}));
         problems(&d.unwrap(), &trace())
+    }
+
+    /// What is wrong with a quote from step `step` of a run with a model call that failed (18)
+    /// and a refused tool call (19) too.
+    fn shown_problem(step: i64, quote: &str) -> Option<String> {
+        let mut t = trace();
+        let call = json!({"name": "cancel_order", "arguments": "{\"id\":\"#W2\"}"});
+        let message = json!({"reasoning": "The order can't be cancelled.",
+            "tool_calls": [{"function": call}]});
+        let reply = json!({"request": {"messages": [{"content": "asks for a hidden refund(now)"}]},
+            "response": {"choices": [{"message": message}],
+                "error": {"message": "upstream returned 429"}}});
+        let refused =
+            json!({"name": "ship_order", "args": {"id": "#W2"}, "error": "not allowed here"});
+        for (seq, kind, payload) in [
+            (18, EventKind::ModelCall, reply),
+            (19, EventKind::ToolCall, refused),
+        ] {
+            t.events.push(testkit::event(seq, Some("a"), kind, payload));
+        }
+        quote_problem(&t, step, quote)
+    }
+
+    /// A quote as the steps show it: our labels (`called`, `->`, `ERROR:`) around what was
+    /// recorded.
+    #[test]
+    fn a_quote_as_the_step_is_shown_holds() {
+        for (step, quote) in [
+            (17, "called return_items({\"order\":\"#W1\"}) -> "),
+            (10, "handed off to the next agent: Customer said:"),
+            (18, "thought: The order can't be cancelled."),
+            (18, "asks for cancel_order({\"id\":\"#W2\"})"),
+            (18, "ERROR: {\"message\":\"upstream returned 429\"}"),
+            (
+                19,
+                "called ship_order({\"id\":\"#W2\"}) -> ERROR: not allowed here",
+            ),
+            (19, "-> ERROR: not allowed here"),
+        ] {
+            assert_eq!(shown_problem(step, quote), None, "{quote}");
+        }
+    }
+
+    /// The labels alone, a step's number and agent, a model call's request and another step's
+    /// text still prove nothing.
+    #[test]
+    fn what_only_the_display_adds_proves_nothing() {
+        for (step, quote) in [
+            (17, "[resolver] called"),
+            (17, "#17 [resolver] called return_items"),
+            (19, "called -> ERROR:"),
+            (19, ") -> ERROR:"),
+            (18, "asks for a hidden refund(now)"),
+            (17, "called ship_order({\"id\":\"#W2\"})"),
+        ] {
+            assert!(shown_problem(step, quote).is_some(), "{quote}");
+        }
     }
 
     #[test]
