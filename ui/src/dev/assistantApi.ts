@@ -2,6 +2,7 @@
 // short streamed answer, a decision settles its call, and Stop ends the answer.
 import type { AssistantEvent, EndItem, Item, SessionView } from '@/model/assistant';
 import { NOTHING_USED, sessions, usage } from './assistantData';
+import { serversAnswer } from './assistantServers';
 
 const chats = new Map<string, SessionView>(sessions().map((s) => [s.id, s]));
 const streams = new Set<FixtureStream>();
@@ -136,6 +137,7 @@ function assistantAnswer(pathname: string, method: string, body: Record<string, 
   if (pathname === '/api/assistant') return [200, READY];
   if (pathname === '/api/assistant/kit') return [200, KIT];
   if (pathname === '/api/assistant/memory') return method === 'PUT' ? remember(body) : [200, memory];
+  if (pathname.startsWith('/api/assistant/servers')) return serversAnswer(pathname, method, body);
   if (pathname === '/api/assistant/sessions') {
     if (method === 'POST') return [200, newChat()];
     const listed = [...chats.values()].filter((c) => c.items.length);

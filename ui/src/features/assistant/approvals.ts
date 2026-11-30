@@ -5,6 +5,7 @@ import { plural } from '@/lib/plural';
 import { asRecord } from '@/lib/record';
 import type { Access, ToolItem } from '@/model/assistant';
 import { type ChangeLine, changeLines } from './changes';
+import { CALL, callOf } from './external';
 import { calledOperation, operationReads } from './operations';
 import { controlTitle, toolTitle } from './toolTitles';
 
@@ -22,10 +23,12 @@ export interface Ask {
   input: Record<string, unknown> | null;
   /** That it may lose the person's work. */
   warning: string | null;
+  /** For a call to a tool server: all its arguments, as JSON, exactly as they are sent. */
+  sends: string | null;
 }
 
 type Input = Record<string, unknown>;
-type Words = Pick<Ask, 'action' | 'facts'> & Partial<Pick<Ask, 'changes' | 'input'>>;
+type Words = Pick<Ask, 'action' | 'facts'> & Partial<Pick<Ask, 'changes' | 'input' | 'sends'>>;
 
 /** The deletes that keep the files, so that the last one can be taken back. */
 const IN_TRASH = /^(worlds|scenarios|setups|experiments)_delete$/;
@@ -121,7 +124,23 @@ const BY_ACCESS: Record<Access, (input: Input, id: string, name: string, hasDiff
     const steps = list(input.steps).length;
     return { action: name === 'app_open' ? 'Open the page' : steps > 1 ? `Do ${steps} steps` : 'Do it', facts: [], input };
   },
+  external: (input) => ({ action: 'Send', facts: [LEAVES], input }),
 };
+
+/** What every call to a tool server is told: what it sends is out of Shakedown's hands. */
+export const LEAVES = 'What it sends leaves Shakedown: the server gets all of it, and its answer goes to the model.';
+/** How shaked's fact with the arguments begins: the card shows them in full instead (`external.rs` `card`). */
+const SENDS = 'Sends these arguments: ';
+
+/**
+ * A call to a tool server: shaked's facts name the tool, the server and its address; the arguments
+ * are shown whole, as the JSON that is sent, however long.
+ */
+function calling(t: ToolItem): Words {
+  const call = callOf(t.input);
+  const sends = call.arguments === undefined ? null : JSON.stringify(call.arguments, null, 2);
+  return { action: call.server ? `Send to ${call.server}` : 'Send', facts: [LEAVES], sends, input: null };
+}
 
 /** What the card says when the page holds work the person could lose. */
 export const UNSAVED_WARNING = 'You have unsaved changes on this page. They may be lost.';
@@ -155,11 +174,13 @@ function starting({ words, covered }: (typeof STARTS)[string], input: Input): Wo
  */
 export function askOf(t: ToolItem, unsaved = false): Ask | null {
   if (!t.approval) return null;
-  const words = Object.hasOwn(STARTS, t.name) ? starting(STARTS[t.name], asRecord(t.input)) : operation(t, t.approval);
+  const words = t.name === CALL ? calling(t) : Object.hasOwn(STARTS, t.name) ? starting(STARTS[t.name], asRecord(t.input)) : operation(t, t.approval);
   const given = t.approval.facts ?? [];
-  const facts = [...words.facts, ...given.filter((f) => f !== UNSAVED_WARNING)];
+  const shown = (f: string) => f !== UNSAVED_WARNING && !(words.sends != null && f.startsWith(SENDS));
+  // A call to a server says first where it goes, then that it leaves.
+  const facts = t.name === CALL ? [...given.filter(shown), ...words.facts] : [...words.facts, ...given.filter(shown)];
   return {
-    access: t.approval.access, title: toolTitle(t), changes: [], diff: t.approval.diff || null, ...words, facts,
+    access: t.approval.access, title: toolTitle(t), changes: [], diff: t.approval.diff || null, sends: null, ...words, facts,
     ...onPage(t.approval.access, given, words.input ?? null, unsaved),
   };
 }

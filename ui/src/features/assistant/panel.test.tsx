@@ -580,6 +580,92 @@ describe('subagents', () => {
   });
 });
 
+describe('tool servers', () => {
+  const ARGS = { title: 'Batch released early', body: `${'A long body. '.repeat(400)}THE END`, labels: ['bug'] };
+  const FACTS = ['Calls the tool create_issue of the tool server github (https://api.example.com/mcp)', `Sends these arguments: ${JSON.stringify(ARGS)}`];
+  const LOST = 'The connection to github was lost during the call (the answer broke off). Whether the tool did anything is unknown, and it was not called again.';
+  const call = (id: number, more: Partial<ToolItem>) => tool(id, 'tools_call', { server: 'github', tool: 'create_issue', arguments: ARGS, version: 3 }, { approval: { access: 'external', facts: FACTS }, ...more });
+  const opened = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('the card shows the server, its address, the tool and all the arguments, and its button says what it does', async () => {
+    const calls = mockApi({ ...BASE, [`POST ${S}/s1/decisions`]: {} });
+    await openChat([user(1), call(2, { state: 'waiting' })], { running: true });
+    const card = within(screen.getByRole('region', { name: 'Call create_issue on github' }));
+    expect(card.getByText(FACTS[0])).toBeTruthy();
+    const sent = card.getByLabelText('The arguments it sends');
+    expect(sent.textContent).toBe(JSON.stringify(ARGS, null, 2));
+    expect(sent.textContent).toContain('THE END');
+    expect(sent.className).toMatch(/overflow-auto/);
+    expect(card.queryByText(/^Sends these arguments: /)).toBeNull();
+    fireEvent.click(card.getByRole('button', { name: 'Send to github' }));
+    await waitFor(() => expect(calls.find((c) => c.path.endsWith('/decisions'))?.body).toEqual({ item: 2, allow: true }));
+  });
+
+  it('results are text, never HTML or images; a tool’s own error says what it said', async () => {
+    mockApi(BASE);
+    const html = '<img src=x onerror="alert(1)"> <b>bold</b>';
+    const found = { tools: [{ server: 'github', tool: 'create_issue', description: html, input: {} }], more: ['list_issues on linear'], problems: [{ server: 'files', error: 'it ended' }] };
+    await openChat([
+      user(1),
+      tool(2, 'tools_find', { query: 'issue' }, { result: found }),
+      call(3, { state: 'done', result: { server: 'github', tool: 'create_issue', text: `Created #12 ${html}` } }),
+      call(4, { state: 'failed', result: { server: 'github', tool: 'create_issue', text: 'Validation failed: title is empty' } }),
+    ]);
+    opened(/Looked up tools for “issue”/);
+    expect(screen.getByText(html)).toBeTruthy();
+    expect(screen.getByText('Also: list_issues on linear')).toBeTruthy();
+    expect(screen.getByText('files: it ended')).toBeTruthy();
+    const [done, failed] = screen.getAllByRole('button', { name: /Call create_issue on github/ });
+    fireEvent.click(done);
+    expect(screen.getByLabelText('The answer').textContent).toBe(`Created #12 ${html}`);
+    fireEvent.click(failed);
+    expect(screen.getByText('Error from github')).toBeTruthy();
+    expect(screen.getByLabelText('The error').textContent).toBe('Validation failed: title is empty');
+    expect(document.querySelector('img, b')).toBeNull();
+  });
+
+  it('a call whose outcome is unknown doesn’t look like a failure, and nothing offers to run it again', async () => {
+    mockApi(BASE);
+    const notice: Item = { id: 3, kind: 'notice', text: 'The provider is down.', error: true, retry: true };
+    await openChat([user(1), call(2, { state: 'failed', result: LOST }), notice]);
+    const line = screen.getByRole('button', { name: /Call create_issue on github/ });
+    expect(line.textContent).toContain('Outcome unknown');
+    expect(line.textContent).not.toContain('Failed');
+    fireEvent.click(line);
+    expect(screen.getByText('Outcome unknown', { selector: 'h4' })).toBeTruthy();
+    expect(screen.getByText('It may have been done. Check on github before you ask for it again.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.getByText(/A call’s outcome is unknown, so it isn’t offered again/)).toBeTruthy();
+  });
+
+  it('a call that surely failed is a failure, and a failed answer may still be tried again', async () => {
+    mockApi(BASE);
+    const notice: Item = { id: 3, kind: 'notice', text: 'The provider is down.', error: true, retry: true };
+    await openChat([user(1), call(2, { state: 'failed', result: 'Nothing was sent to github: it can’t be reached.' }), notice]);
+    expect(screen.getByRole('button', { name: /Call create_issue on github/ }).textContent).toContain('Failed');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('the fixtures draw every state', async () => {
+    mockApi(BASE);
+    const chat = sessions().find((s) => s.id === 'fixture-servers')!;
+    await openChat(chat.items, chat);
+    expect(screen.getByRole('region', { name: 'Call create_issue on github' })).toBeTruthy();
+    expect(screen.getByText(/Looking up tools of linear/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Look up tools of jira.*Failed/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Call create_issue on github.*You said no/ })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/tools_find|tools_call/);
+  });
+
+  it('the fixture of a lost call offers nothing to run it again', async () => {
+    mockApi(BASE);
+    const lost = sessions().find((s) => s.id === 'fixture-unknown')!;
+    await openChat(lost.items, lost);
+    expect(screen.getByRole('button', { name: /Outcome unknown/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+});
+
 describe('history', () => {
   const list = [{ id: 's1', title: 'Refund', updated_at: new Date(Date.now() - 120_000).toISOString() }];
 
