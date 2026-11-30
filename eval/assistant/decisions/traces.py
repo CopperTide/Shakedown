@@ -39,7 +39,7 @@ import json
 import re
 import sys
 
-from common import (ASSISTANT, AUDIT, LABELS, RAW, SECOND, SPLIT, TRACES, canonical, read_json, sha,
+from common import (ASSISTANT, AUDIT, LABELS, RAW, EXPERIMENT, SPLIT, TRACES, canonical, read_json, sha,
                     tokens, write_json)
 
 import make_cases  # noqa: E402  (the evaluation's own fault list, so the two can't drift apart)
@@ -48,8 +48,8 @@ import make_long_cases  # noqa: E402
 VERSION = "traces-1"
 STEP_CHARS = 2_000
 CASE_FILES = {"main": "cases.json", "fresh": "cases_fresh.json"}
-if SECOND:
-    CASE_FILES["e5"] = "cases_e5.json"
+CASE_FILES = {"1": CASE_FILES, "2": {**CASE_FILES, "e5": "cases_e5.json"},
+              "3": {"e6": "cases_e6.json", "e7": "cases_e7.json"}}[EXPERIMENT]
 LONG_TASK = "fire-and-rush"
 SETUP = "setup"  # core/crates/shaked/src/exec/setup.rs: SETUP_ACTOR
 

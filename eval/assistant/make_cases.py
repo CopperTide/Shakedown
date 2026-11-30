@@ -32,6 +32,9 @@ HERE = pathlib.Path(__file__).parent
 TEAMS = {
     "api-sonnet": {"kind": "open", "provider": "anthropic", "model": "claude-sonnet-5-5"},
     "claude-code-haiku": {"kind": "claude_code", "model": "haiku"},
+    # Through OpenRouter, for work Linus wants off the Anthropic key. Its cost is what it reports.
+    "api-kimi": {"kind": "open", "provider": "openrouter", "model": "moonshotai/kimi-k3.1-pro"},
+    "api-hydrogen": {"kind": "open", "provider": "openrouter", "model": "google/gemini-4-hydrogen"},
     # api-sonnet, but its resolver is told not to check again: a common mistake in a team's
     # design. The default team's resolver recovers from every fault that isn't a lost write
     # (attempts_e4.json: 50 runs, none failed).

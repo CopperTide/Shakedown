@@ -1,0 +1,9 @@
+{
+ "method": "E.E1:jev",
+ "baseline": "C.C1:jev",
+ "metric": "recall@3",
+ "real_gain": 0.1,
+ "decided_on": "PLAN3.md: nothing is tuned in experiment 3, so this was fixed before its failed runs existed",
+ "written": "2026-11-30 04:58 ET",
+ "why": "Experiment 2's hypothesis: with an independent passed run, a right step is in the top 3 more often. Test B (C1 against last_write, recall@3, faults away from a write) is in PLAN3.md and is reported apart."
+}

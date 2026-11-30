@@ -2,43 +2,6 @@
 
 Development numbers chose the designs; held-out numbers other than the main comparison are description, not tests.
 
-### development, every method on the same cases: 8 cases, 3 tasks (102, 27, 72)
-
-Small: a range drawn from 3 tasks is rough and too narrow. Each case counts once (its seeds averaged).
-
-| Method | recall@1 | recall@3 | recall@5 | Brier (top) | Calibration error (n) | $ per trace | s per trace | Same top over seeds | Steps kept | Right step kept |
-|---|---|---|---|---|---|---|---|---|---|---|
-| C.C1:jev | 0.21 [0.00, 0.33] | 0.88 [0.75, 1.00] | 0.88 [0.75, 1.00] | 0.20 [0.16, 0.24] | 0.38 (24) | 0.0004 [0.0003, 0.0005] | 0.40 | 0.75 (8) | - | - |
-| rule: bm25 | 0.00 [0.00, 0.00] | 0.12 [0.00, 0.25] | 0.25 [0.00, 0.50] | - | - | 0.0000 [0.0000, 0.0000] | 0.00 | - | - | - |
-| rule: error_words | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.12 [0.00, 0.25] | - | - | 0.0000 [0.0000, 0.0000] | 0.00 | - | - | - |
-| rule: last_before_check | 0.00 [0.00, 0.00] | 0.50 [0.00, 1.00] | 0.50 [0.00, 1.00] | - | - | 0.0000 [0.0000, 0.0000] | 0.00 | - | - | - |
-| rule: last_write | 0.50 [0.00, 1.00] | 0.75 [0.50, 1.00] | 0.75 [0.50, 1.00] | - | - | 0.0000 [0.0000, 0.0000] | 0.00 | - | - | - |
-| rule: position (p=0.78, fitted on development) | 0.00 [0.00, 0.00] | 0.38 [0.00, 0.50] | 0.75 [0.50, 1.00] | - | - | 0.0000 [0.0000, 0.0000] | 0.00 | - | - | - |
-| rule: random | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.04 [0.00, 0.17] | - | - | 0.0000 [0.0000, 0.0000] | 0.00 | 0.00 (8) | - | - |
-
-On fewer cases of development (not comparable with the table above):
-
-| Method | Cases | recall@1 | recall@3 |
-|---|---|---|---|
-| B.B1:jev | 7 | 0.43 [0.00, 1.00] | 0.43 [0.00, 1.00] |
-| E.E1:jev | 7 | 0.71 [0.00, 1.00] | 1.00 [1.00, 1.00] |
-| E.E2:jev | 7 | 0.57 [0.00, 1.00] | 0.95 [0.83, 1.00] |
-| assistant (its saved answers) | 5 | 0.87 [0.67, 1.00] | 0.87 [0.67, 1.00] |
-
-### development: calibration bins and risk against coverage (top step)
-
-| Method | Bins: from, n, mean confidence, share right | Risk at 25/50/75/100% coverage | AURC |
-|---|---|---|---|
-| B.B1:jev (7 cases) | 0.2: 2, 0.26, 0.00; 0.3: 5, 0.37, 0.00; 0.4: 3, 0.46, 0.00; 0.5: 2, 0.54, 0.00; 0.7: 2, 0.73, 1.00; 0.9: 7, 0.94, 1.00 | 0.00/0.18/0.44/0.57 | 0.22 |
-| C.C1:jev (8 cases) | 0.3: 1, 0.39, 0.00; 0.4: 9, 0.44, 0.11; 0.5: 10, 0.52, 0.00; 0.8: 4, 0.87, 1.00 | 0.33/0.67/0.72/0.79 | 0.54 |
-| E.E1:jev (7 cases) | 0.4: 3, 0.46, 0.00; 0.5: 10, 0.55, 0.70; 0.6: 5, 0.63, 1.00; 0.8: 3, 0.82, 1.00 | 0.00/0.00/0.12/0.29 | 0.07 |
-| E.E2:jev (7 cases) | 0.4: 3, 0.46, 0.00; 0.5: 6, 0.53, 0.00; 0.6: 6, 0.64, 1.00; 0.8: 2, 0.89, 1.00; 0.9: 4, 0.94, 1.00 | 0.00/0.00/0.25/0.43 | 0.12 |
-
-### development: B (with the matched passed run) minus A, on the cases B has
-
-| Pair | Cases | Tasks | recall@1 difference | recall@3 difference |
-|---|---|---|---|---|
-
 ### held_out, every method on the same cases: 16 cases, 4 tasks (88, 91, 93, 94)
 
 Small: a range drawn from 4 tasks is rough and too narrow. Each case counts once (its seeds averaged).

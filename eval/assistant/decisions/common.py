@@ -15,17 +15,21 @@ import time
 
 HERE = pathlib.Path(__file__).parent
 ASSISTANT = HERE.parent
-# EXPERIMENT=2 is the second one (PLAN2.md). It has files of its own, so the first one's data
-# and results stay as they are. Both spend from one ledger.
-SECOND = os.environ.get("EXPERIMENT") == "2"
-DATA = HERE / ("data2" if SECOND else "data")
-RESULTS = HERE / ("results2" if SECOND else "results")
+# EXPERIMENT=2 and 3 are the later ones (PLAN2.md, PLAN3.md). Each has files of its own, so the
+# earlier ones' data and results stay as they are. All spend from one ledger.
+EXPERIMENT = os.environ.get("EXPERIMENT", "1")
+if EXPERIMENT not in ("1", "2", "3"):
+    raise SystemExit(f"EXPERIMENT must be 1, 2 or 3, not {EXPERIMENT!r}")
+OWN = "" if EXPERIMENT == "1" else EXPERIMENT
+DATA = HERE / f"data{OWN}"
+RESULTS = HERE / f"results{OWN}"
 TRACES = DATA / "traces.json"  # what a model may see, with hashes
 LABELS = DATA / "labels.json"  # the right steps: never read by a script that asks a model
 AUDIT = DATA / "audit.json"  # what was left out of each trace and why; matches and why
 RAW = DATA / "raw"  # the recorded events, for the leak test only
-SPLIT = HERE / ("split2.json" if SECOND else "split.json")
-FROZEN = HERE / ("second_comparison.json" if SECOND else "main_comparison.json")  # the main comparison, written before held-out runs
+SPLIT = HERE / f"split{OWN}.json"
+COMPARISON = {"1": "main", "2": "second", "3": "third"}[EXPERIMENT]
+FROZEN = HERE / f"{COMPARISON}_comparison.json"  # the comparison, written before held-out runs
 LEDGER = HERE / "results/ledger.jsonl"  # every paid call of every stage
 
 # The whole experiment may spend at most this, across every stage and model (PLAN.md).

@@ -1,0 +1,60 @@
+# Decision models, third experiment: plan
+
+Written on 30 Nov 2026 before any of its failed runs exist. Git's commit time shows when. Before
+it, only two trial runs were made, one each with `api-kimi` and `api-hydrogen` on task 88, with
+nothing planted. Both passed. They aren't used as data.
+
+## Why
+
+Experiment 2 (RESULTS2.md) showed no real gain in recall@1 from a passed run. Afterwards, we saw
+that with a passed run, a right step was in the top 3 in all 14 cases, for three models. The plan
+hadn't chosen recall@3, so this only gave us a hypothesis. This experiment tests it on new failed
+runs. They also let us test C1 against the rule on faults away from a write, for which experiment 2
+had one case.
+
+## New data
+
+- **Two new teams**, both with the default prompts (the resolver checks):
+  `api-kimi` (Kimi K3.1 Pro) and `api-hydrogen` (Gemini 4 Hydrogen), through OpenRouter.
+- **Faults** on all 10 tasks, once per team: `lost-write`, `gives-up-early`,
+  `wrong-item-in-handoff`, `request-left-out-of-handoff`, `order-read-timeout`,
+  `stale-order-status` and `variant-out-of-stock`. A case is kept by the same rule as before
+  (the fault took effect, the run failed, and at least one of two reruns without the fault
+  passed). Every attempt is kept in `attempts_e6.json` (Kimi) and `attempts_e7.json` (Hydrogen).
+- **Passed runs from the start:** 2 per task and team, with nothing planted.
+- **All new cases are held-out.** Nothing is tuned: C1, E1 and the rule stay exactly as they were
+  in experiment 2. The main tests use tasks 81, 86, 88, 91, 93, 94 and 96. Cases on 27, 72 and 102
+  are only reported, because E1 was chosen on these tasks.
+- Some of these tasks were in earlier held-out sets with other teams, and I have seen those
+  results. The runs, agent models and failures are new, but the tickets are the same.
+
+## Test A (the main one): a passed run and recall@3
+
+- **Method:** E1 with Jev (3 seeds). **Baseline:** C1 with Jev (3 seeds), on the same cases.
+- **Cases:** those with an independent passed run by the same team on the same task.
+- **Metric:** recall@3, paired by case, seeds averaged. The 95% range draws whole tasks.
+- **A real gain:** at least +0.10 and a range above 0. (C1 was already at 0.93 in experiment 2, so
+  +0.20 is hardly possible. This bar is set before the data.) Otherwise: "no real gain shown".
+- **With fewer than 8 cases:** it is still run, but called "too few cases".
+
+## Test B: C1 against "last write first" on faults away from a write
+
+- Cases of `wrong-item-in-handoff`, `request-left-out-of-handoff`, `order-read-timeout`,
+  `stale-order-status` and `variant-out-of-stock` on the seven tasks. C1 with Jev against
+  `last_write`, recall@3. The bar is +0.20 with a range above 0, and 8 cases are needed, as in
+  experiment 2.
+- A win here means "better on faults away from a write", because we chose these faults for that.
+
+We test two things, so one of them can come out positive by chance more easily than a single test
+would. Both are always reported. Everything else is description only: recall@1, E2, other models,
+each fault and each team.
+
+## Costs and limits
+
+- Runs: at most **$30** on OpenRouter (each run limited to $0.50). Linus allowed $150 to $200 in
+  all for tonight. Decision models: at most $1 more, within the $5 limit of all three experiments.
+- The cost is what OpenRouter reports (`night/orusage.sh`), since these models aren't in our price
+  list.
+- The leak test, the labels and the rule about who may read them stay as in PLAN.md. This
+  experiment has its own files (`EXPERIMENT=3`: `data3/`, `results3/`, `split3.json` and
+  `third_comparison.json`).
