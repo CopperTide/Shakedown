@@ -19,7 +19,7 @@ export default function AdvancedPage() {
         <ul className="divide-y divide-line">
           {ADVANCED.map((a) => (
             <li key={a.to}>
-              <Link to={a.to} className="flex items-center gap-3 px-[18px] py-3 hover:bg-hover">
+              <Link to={a.to} className="flex items-center gap-3 px-4 py-3 hover:bg-hover">
                 <span className="min-w-0 flex-1 text-sm font-medium text-fg"><Hint hint={a.about}>{a.label}</Hint></span>
                 <ChevronRight className="size-4 text-faint" aria-hidden="true" />
               </Link>

@@ -35,14 +35,14 @@ function AgentFormCard({ f, setF, editing, taken, onCancel, onSubmit }: {
   const field = (k: keyof AgentForm) => ({ value: f[k], onChange: (v: string) => setF({ ...f, [k]: v }) });
   return (
     <Card title={editing == null ? 'Add an agent' : `Edit ${editing}`}>
-      <div className="grid gap-3 p-[18px] md:grid-cols-2">
+      <div className="grid gap-3 p-4 md:grid-cols-2">
         <TextField label="Agent id" mono {...field('id')} />
         <TextField label="Model" mono placeholder="claude-sonnet" {...field('model')} />
         <TextField label="Role prompt" multiline {...field('role')} />
         <TextField label="Model key name" mono hint="A name from the key store, never the key itself." placeholder="anthropic-key" {...field('key')} />
         <TextField label="Tools" mono hint="* for every tool, or names separated by commas." placeholder="*" {...field('tools')} />
       </div>
-      <div className="flex items-center justify-end gap-2 border-t border-line px-[18px] py-2.5">
+      <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
         {taken && <p role="alert" className="mr-auto text-sm text-alarm">Another agent is already called {f.id}.</p>}
         {editing != null && <Button variant="ghost" onClick={onCancel}>Cancel</Button>}
         <Button disabled={!f.id || !f.model || !f.key || taken} onClick={onSubmit}>{editing == null ? 'Add agent' : 'Save agent'}</Button>

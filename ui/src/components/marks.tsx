@@ -12,8 +12,8 @@ import type { RestoredPart } from '@/model/types';
 export function SaidMark({ said, className }: { said: Said; className?: string }) {
   const m = STATUS_MARK[said.status];
   return (
-    <span className={cn('inline-flex shrink-0 items-center gap-1.5', className)}>
-      <StatusMark mark={m} className={cn(said.status === 'running' && '[&>span:first-child]:animate-pulse [&>span:first-child]:text-copper')} />
+    <span className={cn('inline-flex shrink-0 items-center gap-2', className)}>
+      <StatusMark mark={m} className={cn(said.status === 'running' && 'text-fg [&>svg]:animate-pulse')} />
       {said.reason && <Hint hint={said.error ?? undefined} className={cn('text-xs whitespace-nowrap', m.abnormal ? 'text-alarm' : 'text-muted')}>{said.reason}</Hint>}
     </span>
   );
@@ -28,7 +28,7 @@ export function StatusChip({ of }: { of: { status: string; error?: string | null
 export function Pieces({ pieces, className }: { pieces: { text: string; hint: string }[]; className?: string }) {
   if (!pieces.length) return null;
   return (
-    <span className={cn('inline-flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted tabular-nums', className)}>
+    <span className={cn('inline-flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted tabular-nums', className)}>
       {pieces.map((p, i) => (
         <Fragment key={p.hint + p.text}>
           {i > 0 && <span aria-hidden="true" className="text-faint">·</span>}

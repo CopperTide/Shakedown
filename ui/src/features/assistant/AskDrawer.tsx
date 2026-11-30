@@ -65,7 +65,7 @@ export default function AskDrawer() {
     <aside aria-label="Assistant" className="fixed inset-y-0 right-0 z-50 flex w-[min(440px,100vw)] flex-col border-l border-line bg-surface shadow-pop">
       <header className="flex items-center gap-3 border-b border-line px-4 py-3">
         <span className="grid size-7 place-items-center rounded-md bg-accent-soft text-copper"><Sparkles className="size-4" /></span>
-        <div className="flex-1"><div className="text-sm font-semibold"><Hint hint={POLICY}>Assistant</Hint></div><div className="text-2xs text-faint">{page}</div></div>
+        <div className="flex-1"><div className="text-sm font-semibold"><Hint hint={POLICY}>Assistant</Hint></div><div className="text-xs text-faint">{page}</div></div>
         <Button variant="ghost" size="icon" aria-label="Close" onClick={() => setOpen(false)}><X /></Button>
       </header>
       <div className="flex flex-1 flex-col gap-4 overflow-auto px-4 py-4">

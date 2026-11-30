@@ -38,7 +38,7 @@ export function AccountMenu({ me }: { me: Me | null }) {
       <DropdownMenuContent className="w-56">
         {account.items.map((item) => (
           <DropdownMenuItem key={item.label} onSelect={() => { void choose(item); }}>
-            <span className="flex-1">{item.label}</span>{item.current && <span className="text-2xs text-muted">current</span>}
+            <span className="flex-1">{item.label}</span>{item.current && <span className="text-xs text-muted">current</span>}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

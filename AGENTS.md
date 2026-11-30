@@ -39,6 +39,9 @@ in `CONTRIBUTING.md`. The rules below are the same as its "Code rules".
   package programs; never add another target directory.
 
 ## Web UI
+- **Follow `ui/DESIGN.md`**: its tokens (five text sizes, the 4px spacing scale, 4px and 8px corners),
+  one primary button per screen, tabs for views, cards only for things you open, Lucide icons for
+  status. ESLint rejects one-off sizes.
 - **Minimum text.** Every screen shows only what is strictly needed: titles, short labels, core
   numbers and buttons. No instructional copy, no sentences where a number or a word will do.
   Explanation goes on the title or label itself through `Hint` (`ui/src/components/ui/hint.tsx`,

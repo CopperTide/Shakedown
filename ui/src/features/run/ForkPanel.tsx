@@ -64,7 +64,7 @@ export function AgentEdit({ agent: a, edit: e, list, onEdit }: {
   const model = e.model ?? a.model ?? '';
   const placeholder = keptModel(a, kind, provider);
   return (
-    <div className="flex flex-col gap-2 border-t border-line px-3 py-2.5">
+    <div className="flex flex-col gap-2 border-t border-line px-3 py-3">
       <div className="flex flex-wrap items-end gap-2">
         <strong className="w-full text-sm">{a.name}</strong>
         <Field label="Mode" className="w-36">
@@ -99,7 +99,7 @@ export function CapField({ text, branch, onText }: { text: string; branch: Branc
 /** The start button; `blocked` disables it and says why. */
 export function ForkActions({ blocked, busy, changes: n, onGo }: { blocked: string | null; busy: boolean; changes: number; onGo: () => void }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <Button variant="primary" className="self-start" onClick={onGo} disabled={busy || blocked != null}>
         {busy ? 'Forking…' : `Change and rerun from here${n ? ` (${n} change${n === 1 ? '' : 's'})` : ''}`}
       </Button>
@@ -114,7 +114,7 @@ function ChoiceSwitch({ choice, onChoice }: { choice: ForkChoice; onChoice: (c: 
     <button type="button" aria-pressed={choice === c} onClick={() => onChoice(c)}
       className={cn('flex-1 rounded-sm px-2 py-1 text-xs font-medium', choice === c ? 'bg-raised text-fg shadow-panel' : 'text-muted hover:text-fg')}>{label}</button>
   );
-  return <div className="mx-3 mb-2 flex gap-0.5 rounded-md border border-line bg-sunken p-0.5">{opt('architecture', 'Swap architecture')}{opt('agents', 'Edit agents')}</div>;
+  return <div className="mx-3 mb-2 flex gap-1 rounded-md border border-line bg-sunken p-1">{opt('architecture', 'Swap architecture')}{opt('agents', 'Edit agents')}</div>;
 }
 
 /** Where a deployment's rules go: every agent's prompt, or the one agent that replaces the team. */
@@ -127,7 +127,7 @@ function rulesHint(team: Team, arch: string): string {
 export function ArchitectureEdit({ team, arch, rules, onArch, onRules }: { team: Team; arch: string; rules: string; onArch: (id: string) => void; onRules: (r: string) => void }) {
   const single = architectureOf(arch).shape === 'team';
   return (
-    <div className="flex flex-col gap-2 border-t border-line px-3 py-2.5">
+    <div className="flex flex-col gap-2 border-t border-line px-3 py-3">
       <Field label="Architecture">
         <NativeSelect value={arch} onChange={(e) => onArch(e.target.value)}>
           {ARCHITECTURES.map((a) => <option key={a.id} value={a.id}>{a.label}: {a.summary}</option>)}
@@ -191,7 +191,7 @@ export default function ForkPanel({ branch, seq, onForked, onClose, choice = 'ag
       {f.choice === 'architecture'
         ? <ArchitectureEdit team={branch.team} arch={a.arch} rules={a.rules} onArch={a.pick} onRules={a.setRules} />
         : branch.team.agents.map((ag) => <AgentEdit key={ag.id} agent={ag} edit={f.edits[ag.id] ?? {}} list={f.list} onEdit={(p) => f.set(ag.id, p)} />)}
-      <div className="flex flex-col gap-3 border-t border-line px-3 py-2.5">
+      <div className="flex flex-col gap-3 border-t border-line px-3 py-3">
         <RestoreChoice mode={f.restore} onMode={f.setRestore} plan={f.plan} />
         <CapField text={f.cap} branch={branch} onText={f.setCap} />
         {f.err && <ErrorState error={f.err} hint="Nothing was started. Fix the cause and try again." />}

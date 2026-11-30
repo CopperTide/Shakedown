@@ -20,8 +20,8 @@ export default function PlantVideo({ branchId, events, step }: { branchId: strin
   if (!rec?.video) return null;
   const inherited = rec.of && rec.of !== branchId ? ' (recorded on the branch it was forked from)' : '';
   return (
-    <Panel className="p-2.5" aria-label="Plant (Isaac Sim)">
-      <div className="mb-1.5 flex items-baseline justify-between text-xs text-muted-foreground">
+    <Panel className="p-3" aria-label="Plant (Isaac Sim)">
+      <div className="mb-2 flex items-baseline justify-between text-xs text-muted-foreground">
         <span className="font-medium text-foreground">Plant (Isaac Sim)</span>
         <span>{t == null ? 'Shakedown time unknown' : `Shakedown ${clockText(t)}`}{inherited}</span>
       </div>

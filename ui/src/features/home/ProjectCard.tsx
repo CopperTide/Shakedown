@@ -18,7 +18,7 @@ export default function ProjectCard({ status }: { status: ProjectStatus }) {
       <ul className="divide-y divide-line">
         {ROWS.map((r) => (
           <li key={r.key}>
-            <Link to={r.to} className="flex items-center gap-3 px-[18px] py-3 text-sm hover:bg-hover">
+            <Link to={r.to} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-hover">
               <span className="flex-1 font-medium">{r.label}</span>
               <span className="tabular-nums text-faint">{status.counts[r.key] ?? 0}</span>
               <ChevronRight className="size-4 text-faint" aria-hidden="true" />

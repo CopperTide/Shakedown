@@ -17,7 +17,7 @@ export default function SetupEditor() {
   const ed = useItemEditor<SetupBody>('setups', id);
   const [active, setActive] = useState('kind');
   const navigate = useNavigate();
-  if (!ed.draft) return ed.error ? <p role="alert" className="p-7 text-alarm">{ed.error.message}</p> : <LoadingState label="Loading the setup" />;
+  if (!ed.draft) return ed.error ? <p role="alert" className="p-8 text-alarm">{ed.error.message}</p> : <LoadingState label="Loading the setup" />;
   const sections = ed.draft.team.kind === 'madl' ? [...SECTIONS, { id: 'graph', label: 'Team graph' }] : SECTIONS;
   return (
     <EditorFrame title={ed.draft.label} hint="An agent team to test, built any way." sections={sections}

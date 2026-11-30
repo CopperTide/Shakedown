@@ -22,7 +22,7 @@ const KINDS = [{ id: 'git', label: 'Git URL' }, { id: 'archive', label: 'Archive
 export interface UpdateOf { id: string; url?: string; ref?: string; path?: string | null }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="grid gap-1"><h4 className="text-2xs font-medium text-muted">{title}</h4>{children}</section>;
+  return <section className="grid gap-1"><h4 className="text-xs font-medium text-muted">{title}</h4>{children}</section>;
 }
 
 /** The packages found and what installing does; the checks once installed. */
@@ -36,10 +36,10 @@ export function RuntimePlanView({ plan }: { plan: RuntimePlan }) {
       {plan.previous_commit && <p role="note" className="text-xs text-tone-warn"><Hint hint="Its packages are replaced. To keep both, give this one another id.">Replaces {plan.id} ({plan.previous_commit.slice(0, 12)})</Hint></p>}
       <Section title={`Packages (${plan.packages.length})`}>
         {plan.packages.length
-          ? <ul className="grid gap-0.5">{plan.packages.map((p) => <li key={p.name}>{p.name} <span className="text-faint">· {p.kind} · <span className="font-mono text-2xs">{p.dir}</span>{p.python ? ' · Python deps via uv' : ''}</span></li>)}</ul>
+          ? <ul className="grid gap-1">{plan.packages.map((p) => <li key={p.name}>{p.name} <span className="text-faint">· {p.kind} · <span className="font-mono text-xs">{p.dir}</span>{p.python ? ' · Python deps via uv' : ''}</span></li>)}</ul>
           : <p className="text-faint"><Hint hint="No shakedown-package.toml found">No packages</Hint></p>}
       </Section>
-      {plan.notes.length > 0 && <ul className="grid gap-0.5 text-xs text-muted">{plan.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+      {plan.notes.length > 0 && <ul className="grid gap-1 text-xs text-muted">{plan.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       {plan.checks && (
         <Section title="Conformance check">
           <div className="grid gap-2">{plan.checks.map((c) => <CheckResult key={c.package} check={c} />)}</div>

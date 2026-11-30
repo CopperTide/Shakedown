@@ -164,7 +164,7 @@ function ExportStatus({ targets }: { targets: TargetRow[] }) {
   const n = targets.length;
   return (
     <section className="rounded-lg border border-line bg-raised px-4 py-3" aria-label="Telemetry status">
-      <h2 className="text-base font-semibold">
+      <h2 className="text-sm font-semibold">
         <Hint hint={statusHint(targets)}>{n ? `${n} destination${n === 1 ? '' : 's'} · ${automatic} automatic` : 'No destinations'}</Hint>
       </h2>
     </section>

@@ -66,7 +66,7 @@ export function ProviderStatusLine({ statuses, loading, error, onCheck }: {
 }) {
   const unchecked = statuses.some((s) => providerState(s) === 'not checked');
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <ul className="flex flex-col gap-1">
         {statuses.map((s) => {
           const st = providerState(s);
@@ -74,7 +74,7 @@ export function ProviderStatusLine({ statuses, loading, error, onCheck }: {
           return (
             <li key={s.id} className="flex flex-wrap items-baseline gap-x-1 text-xs">
               <span aria-hidden="true" className="w-3 text-center font-mono text-muted">{stateGlyph(st)}</span> <span className="font-medium">{s.label}</span> <span className="text-muted">{st}</span>
-              {why && <span className="text-muted">: <span className="font-mono text-2xs">{why}</span></span>}
+              {why && <span className="text-muted">: <span className="font-mono text-xs">{why}</span></span>}
             </li>
           );
         })}

@@ -22,11 +22,11 @@ export default function EventLog({ rows: all, matches, span, selected, onSelect 
   const [tall, setTall] = usePref('shakedown.eventlog.tall', false);
   const rows = matches ? all.filter((r) => matches.has(r.m.seq)) : all;
   // The short cells: one line each, level with the detail's first line when it wraps.
-  const cell = full ? 'py-1.5' : 'h-7';
+  const cell = full ? 'py-2' : 'h-7';
   useEffect(() => { box.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' }); }, [selected]);
   return (
     <div>
-    <div className="flex items-center justify-end gap-3 px-3 pb-1 text-2xs text-muted">
+    <div className="flex items-center justify-end gap-3 px-3 pb-1 text-xs text-muted">
       <button type="button" className="hover:text-fg" aria-pressed={full} onClick={() => setFull(!full)}>{full ? 'Compact rows' : 'Full text'}</button>
       <button type="button" className="hover:text-fg" aria-pressed={tall} onClick={() => setTall(!tall)}>{tall ? 'Shorter' : 'Taller'}</button>
     </div>
@@ -42,7 +42,7 @@ export default function EventLog({ rows: all, matches, span, selected, onSelect 
             <Td className={cn(cell, 'text-right font-mono text-muted')}>{formatDuration(m.durationMs)}</Td>
             <Td className={cn(cell, 'text-center text-muted')}>{m.saved && <span title="saved after this step">◉</span>}</Td>
             <Td className={cell}>{m.outcome === 'ok' ? <span className="text-faint">ok</span> : <StatusMark mark={alarmMark(m.outcome)} />}</Td>
-            <Td className={cn('min-w-[24ch] font-mono text-2xs text-muted', full ? 'py-1.5 whitespace-pre-wrap wrap-anywhere' : 'h-7 max-w-0 truncate')} title={full ? undefined : m.detail}>{m.detail}</Td>
+            <Td className={cn('min-w-[24ch] font-mono text-xs text-muted', full ? 'py-2 whitespace-pre-wrap wrap-anywhere' : 'h-7 max-w-0 truncate')} title={full ? undefined : m.detail}>{m.detail}</Td>
           </tr>
         ))}</tbody>
       </Table>

@@ -55,11 +55,11 @@ export function ItemRows<T>({ items, render, onRemove, onEdit, editing, empty, e
   empty: string;
   emptyHint?: ReactNode;
 }) {
-  if (items.length === 0) return <p className="px-[18px] py-4 text-sm text-faint"><Hint hint={emptyHint}>{empty}</Hint></p>;
+  if (items.length === 0) return <p className="px-4 py-4 text-sm text-faint"><Hint hint={emptyHint}>{empty}</Hint></p>;
   return (
     <ul className="divide-y divide-line">
       {items.map((item, i) => (
-        <li key={i} aria-current={editing === i || undefined} className={cn('flex items-center gap-3 px-[18px] py-2.5 text-sm', editing === i && 'bg-hover')}>
+        <li key={i} aria-current={editing === i || undefined} className={cn('flex items-center gap-3 px-4 py-3 text-sm', editing === i && 'bg-hover')}>
           <div className="min-w-0 flex-1">{render(item)}</div>
           {onEdit && <Button variant="ghost" size="sm" aria-label="Edit" onClick={() => onEdit(i)}><Pencil /></Button>}
           <Button variant="ghost" size="sm" aria-label="Remove" onClick={() => onRemove(i)}><Trash2 /></Button>

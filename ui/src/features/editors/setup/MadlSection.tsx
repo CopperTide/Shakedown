@@ -16,11 +16,11 @@ export default function MadlSection({ id }: { id: string }) {
         <>
           <Card title={q.data.valid ? 'Valid MADL' : 'Problems in the MADL file'}>
             {q.data.diagnostics.length === 0
-              ? <p className="px-[18px] py-3 text-sm text-ok">Every check passed.</p>
+              ? <p className="px-4 py-3 text-sm text-ok">Every check passed.</p>
               : <ul className="divide-y divide-line">{q.data.diagnostics.map((d, i) => (
-                  <li key={i} className="grid gap-0.5 px-[18px] py-2.5 text-sm">
+                  <li key={i} className="grid gap-1 px-4 py-3 text-sm">
                     <span className={d.severity === 'error' ? 'text-alarm' : 'text-warn'}>{d.message}</span>
-                    <span className="font-mono text-2xs text-faint">{d.code} · {d.pointer}</span>
+                    <span className="font-mono text-xs text-faint">{d.code} · {d.pointer}</span>
                   </li>))}</ul>}
           </Card>
           <Card title="Agents and connections"><TeamGraph graph={q.data.graph} /></Card>

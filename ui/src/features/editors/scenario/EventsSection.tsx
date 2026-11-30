@@ -16,14 +16,14 @@ function AddEvent({ onAdd }: { onAdd: (e: ScenarioEvent) => void }) {
   const add = () => { onAdd(setTiming({ name, ...(fault ? { fault } : {}) }, timing, when)); setName(''); setWhen(''); setFault(''); };
   return (
     <Card title="Add an event">
-      <div className="grid gap-3 p-[18px] md:grid-cols-2">
+      <div className="grid gap-3 p-4 md:grid-cols-2">
         <TextField label="Event name" value={name} onChange={setName} placeholder="Supplier slips" />
         <div className="grid gap-1 text-sm"><span className="text-muted">Fires</span>
           <Segmented label="Fires" value={timing} onChange={setTimingKind} options={[{ id: 'time', label: 'At a world time' }, { id: 'calls', label: 'After agent calls' }]} /></div>
         <TextField label={timing === 'time' ? 'World time' : 'Agent calls'} mono value={when} onChange={setWhen} placeholder={timing === 'time' ? '07:30' : '20'} />
         <TextField label="Fault" hint="Optional: the fault the runtime plays." mono value={fault} onChange={setFault} placeholder="lock_contention" />
       </div>
-      <div className="flex justify-end border-t border-line px-[18px] py-2.5"><Button disabled={!name || !when} onClick={add}>Add event</Button></div>
+      <div className="flex justify-end border-t border-line px-4 py-3"><Button disabled={!name || !when} onClick={add}>Add event</Button></div>
     </Card>
   );
 }

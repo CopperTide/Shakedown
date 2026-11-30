@@ -35,7 +35,7 @@ function StepView({ label, id, run, ev }: { label: string; id: string; run?: str
       </PanelHeader>
       {!ev ? <p className="p-3 text-sm text-muted">Ended before this step</p> : (
         <div className="flex flex-col gap-2 p-3">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <StepLabel seq={ev.seq} kind={ev.kind}><span className="text-muted">{ev.agent ?? 'run'}</span></StepLabel>
             {typeof p.name === 'string' && <span className="font-mono">{p.name}</span>}
           </div>
@@ -49,15 +49,15 @@ function StepView({ label, id, run, ev }: { label: string; id: string; run?: str
 /** One branch's outcome, numbers and agents (each with its model and where it runs). */
 export function Side({ id, s, team, label = '' }: { id: string; s: CompareSide; team?: Team; label?: string }) {
   const unknown = teamProviders(team).some(costIsUnknown);
-  const row = (k: string, v: React.ReactNode) => <><dt className="text-2xs font-medium text-muted">{k}</dt><dd>{v}</dd></>;
+  const row = (k: string, v: React.ReactNode) => <><dt className="text-xs font-medium text-muted">{k}</dt><dd>{v}</dd></>;
   return (
     <Panel>
       <PanelHeader title={label || 'Branch'} meta={<span className="font-mono">{id.slice(0, 8)}</span>}><StatusChip of={s} /><ApproximateMark of={s} /></PanelHeader>
-      <dl className="grid grid-cols-[max-content_1fr] items-baseline gap-x-4 gap-y-1.5 p-3 text-sm">
+      <dl className="grid grid-cols-[max-content_1fr] items-baseline gap-x-4 gap-y-2 p-3 text-sm">
         {row('Seconds', <span className="font-mono">{s.seconds != null ? s.seconds.toFixed(1) : '–'}</span>)}
         {row('Tokens', <span className="font-mono">{s.tokens?.toLocaleString() ?? '–'}</span>)}
         {row('Cost', formatCost(s.cost_usd, s.cost_source, unknown))}
-        {team && row('Agents', <ul className="flex flex-col gap-0.5 text-xs">{team.agents.map((a) => <li key={a.id}>{a.name}: <span className="text-2xs text-muted">{agentModelLine(a)}</span></li>)}</ul>)}
+        {team && row('Agents', <ul className="flex flex-col gap-1 text-xs">{team.agents.map((a) => <li key={a.id}>{a.name}: <span className="text-xs text-muted">{agentModelLine(a)}</span></li>)}</ul>)}
       </dl>
     </Panel>
   );

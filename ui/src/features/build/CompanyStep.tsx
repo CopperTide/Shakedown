@@ -13,8 +13,8 @@ export default function CompanyStep({ form, d, onDraft }: { form: TemplateForm; 
   return (
     <Panel>
       <PanelHeader title="Company" />
-      <div className="flex max-w-2xl flex-col gap-5 p-4">
-        <Field label="Name"><Input className="h-9 text-base" value={d.company} aria-label="Company name" onChange={(e) => onDraft({ ...d, company: e.target.value })} /></Field>
+      <div className="flex max-w-2xl flex-col gap-6 p-4">
+        <Field label="Name"><Input className="h-9 text-sm" value={d.company} aria-label="Company name" onChange={(e) => onDraft({ ...d, company: e.target.value })} /></Field>
         <Field label={size.label}>
           <div className="flex flex-wrap items-center gap-3">
             {presets.length > 0 && <Segmented label={size.label} value={d.size} options={presets.map((n) => ({ id: n, label: String(n) }))} onChange={(n) => onDraft({ ...d, size: n, counts: {} })} />}

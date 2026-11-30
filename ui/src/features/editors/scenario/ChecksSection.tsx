@@ -30,12 +30,12 @@ export default function ChecksSection({ scenario, onChange }: { scenario: Scenar
       <Group title="Goals" hint="What a good outcome looks like." checks={indexed.filter((c) => c.check.kind === 'goal')} onRemove={remove} />
       <Group title="Safety rules" hint="Must hold no matter how the goal is reached." checks={indexed.filter((c) => c.check.kind === 'safety')} onRemove={remove} />
       <Card title="Add a check">
-        <div className="grid gap-3 p-[18px] md:grid-cols-2">
+        <div className="grid gap-3 p-4 md:grid-cols-2">
           <TextField label="Check" value={f.text} onChange={(v) => setF({ ...f, text: v })} placeholder="SO-1001 ships by Wed 14:00" />
           <ChoiceField label="Kind" value={f.kind} options={[{ value: 'goal', label: 'Goal' }, { value: 'safety', label: 'Safety rule' }]} onChange={(v) => setF({ ...f, kind: v })} />
           <Toggle label="Ends the run when true" checked={!!f.ends_run} onChange={(v) => setF({ ...f, ends_run: v })} />
         </div>
-        <div className="flex justify-end border-t border-line px-[18px] py-2.5"><Button disabled={!f.text} onClick={add}>Add check</Button></div>
+        <div className="flex justify-end border-t border-line px-4 py-3"><Button disabled={!f.text} onClick={add}>Add check</Button></div>
       </Card>
     </div>
   );

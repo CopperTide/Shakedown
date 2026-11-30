@@ -68,7 +68,7 @@ export interface ScrubberProps {
 
 function Controls(p: ScrubberProps) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 pt-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 pt-2">
       <div className="flex items-center gap-1">
         <Button size="icon" variant="primary" onClick={p.onPlay} aria-label={p.playing ? 'Pause' : 'Play'} title={p.playing ? 'Pause (space)' : 'Play through the steps (space)'}>{p.playing ? <Pause /> : <Play />}</Button>
         <Button size="icon" onClick={() => p.onMove('prev')} aria-label="Previous step" title="Previous view (←)"><ChevronLeft /></Button>

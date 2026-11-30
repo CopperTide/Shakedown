@@ -30,7 +30,7 @@ export function UseFromAgentView({ server, initial = 'claude' }: { server: strin
   const commands = server ? hosted(server) : LOCAL;
   return (
     <Card title="Use from an agent" hint={agentNote(!!server)}>
-      <div className="grid gap-3 p-[18px]">
+      <div className="grid gap-3 p-4">
         <Segmented label="Agent" value={tool} onChange={setTool} options={[{ id: 'claude', label: 'Claude Code' }, { id: 'codex', label: 'Codex' }]} />
         <pre className="whitespace-pre-wrap break-all rounded-md border border-line bg-sunken px-3 py-2 font-mono text-xs">{commands[tool]}</pre>
       </div>

@@ -21,7 +21,7 @@ export default memo(function ContextChart({ calls, selected, onSelect }: { calls
   };
   return (
     <div className="px-3 py-2">
-      <div className="flex items-baseline justify-between text-2xs text-muted">
+      <div className="flex items-baseline justify-between text-xs text-muted">
         <span>{compact(max)} tokens</span>
         <span>peak at step {peak.seq} · {calls.length.toLocaleString()} calls</span>
       </div>

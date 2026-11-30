@@ -35,7 +35,7 @@ export default function TeamKindSection({ setup, onChange }: { setup: SetupBody;
           </button>
         ))}
       </div>
-      {WITH_FIELDS.includes(setup.team.kind) && <Card><div className="p-[18px]"><KindFields team={setup.team} onChange={(t) => onChange({ ...setup, team: t })} /></div></Card>}
+      {WITH_FIELDS.includes(setup.team.kind) && <Card><div className="p-4"><KindFields team={setup.team} onChange={(t) => onChange({ ...setup, team: t })} /></div></Card>}
     </div>
   );
 }

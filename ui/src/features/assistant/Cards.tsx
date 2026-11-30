@@ -50,8 +50,8 @@ function Body({ card, a }: { card: Card; a: ReturnType<typeof useApply> }) {
   return (
     <>
       {card.kind === 'diff'
-        ? <pre className="max-h-48 overflow-auto bg-sunken px-3 py-2 font-mono text-2xs leading-relaxed">{card.diff}</pre>
-        : <pre className="px-3 py-2 font-mono text-2xs text-muted">{JSON.stringify(card.arguments, null, 2)}</pre>}
+        ? <pre className="max-h-48 overflow-auto bg-sunken px-3 py-2 font-mono text-xs leading-relaxed">{card.diff}</pre>
+        : <pre className="px-3 py-2 font-mono text-xs text-muted">{JSON.stringify(card.arguments, null, 2)}</pre>}
       {a.error && <p role="alert" className="px-3 py-1 text-xs text-alarm">{a.error}</p>}
       <Footer go={a.apply} label={card.kind === 'diff' ? 'Apply' : 'Confirm'} onDismiss={a.dismiss} dismissLabel={card.kind === 'diff' ? 'Discard' : 'Cancel'} state={a.state} />
     </>
@@ -64,7 +64,7 @@ export function CardView({ card, onSettle }: { card: Card; onSettle: (outcome: '
     <div className="overflow-hidden rounded-lg border border-line-strong bg-surface shadow-panel">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2 text-sm font-medium">
         <span className="flex-1">{cardTitle(card)}</span>
-        {card.kind === 'confirm' && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-2xs text-warn">Needs your OK</span>}
+        {card.kind === 'confirm' && <span className="rounded-full bg-warn-soft px-2 py-1 text-xs text-warn">Needs your OK</span>}
       </div>
       <Body card={card} a={a} />
     </div>

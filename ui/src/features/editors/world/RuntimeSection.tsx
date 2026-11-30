@@ -26,7 +26,7 @@ export default function RuntimeSection({ world, onChange }: { world: WorldBody; 
     <div className="grid gap-4">
       <SectionHead title="Runtime" about="The installed runtime (a benchmark package or a built world) that runs this world: its parts, its tasks and its scoring. Deploying an experiment needs one." />
       <Card footer={<><span className="flex-1" /><InstallRuntime onInstalled={installed.reload} trigger={<Button size="sm">Install a runtime</Button>} /><Link to="/runtimes" className="text-primary">Manage runtimes</Link></>}>
-        <div className="p-[18px]">
+        <div className="p-4">
           <ChoiceField label="Runtime package" hint="Not listed? Install it, then pick it here." value={world.package ?? ''} options={runtimeOptions(installed.data)} onChange={(v) => onChange(setIn(world, ['package'], v || undefined))} />
         </div>
       </Card>

@@ -30,10 +30,10 @@ export function MeasureFigure({ row, i }: { row: MeasureRow; i: number }) {
   const cell = row.cells[i];
   const word = row.better ? 'best' : 'per run';
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-xs text-muted">{row.label}</span>
-        <span className="flex items-baseline gap-1.5 tabular-nums">
+        <span className="flex items-baseline gap-2 tabular-nums">
           {row.better && cell.mean != null && cell.dots.length > 1 && <span className="text-xs text-faint">mean {measureText(cell.mean, row.unit)}</span>}
           <span className={cn('text-lg', cell.best ? 'font-semibold' : 'text-fg/80')}>{measureText(cell.headline, row.unit)}</span>
           {cell.headline != null && <span className="text-xs text-muted">{word}</span>}
@@ -52,10 +52,10 @@ export function MeasureLegend({ rows }: { rows: MeasureRow[] }) {
     <div className="flex flex-wrap gap-x-6 gap-y-1 px-1 text-xs text-muted">
       {marks.map((r) => (
         <span key={r.name} className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {r.target != null && <span className="flex items-center gap-1.5"><span className="h-3 w-px bg-line-strong" aria-hidden="true" />Target {measureText(r.target, r.unit)}</span>}
+          {r.target != null && <span className="flex items-center gap-2"><span className="h-3 w-px bg-line-strong" aria-hidden="true" />Target {measureText(r.target, r.unit)}</span>}
           {r.reference && (
             <Tooltip content="Run offline with the same budget and no agent. A number to read the results against, not a run.">
-              <span className="flex items-center gap-1.5"><span className="h-3 border-l border-dashed border-faint" aria-hidden="true" />{r.reference.label}: {measureText(r.reference.value, r.unit)}</span>
+              <span className="flex items-center gap-2"><span className="h-3 border-l border-dashed border-faint" aria-hidden="true" />{r.reference.label}: {measureText(r.reference.value, r.unit)}</span>
             </Tooltip>
           )}
         </span>

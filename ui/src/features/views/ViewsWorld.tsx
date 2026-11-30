@@ -27,10 +27,10 @@ function useParam(name: string): [string | null, (v: string) => void] {
 function ScreenTabs({ view, screen, onScreen }: { view: ViewDef; screen: ScreenDef | undefined; onScreen: (id: string) => void }) {
   if (view.screens.length < 2) return null;
   return (
-    <nav aria-label="Screens" className="flex h-full items-stretch gap-0.5">
+    <nav aria-label="Screens" className="flex h-full items-stretch gap-1">
       {view.screens.map((s) => (
         <button key={s.id} type="button" aria-current={s.id === screen?.id ? 'page' : undefined} onClick={() => onScreen(s.id)}
-          className={cn('-mb-px border-b-2 px-2.5 text-[13px] font-medium', s.id === screen?.id ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg')}>
+          className={cn('-mb-px border-b-2 px-3 text-label font-medium', s.id === screen?.id ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg')}>
           {s.label}
         </button>
       ))}
@@ -42,7 +42,7 @@ function ViewPicker({ views, view, onView }: { views: ViewDef[]; view: ViewDef; 
   if (views.length < 2) return null;
   return (
     <select aria-label="View" value={view.id} onChange={(e) => onView(e.target.value)}
-      className="h-7 rounded-[3px] border border-line bg-raised px-1.5 text-xs text-fg">
+      className="h-7 rounded-sm border border-line bg-raised px-2 text-xs text-fg">
       {views.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
     </select>
   );
@@ -103,8 +103,8 @@ export default function ViewsWorld({ runId, d, defs }: { runId: string; d: Branc
   return (
     <ZoneContext.Provider value={shown.zone}>
       <div className="flex flex-col md:h-[calc(100dvh-48px)] md:min-h-[560px]">
-        <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-1 sm:px-5">
-          <h1 className="truncate font-display text-[24px] leading-none" title={defs.world ?? undefined}>{view.label}</h1>
+        <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-1 sm:px-6">
+          <h1 className="truncate font-display text-display leading-none" title={defs.world ?? undefined}>{view.label}</h1>
           <StatusChip of={d} />
           <ViewPicker views={defs.views} view={view} onView={setView} />
           <ScreenTabs view={view} screen={screen} onScreen={setScreen} />
@@ -117,7 +117,7 @@ export default function ViewsWorld({ runId, d, defs }: { runId: string; d: Branc
         </header>
         {screen
           ? <ViewScreen view={view} screen={screen} data={shown.data} fetchedAt={shown.fetchedAt} />
-          : <div className="flex-1 px-5 py-4 text-sm text-muted">No screens</div>}
+          : <div className="flex-1 px-6 py-4 text-sm text-muted">No screens</div>}
         {!live && s.stops.length > 0 && (
           <ViewScrubber stops={s.stops} marks={s.marks} current={s.point.seq} playing={playing} pending={sd.pending}
             rate={s.play.rate} onRate={s.play.setRate}

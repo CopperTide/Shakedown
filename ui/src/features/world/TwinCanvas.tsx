@@ -9,9 +9,9 @@ import { useWidth } from './useWorld';
 
 function ZoneHead({ area, className }: { area: TwinArea; className?: string }) {
   return (
-    <div className={cn('flex h-[30px] items-center gap-1.5 px-2', className)} title={`${area.label}: ${area.items.length}`}>
+    <div className={cn('flex h-[30px] items-center gap-2 px-2', className)} title={`${area.label}: ${area.items.length}`}>
       <ZoneGlyph kind={area.kind} />
-      <span className="truncate text-2xs font-semibold text-muted">{area.label}</span>
+      <span className="truncate text-xs font-semibold text-muted">{area.label}</span>
     </div>
   );
 }
@@ -41,7 +41,7 @@ function Arrows({ l, fresh }: { l: TwinLayout; fresh: Set<string> }) {
           strokeDasharray={a.flow.abnormal ? '6 3' : undefined} markerEnd={`url(#twin-head-${a.flow.abnormal ? 'alarm' : fresh.has(a.flow.id) ? 'accent' : 'flow'})`}>
           <title>{`${a.flow.label}: ${a.flow.status} (${a.flow.id})`}</title>
         </path>
-        {a.label && <text x={a.label.x} y={a.label.y} className={cn('text-[10px]', a.flow.abnormal ? 'fill-alarm font-semibold' : fresh.has(a.flow.id) ? 'fill-accent font-semibold' : 'fill-muted')}>{a.flow.abnormal ? `⚠ ${a.flow.label} · ${a.flow.status}` : a.flow.label}</text>}
+        {a.label && <text x={a.label.x} y={a.label.y} className={cn('text-xs', a.flow.abnormal ? 'fill-alarm font-semibold' : fresh.has(a.flow.id) ? 'fill-accent font-semibold' : 'fill-muted')}>{a.flow.abnormal ? `⚠ ${a.flow.label} · ${a.flow.status}` : a.flow.label}</text>}
         </g>
       ))}
     </svg>
@@ -73,7 +73,7 @@ function FlowList({ view, fresh }: { view: TwinView; fresh: Set<string> }) {
   return (
     <ul className="flex flex-col gap-1 border-t border-line px-2 py-2">
       {view.flows.map((f) => (
-        <li key={f.id} className={cn('flex flex-wrap items-center gap-x-1.5 text-xs', fresh.has(f.id) && 'font-semibold')}>
+        <li key={f.id} className={cn('flex flex-wrap items-center gap-x-2 text-xs', fresh.has(f.id) && 'font-semibold')}>
           <span className="font-mono">{items.get(f.from)?.label ?? f.from}</span><span className="text-faint">→</span>
           <span>{items.get(f.to)?.label ?? f.to}</span><span className="text-muted">· {f.label}</span><StatusMark mark={statusMark(f)} />
         </li>
@@ -92,7 +92,7 @@ function Stacked({ view, changes }: { view: TwinView; changes: ViewChanges }) {
       {[...main, ...rail].map((a) => (
         <section key={a.id} className={cn('rounded-md border', a.kind === 'approvals' ? 'border-dashed border-line-strong' : 'border-line bg-sunken')}>
           <ZoneHead area={a} />
-          <div className="grid grid-cols-2 gap-1.5 px-2 pb-2">
+          <div className="grid grid-cols-2 gap-2 px-2 pb-2">
             {a.items.map((it) => <TwinTile key={it.id} item={it} change={changed.get(it.id)} />)}
           </div>
           {a.kind === 'customers' && <FlowList view={view} fresh={fresh} />}

@@ -25,7 +25,7 @@ import { formatCost, rowKeys } from './timeline';
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-1 border-t border-line px-3 py-2">
-      <h3 className="text-2xs font-medium text-muted"><Hint hint={hint}>{title}</Hint></h3>
+      <h3 className="text-xs font-medium text-muted"><Hint hint={hint}>{title}</Hint></h3>
       {children}
     </section>
   );
@@ -83,8 +83,8 @@ function RowsAtStep({ branchId, seq, keys, more, auto }: { branchId: string; seq
       </div>
       {r.err && <ErrorState error={r.err} hint="The saved world for this step could not be read." />}
       {r.data && Object.entries(r.data).map(([k, doc]) => (
-        <div key={k} className="flex flex-col gap-0.5">
-          <span className="font-mono text-2xs">{k}{doc === null && <span className="text-muted"> (absent)</span>}</span>
+        <div key={k} className="flex flex-col gap-1">
+          <span className="font-mono text-xs">{k}{doc === null && <span className="text-muted"> (absent)</span>}</span>
           {doc !== null && <Json value={doc} />}
         </div>
       ))}
@@ -113,9 +113,9 @@ function PermitLine({ events, event }: { events: Event[]; event: Event }) {
   return (
     <Section title="Permit">
       {permit
-        ? <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        ? <div className="flex flex-wrap items-center gap-2 text-xs">
           <StatusMark mark={permitMark(permit.approved)} />
-          <span className="font-mono text-2xs">{permit.id}</span><span className="text-muted">{permit.decision || permit.action}</span>
+          <span className="font-mono text-xs">{permit.id}</span><span className="text-muted">{permit.decision || permit.action}</span>
         </div>
         : <StatusMark mark={mark('◇', `no permit: ${missing} is not in approvals`, true)} />}
     </Section>
@@ -197,18 +197,18 @@ function Check({ p }: { p: CheckPayload }) {
       <Section title="Outcome"><StatusMark mark={passMark(!!p.passed)} /></Section>
       {checks.length > 0 && (
         <Section title={`Checks (${checks.filter((c) => c.passed).length}/${checks.length})`}>
-          <ul className="flex flex-col gap-0.5">{checks.map((c) => (
-            <li key={c.name} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs" title={c.detail}>
+          <ul className="flex flex-col gap-1">{checks.map((c) => (
+            <li key={c.name} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" title={c.detail}>
               <StatusMark mark={passMark(c.passed, ['Pass', 'Fail'])} />
-              <span className="font-mono text-2xs">{c.name}</span>{c.safety && <Tag tone={c.passed ? undefined : 'alarm'}>◆ safety</Tag>}
-              {!c.passed && c.detail && <span className="w-full pl-6 text-2xs text-muted">{c.detail}</span>}
+              <span className="font-mono text-xs">{c.name}</span>{c.safety && <Tag tone={c.passed ? undefined : 'alarm'}>◆ safety</Tag>}
+              {!c.passed && c.detail && <span className="w-full pl-6 text-xs text-muted">{c.detail}</span>}
             </li>
           ))}</ul>
         </Section>
       )}
       {diff.length > 0 && <Block title="Differing rows" value={diff} />}
       {notComparedLine(keysOf(p.unchecked), 'check') && <Section title="Not compared"><span className="text-xs">{notComparedLine(keysOf(p.unchecked), 'check')}</span></Section>}
-      {typeof p.gold_db === 'string' && <Section title="Gold"><span className="font-mono text-2xs text-muted">gold db {p.gold_db}</span></Section>}
+      {typeof p.gold_db === 'string' && <Section title="Gold"><span className="font-mono text-xs text-muted">gold db {p.gold_db}</span></Section>}
     </>
   );
 }
@@ -294,16 +294,16 @@ function Head({ event, events = [] }: { event: Event; events?: Event[] }) {
   const a = classify(event, worldInfo(events));
   return (
     <div className="flex flex-col gap-1 px-3 py-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <StepLabel seq={event.seq} kind={event.kind} className="text-sm" />
         {event.agent && <span className="text-xs text-muted">{event.agent}</span>}
         {a && <span className="font-mono text-xs">{a.tool}</span>}
         {a && a.outcome !== 'ok' && <StatusMark mark={alarmMark(a.outcome)} />}
       </div>
       {a && (
-        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <Tag className={a.effect === 'write' ? 'border-line-strong font-semibold text-fg' : ''}>{actionWord(a)}</Tag>
-          {a.part && <span className="font-mono text-2xs">{a.part}</span>}<span className="truncate">{systemLine(a.system)}</span>
+          {a.part && <span className="font-mono text-xs">{a.part}</span>}<span className="truncate">{systemLine(a.system)}</span>
         </div>
       )}
     </div>

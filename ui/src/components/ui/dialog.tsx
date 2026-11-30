@@ -18,8 +18,8 @@ export function DialogContent({ title, description, hint, className, children, b
       <DialogPrimitive.Content
         className={cn('fixed top-[12vh] left-1/2 z-50 flex max-h-[80vh] w-[min(560px,calc(100vw-24px))] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-pop', className)}
         {...props}>
-        <div className={cn('border-b border-line py-3 pr-12 pl-4', bare && 'sr-only')}>
-          <DialogPrimitive.Title className="text-base font-semibold"><Hint hint={hint}>{title}</Hint></DialogPrimitive.Title>
+        <div className={cn('border-b border-line py-3 pr-10 pl-4', bare && 'sr-only')}>
+          <DialogPrimitive.Title className="text-sm font-semibold"><Hint hint={hint}>{title}</Hint></DialogPrimitive.Title>
           {description
             ? <DialogPrimitive.Description className="text-xs text-muted">{description}</DialogPrimitive.Description>
             : <DialogPrimitive.Description className="sr-only">{hint ?? title}</DialogPrimitive.Description>}
@@ -34,7 +34,7 @@ export function DialogContent({ title, description, hint, className, children, b
 /** A dialog's footer: Cancel, and the primary action (`danger` for a destructive one). */
 export function DialogActions({ onCancel, onGo, disabled, label, danger = false }: { onCancel: () => void; onGo: () => void; disabled?: boolean; label: string; danger?: boolean }) {
   return (
-    <div className="flex justify-end gap-2 border-t border-line px-4 py-2.5">
+    <div className="flex justify-end gap-2 border-t border-line px-4 py-3">
       <Button onClick={onCancel}>Cancel</Button>
       <Button variant={danger ? 'danger' : 'primary'} onClick={onGo} disabled={disabled}>{label}</Button>
     </div>

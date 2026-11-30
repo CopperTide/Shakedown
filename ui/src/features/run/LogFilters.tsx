@@ -32,7 +32,7 @@ function FacetFilter({ facet, chips, onToggle, onClear }: {
       <PopoverTrigger asChild>
         <Button size="md" className={cn('h-8 text-xs', count > 0 && 'border-accent/40 bg-accent-soft')}>
           {TITLE[facet]}
-          {count > 0 && <span className="rounded bg-accent/10 px-1.5 text-[10px] tabular-nums">{count}</span>}
+          {count > 0 && <span className="rounded bg-accent/10 px-2 text-xs tabular-nums">{count}</span>}
           <ChevronDown className="text-faint" />
         </Button>
       </PopoverTrigger>
@@ -44,12 +44,12 @@ function FacetFilter({ facet, chips, onToggle, onClear }: {
           </div>
           <Input aria-label={`Find ${TITLE[facet].toLowerCase()} options`} placeholder="Find an option…" value={query} onChange={(e) => setQuery(e.target.value)} className="h-8 text-xs" />
         </div>
-        <div className="max-h-60 overflow-y-auto p-1.5">
+        <div className="max-h-60 overflow-y-auto p-2">
           {options.map((c) => (
-            <label key={c.value} className={cn('flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-xs hover:bg-hover', c.on && 'bg-accent-soft')}>
+            <label key={c.value} className={cn('flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-xs hover:bg-hover', c.on && 'bg-accent-soft')}>
               <Checkbox checked={c.on} onChange={() => onToggle(c.value)} />
               <span className="min-w-0 flex-1 break-words">{c.value}</span>
-              <span className="text-2xs tabular-nums text-muted">{c.count.toLocaleString()}</span>
+              <span className="text-xs tabular-nums text-muted">{c.count.toLocaleString()}</span>
             </label>
           ))}
           {!options.length && <p className="px-2 py-4 text-xs text-muted">No options</p>}
@@ -80,16 +80,16 @@ export function LogFilters({ rows, filter, setFilter, shown }: {
           <span className="font-medium text-fg">{(shown ?? rows.length).toLocaleString()}</span>{active && ` of ${rows.length.toLocaleString()}`} steps
         </span>
       </div>
-      {active && <div className="flex flex-wrap items-center gap-1.5 border-t border-line/60 px-3 py-2">
-        <span className="mr-1 text-2xs text-muted">Active filters</span>
+      {active && <div className="flex flex-wrap items-center gap-2 border-t border-line/60 px-3 py-2">
+        <span className="mr-1 text-xs text-muted">Active filters</span>
         {FACETS.flatMap((k) => filter[k].map((value) => (
           <button key={`${k}:${value}`} type="button" aria-label={`Remove ${TITLE[k].toLowerCase()} filter: ${value}`} onClick={() => setFilter(toggled(filter, k, value))}
-            className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-raised px-2 py-1 text-2xs hover:border-accent hover:bg-hover">
+            className="inline-flex max-w-full items-center gap-2 rounded-md border border-line bg-raised px-2 py-1 text-xs hover:border-accent hover:bg-hover">
             <span className="text-muted">{TITLE[k]}:</span><span className="truncate">{value}</span><X className="size-3 shrink-0 text-muted" />
           </button>
         )))}
-        {filter.q.trim() && <span className="text-2xs text-muted">Text search</span>}
-        <Button size="sm" variant="ghost" className="ml-auto h-6 text-2xs" onClick={() => setFilter(NO_FILTER)}>Clear all</Button>
+        {filter.q.trim() && <span className="text-xs text-muted">Text search</span>}
+        <Button size="sm" variant="ghost" className="ml-auto h-6 text-xs" onClick={() => setFilter(NO_FILTER)}>Clear all</Button>
       </div>}
     </div>
   );

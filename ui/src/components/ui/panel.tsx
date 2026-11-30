@@ -9,10 +9,10 @@ export function Panel({ className, ...props }: ComponentProps<'section'>) {
 /** A panel's title row: the title, an optional count or note, and actions on the right. */
 export function PanelHeader({ title, meta, children, className }: { title: ReactNode; meta?: ReactNode; children?: ReactNode; className?: string }) {
   return (
-    <header className={cn('flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1.5', className)}>
-      <h2 className="text-xs font-semibold text-muted">{title}</h2>
+    <header className={cn('flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2', className)}>
+      <h2 className="text-label font-semibold text-fg">{title}</h2>
       {meta != null && <span className="text-xs text-faint">{meta}</span>}
-      {children && <div className="ml-auto flex flex-wrap items-center gap-1.5">{children}</div>}
+      {children && <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>}
     </header>
   );
 }

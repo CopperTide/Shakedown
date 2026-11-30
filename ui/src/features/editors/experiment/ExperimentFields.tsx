@@ -43,7 +43,7 @@ export default function ExperimentFields({ body, choices, onChange }: { body: Ex
   const scenarios = [{ value: '', label: 'Choose a scenario' }, ...scenariosOf(choices.scenarios, body.world).map((s) => ({ value: s.id, label: s.label }))];
   return (
     <Card>
-      <div className="grid gap-4 p-[18px] md:grid-cols-2">
+      <div className="grid gap-4 p-4 md:grid-cols-2">
         <ChoiceField label="World" value={body.world} options={worlds} onChange={(v) => onChange({ ...body, world: v, scenario: '' })} />
         <ChoiceField label="Scenario" value={body.scenario} options={scenarios} onChange={(v) => onChange({ ...body, scenario: v })} />
         <div className="md:col-span-2"><Setups body={body} choices={choices} onChange={onChange} /></div>

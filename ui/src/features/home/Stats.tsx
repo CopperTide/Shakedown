@@ -4,10 +4,10 @@ import type { WeekStats } from './home';
 /** A figure: its label (what it counts on hovering it), the value, and an optional short data line. */
 function Figure({ label, hint, value, sub }: { label: string; hint: string; value: string; sub?: string }) {
   return (
-    <div className="min-w-0 border-l border-line px-[18px] py-3.5 first:border-l-0 max-md:[&:nth-child(3)]:border-l-0">
+    <div className="min-w-0 border-l border-line px-4 py-4 first:border-l-0 max-md:[&:nth-child(3)]:border-l-0">
       <div className="text-xs text-faint"><Hint hint={hint}>{label}</Hint></div>
-      <div className="mt-1 font-display text-[30px] leading-none text-fg tabular-nums">{value}</div>
-      {sub && <div className="mt-1.5 text-xs text-faint">{sub}</div>}
+      <div className="mt-1 font-display text-display leading-none text-fg tabular-nums">{value}</div>
+      {sub && <div className="mt-2 text-xs text-faint">{sub}</div>}
     </div>
   );
 }

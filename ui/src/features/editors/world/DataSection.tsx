@@ -49,7 +49,7 @@ function Toggles({ source, onChange }: { source: DataSource; onChange: (s: DataS
   if (!source.database && !source.file) return null;
   const about = source.file ? "Each run's parts get this file when they start; an edit reaches the next run." : "Marks the source as part of each run's starting state.";
   return (
-    <div className="grid gap-3 p-[18px]">
+    <div className="grid gap-3 p-4">
       {source.database && <Toggle label="Masked" description="Marks personal columns to mask before the snapshot is kept." checked={!!source.masked} onChange={(v) => onChange(setIn(source, ['masked'], v || undefined))} />}
       <Toggle label={STARTS} description={about} checked={!!source.default_state} onChange={(v) => onChange(setIn(source, ['default_state'], v || undefined))} />
     </div>

@@ -13,8 +13,8 @@ export default function Message({ turn, onSettle }: { turn: Turn; onSettle: (car
     <div className="grid gap-2 text-sm">
       {n > 0 && (
         <details className="rounded-md border border-line bg-sunken text-xs">
-          <summary className="cursor-pointer px-2.5 py-1.5 text-muted">Used {n} tool{n > 1 ? 's' : ''}</summary>
-          <ol className="grid gap-0.5 border-t border-line px-6 py-1.5 font-mono">{turn.tools?.map((t, i) => <li key={i}>{t.name}</li>)}</ol>
+          <summary className="cursor-pointer px-3 py-2 text-muted">Used {n} tool{n > 1 ? 's' : ''}</summary>
+          <ol className="grid gap-1 border-t border-line px-6 py-2 font-mono">{turn.tools?.map((t, i) => <li key={i}>{t.name}</li>)}</ol>
         </details>
       )}
       <p className="whitespace-pre-wrap">{turn.text}</p>

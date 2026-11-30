@@ -8,7 +8,7 @@ export default function Earlier({ list }: { list: Experiment[] }) {
   if (!list.length) return null;
   return (
     <details className="rounded-lg border border-line bg-surface">
-      <summary className="cursor-pointer px-4 py-2.5 text-sm text-muted hover:text-fg">{list.length} earlier</summary>
+      <summary className="cursor-pointer px-4 py-3 text-sm text-muted hover:text-fg">{list.length} earlier</summary>
       <ul className="divide-y divide-line border-t border-line">
         {list.map((e) => {
           const sm = summaryOf(e);

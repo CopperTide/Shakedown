@@ -26,7 +26,7 @@ function BarMark({ bar, t0, t1, width, zone }: { bar: Bar; t0: number; t1: numbe
   const tip = [bar.label || bar.key, `${timeIn(bar.start, zone)} – ${timeIn(bar.end, zone)}`, bar.chip].filter(Boolean).join(' · ');
   const text = bar.chip && NAMED.has(bar.tone) ? `${bar.label} ${bar.chip}` : bar.label;
   return (
-    <div title={tip} className={cn('absolute top-[3px] h-[11px] overflow-hidden rounded-[1px] px-[3px] font-mono text-[9.5px] leading-[11px] whitespace-nowrap', BAR[bar.tone])}
+    <div title={tip} className={cn('absolute top-[3px] h-[11px] overflow-hidden rounded-sm px-1 font-mono text-xs leading-[11px] whitespace-nowrap', BAR[bar.tone])}
       style={{ left: x, width: w }}>
       {w > text.length * 5.9 + 6 ? text : w > bar.label.length * 5.9 + 6 ? bar.label : ''}
     </div>
@@ -43,10 +43,10 @@ function Axis({ t0, t1, width, now, zone }: { t0: number; t1: number; width: num
       <div className="sticky left-0 z-10 shrink-0 bg-surface" style={{ width: LABEL }} />
       <div className="relative shrink-0" style={{ width }}>
         {ts.filter((t) => labelFits(xOf(t.ms, t0, t1, width), width, now == null ? null : xOf(now, t0, t1, width))).map((t) => (
-          <span key={t.ms} className={cn('absolute top-[3px] -translate-x-1/2 font-mono text-[10px] leading-3 tabular-nums', t.major ? 'text-muted' : 'text-faint')} style={{ left: xOf(t.ms, t0, t1, width) }}>{t.label}</span>
+          <span key={t.ms} className={cn('absolute top-[3px] -translate-x-1/2 font-mono text-xs leading-3 tabular-nums', t.major ? 'text-muted' : 'text-faint')} style={{ left: xOf(t.ms, t0, t1, width) }}>{t.label}</span>
         ))}
         {now != null && now >= t0 && now <= t1 && (
-          <span className="absolute top-[2px] -translate-x-1/2 rounded-[2px] bg-accent px-1 font-mono text-[10px] leading-[14px] text-accent-fg tabular-nums" style={{ left: xOf(now, t0, t1, width) }}>{timeIn(now, zone)}</span>
+          <span className="absolute top-[2px] -translate-x-1/2 rounded-sm bg-accent px-1 font-mono text-xs leading-[14px] text-accent-fg tabular-nums" style={{ left: xOf(now, t0, t1, width) }}>{timeIn(now, zone)}</span>
         )}
       </div>
     </div>
@@ -63,11 +63,11 @@ function Grid({ t0, t1, width, height, now, zone }: { t0: number; t1: number; wi
 }
 
 function Tools({ zoom, setZoom }: { zoom: number; setZoom: (z: number) => void }) {
-  const btn = 'flex size-6 items-center justify-center rounded-[3px] border border-line text-muted hover:border-line-strong hover:text-fg disabled:opacity-40 [&_svg]:size-3';
+  const btn = 'flex size-6 items-center justify-center rounded-sm border border-line text-muted hover:border-line-strong hover:text-fg disabled:opacity-40 [&_svg]:size-3';
   return (
     <div className="flex items-center gap-1">
       <button type="button" className={btn} aria-label="Zoom out" title="Zoom out (Ctrl + wheel)" disabled={zoom <= 1} onClick={() => setZoom(zoomStep(zoom, -1))}><Minus /></button>
-      <button type="button" className={cn(btn, 'w-auto px-1.5 font-mono text-[10.5px] tabular-nums')} title="Fit the whole range" onClick={() => setZoom(1)}>{zoom === 1 ? 'Fit' : `${zoom}×`}</button>
+      <button type="button" className={cn(btn, 'w-auto px-2 font-mono text-xs tabular-nums')} title="Fit the whole range" onClick={() => setZoom(1)}>{zoom === 1 ? 'Fit' : `${zoom}×`}</button>
       <button type="button" className={btn} aria-label="Zoom in" title="Zoom in (Ctrl + wheel)" onClick={() => setZoom(zoomStep(zoom, 1))}><Plus /></button>
     </div>
   );
@@ -77,7 +77,7 @@ function Tools({ zoom, setZoom }: { zoom: number; setZoom: (z: number) => void }
 const Lane = memo(function Lane({ index, name, bars, t0, t1, width, zone }: { index: number; name: string; bars: Bar[] | undefined; t0: number; t1: number; width: number; zone: Zone }) {
   return (
     <div className="absolute left-0 flex border-b border-line/60" style={{ top: AXIS + index * LANE, height: LANE, width: LABEL + width }}>
-      <div className="sticky left-0 z-10 shrink-0 truncate border-r border-line bg-surface pr-1.5 pl-3 font-mono text-[10.5px] leading-[16px] text-muted tabular-nums" style={{ width: LABEL }} title={name}>{name}</div>
+      <div className="sticky left-0 z-10 shrink-0 truncate border-r border-line bg-surface pr-2 pl-3 font-mono text-xs leading-[16px] text-muted tabular-nums" style={{ width: LABEL }} title={name}>{name}</div>
       <div className="relative shrink-0" style={{ width }}>
         {bars?.map((bar, j) => <BarMark key={`${bar.key}-${j}`} bar={bar} t0={t0} t1={t1} width={width} zone={zone} />)}
       </div>

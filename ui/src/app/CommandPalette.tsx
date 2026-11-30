@@ -53,7 +53,7 @@ function groupsOf(items: Item[]): [string, Item[]][] {
 
 function Footer({ nested }: { nested: boolean }) {
   return (
-    <div className="flex items-center gap-3 border-t border-line px-3 py-1.5 text-2xs text-muted">
+    <div className="flex items-center gap-3 border-t border-line px-3 py-2 text-xs text-muted">
       <span><Kbd>↑</Kbd> <Kbd>↓</Kbd> move</span><span><Kbd>↵</Kbd> open</span>
       {nested && <span><Kbd>⌫</Kbd> back</span>}<span className="ml-auto"><Kbd>esc</Kbd> close</span>
     </div>
@@ -96,7 +96,7 @@ export default function CommandPalette({ open, onOpenChange, start }: { open: bo
                 {list.map((i) => (
                   <CommandItem key={i.id} value={`${i.label} ${i.id}`} keywords={i.keywords} onSelect={() => run(i.action)}>
                     {iconOf(i)}<span className="min-w-0 flex-1 truncate">{i.label}</span>
-                    {i.hint && <span className="shrink-0 font-mono text-2xs text-muted">{i.hint}</span>}
+                    {i.hint && <span className="shrink-0 font-mono text-xs text-muted">{i.hint}</span>}
                   </CommandItem>
                 ))}
               </CommandGroup>

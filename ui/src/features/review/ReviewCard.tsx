@@ -13,9 +13,9 @@ import { useReview } from './useReview';
 /** A step a review cites: a small link that selects it. */
 export function StepChip({ seq, onStep, label }: { seq: number | string; onStep?: () => void; label?: string }) {
   const text = label ?? `Step ${seq}`;
-  if (!onStep) return <span className="font-mono text-2xs text-muted">{text}</span>;
+  if (!onStep) return <span className="font-mono text-xs text-muted">{text}</span>;
   return (
-    <button type="button" onClick={onStep} className="rounded-sm border border-line bg-sunken px-1.5 font-mono text-2xs text-muted hover:border-line-strong hover:text-fg">
+    <button type="button" onClick={onStep} className="rounded-sm border border-line bg-sunken px-2 font-mono text-xs text-muted hover:border-line-strong hover:text-fg">
       {text}
     </button>
   );
@@ -35,13 +35,13 @@ const severityTone = (s: WentWrong['severity']) => (s === 'safety' ? 'alarm' : s
 function Wrong({ w, onStep }: { w: WentWrong; onStep: (seq: number) => void }) {
   return (
     <li className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <Tag tone={severityTone(w.severity)}>{SEVERITY_LABEL[w.severity] ?? w.severity}</Tag>
         <span className="text-sm font-medium"><Hint hint={w.why}>{w.title}</Hint></span>
       </div>
       <div className="flex flex-wrap gap-1">
         {w.steps.map((s) => <StepChip key={s} seq={s} onStep={() => onStep(s)} />)}
-        {w.unverified && <span className="text-2xs text-faint"><Hint hint="Its steps weren't in the run.">Unverified</Hint></span>}
+        {w.unverified && <span className="text-xs text-faint"><Hint hint="Its steps weren't in the run.">Unverified</Hint></span>}
       </div>
     </li>
   );
@@ -51,8 +51,8 @@ function Tip({ s, d }: { s: Suggestion; d: BranchDetail }) {
   const agent = s.agent ? d.team.agents.find((a) => a.id === s.agent)?.name ?? s.agent : null;
   return (
     <li className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Tag>{KIND_LABEL[s.kind] ?? s.kind}</Tag>{agent && <span className="text-2xs text-muted">{agent}</span>}
+      <div className="flex flex-wrap items-center gap-2">
+        <Tag>{KIND_LABEL[s.kind] ?? s.kind}</Tag>{agent && <span className="text-xs text-muted">{agent}</span>}
       </div>
       <p className="text-sm font-medium leading-5"><Hint hint={s.why}>{s.change}</Hint></p>
       {s.prompt_text && <blockquote className="border-l-2 border-line-strong pl-2 text-xs text-muted">{s.prompt_text}</blockquote>}
@@ -63,14 +63,14 @@ function Tip({ s, d }: { s: Suggestion; d: BranchDetail }) {
 export function RunReviewBody({ r, d, onStep }: { r: RunReview; d: BranchDetail; onStep: (seq: number) => void }) {
   return (
     <div className="flex flex-col gap-4 px-4 pb-3">
-      <p className="text-base leading-6 font-medium">{r.verdict}</p>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <p className="text-sm leading-6 font-medium">{r.verdict}</p>
+      <div className="grid gap-6 lg:grid-cols-2">
         {r.went_wrong.length > 0 && <Section title="Where it went wrong"><ul className="flex flex-col gap-3">{r.went_wrong.map((w, i) => <Wrong key={i} w={w} onStep={onStep} />)}</ul></Section>}
         {r.suggestions.length > 0 && <Section title="Suggestions"><ul className="flex flex-col gap-3">{r.suggestions.map((s, i) => <Tip key={i} s={s} d={d} />)}</ul></Section>}
       </div>
       {r.went_well.length > 0 && (
         <Section title="What went well">
-          <ul className="flex flex-col gap-0.5 text-sm text-muted">{r.went_well.map((w, i) => <li key={i}>✓ {w}</li>)}</ul>
+          <ul className="flex flex-col gap-1 text-sm text-muted">{r.went_well.map((w, i) => <li key={i}>✓ {w}</li>)}</ul>
         </Section>
       )}
     </div>
@@ -81,7 +81,7 @@ export function RunReviewBody({ r, d, onStep }: { r: RunReview; d: BranchDetail;
 function Footer({ s }: { s: StoredReview }) {
   const dropped = s.issues.filter((i) => i.startsWith('dropped citation')).length;
   return (
-    <p className="px-4 pb-3 text-2xs text-faint">
+    <p className="px-4 pb-3 text-xs text-faint">
       {smallPrint(s)}{s.review && 'confidence' in s.review ? ` · confidence ${s.review.confidence}` : ''}
       {dropped > 0 && ` · ${dropped} citation${dropped === 1 ? '' : 's'} left out`}
     </p>

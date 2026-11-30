@@ -31,7 +31,7 @@ function Body({ runId, d, views }: { runId: string; d: BranchDetail; views: Bran
   return (
     <>
       <Header runId={runId} d={d} title={w.s.view.title} step={w.s.current} />
-      <PageBody className="gap-2.5"><TwinView w={w} views={views} /></PageBody>
+      <PageBody className="gap-3"><TwinView w={w} views={views} /></PageBody>
     </>
   );
 }

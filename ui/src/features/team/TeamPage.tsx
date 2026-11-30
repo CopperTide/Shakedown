@@ -82,8 +82,8 @@ function AgentCard({ a, i, count, openOk, list, ed }: {
     <Panel className="flex flex-col gap-3 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="grid size-6 shrink-0 place-items-center rounded-sm border border-line bg-raised font-mono text-xs text-muted">{i + 1}</span>
-        <Input className="h-8 min-w-40 flex-1 text-base font-medium" value={a.name} onChange={(e) => ed.patch(i, { name: e.target.value })} placeholder="Name" aria-label="Agent name" title={`Agent id: ${a.id}`} />
-        <label className="flex items-center gap-1.5 text-xs" title="Give this agent only the world's read tools">
+        <Input className="h-8 min-w-40 flex-1 text-sm font-medium" value={a.name} onChange={(e) => ed.patch(i, { name: e.target.value })} placeholder="Name" aria-label="Agent name" title={`Agent id: ${a.id}`} />
+        <label className="flex items-center gap-2 text-xs" title="Give this agent only the world's read tools">
           <Checkbox checked={!!a.read_only} onChange={(e) => ed.patch(i, { read_only: e.target.checked })} />Read-only
         </label>
         <Button size="icon" variant="ghost" onClick={() => ed.move(i)} disabled={i === 0} aria-label="Move up" title="Move up"><ArrowUp /></Button>

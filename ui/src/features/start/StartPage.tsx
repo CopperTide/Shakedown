@@ -34,7 +34,7 @@ function Options({ s, busy }: { s: Setup; busy: boolean }) {
         </NativeSelect>
       </Field>
       <div className="flex flex-col gap-1">
-        <span className="text-2xs font-medium text-muted">Team</span>
+        <span className="text-xs font-medium text-muted">Team</span>
         <TeamActions team={s.team.team} suggested={s.suggested} onImported={s.team.replace} />
       </div>
     </div>
@@ -48,7 +48,7 @@ function RunBar({ s, missing, error, disabled, onRun }: { s: Setup; missing: str
   const line = team ? `${runLine(team)}${s.runner === 'chain' || team.agents.length < 2 ? '' : ` · ${RUNNER_WORDS[s.runner]}`}` : '';
   return (
     <div className="flex flex-col items-center gap-3">
-      <Button variant="primary" className="h-11 gap-2 px-14 text-base [&_svg]:size-4" onClick={onRun} disabled={disabled || missing.length > 0} title={line}><Play />Run</Button>
+      <Button variant="primary" className="h-11 gap-2 px-16 text-sm [&_svg]:size-4" onClick={onRun} disabled={disabled || missing.length > 0} title={line}><Play />Run</Button>
       {missing.map((m) => <p key={m} className="text-sm font-medium text-alarm" role="status">⚠ {m}</p>)}
       {error && <ErrorState error={error} hint="Nothing was started." className="max-w-2xl" />}
       <button type="button" className="text-xs text-muted hover:text-fg" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide options' : 'Options'}</button>

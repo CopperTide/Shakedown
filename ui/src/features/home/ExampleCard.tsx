@@ -29,7 +29,7 @@ export default function ExampleCard() {
   const add = useAddExample();
   return (
     <Card title="Start from an example" hint={HINT}>
-      <div className="grid gap-3 px-[18px] py-4 text-sm">
+      <div className="grid gap-3 px-4 py-4 text-sm">
         {add.error && <p role="alert" className="text-alarm">{add.error}</p>}
         <Button variant="primary" className="justify-self-start" onClick={() => { void add.run(); }} disabled={add.busy}>
           <Sparkles aria-hidden="true" />{add.busy ? 'Adding…' : 'Add example'}

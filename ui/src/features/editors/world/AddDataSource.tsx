@@ -77,12 +77,12 @@ export default function AddDataSource({ world, taken = [], onAdd }: { world: str
   const isFile = kind === 'file';
   return (
     <Card title="Add data">
-      <div className="grid gap-3 p-[18px] md:grid-cols-2">
+      <div className="grid gap-3 p-4 md:grid-cols-2">
         <ChoiceField label="Kind of data" value={kind} options={[...KINDS]} onChange={(k) => { setKind(k); setError(''); }} />
         <Fields kind={kind} field={field} onFile={setFile} starts={starts} onStarts={setStarts} />
       </div>
-      {error && <p role="alert" className="px-[18px] pb-2 text-sm text-alarm">{error}</p>}
-      <div className="flex items-center justify-end gap-3 border-t border-line px-[18px] py-2.5">
+      {error && <p role="alert" className="px-4 pb-2 text-sm text-alarm">{error}</p>}
+      <div className="flex items-center justify-end gap-3 border-t border-line px-4 py-3">
         {isFile && file && <span className="text-xs text-muted">Uploads to <span className="font-mono">{uploadPath(file.name)}</span></span>}
         <Button disabled={(isFile ? !file : !f.name) || busy} onClick={() => { void add(); }}>{busy ? 'Uploading…' : isFile ? 'Upload' : 'Add data'}</Button>
       </div>

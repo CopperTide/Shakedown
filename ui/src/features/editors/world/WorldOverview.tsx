@@ -9,7 +9,7 @@ import GroupField from './GroupField';
 function Summary({ title, text, onOpen }: { title: string; text: string; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className="text-left">
-      <Card className="h-full p-[18px] hover:border-line-strong">
+      <Card className="h-full p-4 hover:border-line-strong">
         <h3 className="text-sm font-semibold">{title}</h3>
         <p className="mt-1 text-sm text-muted">{text}</p>
       </Card>

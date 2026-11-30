@@ -40,15 +40,15 @@ function DisruptionRow({ d, s, busy }: { d: DisruptionOption; s: ScenarioState; 
   const on = !!s.sel[d.id]?.on;
   const words = optionWords(d, s.sel[d.id]?.params ?? {});
   return (
-    <div className={cn('flex flex-col gap-2 border-b border-line px-2.5 py-2 last:border-b-0', on && 'bg-raised')}>
+    <div className={cn('flex flex-col gap-2 border-b border-line px-3 py-2 last:border-b-0', on && 'bg-raised')}>
       <label className="flex cursor-pointer items-start gap-2">
-        <Checkbox className="mt-0.5" checked={on} onChange={(e) => s.toggle(d.id, e.target.checked)} disabled={busy} />
+        <Checkbox className="mt-1" checked={on} onChange={(e) => s.toggle(d.id, e.target.checked)} disabled={busy} />
         <span className="flex min-w-0 flex-col">
-          <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium"><Hint hint={words.description}>{words.label}</Hint><Tag>{d.part}</Tag></span>
+          <span className="flex flex-wrap items-center gap-2 text-sm font-medium"><Hint hint={words.description}>{words.label}</Hint><Tag>{d.part}</Tag></span>
         </span>
       </label>
       {on && d.params.length > 0 && (
-        <div className="flex flex-wrap gap-2 pl-5.5">
+        <div className="flex flex-wrap gap-2 pl-6">
           {d.params.map((p) => <ParamInput key={p.name} spec={p} value={s.sel[d.id].params[p.name]} onChange={(raw) => s.setParam(d.id, p, raw)} disabled={busy} />)}
         </div>
       )}
@@ -60,8 +60,8 @@ function DisruptionRow({ d, s, busy }: { d: DisruptionOption; s: ScenarioState; 
 function Preview({ s }: { s: ScenarioState }) {
   const any = chosen(s.options, s.sel).length > 0;
   return (
-    <div className="flex flex-col gap-1 rounded-md border border-line bg-sunken px-2.5 py-2">
-      <span className="text-2xs font-medium text-muted">What will happen</span>
+    <div className="flex flex-col gap-1 rounded-md border border-line bg-sunken px-3 py-2">
+      <span className="text-xs font-medium text-muted">What will happen</span>
       <p className={cn('text-sm', any ? 'font-medium' : 'text-muted')}>{any && <span className="mr-1 font-mono text-warn">▼</span>}{previewText(s.options, s.sel)}</p>
       {s.problem && <p className="text-xs font-medium text-alarm" role="status">⚠ {s.problem}</p>}
     </div>
@@ -73,8 +73,8 @@ export default function ScenarioBuilder({ s, busy }: { s: ScenarioState; busy: b
   if (s.error) return <p className="text-xs text-muted"><Hint hint="The run starts without any.">{`Couldn't load the disruptions (${s.error})`}</Hint></p>;
   if (!s.options?.disruptions.length) return null;
   return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1 text-2xs font-medium text-muted"><Hint hint="Scheduled inside the simulated parts.">Disruptions</Hint></legend>
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-xs font-medium text-muted"><Hint hint="Scheduled inside the simulated parts.">Disruptions</Hint></legend>
       <div className="rounded-md border border-line bg-surface">
         {s.options.disruptions.map((d) => <DisruptionRow key={d.id} d={d} s={s} busy={busy} />)}
       </div>

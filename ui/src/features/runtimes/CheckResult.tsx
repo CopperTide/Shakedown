@@ -11,7 +11,7 @@ export default function CheckResult({ check, named = true }: { check: RuntimeChe
         <span className={cn('font-medium', check.passed ? 'text-ok' : 'text-alarm')}>{check.passed ? 'Check passed' : 'Check failed'}</span>
         <span className="text-muted">{named ? ` · ${check.package}` : ''}{failed ? ` · ${failed.name}: ${failed.detail}` : ''}</span>
       </summary>
-      <ul className="mt-1 grid gap-0.5 pl-3">
+      <ul className="mt-1 grid gap-1 pl-3">
         {check.steps.map((s) => (
           <li key={s.name}><span className={s.ok ? 'text-ok' : 'text-alarm'}>{s.ok ? 'ok' : 'failed'}</span> <span className="font-mono">{s.name}</span> <span className="text-muted">{s.detail}</span></li>
         ))}

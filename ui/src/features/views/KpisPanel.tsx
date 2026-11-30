@@ -15,11 +15,11 @@ export default function KpisPanel({ def, data }: { def: KpisDef; data: KpisData 
         const tone = asTone(got?.tone);
         const text = formatValue(got?.value, item.format, item.decimals, got?.chip, zone);
         return (
-          <div key={`${i}-${item.label}`} className="flex min-w-[124px] flex-1 flex-col justify-center gap-0.5 border-r border-line px-3 py-1.5 last:border-r-0">
-            <span className="truncate text-[11px] leading-4 font-medium tracking-[0.04em] text-muted [font-variant-caps:all-small-caps]" title={item.label}>{item.label}</span>
+          <div key={`${i}-${item.label}`} className="flex min-w-[124px] flex-1 flex-col justify-center gap-1 border-r border-line px-3 py-2 last:border-r-0">
+            <span className="truncate text-xs leading-4 font-medium tracking-[0.04em] text-muted [font-variant-caps:all-small-caps]" title={item.label}>{item.label}</span>
             {item.format === 'chip'
-              ? <span className="py-0.5"><Chip tone={tone} className="text-xs leading-5">{text}</Chip></span>
-              : <span className={cn('font-mono text-[22px] leading-7 font-medium tracking-tight whitespace-nowrap tabular-nums', TONE_TEXT[tone])}>{text}</span>}
+              ? <span className="py-1"><Chip tone={tone} className="text-xs leading-5">{text}</Chip></span>
+              : <span className={cn('font-mono text-display leading-7 font-medium tracking-tight whitespace-nowrap tabular-nums', TONE_TEXT[tone])}>{text}</span>}
           </div>
         );
       })}

@@ -15,14 +15,14 @@ export default function ScenarioExperiments({ experiments }: { experiments: Item
   return (
     <Card title="Experiments" description={n ? `${n} experiment${n === 1 ? '' : 's'}` : undefined}>
       {n === 0
-        ? <p className="px-[18px] py-3 text-sm text-faint">No experiments yet.</p>
+        ? <p className="px-4 py-3 text-sm text-faint">No experiments yet.</p>
         : (
           <ul className="divide-y divide-line">
             {rows.map((r) => (
               <li key={r.id}>
-                <Link to={`/experiments/file/${r.id}`} className="flex items-center gap-3 px-[18px] py-2.5 text-sm transition-colors hover:bg-hover">
+                <Link to={`/experiments/file/${r.id}`} className="flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-hover">
                   <span className="flex min-w-0 flex-1 items-center font-medium" style={{ paddingLeft: r.depth * 20 }}>
-                    {r.depth > 0 && <CornerDownRight className="mr-1.5 size-3.5 shrink-0 text-faint" aria-hidden="true" />}
+                    {r.depth > 0 && <CornerDownRight className="mr-2 size-3.5 shrink-0 text-faint" aria-hidden="true" />}
                     <span className="truncate">{r.label}</span>
                   </span>
                   {statuses[r.id] ? <SaidMark said={statuses[r.id]!} /> : statuses[r.id] === null && <span className="text-xs text-faint">Not run</span>}

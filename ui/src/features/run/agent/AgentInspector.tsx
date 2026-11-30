@@ -17,7 +17,7 @@ const tok = (n: number) => n.toLocaleString();
 function Summary({ s }: { s: AgentStats }) {
   const cost = s.costUsd == null ? 'unknown' : `${usd(s.costUsd)}${s.uncosted ? ` + ${s.uncosted} unpriced` : ''}`;
   return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2 px-3 py-2.5">
+    <div className="flex flex-wrap gap-x-8 gap-y-2 px-3 py-3">
       <Stat label="Turns" value={s.turns} />
       <Stat label="Model calls" value={s.calls.length} />
       <Stat label="Tokens in · out" value={`${tok(s.tokens.input)} · ${tok(s.tokens.output)}`} />

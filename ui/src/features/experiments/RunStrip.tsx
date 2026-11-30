@@ -26,7 +26,7 @@ export interface StripPick {
 function Square({ c, pick }: { c: RunCell; pick: StripPick }) {
   const ticked = !!c.branchId && !!pick.picked?.has(c.branchId);
   const body = (
-    <span className={cn('relative grid size-6 place-items-center rounded-[4px] border text-xs leading-none font-bold', CELL[c.state],
+    <span className={cn('relative grid size-6 place-items-center rounded-sm border text-xs leading-none font-bold', CELL[c.state],
       c.runId != null && c.runId === pick.current && 'ring-2 ring-fg ring-offset-1 ring-offset-surface', ticked && 'ring-2 ring-accent ring-offset-1 ring-offset-surface')}>
       {GLYPH[c.state]}
       {c.violations > 0 && <span aria-hidden="true" className="absolute -top-1 -right-1 size-2.5 rounded-full bg-alarm ring-2 ring-surface" />}
@@ -35,12 +35,12 @@ function Square({ c, pick }: { c: RunCell; pick: StripPick }) {
   const label = ticked ? `${c.title} (ticked)` : c.title;
   if (pick.onPick && c.branchId) {
     const onPick = pick.onPick;
-    return <Tooltip content={c.title}><button type="button" aria-label={label} aria-pressed={ticked} onClick={() => onPick(c)} className="rounded-[4px]">{body}</button></Tooltip>;
+    return <Tooltip content={c.title}><button type="button" aria-label={label} aria-pressed={ticked} onClick={() => onPick(c)} className="rounded-sm">{body}</button></Tooltip>;
   }
   return (
     <Tooltip content={c.title}>
       {c.href
-        ? <Link to={c.href} aria-label={c.title} className="rounded-[4px] transition-transform hover:-translate-y-0.5">{body}</Link>
+        ? <Link to={c.href} aria-label={c.title} className="rounded-sm transition-transform hover:-translate-y-0.5">{body}</Link>
         : <span aria-label={c.title}>{body}</span>}
     </Tooltip>
   );
@@ -48,5 +48,5 @@ function Square({ c, pick }: { c: RunCell; pick: StripPick }) {
 
 /** One square per run: ink passed, red ✕ failed, ! not scored, pulsing while it runs, dashed not run yet; a dot for a safety violation. */
 export default function RunStrip({ runs, pick = {} }: { runs: RunCell[]; pick?: StripPick }) {
-  return <div className="flex flex-wrap gap-1.5">{runs.map((c) => <Square key={c.key} c={c} pick={pick} />)}</div>;
+  return <div className="flex flex-wrap gap-2">{runs.map((c) => <Square key={c.key} c={c} pick={pick} />)}</div>;
 }

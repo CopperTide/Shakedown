@@ -53,7 +53,7 @@ function Bar(p: ViewProps) {
       {problem
         ? <span role="status" className="min-w-0 text-sm font-medium text-alarm">{`⚠ ${problem}`}</span>
         : p.form && <span className="min-w-0 text-sm text-muted">{summary(p, p.form)}</span>}
-      <Button variant="primary" className="ml-auto h-9 px-5 text-sm" disabled={!!stepProblem(p.draft, p.form, p.step, p.preview) || p.busy} onClick={next}>{last ? (p.busy ? 'Building…' : 'Build world') : 'Next'}</Button>
+      <Button variant="primary" className="ml-auto h-9 px-6 text-sm" disabled={!!stepProblem(p.draft, p.form, p.step, p.preview) || p.busy} onClick={next}>{last ? (p.busy ? 'Building…' : 'Build world') : 'Next'}</Button>
     </div>
   );
 }

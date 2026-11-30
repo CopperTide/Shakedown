@@ -39,7 +39,7 @@ function TreeRow({ runId, line, n }: { runId: string | null; line: TreeLine; n: 
   const name = depth === 0 ? `Run ${n}` : 'Fork';
   const body = (
     <>
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5" style={{ paddingLeft: depth * 12 }}>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1" style={{ paddingLeft: depth * 12 }}>
         {depth > 0 && <span aria-hidden="true" className="text-faint">└</span>}
         <span className="w-11 shrink-0 text-sm">{name}</span>
         <SaidMark said={said} />
@@ -83,7 +83,7 @@ function SetupRuns({ s, titled }: { s: SetupReport; titled: boolean }) {
 export function RunsTree({ e }: { e: Experiment }) {
   return (
     <Panel>
-      <h2 className="border-b border-line px-4 py-2.5 text-sm font-semibold"><Hint hint="Each run with its forks. A run is scored from the one that reached the end.">Runs</Hint></h2>
+      <h2 className="border-b border-line px-4 py-3 text-sm font-semibold"><Hint hint="Each run with its forks. A run is scored from the one that reached the end.">Runs</Hint></h2>
       <div className="divide-y divide-line">{e.setups.map((s) => <SetupRuns key={s.id} s={s} titled={e.setups.length > 1} />)}</div>
     </Panel>
   );
@@ -97,7 +97,7 @@ export function SetupLines({ e }: { e: Experiment }) {
       {e.setups.map((s) => {
         const sm = summaryOf({ ...e, setups: [s] });
         return (
-          <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+          <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{s.name}</span>
             <SaidMark said={experimentSaid(e, s.runs)} />
             <Pieces pieces={piecesOf(sm, 'page')} />
@@ -140,15 +140,15 @@ export function ChecksGrid({ e }: { e: Experiment }) {
   if (!cells.length) return null;
   return (
     <Panel>
-      <h2 className="border-b border-line px-4 py-2.5 text-sm font-semibold">Checks</h2>
-      <ul className="grid gap-x-4 gap-y-1.5 p-4 sm:grid-cols-2 lg:grid-cols-3">
+      <h2 className="border-b border-line px-4 py-3 text-sm font-semibold">Checks</h2>
+      <ul className="grid gap-x-4 gap-y-2 p-4 sm:grid-cols-2 lg:grid-cols-3">
         {cells.map((c) => {
           const ok = c.passed === c.runs;
           return (
             <li key={c.name} className="flex min-w-0 items-center gap-2 text-sm">
               <span aria-hidden="true" className={cn('w-3 shrink-0 text-center font-mono text-xs', ok ? 'text-muted' : 'font-semibold text-alarm')}>{ok ? '✓' : '✗'}</span>
               <Hint hint={[c.name, c.detail].filter(Boolean).join('\n')} className={cn('min-w-0 truncate', !ok && 'text-fg')}>{checkLabel(c.name)}</Hint>
-              {c.safety && <span className="text-2xs text-faint">safety</span>}
+              {c.safety && <span className="text-xs text-faint">safety</span>}
               {c.runs > 1 && <span className="ml-auto text-xs text-muted tabular-nums">{c.passed}/{c.runs}</span>}
             </li>
           );

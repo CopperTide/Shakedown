@@ -15,7 +15,7 @@ export default function NeedsAttention({ items }: { items: Item[] }) {
         <ul className="divide-y divide-line">
           {items.map((i) => (
             <li key={i.key}>
-              <Link to={i.href} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-[18px] py-2.5 hover:bg-hover">
+              <Link to={i.href} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-hover">
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{i.name}</span>
                 <SaidMark said={i.said} />
                 <span className="w-14 text-right text-xs text-faint tabular-nums">{when(i.at)}</span>

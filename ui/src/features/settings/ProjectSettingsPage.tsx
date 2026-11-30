@@ -20,7 +20,7 @@ const SECTIONS = [{ id: 'project', label: 'Project' }, { id: 'assistant', label:
 function Permissions({ f, set }: { f: SettingsForm; set: (p: Partial<SettingsForm>) => void }) {
   return (
     <Card title="Permissions" hint="What agents may do without asking. Applies to the assistant and to every MCP client.">
-      <div className="px-[18px]">
+      <div className="px-4">
         <FormRow label="Edit project files" help="Worlds, scenarios, setups, experiments. Changes stay with the current project.">
           <Segmented label="Edits" value={f.edit} onChange={(v) => set({ edit: v })} options={[{ id: 'diff_first', label: 'Show a diff first' }, { id: 'apply_then_tell', label: 'Apply, then tell me' }]} />
         </FormRow>
@@ -40,12 +40,12 @@ function Section({ id, f, set }: { id: string; f: SettingsForm; set: (p: Partial
   if (id === 'trash') return <LastDelete />;
   if (id === 'assistant') return (
     <Card title="Assistant" hint="The chat on every page, on your own model key.">
-      <div className="px-[18px]">
+      <div className="px-4">
         <FormRow label="Model" help="Empty: the default provider's default model."><Input aria-label="Model" value={f.model} onChange={(e) => set({ model: e.target.value })} placeholder="claude-sonnet" /></FormRow>
         <FormRow label="Provider" help="anthropic, openai, openrouter or local:<name>."><Input aria-label="Provider" value={f.provider} onChange={(e) => set({ provider: e.target.value })} /></FormRow>
       </div>
     </Card>);
-  return <Card title="Project"><div className="px-[18px]"><FormRow label="Name" help="Shown in the sidebar and on reports."><Input aria-label="Project name" value={f.name} onChange={(e) => set({ name: e.target.value })} /></FormRow></div></Card>;
+  return <Card title="Project"><div className="px-4"><FormRow label="Name" help="Shown in the sidebar and on reports."><Input aria-label="Project name" value={f.name} onChange={(e) => set({ name: e.target.value })} /></FormRow></div></Card>;
 }
 
 export default function ProjectSettingsPage() {

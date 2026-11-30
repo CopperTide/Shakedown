@@ -29,7 +29,7 @@ function EditConnection({ connector: c, onUpdate }: { connector: Connector; onUp
 
 export default function ConnectorDetails({ entry, connector, onChoose, onUpdate }: { entry?: CatalogEntry; connector?: Connector; onChoose?: () => void; onUpdate?: (c: Connector) => string | void }) {
 
-  return <div className="flex min-w-0 flex-col gap-6 p-5">
+  return <div className="flex min-w-0 flex-col gap-6 p-6">
     <DetailHeader entry={entry} connector={connector} />
     {entry && <>
       <div className="rounded-md border border-line bg-raised p-3 text-xs"><Hint hint="Explore the proposed scope and configure the world. A native CopperTide adapter is not yet verified."><strong>Planned adapter</strong></Hint></div>

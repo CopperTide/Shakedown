@@ -5,6 +5,12 @@ main thing, with one primary action. Everything else is one click away under **â
 **Details**, **Options** or âŒ˜K. No helper paragraphs on screens (a tooltip at most), no ids, no
 secondary metadata lines, few borders, plenty of whitespace.
 
+## Design spec
+
+`ui/DESIGN.md` is the source of the tokens and the component rules (text sizes, spacing, corners, one
+primary per screen, tabs for views, cards only for things you open, Lucide status marks). The
+lint rule in `ui/lint/eslint.config.js` rejects sizes off its scale.
+
 ## Minimum text (the rule for every screen)
 
 Show only what is strictly necessary: titles, short labels, core numbers and buttons. A status is

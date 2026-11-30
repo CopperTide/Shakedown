@@ -43,7 +43,7 @@ export default function WorldEditor() {
   const worlds = useProjectItems('worlds').data ?? [];
   const scenarios = useProjectItems('scenarios').data ?? [];
   const around = { groups: groupNames(worlds), scenarios: scenariosIn(scenarios, id) };
-  if (!ed.draft) return ed.error ? <p role="alert" className="p-7 text-alarm">{ed.error.message}</p> : <LoadingState label="Loading the world" />;
+  if (!ed.draft) return ed.error ? <p role="alert" className="p-8 text-alarm">{ed.error.message}</p> : <LoadingState label="Loading the world" />;
   const sections = SECTIONS.map((s) => (s.id === 'runtime' && !ed.draft?.package ? { ...s, status: 'warn' as const } : s));
   return (
     <EditorFrame title={ed.draft.label} hint="The production systems before any agent." sections={sections}

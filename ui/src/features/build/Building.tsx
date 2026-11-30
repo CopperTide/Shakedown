@@ -16,12 +16,12 @@ interface Props {
  * failed (or never prepared on this machine) with why and Try again.
  */
 export function BuildingView({ world, onRun, onExperiment, onRetry, retry }: Props) {
-  const name = <span className="text-xl font-semibold tracking-tight">{world.title}</span>;
+  const name = <span className="text-lg font-semibold tracking-tight">{world.title}</span>;
   if (world.state === 'ready') {
     return (
       <Panel className="flex flex-wrap items-center gap-3 p-4">
         {name}<span role="status" className="text-sm">{`✓ Ready · ${seconds(world.elapsed_ms)}`}</span>
-        <div className="ml-auto flex gap-2"><Button onClick={onExperiment}>New experiment</Button><Button variant="primary" className="h-9 px-5" onClick={onRun}><Play />Run</Button></div>
+        <div className="ml-auto flex gap-2"><Button onClick={onExperiment}>New experiment</Button><Button variant="primary" className="h-9 px-6" onClick={onRun}><Play />Run</Button></div>
       </Panel>
     );
   }

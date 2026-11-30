@@ -36,7 +36,7 @@ export default function AddConnector({ onAdd, initial = {}, runtime, submitLabel
   return (
     <Card title="Add a connector">
       {error && <p role="alert" className="px-4 pt-3 text-sm text-alarm">{error}</p>}
-      <div className="grid gap-3 p-[18px] md:grid-cols-2">
+      <div className="grid gap-3 p-4 md:grid-cols-2">
         <TextField label="Connector id" mono placeholder="mes" {...field('id')} />
         <TextField label="Connector name" placeholder="Larkspur MES" {...field('label')} />
         <ChoiceField label="How runs use it" hint={modesHint(runtime)} value={(f.mode ?? 'real') as Connector['mode']} options={MODES} onChange={(v) => setF({ ...f, mode: v })} />
@@ -46,12 +46,12 @@ export default function AddConnector({ onAdd, initial = {}, runtime, submitLabel
         <TextField label="Key-store name" mono hint={KEY_HINT} placeholder="carrier-key" {...field('key')} />
         <TextField label="Or environment variable" mono placeholder="CARRIER_TOKEN" {...field('env')} />
       </div>
-      <div className="grid gap-3 px-[18px] pb-4">
+      <div className="grid gap-3 px-4 pb-4">
         <VendorConnectionHelp product={f.product} onUrl={(openapi) => setF((prev) => ({ ...prev, openapi }))} />
         {f.mcp && <ConnectAccount url={f.mcp.trim()} protocol="mcp" keyName={f.key} onKey={(key) => setF((prev) => ({ ...prev, key }))} />}
         {f.openapi && <ConnectAccount url={f.openapi.trim()} protocol="openapi" keyName={f.key} onKey={(key) => setF((prev) => ({ ...prev, key }))} />}
       </div>
-      <div className="flex justify-end border-t border-line px-[18px] py-2.5">
+      <div className="flex justify-end border-t border-line px-4 py-3">
         <Button disabled={!f.id?.trim() || !f.label?.trim()} onClick={() => { const problem = onAdd(connectorOf(f)); setError(problem || ''); if (!problem) setF({ mode: 'real', ...initial }); }}>{submitLabel}</Button>
       </div>
     </Card>

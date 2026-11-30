@@ -21,7 +21,7 @@ export function SettingsTabs() {
         const on = t.match.test(pathname);
         return (
           <Link key={t.to} to={t.to} aria-current={on ? 'page' : undefined}
-            className={cn('rounded-md px-2.5 py-1 text-sm', on ? 'bg-sunken font-medium text-fg' : 'text-muted hover:text-fg')}>
+            className={cn('rounded-md px-3 py-1 text-sm', on ? 'bg-sunken font-medium text-fg' : 'text-muted hover:text-fg')}>
             {t.label}
           </Link>
         );

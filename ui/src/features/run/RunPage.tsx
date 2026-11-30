@@ -87,9 +87,9 @@ const More = memo(function More({ detail }: { detail: BranchDetail }) {
   const lines = [detail.fork_note, worldLine(detail.events), runnerLine(detail.events), drivenLine(detail.events), scenario && `▼ ${scenario}`, sm.scope].filter(Boolean);
   return (
     <details className="group rounded-lg bg-surface">
-      <summary className="cursor-pointer px-4 py-2.5 text-sm text-muted hover:text-fg">More</summary>
+      <summary className="cursor-pointer px-4 py-3 text-sm text-muted hover:text-fg">More</summary>
       <div className="flex flex-col gap-3 px-4 pb-4">
-        <ul className="flex flex-col gap-0.5 text-xs text-muted">{lines.map((l) => <li key={l as string}>{l}</li>)}</ul>
+        <ul className="flex flex-col gap-1 text-xs text-muted">{lines.map((l) => <li key={l as string}>{l}</li>)}</ul>
         <div className="flex flex-wrap gap-x-8 gap-y-2">
           <Stat label="Tokens" value={(detail.metrics?.tokens ?? sm.tokens).toLocaleString()} />
           <Stat label="Steps" value={st.steps} />

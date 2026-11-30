@@ -34,7 +34,7 @@ function Tasks({ p }: { p: Preview }) {
     <Panel>
       <PanelHeader title="Tasks" meta={p.tasks.length} />
       <ul className="divide-y divide-line">
-        {p.tasks.map((t) => <li key={t.id} className="flex items-baseline gap-3 px-4 py-2.5 text-sm"><span className="min-w-0 flex-1">{t.reason}</span><span className="text-xs text-muted tabular-nums">{plural(t.checks, 'check')}</span></li>)}
+        {p.tasks.map((t) => <li key={t.id} className="flex items-baseline gap-3 px-4 py-3 text-sm"><span className="min-w-0 flex-1">{t.reason}</span><span className="text-xs text-muted tabular-nums">{plural(t.checks, 'check')}</span></li>)}
       </ul>
     </Panel>
   );
@@ -74,7 +74,7 @@ export default function ReviewStep({ form, d, preview, error = null }: { form: T
       {preview.dropped.length > 0 && (
         <details className="text-xs text-muted">
           <summary className="cursor-pointer">Left out</summary>
-          <ul className="mt-1.5 flex flex-col gap-0.5">{preview.dropped.map((x) => <li key={x.what}>{`${x.what}: ${x.why}`}</li>)}</ul>
+          <ul className="mt-2 flex flex-col gap-1">{preview.dropped.map((x) => <li key={x.what}>{`${x.what}: ${x.why}`}</li>)}</ul>
         </details>
       )}
     </>

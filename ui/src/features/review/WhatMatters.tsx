@@ -25,7 +25,7 @@ function Cites({ side, cites, hrefOf }: { side: Side; cites: (number | string)[]
     <span className="flex flex-wrap gap-1">
       {cites.map((c) => {
         const href = hrefOf(side, c);
-        const cls = 'rounded-sm border border-line bg-sunken px-1.5 font-mono text-2xs text-muted';
+        const cls = 'rounded-sm border border-line bg-sunken px-2 font-mono text-xs text-muted';
         return href ? <Link key={String(c)} to={href} className={`${cls} hover:border-line-strong hover:text-fg`}>{citeLabel(c)}</Link> : <span key={String(c)} className={cls}>{citeLabel(c)}</span>;
       })}
     </span>
@@ -34,14 +34,14 @@ function Cites({ side, cites, hrefOf }: { side: Side; cites: (number | string)[]
 
 function Diff({ d, hrefOf }: { d: Difference; hrefOf: HrefOf }) {
   const side = (label: string, s: Side, text: string, cites: (number | string)[]) => (
-    <div className="flex min-w-0 flex-col gap-1 rounded-md border border-line bg-raised px-2.5 py-2">
-      <span className="font-mono text-2xs text-faint">{label}</span>
+    <div className="flex min-w-0 flex-col gap-1 rounded-md border border-line bg-raised px-3 py-2">
+      <span className="font-mono text-xs text-faint">{label}</span>
       <p className="text-sm leading-5">{text || '–'}</p>
       <Cites side={s} cites={cites} hrefOf={hrefOf} />
     </div>
   );
   return (
-    <li className="flex flex-col gap-1.5">
+    <li className="flex flex-col gap-2">
       <span className="text-sm font-medium"><Hint hint={d.why_it_matters}>{d.title}</Hint></span>
       <div className="grid gap-2 sm:grid-cols-2">{side('A', 'a', d.a, d.steps_a)}{side('B', 'b', d.b, d.steps_b)}</div>
     </li>
@@ -53,7 +53,7 @@ export function CompareBody({ r, hrefOf }: { r: CompareReview; hrefOf: HrefOf })
     <div className="flex flex-col gap-3 px-4 pb-3">
       <div className="flex flex-wrap items-baseline gap-2">
         <Hint hint={r.why}><Tag>{BETTER[r.which_is_better] ?? r.which_is_better}</Tag></Hint>
-        <p className="min-w-0 flex-1 text-base leading-6 font-medium">{r.headline}</p>
+        <p className="min-w-0 flex-1 text-sm leading-6 font-medium">{r.headline}</p>
       </div>
       <ol className="flex flex-col gap-4">{r.differences.map((d, i) => <Diff key={i} d={d} hrefOf={hrefOf} />)}</ol>
     </div>
@@ -71,7 +71,7 @@ export default function WhatMatters({ target, hrefOf, what }: { target: Target; 
   if (!enabled || !h.loaded) return null;
   return (
     <ReviewFrame title="What matters" label="What matters" h={h} what={what} retryHint="The comparison below is unchanged."
-      headline={(r) => r.headline} done={(r) => <CompareBody r={r} hrefOf={hrefOf} />} footer={(s) => <p className="px-4 pb-3 text-2xs text-faint">{smallPrint(s)}</p>} />
+      headline={(r) => r.headline} done={(r) => <CompareBody r={r} hrefOf={hrefOf} />} footer={(s) => <p className="px-4 pb-3 text-xs text-faint">{smallPrint(s)}</p>} />
   );
 }
 

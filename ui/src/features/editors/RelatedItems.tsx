@@ -8,10 +8,10 @@ export default function RelatedItems({ title, noun, items, to, empty }: { title:
   return (
     <Card title={title} description={items.length ? `${items.length} ${noun}${items.length === 1 ? '' : 's'}` : undefined}>
       {items.length === 0
-        ? <p className="px-[18px] py-3 text-sm text-faint">{empty}</p>
+        ? <p className="px-4 py-3 text-sm text-faint">{empty}</p>
         : (
           <ul className="divide-y divide-line">
-            {items.map((i) => <li key={i.id}><Link to={to(i.id)} className="block px-[18px] py-2.5 text-sm font-medium transition-colors hover:bg-hover">{i.label}</Link></li>)}
+            {items.map((i) => <li key={i.id}><Link to={to(i.id)} className="block px-4 py-3 text-sm font-medium transition-colors hover:bg-hover">{i.label}</Link></li>)}
           </ul>
         )}
     </Card>

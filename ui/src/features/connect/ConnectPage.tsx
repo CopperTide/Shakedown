@@ -140,13 +140,13 @@ export function ConnectView({ form, test, onChange, onSubmit, onCancel }: {
   const testable = form.kind === 'code' ? !!codeBody(form) : !!checkBody(form);
   return (
     <PageBody width="narrow" className="max-w-xl gap-6 pt-10">
-      <h1 className="text-xl font-semibold tracking-tight">Connect your agent</h1>
+      <h1 className="text-lg font-semibold tracking-tight">Connect your agent</h1>
       <form onSubmit={submit} className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4 shadow-panel sm:p-6" noValidate>
         <Segmented label="Where your agent runs" value={form.kind} options={KINDS} disabled={busy} onChange={(kind) => set({ kind })} />
         <Fields form={form} set={set} busy={busy} />
         <TestLine test={test} problem={shownProblem(form)} />
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="primary" className="h-9 min-w-40 px-5 text-sm" disabled={busy || (!ready && !testable)}>
+          <Button type="submit" variant="primary" className="h-9 min-w-40 px-6 text-sm" disabled={busy || (!ready && !testable)}>
             {ready ? <><Check />{form.kind === 'code' ? 'Use this connection' : 'Use this agent'}</> : <><PlugZap />{busy ? 'Testing…' : 'Test connection'}</>}
           </Button>
           <Button type="button" variant="ghost" className="h-9 text-muted" onClick={onCancel}>Cancel</Button>

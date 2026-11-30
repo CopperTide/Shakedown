@@ -13,7 +13,7 @@ import { ToolsMenu } from './ToolsMenu';
 /** Section › page › …: every step but the last a link; on a phone only the last two show. */
 function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
+    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-2 text-sm">
       {crumbs.map((c, i) => {
         const last = i === crumbs.length - 1;
         const hide = i < crumbs.length - 2 ? 'hidden sm:contents' : 'contents';
@@ -41,9 +41,9 @@ export default function TopBar({ onPalette }: { onPalette: (start?: Mode) => voi
   const section = sectionOf(pathname);
   const crumbs: Crumb[] = [...(section ? [section] : []), ...usePageCrumbs()];
   return (
-    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-3 border-b border-line bg-bg/90 px-4 backdrop-blur sm:px-7">
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-3 border-b border-line bg-bg/90 px-4 backdrop-blur sm:px-8">
       <Breadcrumb crumbs={crumbs} />
-      <button type="button" onClick={() => onPalette()} className="hidden h-8 w-60 items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-sm text-faint hover:border-line-strong sm:flex">
+      <button type="button" onClick={() => onPalette()} className="hidden h-8 w-60 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-faint hover:border-line-strong sm:flex">
         <Search className="size-3.5" aria-hidden="true" /><span className="flex-1 text-left">Search…</span><Kbd>⌘K</Kbd>
       </button>
       <Button onClick={() => window.dispatchEvent(new CustomEvent(ASK_EVENT))} title="Ask the assistant (⌘J)">

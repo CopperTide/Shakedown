@@ -57,7 +57,7 @@ function NameCell({ row, name }: { row: BranchRow; name: string }) {
   const team = row.branch.team.name;
   if (row.depth === 0) return <span className="block truncate" title={`${name} · ${team}`}>{name}</span>;
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-muted" style={{ paddingLeft: (row.depth - 1) * 14 }} title={[row.branch.fork_note, team].filter(Boolean).join(' · ')}>
+    <span className="flex min-w-0 items-center gap-2 text-muted" style={{ paddingLeft: (row.depth - 1) * 14 }} title={[row.branch.fork_note, team].filter(Boolean).join(' · ')}>
       <span aria-hidden="true" className="font-mono">↳</span><span>Rerun</span>
       <ApproximateMark of={row.branch} />
     </span>

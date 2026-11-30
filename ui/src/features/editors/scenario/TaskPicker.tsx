@@ -33,12 +33,12 @@ function TaskList({ tasks, value, onPick, onClose }: { tasks: TaskSummary[]; val
     if (e.key === 'Enter' && groups[0]) { e.preventDefault(); onPick(groups[0].tasks[0].id); }
   };
   return (
-    <div className="grid gap-1.5 rounded-md border border-line bg-raised p-1.5">
+    <div className="grid gap-2 rounded-md border border-line bg-raised p-2">
       <Input type="search" autoFocus aria-label="Search tasks" placeholder="Search by id or reason" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} />
       <div role="listbox" aria-label="Tasks" className="max-h-72 overflow-y-auto">
         {groups.map((g) => (
           <div key={g.group ?? ''} role="group" aria-label={g.group ?? 'Tasks'}>
-            {g.group && <div className="px-2 pt-1.5 pb-0.5 text-2xs font-medium text-muted">{g.group}</div>}
+            {g.group && <div className="px-2 pt-2 pb-1 text-xs font-medium text-muted">{g.group}</div>}
             {g.tasks.map((t) => (
               <button key={t.id} type="button" role="option" aria-selected={t.id === value} onClick={() => onPick(t.id)}
                 className={cn('flex w-full rounded-sm px-2 py-1 text-left text-sm hover:bg-hover', t.id === value && 'bg-hover')}>

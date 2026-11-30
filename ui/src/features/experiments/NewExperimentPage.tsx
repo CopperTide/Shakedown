@@ -162,7 +162,7 @@ function Setups({ f, busy, onImport, onConnect }: { f: Form; busy: boolean; onIm
         ))}
         {drafts.length > 0 && drafts.length < MAX_SETUPS && (
           <button type="button" onClick={f.drafts.add} disabled={busy}
-            className="flex min-h-40 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong text-sm text-muted transition-colors hover:border-accent hover:text-fg">
+            className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong text-sm text-muted transition-colors hover:border-accent hover:text-fg">
             <Plus className="size-4" />Add setup
           </button>
         )}
@@ -179,7 +179,7 @@ function RunBar({ f, s }: { f: Form; s: ReturnType<typeof useStart> }) {
     <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-bg/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
       <span className="text-sm text-muted">{n} setup{n === 1 ? '' : 's'} × {Number.isNaN(f.runs) ? '–' : f.runs} run{f.runs === 1 ? '' : 's'} = <span className="font-medium text-fg">{Number.isNaN(f.runs) ? '–' : n * f.runs} runs</span></span>
       {why && <span role="status" className="min-w-0 text-sm font-medium text-alarm">⚠ {why}</span>}
-      <Button variant="primary" className="ml-auto h-9 px-5 text-sm" onClick={() => s.start(f.body())} disabled={!f.body() || !!f.problem || s.busy}>
+      <Button variant="primary" className="ml-auto h-9 px-6 text-sm" onClick={() => s.start(f.body())} disabled={!f.body() || !!f.problem || s.busy}>
         <Play />{s.busy ? 'Starting…' : 'Run experiment'}
       </Button>
     </div>
@@ -199,7 +199,7 @@ export default function NewExperimentPage() {
   return (
     <PageBody width="default" className="gap-8 pt-8 pb-0">
       <input value={f.name} onChange={(e) => f.setName(e.target.value)} placeholder="New experiment" aria-label="Experiment name"
-        className="w-full rounded-sm bg-transparent text-xl font-semibold tracking-tight outline-none placeholder:text-fg focus:placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent" />
+        className="w-full rounded-sm bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:text-fg focus:placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent" />
       {f.tasksError && <ErrorState error={f.tasksError} />}
       <Scenario f={f} world={world} busy={s.busy} />
       <Setups f={f} busy={s.busy} onImport={setImportFor} onConnect={connect} />

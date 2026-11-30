@@ -21,7 +21,7 @@ export default function StepModel({ ready }: { ready: boolean }) {
       {ready
         ? <p className="font-medium text-ok">✓ Model connected</p>
         : <Card title="Add a key" hint={ADD_HINT}><AddKeyForm form={form} error={add.error ? String(add.error) : null} onChange={setForm} onAdd={() => { void add.run(); }} /></Card>}
-      <p className="inline-flex items-center gap-1.5 font-medium text-ok">
+      <p className="inline-flex items-center gap-2 font-medium text-ok">
         <ShieldCheck aria-hidden="true" className="size-4" />
         <Hint hint={<ul className="grid gap-1">{PROMISES.map((p) => <li key={p}>{p}</li>)}</ul>}>Your keys stay yours</Hint>
       </p>

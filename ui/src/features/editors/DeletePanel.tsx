@@ -21,13 +21,13 @@ function UsedBy({ deps }: { deps: Dependent[] }) {
     <div className="grid gap-3">
       {sections.filter(([, list]) => list.length > 0).map(([title, list]) => (
         <div key={title}>
-          <h3 className="text-2xs font-medium text-faint">{title} using it</h3>
+          <h3 className="text-xs font-medium text-faint">{title} using it</h3>
           <ul className="mt-1 divide-y divide-line rounded-md border border-line">
             {list.map((d) => (
-              <li key={d.id} className="flex items-center gap-2 px-2.5 py-1.5">
+              <li key={d.id} className="flex items-center gap-2 px-3 py-2">
                 <span className="font-medium">{d.label}</span>
-                <span className="font-mono text-2xs text-faint">{d.id}</span>
-                <span className="ml-auto text-2xs text-faint">{fatesOf(d).map((f) => KEPT_AS[f]).filter(Boolean).join(', ')}</span>
+                <span className="font-mono text-xs text-faint">{d.id}</span>
+                <span className="ml-auto text-xs text-faint">{fatesOf(d).map((f) => KEPT_AS[f]).filter(Boolean).join(', ')}</span>
               </li>
             ))}
           </ul>
@@ -89,7 +89,7 @@ function useDeletion(kind: ItemKind, id: string, label: string, onDeleted: () =>
 function Choices({ deps, busy, onCancel, onDelete }: { deps: Dependent[] | null; busy: boolean; onCancel: () => void; onDelete: (cascade: boolean) => void }) {
   const used = deps != null && deps.length > 0;
   return (
-    <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-2.5">
+    <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">
       <Button onClick={onCancel}>Cancel</Button>
       {used
         ? <>

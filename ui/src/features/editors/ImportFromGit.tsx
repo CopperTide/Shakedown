@@ -18,7 +18,7 @@ const ACTION: Record<GitImport['items'][number]['action'], string> = {
 };
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return <section className="grid gap-1"><h4 className="text-2xs font-medium text-muted"><Hint hint={hint}>{title}</Hint></h4>{children}</section>;
+  return <section className="grid gap-1"><h4 className="text-xs font-medium text-muted"><Hint hint={hint}>{title}</Hint></h4>{children}</section>;
 }
 
 /** What the repo holds and what importing it does. */
@@ -33,21 +33,21 @@ export function ImportPlan({ plan }: { plan: GitImport }) {
       </p>
       {issues.length > 0 && <ul role="alert" className="grid gap-1 text-alarm">{issues.map((m) => <li key={m}>{m}</li>)}</ul>}
       <Section title={`Packages (${plan.packages.length})`}>
-        {plan.packages.length ? <ul className="grid gap-0.5">{plan.packages.map((p) => <li key={p.name}>{p.name} <span className="text-faint">· {p.kind} · <span className="font-mono text-2xs">{p.dir}</span>{p.python ? ' · Python (uv)' : ''}</span></li>)}</ul> : <p className="text-faint">No packages.</p>}
+        {plan.packages.length ? <ul className="grid gap-1">{plan.packages.map((p) => <li key={p.name}>{p.name} <span className="text-faint">· {p.kind} · <span className="font-mono text-xs">{p.dir}</span>{p.python ? ' · Python (uv)' : ''}</span></li>)}</ul> : <p className="text-faint">No packages.</p>}
       </Section>
       <Section title={`Project files (${plan.items.length})`}>
-        {plan.items.length ? <ul className="grid gap-0.5">{plan.items.map((i) => <li key={`${i.kind}/${i.id}`} title={i.reason ?? undefined}>{i.label} <span className="text-faint">· {i.kind} · {ACTION[i.action]}</span></li>)}</ul> : <p className="text-faint"><Hint hint="The repo is not a project folder: no worlds, scenarios, setups or experiments.">None</Hint></p>}
+        {plan.items.length ? <ul className="grid gap-1">{plan.items.map((i) => <li key={`${i.kind}/${i.id}`} title={i.reason ?? undefined}>{i.label} <span className="text-faint">· {i.kind} · {ACTION[i.action]}</span></li>)}</ul> : <p className="text-faint"><Hint hint="The repo is not a project folder: no worlds, scenarios, setups or experiments.">None</Hint></p>}
       </Section>
-      {plan.views.length > 0 && <Section title="Views"><ul className="grid gap-0.5">{plan.views.map((v) => <li key={`${v.world}/${v.file}`}>{v.world} <span className="font-mono text-2xs text-faint">{v.file}</span></li>)}</ul></Section>}
+      {plan.views.length > 0 && <Section title="Views"><ul className="grid gap-1">{plan.views.map((v) => <li key={`${v.world}/${v.file}`}>{v.world} <span className="font-mono text-xs text-faint">{v.file}</span></li>)}</ul></Section>}
       {plan.compose.length > 0 && (
         <Section title="Compose files" hint="Candidates for the service integration.">
-          <ul className="grid gap-0.5">{plan.compose.map((c) => <li key={c.file}><span className="font-mono text-2xs">{c.file}</span> <span className="text-faint">· {c.services.join(', ')}</span></li>)}</ul>
+          <ul className="grid gap-1">{plan.compose.map((c) => <li key={c.file}><span className="font-mono text-xs">{c.file}</span> <span className="text-faint">· {c.services.join(', ')}</span></li>)}</ul>
         </Section>
       )}
       {plan.notes.length > 0 && (
         <details className="text-xs text-muted">
           <summary className="cursor-pointer">{`Notes (${plan.notes.length})`}</summary>
-          <ul className="mt-1 grid gap-0.5">{plan.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+          <ul className="mt-1 grid gap-1">{plan.notes.map((n) => <li key={n}>{n}</li>)}</ul>
         </details>
       )}
     </div>

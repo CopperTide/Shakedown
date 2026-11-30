@@ -38,7 +38,7 @@ export default function ScenarioEditor() {
   const [active, setActive] = useState('overview');
   const navigate = useNavigate();
   const experiments = experimentsUsing(useProjectItems('experiments').data ?? [], id);
-  if (!ed.draft) return ed.error ? <p role="alert" className="p-7 text-alarm">{ed.error.message}</p> : <LoadingState label="Loading the scenario" />;
+  if (!ed.draft) return ed.error ? <p role="alert" className="p-8 text-alarm">{ed.error.message}</p> : <LoadingState label="Loading the scenario" />;
   return (
     <EditorFrame title={ed.draft.label} hint="An incident or test inside one world." sections={sectionsWith(experiments.length)}
       actions={<DeleteItemDialog kind="scenarios" id={id} label={ed.draft.label} onDeleted={() => navigate('/scenarios')} />} active={active} onSelect={setActive}

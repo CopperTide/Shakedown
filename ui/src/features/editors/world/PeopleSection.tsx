@@ -18,12 +18,12 @@ export default function PeopleSection({ world, onChange }: { world: WorldBody; o
           render={(p) => <span><span className="font-medium">{p.label}</span> <span className="text-faint">{p.role}</span></span>} />
       </Card>
       <Card title="Add a person">
-        <div className="grid gap-3 p-[18px] md:grid-cols-3">
+        <div className="grid gap-3 p-4 md:grid-cols-3">
           <TextField label="Person id" mono value={f.id} onChange={(v) => setF({ ...f, id: v })} />
           <TextField label="Person name" value={f.label} onChange={(v) => setF({ ...f, label: v })} placeholder="Planner on call" />
           <TextField label="Role" value={f.role} onChange={(v) => setF({ ...f, role: v })} placeholder="planner" />
         </div>
-        <div className="flex justify-end border-t border-line px-[18px] py-2.5"><Button disabled={!f.id || !f.label} onClick={add}>Add person</Button></div>
+        <div className="flex justify-end border-t border-line px-4 py-3"><Button disabled={!f.id || !f.label} onClick={add}>Add person</Button></div>
       </Card>
     </div>
   );

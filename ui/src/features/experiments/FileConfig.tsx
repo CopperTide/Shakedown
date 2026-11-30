@@ -25,7 +25,7 @@ export function FileProblems({ problems }: { problems: Problem[] }) {
     <Card title="Problems">
       <ul className="divide-y divide-line">
         {problems.map((p) => (
-          <li key={`${p.pointer}${p.message}`} className="flex items-center gap-2 px-[18px] py-2.5 text-sm text-warn">
+          <li key={`${p.pointer}${p.message}`} className="flex items-center gap-2 px-4 py-3 text-sm text-warn">
             <AlertTriangle className="size-4" aria-hidden="true" />{p.message}
           </li>
         ))}

@@ -14,13 +14,13 @@ export function PageHeader({ title, status, meta, actions, children, width = 'fu
   title: ReactNode; status?: ReactNode; meta?: ReactNode; actions?: ReactNode; children?: ReactNode; width?: Width; className?: string;
 }) {
   return (
-    <header className={cn('flex flex-col gap-2 px-4 pt-6 pb-1 sm:px-7', WIDTH[width], className)}>
+    <header className={cn('flex flex-col gap-2 px-4 pt-6 pb-1 sm:px-8', WIDTH[width], className)}>
       <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="min-w-0 truncate font-display text-[30px] leading-tight font-normal">{title}</h1>
+        <h1 className="min-w-0 truncate font-display text-display leading-tight font-normal">{title}</h1>
         {status}
-        {actions && <div className="ml-auto flex flex-wrap items-center gap-1.5">{actions}</div>}
+        {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {meta && <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">{meta}</div>}
+      {meta && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">{meta}</div>}
       {children}
     </header>
   );
@@ -28,7 +28,7 @@ export function PageHeader({ title, status, meta, actions, children, width = 'fu
 
 /** The scrolling area under the header. */
 export function PageBody({ className, width = 'full', ...props }: ComponentProps<'main'> & { width?: Width }) {
-  return <main className={cn('flex min-w-0 flex-col gap-4 px-4 py-4 sm:px-7', WIDTH[width], className)} {...props} />;
+  return <main className={cn('flex min-w-0 flex-col gap-4 px-4 py-4 sm:px-8', WIDTH[width], className)} {...props} />;
 }
 
 /** A labelled figure in a header or an overview: the label small above, the value in mono below. */
@@ -37,7 +37,7 @@ export function Stat({ label, value, abnormal = false, title, children, classNam
 }) {
   return (
     <div className={cn('flex min-w-0 flex-col', className)} title={title}>
-      <span className="text-2xs font-medium whitespace-nowrap text-muted">{label}</span>
+      <span className="text-xs font-medium whitespace-nowrap text-muted">{label}</span>
       <span className={cn('text-sm break-words tabular-nums', abnormal && 'font-semibold text-alarm')}>{value}</span>
       {children}
     </div>

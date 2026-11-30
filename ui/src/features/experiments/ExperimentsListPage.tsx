@@ -48,7 +48,7 @@ function EarlierRows({ list }: { list: Experiment[] | { id: string }[] }) {
         const sm = d ? summaryOf(d) : null;
         return (
           <li key={id}>
-            <Link to={`/experiments/${id}`} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5 pr-4 pl-12 hover:bg-hover">
+            <Link to={`/experiments/${id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-4 pl-10 hover:bg-hover">
               {sm ? <><SaidMark said={sm.said} /><Pieces pieces={piecesOf(sm, 'list')} /></> : <span className="text-xs text-faint">…</span>}
             </Link>
           </li>
@@ -68,16 +68,16 @@ function GroupRow({ row: { g, sm }, ticked, onTick }: { row: Row; ticked: boolea
         {live || !g.latest
           ? <span className="w-3.5 shrink-0" />
           : <Checkbox aria-label={`Tick ${g.label}`} checked={ticked} onChange={(e) => onTick(e.target.checked)} />}
-        <Link to={g.href} className="flex min-w-0 flex-1 flex-col gap-0.5 py-2.5 pr-3 sm:flex-row sm:items-center sm:gap-4">
-          <span className="flex min-w-0 items-center gap-1.5 sm:w-2/5 sm:shrink-0"><span className="truncate text-sm font-medium">{g.label}</span><Problems g={g} /></span>
-          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+        <Link to={g.href} className="flex min-w-0 flex-1 flex-col gap-1 py-3 pr-3 sm:flex-row sm:items-center sm:gap-4">
+          <span className="flex min-w-0 items-center gap-2 sm:w-2/5 sm:shrink-0"><span className="truncate text-sm font-medium">{g.label}</span><Problems g={g} /></span>
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
             {sm ? <><SaidMark said={sm.said} /><Pieces pieces={piecesOf(sm, 'list')} /></> : <span className="text-xs text-faint">{g.latest ? '…' : 'Not run'}</span>}
           </span>
           <ChevronRight className="hidden size-4 shrink-0 text-faint sm:block" aria-hidden="true" />
         </Link>
       </div>
       {g.earlier.length > 0 && (
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="ml-11 pb-2 text-xs text-muted hover:text-fg">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="ml-10 pb-2 text-xs text-muted hover:text-fg">
           {g.earlier.length} earlier {open ? '▾' : '▸'}
         </button>
       )}
@@ -139,13 +139,13 @@ export default function ExperimentsListPage() {
         {error && <ErrorState error={String(error)} onRetry={reload} />}
         {loaded && rows.length === 0 ? <EmptyState title="No experiments yet" action={newButton} /> : (
           <Card>
-            <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
               <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" className="max-w-56" aria-label="Search" />
               <Segmented label="Status" value={filter} options={FILTERS} onChange={setFilter} className="max-w-full overflow-x-auto" />
             </div>
             {running.length > 0 && (
               <section aria-label="Running" className="border-b border-line">
-                <h2 className="px-4 pt-2.5 text-2xs font-medium text-faint">Running</h2>
+                <h2 className="px-4 pt-3 text-xs font-medium text-faint">Running</h2>
                 <Rows rows={running} ticked={ticked} tick={tick} />
               </section>
             )}

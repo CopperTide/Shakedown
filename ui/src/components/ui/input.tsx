@@ -9,7 +9,7 @@ export function Input({ className, ...props }: ComponentProps<'input'>) {
 }
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
-  return <textarea className={cn(control, 'h-auto py-1.5 font-mono text-xs leading-5', className)} {...props} />;
+  return <textarea className={cn(control, 'h-auto py-2 font-mono text-xs leading-5', className)} {...props} />;
 }
 
 /** The platform select, styled: right on every device, and keyboard-complete. */
@@ -25,7 +25,7 @@ export function Checkbox({ className, ...props }: Omit<ComponentProps<'input'>, 
 export function Field({ label, hint, className, children }: { label: ReactNode; hint?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <label className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <span className="text-2xs font-medium text-muted"><Hint hint={hint}>{label}</Hint></span>
+      <span className="text-xs font-medium text-muted"><Hint hint={hint}>{label}</Hint></span>
       {children}
     </label>
   );

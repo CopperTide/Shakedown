@@ -38,7 +38,7 @@ function Hop({ e, runId }: { e: Experiment; runId: string }) {
     ? <Button asChild variant="ghost" size="sm" className="size-7 px-0"><Link to={to.href} aria-label={label} title={`${label}: ${to.setup}, run ${to.n}`}>{icon}</Link></Button>
     : <Button variant="ghost" size="sm" className="size-7 px-0" aria-label={label} disabled>{icon}</Button>);
   return (
-    <span className="flex items-center gap-0.5 text-xs text-muted">
+    <span className="flex items-center gap-1 text-xs text-muted">
       {arrow(prev, 'Previous run', <ChevronLeft />)}
       <span className="tabular-nums">{at >= 0 ? `${started[at].setup} · run ${started[at].n} of ${started[at].of}` : `${started.length} runs`}</span>
       {arrow(next, 'Next run', <ChevronRight />)}
@@ -50,7 +50,7 @@ function Setups({ e, runId, picks }: { e: Experiment; runId: string; picks: Pick
   const { columns } = switchOf(e, runId);
   const pick = { current: runId, picked: picks?.picked, onPick: picks ? (c: { branchId: string | null }) => c.branchId && picks.toggle(c.branchId) : undefined };
   return columns.map((c) => (
-    <div key={c.id} className="flex items-center gap-3 px-3 py-1.5">
+    <div key={c.id} className="flex items-center gap-3 px-3 py-2">
       <span className="w-44 shrink-0 truncate text-xs font-medium" title={c.team}>{c.name}</span>
       <RunStrip runs={c.runs} pick={pick} />
     </div>
@@ -60,12 +60,12 @@ function Setups({ e, runId, picks }: { e: Experiment; runId: string; picks: Pick
 /** This run's original and reruns, each a link (a tick box while picking). */
 function Reruns({ runId, branchId, siblings, picks }: { runId: string; branchId: string; siblings: Branch[]; picks: Picks }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
       <span className="w-44 shrink-0 text-xs font-medium">Reruns</span>
       {branchTree(siblings).map(({ branch: b, depth }) => {
         const name = depth ? `↳ ${b.fork_note ?? 'Rerun'}` : 'Original';
         const ticked = !!picks?.picked.has(b.id);
-        const look = cn('flex max-w-56 items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs', b.id === branchId ? 'border-fg' : 'border-line', ticked && 'border-accent bg-accent-soft');
+        const look = cn('flex max-w-56 items-center gap-2 rounded-md border px-2 py-1 text-xs', b.id === branchId ? 'border-fg' : 'border-line', ticked && 'border-accent bg-accent-soft');
         return picks
           ? <button key={b.id} type="button" aria-pressed={ticked} onClick={() => picks.toggle(b.id)} className={look}><span className="truncate">{name}</span><StatusChip of={b} /></button>
           : <Link key={b.id} to={`/runs/${runId}/${b.id}`} className={look}><span className="truncate">{name}</span><StatusChip of={b} /></Link>;
