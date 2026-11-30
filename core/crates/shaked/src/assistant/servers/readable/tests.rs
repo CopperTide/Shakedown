@@ -86,6 +86,106 @@ fn right_to_left_letters_stay_only_on_their_own() {
     assert_eq!(same(&format!("a {word}")), format!("\"a {hebrew}\""));
 }
 
+/// A sentence that has right-to-left letters stays readable, and the card shows it strict too,
+/// so its order can't hide anything; one without them needs no second form.
+#[test]
+fn right_to_left_free_text_is_also_shown_strict() {
+    for (sentence, turns_it) in [
+        (SENTENCES[7], true),
+        (SENTENCES[8], true),
+        (SENTENCES[0], false),
+    ] {
+        let v = json!({ "note": sentence });
+        assert_eq!(turns(&v), turns_it, "{sentence}");
+        let strict = strict_json(&v);
+        assert_eq!(serde_json::from_str::<Value>(&strict).unwrap(), v);
+        if turns_it {
+            assert!(strict.is_ascii() || !strict.chars().any(rtl), "{strict}");
+        }
+    }
+}
+
+/// A brand glued to a word of another script stays readable; a lookalike inside one doesn't.
+#[test]
+fn a_latin_word_beside_another_script_stays_readable() {
+    let said = "Купил iPhone-ом 2 шт.";
+    assert_eq!(json(&json!({ "n": said })), format!("{{\"n\":\"{said}\"}}"));
+}
+
+/// Ordinary sentences, each with digits, a currency and a product name, as people write them.
+const SENTENCES: [&str; 15] = [
+    "Bitte bestelle 3 Stück iPhone 15 für 999,99 € bis Freitag – danke!",
+    "J’ai commandé 2 MacBook Air à 1 299 € — livraison le 3 mai…",
+    "Tôi đã mua 2 chiếc iPhone 15 với giá 25.990.000 ₫ hôm qua.",
+    "Zamówiłem 2 sztuki Galaxy S24 za 3 999 zł, dostawa jutro.",
+    "Dün 2 adet iPhone 15 aldım, toplam 45.999 ₺ ödedim; kırmızı olanı.",
+    "Я купил 2 iPhone 15 за 89 990 ₽ — доставка завтра.",
+    "Αγόρασα 2 iPhone 15 για 999 € χθες.",
+    "קניתי 2 מכשירי iPhone 15 ב־3,999 ₪ אתמול.",
+    "اشتريت 2 من iPhone 15 بسعر 3,999 ريال أمس.",
+    "मैंने कल 2 iPhone 15 ₹79,900 में खरीदे।",
+    "ฉันซื้อ iPhone 15 จำนวน 2 เครื่อง ราคา 32,900 บาท เมื่อวาน",
+    "我昨天买了2台iPhone 15手机，一共花了11998元。",
+    "昨日iPhone 15を2台買いました。合計は249,800円です。",
+    "어제 iPhone 15를 2대 샀어요. 총 2,500,000원입니다.",
+    "Great job 🎉👍 on the 2nd release of Shakedown 2.0!",
+];
+
+/// Free text of any language stays as it is written: its letters, punctuation, digits,
+/// currency signs, emoji and the Latin words mixed in.
+#[test]
+fn ordinary_sentences_of_any_language_stay_readable() {
+    for sentence in SENTENCES {
+        let v = json!({ "note": sentence });
+        assert_eq!(json(&v), format!("{{\"note\":\"{sentence}\"}}"));
+    }
+}
+
+/// A letter of Lisu or Cherokee looks Latin: in an address, an identifier or a key it is
+/// escaped, and in free text too, since those scripts are mostly lookalikes.
+#[test]
+fn lookalike_scripts_are_escaped() {
+    let lisu: String = [0xA4EE, 0xA4D1, 0xA4D1, 0xA4E1, 0xA4F0]
+        .map(|c| char::from_u32(c).unwrap())
+        .iter()
+        .collect();
+    let escaped: String = ["a4ee", "a4d1", "a4d1", "a4e1", "a4f0"].map(u).concat();
+    let to = json(&json!({ "to": format!("{lisu}.com") }));
+    assert_eq!(to, format!("{{\"to\":\"{escaped}.com\"}}"));
+    let key = json(&json!({ lisu.clone(): 1 }));
+    assert_eq!(key, format!("{{\"{escaped}\":1}}"));
+    let said = json(&json!({ "note": format!("Buy {lisu} shares") }));
+    assert_eq!(said, format!("{{\"note\":\"Buy {escaped} shares\"}}"));
+    let cherokee: String = [0x13DA, 0x13A2, 0x13B5, 0x13AC]
+        .map(|c| char::from_u32(c).unwrap())
+        .iter()
+        .collect();
+    let shown = text(&format!("{cherokee}.example"));
+    assert!(!shown.contains(&cherokee), "{shown}");
+}
+
+/// In free text, what can't be seen or reverses the order is still escaped, and so is a
+/// lookalike in a word with Latin letters.
+#[test]
+fn free_text_still_shows_what_hides() {
+    let zwsp = char::from_u32(0x200B).unwrap();
+    let rlo = char::from_u32(0x202E).unwrap();
+    let said = json(&json!({ "note": format!("hello{zwsp} world {rlo}today") }));
+    assert_eq!(
+        said,
+        format!(
+            "{{\"note\":\"hello{} world {}today\"}}",
+            u("200b"),
+            u("202e")
+        )
+    );
+    let mixed = json(&json!({ "note": "Log in to p\u{430}ypal now" }));
+    assert_eq!(
+        mixed,
+        format!("{{\"note\":\"Log in to p{}ypal now\"}}", u("0430"))
+    );
+}
+
 #[test]
 fn arguments_are_compact_json_with_their_keys_escaped_too() {
     let v = json!({"to\u{200b}": ["a", 1, true, null], "n": 2.5});

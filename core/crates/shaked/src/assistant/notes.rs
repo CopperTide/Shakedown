@@ -182,13 +182,13 @@ impl Reader<'_> {
             schema: Some(&schema),
         };
         let bytes = bytes_of(SYSTEM, std::slice::from_ref(&schema), &messages);
-        let prompt = Measured::default().tokens(bytes);
+        let prompt = Measured::default().prompt(self.model, bytes);
         let hold = self
             .spending
             .hold(estimate(self.model, prompt, MAX_TOKENS))?;
-        let reply = llm::call(&self.state.http, &call, &mut |_| {}).await.ok()?;
-        hold.settle(&reply.usage);
-        parse(&reply.text(), chunk)
+        let reply = llm::call(&self.state.http, &call, &mut |_| {}).await;
+        hold.ended(reply.as_ref().map(|r| &r.usage));
+        parse(&reply.ok()?.text(), chunk)
     }
 
     async fn kept(&self, key: &str) -> Option<Notes> {

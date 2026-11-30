@@ -20,16 +20,36 @@ pub fn fit(mut entry: Value, max: usize) -> Value {
     }
 }
 
-/// Cuts the longest string of `v` by `excess` bytes, keeping at least [`KEPT`]; false when no
-/// string is long enough to get shorter.
+/// Cuts the longest string of `v` by `excess` bytes, keeping at least [`KEPT`], and says so;
+/// false when no string is long enough to get shorter.
 fn cut_longest(v: &mut Value, excess: usize) -> bool {
     let mut best = (KEPT + NOTE, None);
     longest(v, String::new(), &mut best);
-    let Some(Value::String(s)) = best.1.and_then(|at| v.pointer_mut(&at)) else {
+    let Some(at) = best.1 else {
+        return false;
+    };
+    let Some(Value::String(s)) = v.pointer_mut(&at) else {
         return false;
     };
     *s = cut(s, s.len().saturating_sub(excess + NOTE).max(KEPT));
+    mark_shortened(v, &at);
     true
+}
+
+/// Marks `shortened: true` on the object that holds the string at `at`, and on the claim that
+/// holds it: a claim checked whole and then cut must not read as verified whole.
+fn mark_shortened(v: &mut Value, at: &str) {
+    let holder = at.rsplit_once('/').map_or("", |(holder, _)| holder);
+    let claim: String = at.split('/').take(4).collect::<Vec<_>>().join("/");
+    let in_claim = claim.starts_with("/report/claims/") && claim.len() < at.len();
+    for pointer in [Some(holder), in_claim.then_some(claim.as_str())]
+        .into_iter()
+        .flatten()
+    {
+        if let Some(Value::Object(object)) = v.pointer_mut(pointer) {
+            object.insert("shortened".into(), Value::Bool(true));
+        }
+    }
 }
 
 /// Finds the longest string in `v`, at JSON pointer `at`, if longer than `best`'s.
@@ -88,6 +108,20 @@ mod tests {
             .unwrap()
             .contains("more bytes"));
         assert_eq!(fit["report"]["claims"][0]["claim"], "short");
+    }
+
+    /// A verified claim whose words or quote were cut says so, on the quote and on the claim.
+    #[test]
+    fn a_shortened_claim_or_quote_says_it_was_shortened() {
+        let quote = json!({"branch": "b", "step": 1, "quote": "q".repeat(3_000)});
+        let entry = json!({"report": {"answer": "a", "open_questions": [], "claims": [
+            {"claim": "c".repeat(3_000), "verified": true, "evidence": [quote]},
+            {"claim": "whole", "verified": true, "evidence": []}]}});
+        let fit = fit(entry, 1_500);
+        let claims = &fit["report"]["claims"];
+        assert_eq!(claims[0]["shortened"], true, "{fit}");
+        assert_eq!(claims[0]["evidence"][0]["shortened"], true, "{fit}");
+        assert!(claims[1].get("shortened").is_none(), "{fit}");
     }
 
     /// When cutting strings isn't enough, the last claims are left out, and counted.

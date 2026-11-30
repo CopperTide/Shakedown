@@ -2,6 +2,15 @@
 //! message, or with an event stream that may carry the server's own requests before the answer.
 //! The server may give a session id on `initialize`, which goes with every later message, as does
 //! the agreed version. A 404 to a message with a session id means the session is gone.
+//!
+//! What a status says of a request that may have run ([`turned_away`]): a 4xx whose meaning is
+//! that the request was turned away before it was handled (400, 401, 403, 404, 405, 406, 413,
+//! 415, 422, 429) refuses it. A proxy between shaked and the server can't change that: one that
+//! passed the request on would pass the server's own answer back, and one that answers these
+//! itself (a sign-in at a gateway, a body too large, a rate limit) did so before passing it on.
+//! Every other status leaves the request's outcome unknown: a 5xx (a gateway's 502 or 504 may
+//! come after the server ran it), and 4xx such as 408, 409 or 410, which a server may send
+//! after it began.
 
 use std::collections::VecDeque;
 
@@ -12,15 +21,20 @@ use reqwest::{
 };
 use serde_json::Value;
 
-use super::{client::Transport, Failure, MAX_RESPONSE};
+use super::{
+    client::Transport,
+    hide::{Cut, Hider},
+    Failure, MAX_RESPONSE,
+};
 use crate::{layer::Policy, providers::reach, text::one_line};
 
 const SESSION: &str = "mcp-session-id";
 const VERSION: &str = "mcp-protocol-version";
 /// The most redirects followed, all within the server's origin.
 const MAX_REDIRECTS: usize = 5;
-/// The most of an error's body that is read, in bytes.
+/// The most of an error's body that is read, in bytes, and the most of it in a message.
 const MAX_ERROR_BODY: usize = 1_024;
+const MAX_SHOWN_BODY: usize = 300;
 
 /// The client every HTTP server is reached with: guarded like every client that carries a URL a
 /// person gave, and never redirected away from the server's origin, where its secret would go.
@@ -53,6 +67,8 @@ pub struct Http {
     url: Url,
     /// The header the secret goes in, and its value.
     secret: Option<(HeaderName, HeaderValue)>,
+    /// Hides the secret in what the server says, before it is cut.
+    hider: Hider,
     session: Option<HeaderValue>,
     version: Option<HeaderValue>,
     reading: Reading,
@@ -69,11 +85,14 @@ impl Http {
         let not_sent = |why: String| Failure::NotSent(why);
         let url = Url::parse(url).map_err(|e| not_sent(format!("its URL isn't one: {e}")))?;
         reach::reachable_as(&url, policy, "a tool server").map_err(not_sent)?;
+        let value = secret.map(|(_, v)| String::from_utf8_lossy(v).into_owned());
+        let hider = Hider::of(value.as_deref());
         let secret = secret.map(header).transpose().map_err(not_sent)?;
         Ok(Http {
             client,
             url,
             secret,
+            hider,
             session: None,
             version: None,
             reading: Reading::default(),
@@ -88,7 +107,7 @@ impl Http {
             return Err(Failure::Expired);
         }
         if !status.is_success() {
-            return Err(refused(response).await);
+            return Err(refused(response, &self.hider).await);
         }
         if message["method"] == "initialize" {
             self.session = response.headers().get(SESSION).cloned();
@@ -144,16 +163,37 @@ fn header((name, value): (&str, &[u8])) -> Result<(HeaderName, HeaderValue), Str
     Ok((name, value))
 }
 
-/// `e` without the URL, which may carry a credential.
+/// `e` without the URL, which may carry a credential. It holds no header or body, so no secret.
 fn short(e: reqwest::Error) -> String {
     let e = e.without_url().to_string();
     one_line(&e, 200)
 }
 
-/// An answer that isn't a success: its status, and the start of its body. Only the start is
-/// read; dropping the answer closes its connection.
-async fn refused(mut response: reqwest::Response) -> Failure {
+/// An answer that isn't a success: its status, and the start of its body, hidden before it is
+/// cut. Only the start is read; dropping the answer closes its connection. Refused when the
+/// status turned the request away ([`turned_away`]), else its outcome is unknown.
+async fn refused(response: reqwest::Response, hider: &Hider) -> Failure {
     let status = response.status();
+    let body = start_of(response, hider).await;
+    let what = match status {
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
+            " (check the server's secret and its header in Settings › Assistant)"
+        }
+        _ => "",
+    };
+    let why = format!(
+        "the server answered HTTP {status}{what}: {}",
+        one_line(&body, MAX_SHOWN_BODY)
+    );
+    match turned_away(status) {
+        true => Failure::Refused(why),
+        false => Failure::Lost(why),
+    }
+}
+
+/// The first [`MAX_ERROR_BODY`] bytes of `response`'s body, hidden: when there was more, the
+/// part of a value at the cut is hidden too.
+async fn start_of(mut response: reqwest::Response, hider: &Hider) -> String {
     let mut body = vec![];
     while body.len() < MAX_ERROR_BODY {
         match response.chunk().await {
@@ -161,18 +201,22 @@ async fn refused(mut response: reqwest::Response) -> Failure {
             _ => break,
         }
     }
+    let read_whole = body.len() < MAX_ERROR_BODY;
     body.truncate(MAX_ERROR_BODY);
     let body = String::from_utf8_lossy(&body);
-    let what = match status {
-        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
-            " (check the server's secret and its header in Settings › Assistant)"
-        }
-        _ => "",
-    };
-    Failure::Refused(format!(
-        "the server answered HTTP {status}{what}: {}",
-        one_line(&body, 300)
-    ))
+    match read_whole {
+        true => hider.text(&body),
+        false => hider.window(&body, Cut::End),
+    }
+}
+
+/// True for a status that means the request was turned away before it was handled (see the
+/// module's notes).
+fn turned_away(status: StatusCode) -> bool {
+    matches!(
+        status.as_u16(),
+        400 | 401 | 403 | 404 | 405 | 406 | 413 | 415 | 422 | 429
+    )
 }
 
 /// What the server sends back for the last request: what was read of it, and the rest.
@@ -193,9 +237,11 @@ impl Reading {
         let stream = match kind.split(';').next().map(str::trim) {
             Some("text/event-stream") => true,
             Some("application/json") => false,
+            // A success in a form that can't be read: the request may have run.
             _ => {
-                return Err(Failure::Refused(format!(
-                    "the server answered with {kind:?}, not JSON or an event stream"
+                return Err(Failure::Lost(format!(
+                    "the server answered with {:?}, not JSON or an event stream",
+                    one_line(kind, 100)
                 )))
             }
         };
@@ -262,8 +308,9 @@ impl Reading {
     }
 }
 
+/// An answer too big to read: the request may have run.
 fn too_big() -> Failure {
-    Failure::Refused(format!(
+    Failure::Lost(format!(
         "the server's answer is over {} MB, the most that is read",
         MAX_RESPONSE / 1024 / 1024
     ))

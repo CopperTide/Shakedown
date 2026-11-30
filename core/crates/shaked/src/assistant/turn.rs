@@ -30,7 +30,7 @@ use super::{
     router::{route, Asked, Plan, ReadFirst},
     screen::{Screen, Seen},
     session::Session,
-    spending::{bytes_of, estimate, Measured, Spending},
+    spending::{bytes_of, estimate, Estimate, Measured, Spending},
     tools::{
         tool_result, unusable, Needs, Outcome, Proposal, Told, Toolbox, MAX_RESULT, MAX_SHOWN,
         READ_RUN,
@@ -42,6 +42,9 @@ use crate::{app::AppState, auth::Caller, text::cut_chars};
 /// The most model calls one question takes.
 const MAX_STEPS: usize = 40;
 const MAX_TOKENS: u64 = 16_000;
+/// The most bytes a whole answer adds to what is sent: [`MAX_TOKENS`] at six bytes a token,
+/// for JSON's escapes and a thinking block's signature.
+const REPLY_BYTES: usize = MAX_TOKENS as usize * 6;
 /// How many calls that end in an error make the fast tier hand the answer to the main one.
 const ESCALATE_ERRORS: usize = 3;
 /// After how many model calls the fast tier hands the answer to the main one.
@@ -58,6 +61,9 @@ const UNKNOWN: &str =
 before you make it again.";
 /// Why a call that no longer fits isn't made.
 const AT_LIMIT: &str = "This question has reached its spending limit. Ask again to go on.";
+/// What takes the place of results the last call can't pay to read.
+const LEFT_OUT: &str = "This result was left out: the question is at its spending limit, and \
+this is its last call. Answer with what you have, and say what is still open.";
 /// How much of the last answer a router is shown, in characters.
 const MAX_CONTEXT: usize = 600;
 
@@ -211,9 +217,7 @@ impl Turn {
     async fn ready(&self, models: &Models, tools: &Toolbox) {
         let frame = frame(&self.options, &tools.specs());
         self.session.use_frame(&frame);
-        let spending = &self.spending;
-        let add = |u: &_| spending.add(u, true);
-        compact::if_long(&self.state, &self.session, models, add).await;
+        compact::if_long(&self.state, &self.session, models, &self.spending).await;
     }
 
     /// Adds the question's turn to what the model is sent, after everything that is cached:
@@ -275,12 +279,11 @@ impl Turn {
         let mut plan = match self.options.routing {
             Routing::Off => Plan::unrouted(Tier::Main),
             Routing::Question | Routing::Step => {
-                route(&self.state.http, &models.routers, &asked).await
+                route(&self.state.http, &models.routers, &asked, &self.spending).await
             }
         };
         plan.tier = self.options.tier.unwrap_or(plan.tier);
         plan.skill = named.or(plan.skill);
-        self.spending.add(&plan.usage, true);
         self.show_plan(models, &plan);
         plan
     }
@@ -331,7 +334,7 @@ impl Turn {
         let mut made_before = HashSet::new();
         for step in 1..=MAX_STEPS {
             tier = self.tier_for(&models, tier, step, (seen, question)).await;
-            let Some(last) = self.next_call(models.at(tier), &specs, step == MAX_STEPS) else {
+            let Some(last) = self.next_call(&models, tier, &specs, step == MAX_STEPS) else {
                 self.say_limit();
                 return End::Limit;
             };
@@ -399,8 +402,8 @@ impl Turn {
         step: usize,
         (seen, question): (&Seen, &str),
     ) -> Tier {
-        if step > 1 && self.options.routing == Routing::Step && self.options.tier.is_none() {
-            return self.next_tier(models, seen, question).await;
+        if step > 1 && self.routed_each_step() {
+            return self.next_tier(models, tier, seen, question).await;
         }
         let Some(why) = self.struggles(tier, step) else {
             return tier;
@@ -422,9 +425,7 @@ impl Turn {
     /// can't know how hard a question turns out to be, so the fast tier it picked hands over
     /// once (after that the tier is no longer fast). A tier the options fix never changes.
     fn struggles(&self, tier: Tier, step: usize) -> Option<String> {
-        let options = &self.options;
-        let picked = options.routing == Routing::Question && options.tier.is_none();
-        if !options.escalate || !picked || tier != Tier::Fast {
+        if !self.may_hand_over(tier) {
             return None;
         }
         let failed = self.failed.load(Ordering::Relaxed);
@@ -435,8 +436,21 @@ impl Turn {
         }
     }
 
-    /// The tier for the next call, from what the last results show.
-    async fn next_tier(&self, models: &Models, seen: &Seen, question: &str) -> Tier {
+    /// True when `tier` is the fast one the router picked, which may hand over to the main tier.
+    fn may_hand_over(&self, tier: Tier) -> bool {
+        let options = &self.options;
+        let picked = options.routing == Routing::Question && options.tier.is_none();
+        options.escalate && picked && tier == Tier::Fast
+    }
+
+    /// True when the router picks the tier before every call.
+    fn routed_each_step(&self) -> bool {
+        self.options.routing == Routing::Step && self.options.tier.is_none()
+    }
+
+    /// The tier for the next call, from what the last results show; `tier` when no router
+    /// answered, or the question can't pay for one.
+    async fn next_tier(&self, models: &Models, tier: Tier, seen: &Seen, question: &str) -> Tier {
         let messages = self.session.messages();
         let context = messages.last().map(|m| m["content"].to_string());
         let context = format!("last results: {}", context.unwrap_or_default());
@@ -446,9 +460,11 @@ impl Turn {
             context: &context,
             skills: &[],
         };
-        let plan = route(&self.state.http, &models.routers, &asked).await;
-        self.spending.add(&plan.usage, true);
-        plan.tier
+        let plan = route(&self.state.http, &models.routers, &asked, &self.spending).await;
+        match plan.router {
+            Some(_) => plan.tier,
+            None => tier,
+        }
     }
 
     /// Calls the model; when its provider fails, goes on with the backup, if there is one.
@@ -458,7 +474,7 @@ impl Turn {
         tools: &Toolbox,
         (tier, specs, last): (Tier, &[Value], bool),
     ) -> Result<Reply, Failure> {
-        let failure = match self.call(models.at(tier), specs, last).await {
+        let failure = match self.call(models, tier, specs, last).await {
             Ok(reply) => return Ok(reply),
             Err(f) => f,
         };
@@ -474,17 +490,25 @@ impl Turn {
         });
         *models = *backup;
         tools.use_models(models);
-        self.call(models.at(tier), specs, last).await
+        self.call(models, tier, specs, last).await
     }
 
     /// Whether the next call must be the last, or `None` when not even a last one fits: what it
-    /// may cost and, unless it is the last anyway, what a last call after it may cost. The
-    /// model is told when it is the last.
-    fn next_call(&self, model: &Model, specs: &[Value], last: bool) -> Option<bool> {
-        let (now, then) = self.estimates(model, specs);
+    /// may cost and, unless it is the last anyway, what a last call after it may cost. A last
+    /// call that can't pay to read the results of the step before is made without them, on what
+    /// was kept back for it. The model is told when it is the last.
+    fn next_call(&self, models: &Models, tier: Tier, specs: &[Value], last: bool) -> Option<bool> {
+        let (now, then) = self.estimates(models, tier, specs);
+        let fits_without = || {
+            self.session.leave_out_results(LEFT_OUT)
+                && self
+                    .spending
+                    .fits(self.estimates(models, tier, specs).0.most)
+        };
         let last = match () {
-            _ if !last && self.spending.fits(now + then) => false,
-            _ if self.spending.fits(now) => true,
+            _ if !last && self.spending.fits(now.most + then) => false,
+            _ if self.spending.fits(now.most) => true,
+            _ if fits_without() => true,
             _ => return None,
         };
         if last {
@@ -494,13 +518,38 @@ impl Turn {
         Some(last)
     }
 
-    /// What the next call may cost, and a last one after it, which reads one more full result.
-    fn estimates(&self, model: &Model, specs: &[Value]) -> (f64, f64) {
+    /// What the next call, to the model of `tier`, may cost; and what a last call after it may
+    /// cost, after a whole answer and a whole result more, at the dearest model the answer may
+    /// use by then.
+    fn estimates(&self, models: &Models, tier: Tier, specs: &[Value]) -> (Estimate, f64) {
         let messages = self.session.messages();
         let bytes = bytes_of(prompt::system(&self.options), specs, &messages);
-        let measured = *self.measured.lock().unwrap_or_else(|e| e.into_inner());
-        let cost = |bytes| estimate(model, measured.tokens(bytes), MAX_TOKENS);
-        (cost(bytes), cost(bytes + MAX_RESULT))
+        let measured = self
+            .measured
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let cost =
+            |model: &Model, bytes| estimate(model, measured.prompt(model, bytes), MAX_TOKENS);
+        let later = bytes + REPLY_BYTES + MAX_RESULT;
+        let then = (self.reachable(models, tier).into_iter())
+            .map(|model| cost(model, later).most)
+            .fold(0.0, f64::max);
+        (cost(models.at(tier), bytes), then)
+    }
+
+    /// The models the answer may use from `tier` on: any tier when the router picks one before
+    /// each call, the main one too when the fast one may hand over, and the same on the backup
+    /// provider.
+    fn reachable<'m>(&self, models: &'m Models, tier: Tier) -> Vec<&'m Model> {
+        let tiers = match () {
+            _ if self.routed_each_step() => vec![Tier::Fast, Tier::Main, Tier::Deep],
+            _ if self.may_hand_over(tier) => vec![tier, Tier::Main],
+            _ => vec![tier],
+        };
+        let all = std::iter::once(models).chain(models.backup.as_deref());
+        all.flat_map(|m| tiers.iter().map(move |t| m.at(*t)))
+            .collect()
     }
 
     fn say_limit(&self) {
@@ -514,9 +563,16 @@ impl Turn {
 
     /// One model call, its words shown as they come. It first holds what it may cost, and
     /// keeps back what a last call after it may cost, unless it is the `last`.
-    async fn call(&self, model: &Model, specs: &[Value], last: bool) -> Result<Reply, Failure> {
-        self.session.use_model(&model.label());
-        let (now, then) = self.estimates(model, specs);
+    async fn call(
+        &self,
+        models: &Models,
+        tier: Tier,
+        specs: &[Value],
+        last: bool,
+    ) -> Result<Reply, Failure> {
+        let model = models.at(tier);
+        self.session.use_model(&model.label(), model.is_claude());
+        let (now, then) = self.estimates(models, tier, specs);
         let hold = (self.spending.hold_own(now, (!last).then_some(then)))
             .ok_or_else(|| Failure::fatal(AT_LIMIT))?;
         let messages = self.session.messages();
@@ -531,11 +587,12 @@ impl Turn {
         };
         let mut open = None;
         let mut show = |delta: Delta| open = Some(self.stream(open, delta));
-        let reply = llm::call(&self.state.stream_http, &call, &mut show).await?;
+        let reply = llm::call(&self.state.stream_http, &call, &mut show).await;
+        hold.ended(reply.as_ref().map(|r| &r.usage));
+        let reply = reply?;
         let bytes = bytes_of(call.system, specs, &messages);
         let mut measured = self.measured.lock().unwrap_or_else(|e| e.into_inner());
-        measured.counted(&reply.usage, bytes);
-        hold.settle(&reply.usage);
+        measured.counted(model, &reply.usage, bytes);
         Ok(reply)
     }
 

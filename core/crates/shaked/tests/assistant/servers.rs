@@ -491,6 +491,55 @@ fn other_arguments_never_get_a_programs_variables() {
     });
 }
 
+/// An argument that looks like a relative path is kept, and Settings' answer warns that the
+/// program starts in an empty folder of its own; an absolute one isn't warned about.
+#[test]
+fn a_relative_path_in_the_arguments_is_warned_about() {
+    run(async {
+        let fx = Fx::new("srv-warn", vec![]).await;
+        let program = json!({"name": "files", "transport": "stdio", "command": "python3",
+            "args": ["server.py"]});
+        let (status, row) = fx.app.post(SERVERS, program).await;
+        assert_eq!(status, 200, "{row}");
+        let warnings = row["warnings"].as_array().unwrap();
+        assert_eq!(warnings.len(), 1, "{row}");
+        let warned = warnings[0].as_str().unwrap();
+        assert!(
+            warned.contains("server.py") && warned.contains("absolute path"),
+            "{warned}"
+        );
+        let fixed = json!({"name": "files", "transport": "stdio", "command": "python3",
+            "args": [fixture()], "version": row["version"]});
+        let (status, now) = put(&fx, &path_of(&row), fixed).await;
+        assert_eq!(status, 200, "{now}");
+        assert_eq!(now["warnings"], json!([]));
+    });
+}
+
+/// A program's ordinary variables stay in what it says, so the model reads the right zone and
+/// path; only its secret ones are hidden.
+#[test]
+fn a_programs_ordinary_variables_stay_in_its_results() {
+    run(async {
+        let echo = json!({"server": "files", "tool": "echo",
+            "arguments": {"zone": "Europe/Berlin", "key": "hunter2-secret"}});
+        let fx = Fx::new("srv-plain", vec![call("tools_call", echo), text("Ok.")]).await;
+        let program = json!({"name": "files", "transport": "stdio", "command": "python3",
+            "args": [fixture()], "env": {"TZ": "Europe/Berlin", "SECRET_X": "hunter2-secret"}});
+        assert_eq!(fx.app.post(SERVERS, program).await.0, 200);
+        fx.ask("Echo it").await;
+        let item = fx.waiting().await;
+        fx.decide(&item, true, None).await;
+        fx.ended().await;
+        let told = &fx.told(1)[0];
+        assert!(
+            told.contains("Europe/Berlin") && told.contains("[hidden]"),
+            "{told}"
+        );
+        assert!(!told.contains("hunter2-secret"), "{told}");
+    });
+}
+
 /// A program is started without a shell, with only `PATH`, `HOME` and what the person set,
 /// tested from Settings and called by the assistant after a yes.
 #[test]

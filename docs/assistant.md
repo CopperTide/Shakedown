@@ -48,24 +48,42 @@ then uses: a deploy is built from the files it just compared, and an edit of an 
 compares again as it writes. Only a program that writes the same file at the very moment of the write isn't seen. Otherwise it runs exactly what you saw, and the model is told that it is done. Work you agreed
 to may still finish if you stop the answer. If you say
 no, you can say what you want instead. **Its own model calls don't ask first.** One question may make at most 40
-of them and cost at most $3.00, with its subagents and the helpers that read runs (`spending.rs`). Before each
-model call, the most it can cost is held from that total, in one step, so calls at the same time can't all pass:
-every prompt token is priced as a cache write (at the long-context rate above its threshold) and the whole
-answer at its limit. The prompt is what the provider counted at the last call, plus each byte added since as a
-third of a token. When the call ends, its real cost takes the estimate's place; a call that failed, was cut off
-or was stopped keeps the estimate, since what it was billed isn't known. A call that doesn't fit isn't made.
-Helpers and subagents leave room for the answer's own last call. When not even that fits, the answer stops with
-a notice and no further call. A Claude tier on OpenRouter is priced as on Claude's API. A model without a known
-price holds nothing: its calls are only checked against the total so far, and the call limits bound them. Runs it
-starts cost extra.
+of them and cost at most $3.00, with its subagents, the routers, the summary of a long chat and the helpers that
+read runs (`spending.rs`). Before each model call, the most it can cost is held from that total, in one step, so
+calls at the same time can't all pass. The estimate prices the whole answer at its limit, and the prompt in two
+parts. The tokens that the provider's cache served or was given in the last call of the same conversation, to the
+same model, less than 4 minutes ago, are priced at the cache-read rate; 10% of them are priced as a write, as a
+margin. Every other prompt token is priced as a cache write (at the long-context rate above its threshold). The
+prompt is what the provider counted at the last call, plus each byte added since as a third of a token.
 
-The worst case, from the code: $3.00, plus one routing call per step with `routing: step` (routing and the summary
-of a long chat aren't held), plus what a provider bills above an estimate (only a prompt with more than one
-token per three bytes, such as text in some scripts). What is held, at Sonnet 5.5's $2/$10 per million tokens:
-for the answer's own call with a prompt of 160,000 tokens (a chat just short of its summary) and 16,000 tokens
-out, about $0.56 (on Opus 5.5 about $1.12), and as much again kept back for its last call; for a subagent's call
-at its largest prompt (about 170,000 tokens: 9 replies of 4,000 tokens and 4 results of 10,000 bytes each) and
-4,000 tokens out, about $0.46. Held amounts are let go as each call ends, so they only matter near the limit.
+When the call ends, its real cost takes the estimate's place. A call that the provider surely didn't bill costs
+nothing: one that couldn't connect, or that got 401, 429 or 529 before anything streamed, on every try. So the
+backup provider can still answer. Any other failure, a cut-off or a stop keeps the estimate, since what it was
+billed isn't known. A call that doesn't fit isn't made: a router's or a summary's is then skipped, and the answer
+goes on without it.
+
+**A question always gets its last answer.** Each call of the answer's own keeps back what a last call after it
+can cost: after a whole answer (16,000 tokens, counted as 96 KB) and a whole result (30 KB) more, at the dearest
+model the answer may use by then. That is every tier with `routing: step`, the main tier too when the fast one may
+hand over, and the same tiers on the backup provider. Helpers and subagents can't use what is kept back. When the
+last call can't pay to read the results of the step before (several long results at once), those results are
+replaced by a short note, and the last call is made on what was kept. A Claude tier on OpenRouter is priced as on
+Claude's API.
+
+**A model without a known price** is priced like the dearest model in `docs/prices.toml` (now Claude Fable 5.1,
+$10 in and $50 out per million tokens), before its call and after it, for the tokens it used. Its cost is still
+shown as unknown; only the limit counts it. A model on your own server (`local:<name>`) costs its declared rate
+(`SHAKEDOWN_LOCAL_PRICE_<NAME>`), or nothing, so a free local model is never held back. Runs it starts cost extra.
+
+The worst case, from the code: $3.00, plus what a provider bills above an estimate. That can happen in two ways:
+a prompt with more than one token per three bytes (text in some scripts), or a cache that the provider dropped
+before its 5 minutes, so tokens priced as reads are written again. What is held: on Opus 5.5, a step of a long
+answer (160,000 tokens of prompt, 4,000 of them new, the rest from the cache) holds about $0.45, mostly for its
+16,000 tokens of answer, and keeps about $0.5 back for the last call; it costs about $0.08. Such an answer gets
+24 ordinary steps (about $1.93) before its last call, instead of 7 when every token was priced as a write. On
+Sonnet 5.5 all of this is about half. A subagent's call at its largest prompt (about 170,000 tokens: 9 replies of
+4,000 tokens and 4 results of 10,000 bytes each) and 4,000 tokens out holds about $0.46 on Sonnet without a warm
+cache. Held amounts are let go as each call ends, so they only matter near the limit.
 
 Only a person on their own shaked can use it. An agent with a token could agree to its own calls; agents have
 the same operations over [MCP](reference.md#use-shakedown-from-an-agent-mcp). Where shaked serves others
@@ -215,20 +233,34 @@ context. It uses them for questions that split into independent parts, such as t
   call (of at most a minute) to report with what it has; at the question's limit it makes no further call. If it
   doesn't report, its result says why, with its own words so far. A call of its that was cut off counts at its
   estimate, in the question's total and in the subagent's `usage`.
-- **One that fails never fails the others.** A model call that fails ends its work like a limit (`error`): the
-  results it was given last become short errors, since they may be why, and it gets its last call. What a failed
-  or stopped subagent spent still counts. Stopping the answer stops them all.
+- **One that fails never fails the others.** A model call that fails ends its work like a limit (`error`): every
+  result it was given becomes a short error, the older ones too, since they may be why (a prompt too long), and
+  it gets its last call. When the provider was overloaded or rate-limited, it waits 10 seconds first. What a
+  failed or stopped subagent spent still counts. Stopping the answer stops them all.
 - **A report** is `{answer, claims: [{claim, evidence: [{branch, step, quote}], docs: [{file, from, to, quote}],
   results: [{experiment, quote}]}], open_questions}`. Each quote is looked up where it says: in its step (with the
   code that checks diagnoses), in at most 60 lines of Shakedown's own docs, or in the experiment's
-  `experiments_results`. A quote must say something: at least two words, such as a field with its value
-  (`"order":"#W1"`); and one from a run must not be in more than a quarter of its steps (and more than two). At most
-  6 runs and 6 experiments are looked up, one at a time; quotes from others say "too many". A claim gets
-  `verified: true` only when it has a quote and every quote holds. This proves that each quote is written where it
-  says and is specific; it can't prove that a quote supports its claim, nor that the answer follows from the
-  claims. The answer itself is never checked: `checked` counts the claims and those verified, and the assistant is
-  told that a report is data and its answer unchecked. A report is never refused for a quote, so the assistant
-  knows what is proven and what isn't.
+  `experiments_results`. A report's check after its last call has 30 seconds.
+  - A quote must say something: at least 8 characters and two words. In Chinese, Japanese, Thai, Lao, Khmer,
+    Myanmar and Tibetan, written without spaces, each character counts twice toward the length and every two
+    characters make a word, so `已经发货` says something and `发货` doesn't.
+  - A quote that is only fields with one-token values, such as `"id":"toolu_01X"` or `order: #W1`, proves only
+    that the step has that id. It may stand with other quotes, but a claim with only such quotes isn't verified
+    (`problem` says so).
+  - A quote in more than a quarter of a run's steps (and more than two), or of the rows of the longest list in an
+    experiment's results, isn't specific. It can still verify a claim about it, such as an error that recurs: when
+    the claim shares one of its words (of 4 or more letters, or any word in a script without spaces), the quote
+    holds and is marked `common: true`. Otherwise it doesn't hold. Docs quotes aren't checked for this.
+  - At most 6 runs and 6 experiments are looked up, one at a time; quotes from others say "too many".
+  - A claim gets `verified: true` only when it has a quote, every quote holds, and one of them is more than an id.
+    This proves that each quote is written where it says and says something; it can't prove that a quote supports
+    its claim, nor that the answer follows from the claims. When a claim or a quote is cut to fit what the model
+    reads or the page gets, it and its claim say `shortened: true`.
+  - The answer itself is never checked: `checked` counts the claims and those verified. The assistant is told
+    that a report is data and its answer unchecked, and no text in a report can open or close one of the prompt's
+    blocks. A report is never refused for a quote, so the assistant knows what is proven and what isn't.
+  - A diagnosis's evidence follows the same rules: one that is only ids is refused, and a common quote holds only
+    when its headline or cause is about it (then it is marked `common: true`).
 - **The cache is warmed.** Subagents with the same model, instructions and tools send the same start of the
   prompt. Of three or more of them, the first starts alone, and the rest start once its answer begins to stream,
   or once its call ends in any way, or after 15 seconds. Fewer, or a conversation without the cache, start at
@@ -263,11 +295,14 @@ is `{results: [...]}`, one per task, in order:
 ```
 
 `limit`, `error` and `found` come only when they apply; `limit` is `calls`, `cost`, `time`, `question` or `error`. A
-claim without any quote has `"problem": "it has no evidence"`. Each quote has `page` when it holds and `problem`
-when it doesn't. A step's `page` is the run's page at that step, an experiment's is its page, and a doc's is the
+claim without any quote has `"problem": "it has no evidence"`, and one whose quotes are only ids has
+`"problem": "its quotes are only fields with an id: quote what the step says too"`. Each quote has `page` when it
+holds and `problem` when it doesn't; a quote from a step or results that holds but recurs also has
+`"common": true`. A step's `page` is the run's page at that step, an experiment's is its page, and a doc's is the
 address that gives the lines as JSON (there is no docs page in the app). A report too long for its share has
-`claims_left_out` or `open_questions_left_out`, and long fields end in `… [N more bytes]`. The model gets the same
-entries without `usage`, each in its share of 30,000 bytes, one per line. `delegate: false` leaves the tool and
+`claims_left_out` or `open_questions_left_out`, and long fields end in `… [N more bytes]`; the object that held a
+cut field, and its claim, have `"shortened": true`, so a verified claim that was cut says so. The model gets the
+same entries without `usage`, each in its share of 30,000 bytes, one per line. `delegate: false` leaves the tool and
 what the instructions say of subagents out, for the evaluation.
 
 Verified with a scripted model over the real routes (`core/crates/shaked/tests/assistant/delegate.rs`): the order
@@ -287,7 +322,11 @@ tools, such as an issue tracker:
   of its own, in an empty folder of its own (readable only by you, removed when the program ends), never in
   shaked's working folder: there, a project's files could change what it runs (`python3 -m srv` would find a
   planted `srv.py`, `npx` the project's `node_modules`). Its environment holds only `PATH` (its absolute folders),
-  `HOME` and the variables you set, never shaked's own keys.
+  `HOME` and the variables you set, never shaked's own keys. An argument that looks like a path relative to a
+  folder (it starts with `./`, `../` or `~/`, also after `--flag=` or a `:`, or names a file such as `server.py`
+  or `build/index.js` without being absolute) finds nothing in that empty folder. Settings keeps it, since it may
+  be no path, and its answer has a warning for each such argument in `warnings` (an empty list otherwise). A
+  package (`@x/y`), a module (`-m mod`), an image (`mcp/fetch`) or a URL gets none.
 
 They are kept in shaked's database, never in a project file: a project from git must not be able to start
 programs or send data away. A secret and the variables' values are sealed in the vault and never shown again. A
@@ -298,10 +337,27 @@ this; a token or an MCP client can't.
 **The secret never comes back.** A server may echo what it was sent, such as `invalid token "Bearer sk-…"`. So
 everything that comes from a server (errors, results, the list of its tools, a program's error output) has the
 server's secret values hidden as `[hidden]` before anyone reads it: each value whole and word by word,
-percent-encoded, as JSON text, in base64 when it is at most 512 bytes, and what a base64 word holds (a `Basic`
-header's user and password). shaked's own tokens are hidden too. This can't catch a value shorter than 8 bytes
-(hiding it would mangle normal text), a value split across messages, changed in case, hashed or otherwise encoded,
-or a key in the URL's query, which isn't a secret field: put a key in the header instead.
+percent-encoded, as JSON text, in base64 when it is at most 512 bytes, what a base64 word holds (a `Basic`
+header's user and password), and a URL's user and password. shaked's own tokens are hidden too.
+
+- **Hidden first, then cut, everywhere.** An error's code and version, its message, a status's body and a
+  program's error output are each hidden before they are cut, so a cut never shows the start of a value. Where a
+  text was cut before it could be hidden (the first 1 KB of a long body, the last 4 KB of a program's error
+  output), the part of a value at the cut edge is hidden too.
+- **Which values.** An HTTP server's secret always is one. Of a program's variables, those are secret whose name
+  has `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`, `AUTH`, `COOKIE` or `CREDENTIAL` in it (in any case), whose
+  value is a URL with a user or password, or whose value looks random: at least 16 characters without a space,
+  and either letters and digits with at least 3 bits of entropy a character (`q7Zp2Lx9Rk4mWv8T`, a UUID, a hex
+  digest), or at least 32 characters of base64's alphabet with at least 3.5 bits (a key without digits); a URL's
+  query values are checked the same way. A path or a list of paths never looks random. Ordinary variables
+  (`NODE_ENV=production`, `TZ=Europe/Berlin`, paths, URLs without a sign-in) stay in what the program says, so the
+  model reads the right zone and path.
+- **Keys and names never change.** A key of a JSON object that holds a secret value is left out with its value,
+  and a result's content says how many were. A tool whose name holds one is left out, and the list says so.
+
+This can't catch a value shorter than 8 bytes (hiding it would mangle normal text), a value split across messages,
+changed in case, hashed or otherwise encoded, a secret in a variable whose name and value look ordinary, or a key
+in an HTTP server's URL query, which isn't a secret field: put a key in the header instead.
 
 The assistant has two tools for them, `tools_find {server?, query?}` and `tools_call {server, tool, arguments}`.
 Their names and schemas never change, so the cached start of the prompt is the same whatever is connected. With
@@ -321,8 +377,11 @@ bytes and put on one line, a schema may have 16,000 bytes, and a server's first 
 break these rules are left out, and `tools_find` says why. A result is its text, at most 30 KB; images and other
 content are named, not sent. A tool's own error (`isError`) is a failed call.
 
-Limits: a request may take 60 seconds, and a whole list of tools (every page and the one retry) 60 seconds too. A
-request waits at most 60 seconds for the one before it to the same server. An answer may have 5 MB (also the
+Limits: a request may take 60 seconds, and a whole list of tools (every page and the one retry) 60 seconds too.
+Starting a server comes before that and has a limit of its own: 3 minutes when you add or test it in Settings,
+since `npx -y`, `uvx` or `docker run` may first fetch what they run, and 60 seconds when the assistant starts it.
+A start that takes longer says what the program wrote last to its error output, such as how far a download got:
+test it again once that is done. A request waits at most 60 seconds for the one before it to the same server. An answer may have 5 MB (also the
 longest line of a program), and only the first 1 KB of an error's body is read. A server's error code and version
 are cut to 60 characters, and every error the model reads to 30 KB. A redirect never leaves the server's origin.
 A server's tools are kept for 10 minutes. shaked reads a program's output while it writes to it, so a program
@@ -331,15 +390,21 @@ that writes before it reads never holds a call. Its error output is kept only as
 **A program is stopped** after five idle minutes, when its settings change or it is deleted, and when shaked
 stops (ctrl-c, SIGTERM as `kill`, launchd and Docker send, or an error while serving), with everything it
 started, and its folder removed. Once shaked is stopping, no program starts. A group is killed before its program
-is reaped, so the signal never reaches another group that took its id. shaked can't see SIGKILL or a crash: then
+is reaped, so the signal never reaches another group that took its id; when shaked stops, every group is
+signalled while the list of groups is held, so a program reaped meanwhile is never signalled. shaked can't see SIGKILL or a crash: then
 a program's input closes, and an MCP program ends at the end of its input, as the stdio transport asks. One that
 ignores that, and what it started, keep running, and its folder (`shaked-mcp-…` in the temporary folder) stays.
 
-**An unknown outcome.** Once a call may have reached the server, only the server's own answer to it says what
-became of it. Anything else (a lost connection, a gateway's 502, a stream that breaks or can't be read, an answer
-over 5 MB, a 404 to the reply to the server's ping) leaves it unknown: the tool may have done its work. The
-assistant is told to say so, to check what it did if it can, and not to call again unless you agree; the call is
-never sent again by itself. Other requests (starting a session, listing tools) are tried once more. A 404 to the
+**An unknown outcome.** Once a call may have reached the server, only the server's own answer to it, or a status
+that turned it away before it was handled, says what became of it. The statuses that turn it away are 400, 401,
+403, 404, 405, 406, 413, 415, 422 and 429: the call is refused, nothing ran, and you may make it again. A proxy
+between shaked and the server can't change that: one that passed the call on passes the server's own answer
+back, and one that answers these itself (a sign-in at a gateway, a body too large, a rate limit) did so before
+passing it on. Anything else (a lost connection, a 5xx such as a gateway's 502 or 504, which may come after the
+server ran it, a 4xx such as 408, 409 or 410, a stream that breaks or can't be read, an answer over 5 MB or in a
+form that isn't JSON, a 404 to the reply to the server's ping) leaves it unknown: the tool may have done its work.
+The assistant is told to say so, to check what it did if it can, and not to call again unless you agree; the
+call is never sent again by itself. Other requests (starting a session, listing tools) are tried once more. A 404 to the
 call itself means the server had ended its session: MCP's transport has a server answer 404 to a session it no
 longer has, and handle nothing in it, and shaked never resumes a stream nor sends a request again in a new
 session, so nothing else can run the call. A new session is begun, and the assistant may call again, which asks
@@ -350,20 +415,40 @@ The tool item says so in a field: `outcome: "unknown"`, for any call that change
 without an answer saying what it did. That is a lost MCP call, an app step that broke without saying how far it
 came, and a call that was running when the answer ended or shaked restarted. Calls saved before have none.
 
-**The card** (`approval.access` is `external`) has two facts, plain text:
-`Calls the tool <tool> of the tool server <name> (<address>)` and `Sends these arguments: <json>`. The tool and
-server names are plain ASCII (checked). `<address>` is the URL without its query, or the command and each
-argument quoted (`"npx" "-y" "@scope/server"`). `<json>` is the arguments as compact JSON whose strings, keys too,
-show each character that isn't plainly readable as `\uXXXX` (UTF-16, as JSON does), so it parses back to exactly
-what is sent and two different inputs never read the same. Escaped are: controls, invisible and format
-characters, bidirectional controls, spaces other than U+0020, variation selectors, tags, private use, combining
-marks of the Latin, Greek and Cyrillic kind, compatibility forms (fullwidth, mathematical, circled, superscript,
-small capitals), a letter of another script in a word with Latin letters or digits, a word made only of
-Cyrillic, Greek or Armenian letters that look Latin (a table of the common ones), right-to-left letters in a
-string with anything but right-to-left letters and spaces, and every other symbol, emoji or punctuation outside
-ASCII. Letters of one script stay readable. The page should draw the facts as plain text in a left-to-right
-block, never as Markdown. Of the item's raw `input`, it may draw `server` and `tool` (plain ASCII) and `id` and
-`version`; `input.arguments` only as the second fact shows it, or escaped to ASCII the same way.
+**The card** (`approval.access` is `external`) has two or three facts, plain text, in this order:
+
+1. `Calls the tool <tool> of the tool server <name> (<address>)`
+2. `Sends these arguments: <json>`
+3. Only when `<json>` shows a right-to-left letter: `The same arguments with every right-to-left letter escaped:
+   <strict json>`
+
+The tool and server names are plain ASCII (checked). `<address>` is the URL without its query, or the command and
+each argument quoted (`"npx" "-y" "@scope/server"`), strict. `<json>` is the arguments as compact JSON that parses
+back to exactly what is sent, so two different inputs never read the same; what isn't plainly readable is shown as
+`\uXXXX` (UTF-16, as JSON does). Two kinds of text are told apart:
+
+- **Strict** (`<address>`, every key, and each word of a value that is an identifier, an address, a path or a
+  command: it has one of `` / \ @ : = ? & # % $ < > | { } [ ] ` ^ * _ ``, or a `.` before a letter). Escaped are:
+  controls, invisible and format characters, bidirectional controls, spaces other than U+0020, variation
+  selectors, tags, private use, combining marks of the Latin, Greek and Cyrillic kind, compatibility forms
+  (fullwidth, mathematical, circled, superscript, small capitals), a letter of another script in a word with
+  Latin letters (ASCII digits count for no script), a word made only of Cyrillic, Greek or Armenian letters that
+  look Latin (a table of the common ones), every letter of a lookalike script (Lisu, Cherokee, Coptic, Canadian
+  syllabics, Tifinagh, Runic, Old Italic, Gothic, Deseret, Osage, Lycian, Carian, Warang Citi), right-to-left
+  letters in a string with anything but right-to-left letters and spaces, and every other symbol, emoji or
+  punctuation outside ASCII. Letters of one script stay readable, Vietnamese too.
+- **Free text** (every other word of a value) stays as written, in any language, with its punctuation, digits,
+  currency signs, emoji and Latin words. Escaped are only: what can't be seen or changes the direction (the
+  controls, invisible, format and bidirectional characters above; but fullwidth punctuation such as `，`, flags,
+  and an emoji's variation selector or the joiner between two emoji stay), a letter of a lookalike script, and a
+  Cyrillic, Greek or Armenian letter in a run of letters with Latin ones (`pаypal`; `iPhone-ом` stays).
+- **Right-to-left text** in free text stays readable, but its letters may change the order in which what is
+  around them is drawn. Then the third fact shows the same arguments with every string strict, so nothing can
+  hide in the order.
+
+The page should draw the facts as plain text in a left-to-right block, never as Markdown, each on its own line.
+Of the item's raw `input`, it may draw `server` and `tool` (plain ASCII) and `id` and `version`;
+`input.arguments` only as the second or third fact shows it, or escaped to ASCII the same way.
 
 Verified with a small HTTP server and a small Python program made in the tests
 (`core/crates/shaked/tests/assistant/servers.rs`, and the tests in `src/assistant/servers/`).
@@ -414,7 +499,14 @@ the model in a field the page reads, never only in their words (a notice saved b
 
 `tier` is `fast`, `main` or `deep`, as in the plan; the page calls them Fast, Standard and Deep. The model that
 answered before a switch made its own thinking, so that thinking is left out of what any other model is sent; its
-words, calls and results stay. Verified with a scripted model in `core/crates/shaked/tests/assistant/escalate.rs`.
+words, calls and results stay. With Claude's thinking on, its API wants a tool loop to go on with the thinking that
+started it, which only the model before has. So when Claude takes over in the middle of an answer, after an
+escalation or on the backup provider, the calls and results since the question are given to it as words
+(`[I called runs_steps (t1) with {…}]`, `[runs_steps (t1) answered: …]`): no call is then open, and it starts a
+turn of its own. A model without thinking gets them as they are. With `routing: step`, a router that doesn't
+answer, or that the question can't pay for, keeps the tier. Verified with a scripted model in
+`core/crates/shaked/tests/assistant/escalate.rs`; whether Claude's API would take the loop as it is wasn't tried
+live, so the safe form is used.
 
 ## Context and prompt caching
 

@@ -99,7 +99,17 @@ def error(mid, code, why):
     send({"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": why}})
 
 
+def start_slowly():
+    """With SLOW_START (seconds), first fetches in three parts, as a cold `npx -y` would."""
+    slow = float(os.environ.get("SLOW_START", "0"))
+    for part in range(3 if slow else 0):
+        sys.stderr.write("fetching part %d of 3\n" % (part + 1))
+        sys.stderr.flush()
+        time.sleep(slow / 3)
+
+
 def main():
+    start_slowly()
     print("a log line that is not a message")
     sys.stdout.flush()
     while True:

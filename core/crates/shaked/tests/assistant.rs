@@ -22,7 +22,7 @@ use shaked::assistant::{self, options::Options, session::Session};
 use shaked::auth::Caller;
 use shaked::model::{BranchStatus, EventKind, Team};
 use shaked::ops::{self, Agreed, OpCtx};
-use shaked::providers::{Endpoint, ProviderConfig, Secret};
+use shaked::providers::{Endpoint, LocalEndpoint, ProviderConfig, Secret};
 use support::fake_llm::{fake_streaming_llm, FakeLlm};
 use support::{records, run, AppFx};
 
@@ -70,6 +70,8 @@ enum Via {
     OpenRouter(&'static str),
     /// Claude's own API, which the server doesn't speak, and OpenRouter as its backup.
     Claude,
+    /// A server the person runs (`local:box`), with model `m` and no declared price: free.
+    Local,
 }
 
 impl Via {
@@ -99,8 +101,26 @@ impl Via {
                     ..ProviderConfig::default()
                 },
             ),
+            Via::Local => local(endpoint),
         }
     }
+}
+
+/// A server the person runs, `local:box`, at `endpoint`, free.
+fn local(endpoint: Endpoint) -> (String, ProviderConfig) {
+    let local = LocalEndpoint {
+        name: "box".into(),
+        endpoint,
+        rate: None,
+    };
+    let config = ProviderConfig {
+        locals: vec![local],
+        ..ProviderConfig::default()
+    };
+    (
+        "assistant:\n  model: m\n  provider: local:box\n".into(),
+        config,
+    )
 }
 
 impl Fx {
@@ -163,7 +183,13 @@ impl Fx {
 
     /// The call that waits for a decision.
     async fn waiting(&self) -> Value {
-        let is = |i: &&Value| i["state"] == "waiting";
+        self.waiting_besides(&[]).await
+    }
+
+    /// The call that waits for a decision, other than those `decided`: a decision shows only
+    /// once the answer has taken it, so a card just decided may still read as waiting.
+    async fn waiting_besides(&self, decided: &[Value]) -> Value {
+        let is = |i: &&Value| i["state"] == "waiting" && !decided.contains(&i["id"]);
         let view = self
             .until("waited", |v| {
                 v["items"].as_array().unwrap().iter().any(|i| is(&i))

@@ -104,15 +104,19 @@ impl Spec {
         })
     }
 
-    /// Hides the server's secret values: an HTTP server's header value, or a program's
-    /// variables.
+    /// Hides the server's secret values: an HTTP server's header value, or those of a program's
+    /// variables that are secret ([`hide::secret_variable`]). Its ordinary variables stay, so
+    /// paths, zones and modes in what it says stay right.
     pub fn hider(&self) -> Hider {
         match &self.reach {
             Reach::Http { .. } => {
                 let secret = self.secret.as_deref().map(|s| String::from_utf8_lossy(s));
                 Hider::of(secret.as_deref())
             }
-            Reach::Stdio { env, .. } => Hider::of(env.iter().map(|(_, v)| v.as_str())),
+            Reach::Stdio { env, .. } => {
+                let secret = env.iter().filter(|(k, v)| hide::secret_variable(k, v));
+                Hider::of(secret.map(|(_, v)| v.as_str()))
+            }
         }
     }
 
@@ -188,6 +192,45 @@ mod tests {
         let spaced = Spec::of(&spaced, None).unwrap();
         let rlo = format!("{}u202e", '\\');
         assert_eq!(spaced.address(), format!(r#""npx" "a b" "c{rlo}d""#));
+    }
+
+    fn program(env: &[(&str, &str)]) -> Spec {
+        let env = env.iter().map(|(k, v)| (k.to_string(), v.to_string()));
+        Spec {
+            id: uuid::Uuid::nil(),
+            name: "s".into(),
+            version: 1,
+            reach: Reach::Stdio {
+                command: "npx".into(),
+                args: vec![],
+                env: env.collect(),
+            },
+            secret: None,
+        }
+    }
+
+    /// A program's ordinary variables stay in what it says: hiding them would change paths,
+    /// zones and modes the model acts on. Those named like a secret, or whose value looks
+    /// random, are hidden.
+    #[test]
+    fn only_a_programs_secret_variables_are_hidden() {
+        let spec = program(&[
+            ("NODE_ENV", "production"),
+            ("TZ", "Europe/Berlin"),
+            ("ROOT", "/Users/x/Documents"),
+            ("API", "https://api.example.com/v1"),
+            ("GITHUB_TOKEN", "plainword-token"),
+            ("DB", "postgres://app:hunter22@db.example.com/app"),
+            ("SEED", "q7Zp2Lx9Rk4mWv8T"),
+        ]);
+        let said = "production in Europe/Berlin at /Users/x/Documents via \
+                    https://api.example.com/v1 with plainword-token, hunter22 and q7Zp2Lx9Rk4mWv8T";
+        let hidden = spec.hider().text(said);
+        assert_eq!(
+            hidden,
+            "production in Europe/Berlin at /Users/x/Documents via \
+             https://api.example.com/v1 with [hidden], [hidden] and [hidden]"
+        );
     }
 
     #[test]

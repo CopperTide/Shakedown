@@ -3,10 +3,18 @@
 //! echo what it was sent, such as `invalid token "Bearer sk-…"`, and that text would go to the
 //! model's provider, into the saved conversation and onto the page.
 //!
+//! Hiding comes first, and only then is any text cut, so a cut never shows the start of a value.
+//! Text that was cut before it could be hidden (a window of a longer output) is hidden as a
+//! [`Hider::window`]: the part of a value at a cut edge is hidden too.
+//!
 //! A value is hidden whole, word by word (`Bearer <token>` is two words), percent-encoded, as
 //! JSON text, and in base64 when it is small; a word that is base64 is also hidden decoded, and
-//! so are the parts of it around a `:` (a `Basic` header's user and password). shaked's own
-//! tokens are hidden too.
+//! so are the parts of it around a `:` (a `Basic` header's user and password), and a URL's
+//! sign-in. shaked's own tokens are hidden too. A key of a JSON object is never changed: an
+//! entry whose key holds a value is left out, and counted.
+//!
+//! Which of a program's variables are secret is [`secret_variable`]'s rule; an HTTP server's
+//! secret always is.
 //!
 //! What it can't catch: values shorter than [`MIN_HIDDEN`] bytes (hiding them would mangle
 //! normal text), a value split across messages, changed in case, hashed, or in another encoding
@@ -21,7 +29,7 @@ use base64::{
 };
 use serde_json::Value;
 
-use crate::auth::tokens::redact_tokens;
+use crate::{auth::tokens::redact_tokens, text::one_line};
 
 /// What a hidden value reads as.
 pub const HIDDEN: &str = "[hidden]";
@@ -35,6 +43,15 @@ const MAX_ENCODED: usize = 512;
 #[derive(Clone, Default)]
 pub struct Hider {
     needles: Arc<Vec<String>>,
+}
+
+/// Where a window of a longer text was cut before it could be hidden.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cut {
+    /// Its start is gone, as with the end of a program's output.
+    Start,
+    /// Its end is gone, as with the start of a long body.
+    End,
 }
 
 impl Hider {
@@ -58,22 +75,144 @@ impl Hider {
         redact_tokens(&out)
     }
 
-    /// `v` with its texts hidden, keys included.
+    /// `text` hidden, then on one line and cut to `max` bytes.
+    pub fn said(&self, text: &str, max: usize) -> String {
+        one_line(&self.text(text), max)
+    }
+
+    /// A window of a longer text, cut where `cut` says before it could be hidden: hidden, and
+    /// the part of a value at the cut edge too.
+    pub fn window(&self, text: &str, cut: Cut) -> String {
+        let hidden = self.text(text);
+        let edge = self.needles.iter().filter_map(|n| match cut {
+            Cut::End => longest_part(n, |p| hidden.ends_with(p), true),
+            Cut::Start => longest_part(n, |p| hidden.starts_with(p), false),
+        });
+        let Some(part) = edge.max() else {
+            return hidden;
+        };
+        match cut {
+            Cut::End => format!("{}{HIDDEN}", &hidden[..hidden.len() - part]),
+            Cut::Start => format!("{HIDDEN}{}", &hidden[part..]),
+        }
+    }
+
+    /// True when `text` holds a value in any form.
+    pub fn holds(&self, text: &str) -> bool {
+        self.needles.iter().any(|n| text.contains(n.as_str()))
+    }
+
+    /// `v` with its texts hidden. A key is never changed: an entry whose key holds a value is
+    /// left out.
     pub fn value(&self, v: Value) -> Value {
+        self.value_counted(v).0
+    }
+
+    /// [`Hider::value`], and how many entries were left out.
+    pub fn value_counted(&self, v: Value) -> (Value, usize) {
+        let mut left_out = 0;
+        let hidden = self.hide_in(v, &mut left_out);
+        (hidden, left_out)
+    }
+
+    fn hide_in(&self, v: Value, left_out: &mut usize) -> Value {
         match v {
             Value::String(s) => Value::String(self.text(&s)),
-            Value::Array(all) => Value::Array(all.into_iter().map(|v| self.value(v)).collect()),
+            Value::Array(all) => {
+                Value::Array(all.into_iter().map(|v| self.hide_in(v, left_out)).collect())
+            }
             Value::Object(map) => {
-                let hidden = map.into_iter().map(|(k, v)| (self.text(&k), self.value(v)));
-                Value::Object(hidden.collect())
+                let before = map.len();
+                let kept: serde_json::Map<String, Value> = (map.into_iter())
+                    .filter(|(k, _)| !self.holds(k) && redact_tokens(k) == *k)
+                    .map(|(k, v)| (k, self.hide_in(v, left_out)))
+                    .collect();
+                *left_out += before - kept.len();
+                Value::Object(kept)
             }
             other => other,
         }
     }
 }
 
+/// The length in bytes of the longest proper part of `needle` (its start when `prefix`, else
+/// its end) that `at_edge` finds at the text's edge.
+fn longest_part(needle: &str, at_edge: impl Fn(&str) -> bool, prefix: bool) -> Option<usize> {
+    let cuts = (1..needle.len())
+        .rev()
+        .filter(|i| needle.is_char_boundary(*i));
+    let mut parts = cuts.map(|i| match prefix {
+        true => &needle[..i],
+        false => &needle[i..],
+    });
+    parts.find(|p| at_edge(p)).map(str::len)
+}
+
+/// True for a program's variable that holds a secret: its name says so (it has `TOKEN`, `KEY`,
+/// `SECRET`, `PASSWORD`, `PASSWD`, `AUTH`, `COOKIE` or `CREDENTIAL` in it, in any case), it is
+/// a URL with a sign-in, or its value looks random ([`looks_random`]). A path, a URL without a
+/// sign-in, a zone or a mode isn't.
+pub fn secret_variable(name: &str, value: &str) -> bool {
+    const NAMES: [&str; 8] = [
+        "TOKEN",
+        "KEY",
+        "SECRET",
+        "PASSWORD",
+        "PASSWD",
+        "AUTH",
+        "COOKIE",
+        "CREDENTIAL",
+    ];
+    let name = name.to_ascii_uppercase();
+    NAMES.iter().any(|n| name.contains(n)) || signs_in(value) || random_part(value)
+}
+
+/// True for a URL that carries a user or a password.
+fn signs_in(value: &str) -> bool {
+    reqwest::Url::parse(value).is_ok_and(|u| !u.username().is_empty() || u.password().is_some())
+}
+
+/// True when `value`, or a value in a URL's query, looks random; a path or a list of paths
+/// never does.
+fn random_part(value: &str) -> bool {
+    if let Ok(url) = reqwest::Url::parse(value) {
+        return url.query_pairs().any(|(_, v)| looks_random(&v));
+    }
+    let paths = value.split([':', ';']).all(|p| p.starts_with('/'));
+    !paths && looks_random(value)
+}
+
+/// True for a value that looks random: at least 16 characters with no space, and either
+/// letters and digits mixed with at least 3 bits of entropy a character (`q7Zp2Lx9Rk4mWv8T`, a
+/// UUID, a hex digest), or at least 32 characters of base64's alphabet with at least 3.5 bits
+/// (a key without digits). Words, names and versions don't.
+pub fn looks_random(value: &str) -> bool {
+    let n = value.chars().count();
+    if n < 16 || value.contains(char::is_whitespace) {
+        return false;
+    }
+    let digits = value.chars().any(|c| c.is_ascii_digit());
+    let letters = value.chars().any(|c| c.is_alphabetic());
+    let base64 = value
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "+/=_-".contains(c));
+    let bits = entropy(value);
+    (digits && letters && bits >= 3.0) || (n >= 32 && base64 && bits >= 3.5)
+}
+
+/// Shannon entropy of `value`'s characters, in bits a character.
+fn entropy(value: &str) -> f64 {
+    let mut counts = std::collections::HashMap::new();
+    for c in value.chars() {
+        *counts.entry(c).or_insert(0usize) += 1;
+    }
+    let n = value.chars().count() as f64;
+    let p = counts.values().map(|c| *c as f64 / n);
+    -p.map(|p| p * p.log2()).sum::<f64>()
+}
+
 /// The forms of `value` a server may send back: whole and word by word, each as it is,
-/// percent-encoded, as JSON text and in base64, and what a base64 word holds.
+/// percent-encoded, as JSON text and in base64, what a base64 word holds, and a URL's sign-in.
 fn forms(value: &str) -> Vec<String> {
     let words = value.split_whitespace().filter(|w| *w != value);
     let parts: Vec<&str> = std::iter::once(value).chain(words).collect();
@@ -81,8 +220,23 @@ fn forms(value: &str) -> Vec<String> {
     for part in parts {
         out.extend(encoded(part));
         out.extend(decoded(part).iter().flat_map(|d| encoded(d)));
+        out.extend(sign_in(part).iter().flat_map(|d| encoded(d)));
     }
     out
+}
+
+/// A URL's `user:password` and its password, if it has them.
+fn sign_in(part: &str) -> Vec<String> {
+    let Ok(url) = reqwest::Url::parse(part) else {
+        return vec![];
+    };
+    let Some(password) = url.password() else {
+        return vec![];
+    };
+    vec![
+        format!("{}:{password}", url.username()),
+        password.to_string(),
+    ]
 }
 
 /// `part` as it is, percent-encoded (both cases of hex), as JSON text, and in base64 if small.
@@ -127,73 +281,4 @@ fn percent(text: &str, upper: bool) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-
-    const TOKEN: &str = "sk-live-4f9a2b7c";
-
-    fn bearer() -> Hider {
-        Hider::of([format!("Bearer {TOKEN}").as_str()])
-    }
-
-    #[test]
-    fn a_value_is_hidden_whole_and_word_by_word() {
-        let said = bearer().text(&format!("invalid token \"Bearer {TOKEN}\"; got {TOKEN}"));
-        assert_eq!(said, "invalid token \"[hidden]\"; got [hidden]");
-    }
-
-    #[test]
-    fn easy_encodings_are_hidden_too() {
-        let h = Hider::of(["p@ss word+1/x?"]);
-        let encoded = [
-            "p%40ss%20word%2B1%2Fx%3F",
-            "p%40ss%20word%2b1%2fx%3f",
-            &STANDARD.encode("p@ss word+1/x?"),
-            &URL_SAFE_NO_PAD.encode("p@ss word+1/x?"),
-        ];
-        for e in encoded {
-            assert_eq!(h.text(&format!("got {e}.")), "got [hidden].", "{e}");
-        }
-        let quoted = Hider::of(["say \"hello\" now"]);
-        assert_eq!(
-            quoted.text(r#"{"v":"say \"hello\" now"}"#),
-            r#"{"v":"[hidden]"}"#
-        );
-    }
-
-    /// A server that echoes the user and password of a `Basic` header gives neither away.
-    #[test]
-    fn what_a_basic_header_holds_is_hidden() {
-        let basic = format!("Basic {}", STANDARD.encode("alice:hunter2-pw"));
-        let h = Hider::of([basic.as_str()]);
-        assert_eq!(
-            h.text("wrong password hunter2-pw"),
-            "wrong password [hidden]"
-        );
-        assert_eq!(h.text("user alice:hunter2-pw"), "user [hidden]");
-    }
-
-    /// Short values and parts would mangle normal text: they stay.
-    #[test]
-    fn short_values_leave_text_as_it_is() {
-        let h = Hider::of(["1", "true", "Bear x7"]);
-        let text = "1 is true for Bear x7, and x7 too";
-        assert_eq!(h.text(text), text);
-    }
-
-    #[test]
-    fn values_are_hidden_in_keys_and_nested_texts_and_tokens_with_them() {
-        let h = bearer();
-        let own = format!("sd_{}", "ab12".repeat(16));
-        let v = json!({TOKEN: [{"text": format!("t={TOKEN}")}], "n": 3, "own": own});
-        let hidden = h.value(v).to_string();
-        assert!(
-            !hidden.contains(TOKEN) && hidden.contains("t=[hidden]"),
-            "{hidden}"
-        );
-        assert!(!hidden.contains(&own), "shaked's own token: {hidden}");
-        assert!(hidden.contains("\"n\":3"));
-    }
-}
+mod tests;

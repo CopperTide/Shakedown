@@ -33,14 +33,22 @@ impl Groups {
     }
 
     /// Kills every group still running and removes its folder. From now on, nothing starts.
+    /// Each group is signalled while the registry is held: a program reaped meanwhile first
+    /// takes its group out of the registry ([`Group::kill`]), so its id, which may be another
+    /// process's by then, is never signalled.
     pub fn kill_all(&self) {
-        let live = {
+        let folders: Vec<PathBuf> = {
             let mut registry = self.registry();
             registry.stopping = true;
-            std::mem::take(&mut registry.live)
+            let live = std::mem::take(&mut registry.live);
+            live.into_iter()
+                .map(|(group, folder)| {
+                    kill(group);
+                    folder
+                })
+                .collect()
         };
-        for (group, folder) in live {
-            kill(group);
+        for folder in folders {
             let _ = std::fs::remove_dir_all(folder);
         }
     }

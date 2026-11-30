@@ -40,12 +40,13 @@ async fn list(State(state): State<Arc<AppState>>, Who(caller): Who) -> ApiResult
     Ok(Json(json!({ "servers": servers })))
 }
 
-/// Adds a server; 409 when the name is taken.
+/// Adds a server: the server as kept, with `warnings` (see [`with_warnings`]); 409 when the
+/// name is taken.
 async fn add(
     State(state): State<Arc<AppState>>,
     Who(caller): Who,
     JsonBody(settings): JsonBody<Settings>,
-) -> ApiResult<ServerRow> {
+) -> ApiResult<Value> {
     assistant::available(&state, &caller)?;
     let checked = settings.checked(state.store.layer().policy());
     let checked = checked.map_err(ApiError::bad)?;
@@ -55,18 +56,26 @@ async fn add(
         .at(&caller)
         .add_assistant_server(&vault, &put)
         .await;
-    Ok(Json(added.map_err(refused)?))
+    Ok(Json(with_warnings(added.map_err(refused)?, &settings)))
+}
+
+/// `row` with `warnings`: what in `settings` may not work as meant, such as an argument that
+/// looks like a relative path, for the page to show. Empty when there is nothing.
+fn with_warnings(row: ServerRow, settings: &Settings) -> Value {
+    let mut out = json!(row);
+    out["warnings"] = json!(settings.warnings());
+    out
 }
 
 /// Changes a server if it is still at `version`; 409 when it changed meanwhile. A new URL or
 /// command line clears the secret, unless a new one comes with it. The server is stopped, so the
-/// next use has the new settings.
+/// next use has the new settings. The answer is the server with `warnings`, as for [`add`].
 async fn change(
     State(state): State<Arc<AppState>>,
     Who(caller): Who,
     Path(id): Path<Uuid>,
     JsonBody(settings): JsonBody<Settings>,
-) -> ApiResult<ServerRow> {
+) -> ApiResult<Value> {
     assistant::available(&state, &caller)?;
     let Some(seen) = settings.version else {
         return Err(ApiError::bad(
@@ -83,7 +92,7 @@ async fn change(
     let changed = changed.map_err(refused)?;
     state.assistant.servers.forget(id);
     match changed {
-        Some(row) => Ok(Json(row)),
+        Some(row) => Ok(Json(with_warnings(row, &settings))),
         None => Err(gone_or_changed(&records, id).await),
     }
 }
@@ -124,7 +133,13 @@ async fn test(
     assistant::available(&state, &caller)?;
     let spec = spec_of(&state, &caller, id).await?;
     let policy = state.store.layer().policy();
-    let listed = state.assistant.servers.tools(policy, spec, true).await;
+    // A first start may fetch what the program runs: Settings waits longer than the model.
+    let start = servers::client::FIRST_START;
+    let listed = state
+        .assistant
+        .servers
+        .tools(policy, spec, (true, start))
+        .await;
     Ok(Json(match listed {
         Ok(listed) => {
             let tools = listed.tools.iter();

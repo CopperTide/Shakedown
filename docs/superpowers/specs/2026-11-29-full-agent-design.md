@@ -227,17 +227,23 @@ stays the same.
 read (`Access::Read` operations of `CORE`, `read_run`, `docs_*`). It never gets the app tools, `delegate`, the
 deep tier, or anything that asks. Each is bounded: 10 model calls, $0.25 and 4 minutes, at most 4 calls of one
 reply and 10,000 bytes of each result. **The parent's $3.00 holds for all, before each call:** every model call
-of the answer, of its subagents and of the helpers of `read_run` first holds a cautious estimate of its cost from
-the shared total, in one step, and the real cost replaces it when the call ends (a call that is stopped, cut off
-or fails keeps it). Helpers and subagents leave room for the parent's last call; at the question's limit a
-subagent makes no further call. A failed model call ends a subagent like a limit, with a last call to report. It
+of the answer, its routers, the summary of a long chat, its subagents and the helpers of `read_run` first holds a
+cautious estimate of its cost from the shared total, in one step (what the cache can still hold priced as a read,
+with a margin; a model without a known price at the dearest listed one's; a free local one at nothing), and the
+real cost replaces it when the call ends. A call that is stopped, cut off or fails keeps it, unless the provider
+surely didn't bill it (no connection, 401, 429, 529 before anything streamed): then it costs nothing. The parent
+keeps back its last call at the dearest model it may use, and makes it without the last results when only that
+fits, so a question always gets its last answer. Helpers and subagents can't use what is kept; at the question's
+limit a subagent makes no further call. A failed model call ends a subagent like a limit, with every result left
+out and a last call to report (after 10 s when the provider was overloaded), whose check has 30 s. It
 ends with a `report` tool call: `{answer, claims: [{claim, evidence: [{branch, step, quote}], docs: [{file, from,
 to, quote}], results: [{experiment, quote}]}], open_questions}`. **Each quote is looked up where it says**: in its
 step with the code that checks diagnoses, in at most 60 lines of Shakedown's docs, or in the experiment's results.
-A quote must be two words or more, and one from a run must not be in more than a quarter of its steps. A claim
-with a quote that doesn't hold is marked `unverified`, and so is one without any; the answer is never checked,
-and `checked` counts the claims and those verified. The parent sees the report as data, not the subagent's
-context. Built in: `trace-investigator`, `run-comparer`, `docs-researcher` and `experiment-analyst`.
+A quote must be two words or more, counted for languages without spaces too. A quote that is only a field with an
+id can't verify a claim alone. One in more than a quarter of a run's steps (or of the results' rows) verifies only
+a claim about it, and is then marked `common`. A claim with a quote that doesn't hold is marked `unverified`, and
+so is one without any; one that was cut to fit says `shortened`. The answer is never checked, and `checked` counts
+the claims and those verified. The parent sees the report as data, made inert, not the subagent's context. Built in: `trace-investigator`, `run-comparer`, `docs-researcher` and `experiment-analyst`.
 
 Those that share a model, instructions and tools share a prompt prefix. With three or more, the first starts
 alone, and the rest start when its first output arrives, or after 15 seconds, because a cache entry can be read
@@ -261,8 +267,13 @@ one that only searches, and a server's own `readOnlyHint` proves nothing. Adding
 the person's yes to contacting it for its tool list, which is kept for 10 minutes. Settings › Assistant is a private
 page, and its API a private call (`privacy.ts`). Results are data, at most 30 KB. A call may take 60 seconds, a
 response at most 5 MB, and no redirect leaves the server's origin. Stdio servers get a clean environment (not
-shaked's own keys), are started when first used, and are stopped after five idle minutes, when their settings
-change, and when shaked stops.
+shaked's own keys), are started when first used (a first start may take 3 minutes from Settings), and are
+stopped after five idle minutes, when their settings change, and when shaked stops. A call is unknown only when it
+may have run: a status that turns it away before it is handled (400, 401, 403, 404, 405, 406, 413, 415, 422, 429)
+refuses it. The server's secrets (an HTTP secret, and the variables that are secret by name or look random) are
+hidden in all that comes from it, each text before it is cut; keys and tool names never change. The card keeps
+free text of any language readable and escapes what can't be seen, changes the direction or looks like something
+else in an identifier, an address, a path or a command; right-to-left text is shown escaped too.
 
 ## 7. The decision model
 
@@ -276,7 +287,8 @@ tokens, because the model can still load another skill itself.
 that end in an error (a person's no doesn't count), or needs more than 8 steps, the answer goes on at the main tier, once, and the panel says so. A fixed
 tier (`Options.tier`) is never changed. `Options.escalate` turns this off. The notice of an escalation, and of a
 switch to the backup provider, names the model in `switched: {tier, model}`. One model's thinking is never sent to
-another.
+another; a model with thinking that takes over mid-answer gets the open calls and results as words, so no
+`tool_use` is open without the thinking that made it.
 
 ## 8. What we measure
 

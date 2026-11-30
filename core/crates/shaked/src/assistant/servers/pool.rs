@@ -83,13 +83,18 @@ impl Pool {
     }
 
     /// The tools of `spec`'s server: those kept, unless `fresh` or they are older than
-    /// [`TOOLS_KEPT`].
-    pub async fn tools(&self, policy: &Policy, spec: Spec, fresh: bool) -> Result<Listed, Failure> {
+    /// [`TOOLS_KEPT`]. A server that isn't running yet may take `start` to start.
+    pub async fn tools(
+        &self,
+        policy: &Policy,
+        spec: Spec,
+        (fresh, start): (bool, Duration),
+    ) -> Result<Listed, Failure> {
         let entry = self.entry(policy, spec);
         if let Some(kept) = entry.kept_tools().filter(|_| !fresh) {
             return Ok(kept);
         }
-        let listed = entry.client(MAX_WAIT).await?.tools().await;
+        let listed = entry.client(MAX_WAIT).await?.tools(start).await;
         entry.touch();
         let listed = listed?;
         let mut kept = entry.tools.lock().unwrap_or_else(|e| e.into_inner());

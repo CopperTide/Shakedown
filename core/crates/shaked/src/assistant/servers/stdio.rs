@@ -25,7 +25,11 @@ use tokio::{
 
 pub use group::{stopping, Groups};
 
-use super::{client::Transport, hide::Hider, Failure, MAX_RESPONSE, MAX_STDERR};
+use super::{
+    client::Transport,
+    hide::{Cut, Hider},
+    Failure, MAX_RESPONSE, MAX_STDERR,
+};
 use crate::text::last_bytes;
 use group::Group;
 
@@ -48,24 +52,46 @@ pub struct Stdio {
 /// The end of a program's error output, with the server's secret values hidden.
 #[derive(Clone)]
 struct Tail {
-    kept: Arc<Mutex<Vec<u8>>>,
+    kept: Arc<Mutex<Kept>>,
     hider: Hider,
 }
+
+/// The end of the output, and whether its start was cut off.
+#[derive(Default)]
+struct Kept {
+    bytes: Vec<u8>,
+    cut: bool,
+}
+
+/// The most of a starting program's last line said in an error, in bytes.
+const MAX_PROGRESS: usize = 300;
 
 impl Tail {
     fn take_in(&self, bytes: &[u8]) {
         let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
-        kept.extend_from_slice(bytes);
-        // Twice what is shown, so a value cut at the start is never shown in part.
-        let over = kept.len().saturating_sub(2 * MAX_STDERR);
-        kept.drain(..over);
+        kept.bytes.extend_from_slice(bytes);
+        let over = kept.bytes.len().saturating_sub(2 * MAX_STDERR);
+        kept.bytes.drain(..over);
+        kept.cut |= over > 0;
     }
 
-    /// The last [`MAX_STDERR`] bytes, hidden before they are cut.
+    /// The last [`MAX_STDERR`] bytes, hidden before they are cut. When the start of what is
+    /// kept was cut off, the part of a value there is hidden too.
     fn said(&self) -> String {
         let kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
-        let text = self.hider.text(&String::from_utf8_lossy(&kept));
+        let text = String::from_utf8_lossy(&kept.bytes);
+        let text = match kept.cut {
+            true => self.hider.window(&text, Cut::Start),
+            false => self.hider.text(&text),
+        };
         last_bytes(text.trim(), MAX_STDERR).to_string()
+    }
+
+    /// Its last line, as a program that starts says how far it got.
+    fn last_line(&self) -> Option<String> {
+        let said = self.said();
+        let line = said.lines().map(str::trim).rfind(|l| !l.is_empty())?;
+        Some(last_bytes(line, MAX_PROGRESS).to_string())
     }
 }
 
@@ -230,6 +256,10 @@ impl Transport for Stdio {
     }
 
     fn agreed(&mut self, _version: &str) {}
+
+    fn progress(&self) -> Option<String> {
+        self.stderr.last_line()
+    }
 }
 
 /// Keeps the end of what the program writes to stderr, until it closes it.

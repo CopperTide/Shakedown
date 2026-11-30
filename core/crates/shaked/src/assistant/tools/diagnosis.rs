@@ -138,6 +138,9 @@ pub(super) async fn check(ctx: &OpCtx<'_>, input: Value) -> Result<Value, String
     out["page"] = json!(trace.page(Some(d.step)));
     for e in out["evidence"].as_array_mut().into_iter().flatten() {
         e["page"] = json!(trace.page(e["step"].as_i64()));
+        if common(&trace, e["quote"].as_str().unwrap_or_default()).is_some() {
+            e["common"] = json!(true);
+        }
     }
     Ok(out)
 }
@@ -149,11 +152,21 @@ fn problems(d: &Diagnosis, trace: &Trace) -> Vec<String> {
     }
     if d.evidence.is_empty() {
         out.push("there is no evidence".into());
+    } else if d.evidence.iter().all(|e| only_an_id(&e.quote)) {
+        out.push(ONLY_IDS.into());
     }
-    let wrong = d.evidence.iter();
-    out.extend(wrong.filter_map(|e| quote_problem(trace, e.step, &e.quote)));
+    let said = format!("{} {}", d.headline, d.cause);
+    let wrong = d.evidence.iter().filter_map(|e| {
+        let common = || common(trace, &e.quote).and_then(|c| not_about(&said, &e.quote, c));
+        quote_problem(trace, e.step, &e.quote).or_else(common)
+    });
+    out.extend(wrong);
     out
 }
+
+/// What evidence that is only ids is told.
+pub(super) const ONLY_IDS: &str =
+    "its quotes are only fields with an id: quote what the step says too";
 
 /// What is wrong with `quote` as evidence from step `step` of `trace`, if anything: the step
 /// must exist and record the quote, which must say something.
@@ -168,27 +181,113 @@ pub(super) fn quote_problem(trace: &Trace, step: i64, quote: &str) -> Option<Str
 }
 
 /// Why `quote` says nothing, if it doesn't: shorter quotes, or a single word such as a field's
-/// name, are found nearly anywhere. An id with its field (`"order":"#W1"`) says something.
+/// name, are found nearly anywhere. Length and words are counted for any language: in a script
+/// written without spaces ([`dense`]) each character counts twice toward the length, and every
+/// two characters make a word.
 pub(super) fn says_nothing(quote: &str) -> Option<&'static str> {
-    let plain = plain(quote);
-    let words = plain.split(|c: char| !c.is_alphanumeric());
+    let (length, words) = content(&plain(quote));
     match () {
-        _ if plain.chars().count() < MIN_QUOTE => Some("is too short"),
-        _ if words.filter(|w| !w.is_empty()).count() < MIN_WORDS => {
-            Some("is a single word: quote at least two, such as a field with its value")
+        _ if length < MIN_QUOTE => Some("is too short"),
+        _ if words < MIN_WORDS => {
+            Some("is a single word: quote at least two words of what it says")
         }
         _ => None,
     }
 }
 
-/// Why `quote`, though in its step, says nothing about that step, if it doesn't: it is in more
-/// than a quarter of the run's steps, and in more than two.
-pub(super) fn too_common(trace: &Trace, quote: &str) -> Option<String> {
+/// The length of `text` and its words, as [`says_nothing`] counts them.
+fn content(text: &str) -> (usize, usize) {
+    let (mut length, mut words, mut run) = (0, 0, (0, 0));
+    let mut end_run = |run: &mut (usize, usize)| {
+        words += usize::from(run.0 > 0) + run.1.div_ceil(2);
+        *run = (0, 0);
+    };
+    for c in text.chars() {
+        length += 1 + usize::from(dense(c));
+        // A dense script's marks (Thai vowels and tones) belong to its words.
+        match (dense(c), c.is_alphanumeric()) {
+            (true, _) => run.1 += 1,
+            (false, true) if run.1 > 0 => {
+                end_run(&mut run);
+                run.0 = 1;
+            }
+            (false, true) => run.0 = 1,
+            (false, false) => end_run(&mut run),
+        }
+    }
+    end_run(&mut run);
+    (length, words)
+}
+
+/// A character of a script written without spaces between words: Chinese, Japanese, Thai,
+/// Lao, Khmer, Myanmar and Tibetan.
+fn dense(c: char) -> bool {
+    const DENSE: [(u32, u32); 9] = [
+        (0x0E00, 0x0EFF),   // Thai, Lao
+        (0x0F00, 0x0FFF),   // Tibetan
+        (0x1000, 0x109F),   // Myanmar
+        (0x1780, 0x17FF),   // Khmer
+        (0x3040, 0x30FF),   // Hiragana, Katakana
+        (0x3400, 0x4DBF),   // CJK extension A
+        (0x4E00, 0x9FFF),   // CJK
+        (0xF900, 0xFAFF),   // CJK compatibility
+        (0x20000, 0x3FFFF), // CJK extensions
+    ];
+    let c = c as u32;
+    DENSE.iter().any(|(from, to)| (*from..=*to).contains(&c))
+}
+
+/// True when `quote` is only fields each with one token for a value, such as
+/// `"id":"toolu_01X"` or `order: #W1`: it proves the step has those ids, not what it says, so
+/// it can't verify anything alone.
+pub(super) fn only_an_id(quote: &str) -> bool {
+    let inner = plain(quote);
+    let inner = inner.trim_matches(|c: char| "{}[] ".contains(c));
+    let pairs: Vec<&str> = inner.split(',').map(str::trim).collect();
+    let one_token = |pair: &&str| {
+        let Some((_, value)) = pair.split_once([':', '=']) else {
+            return false;
+        };
+        let value = value.trim().trim_matches(|c: char| "\"' ".contains(c));
+        !value.is_empty() && !value.contains(char::is_whitespace)
+    };
+    pairs.iter().all(one_token)
+}
+
+/// How often `quote` recurs in the run, when it is in more than a quarter of its steps and in
+/// more than two: `(found, steps)`. Such a quote isn't specific to one step, but it may be the
+/// point, as with an error that recurs. Counting stops once it is common.
+pub(super) fn common(trace: &Trace, quote: &str) -> Option<(usize, usize)> {
     let plain = plain(quote);
     let steps = trace.steps().count();
-    let found = trace.steps().filter(|e| holds(e, &plain)).count();
-    (found > (steps / 4).max(2)).then(|| {
-        format!("{quote:?} is in {found} of the run's {steps} steps, so it isn't specific")
+    let most = (steps / 4).max(2);
+    let found = trace
+        .steps()
+        .filter(|e| holds(e, &plain))
+        .take(most + 1)
+        .count();
+    (found > most).then_some((found, steps))
+}
+
+/// Why a common `quote` can't support `claim`, if it can't: only a claim about it, which shares
+/// one of its words, may rest on it. Then it is verified and marked common.
+pub(super) fn not_about(
+    claim: &str,
+    quote: &str,
+    (found, steps): (usize, usize),
+) -> Option<String> {
+    let claim = plain(claim);
+    let words = plain(quote);
+    let words = words.split(|c: char| !c.is_alphanumeric());
+    let about = words
+        .filter(|w| w.chars().count() >= 4 || w.chars().any(dense))
+        .any(|w| claim.contains(w));
+    (!about).then(|| {
+        format!(
+            "{quote:?} is in more than {} of the run's {steps} steps, so it isn't specific; it can \
+             support only a claim about it",
+            found - 1
+        )
     })
 }
 
@@ -249,9 +348,10 @@ mod tests {
 
     #[test]
     fn a_quote_must_be_in_the_step_it_names() {
-        assert!(
-            found(17, "{\"order\":\"#W1\"}").is_empty(),
-            "as it is shown"
+        assert_eq!(
+            found(17, "{\"order\":\"#W1\"}"),
+            [ONLY_IDS],
+            "there as it is shown, but only an id"
         );
         assert_eq!(found(17, "[resolver] called").len(), 1, "only shown");
         assert!(found(17, "\"status\": \"return requested\"").is_empty());
@@ -266,19 +366,42 @@ mod tests {
         assert!(found(17, "#W1")[0].contains("too short"));
     }
 
-    /// A field's name alone is in nearly every step that calls a tool; with its value it says
-    /// something.
+    /// A field's name alone is in nearly every step that calls a tool; with an id for a value
+    /// it proves only the id, so it can't be the only evidence.
     #[test]
-    fn a_single_word_proves_nothing() {
+    fn a_single_word_or_an_id_alone_proves_nothing() {
         assert!(found(17, "\"result\"")[0].contains("single word"));
-        assert!(found(17, "\"order\":\"#W1\"").is_empty());
+        assert_eq!(found(17, "\"order\":\"#W1\""), [ONLY_IDS]);
+        for id in [
+            "\"id\":\"toolu_01X\"",
+            "order: #W1",
+            "{\"a\": 1, \"b\": \"x\"}",
+        ] {
+            assert!(only_an_id(id), "{id}");
+        }
+        for said in [
+            "\"status\": \"return requested\"",
+            "order SO-1001 ships late",
+        ] {
+            assert!(!only_an_id(said), "{said}");
+        }
     }
 
-    /// A quote in many of the run's steps isn't specific to the one it names.
+    /// In a script written without spaces a few characters say something.
     #[test]
-    fn a_quote_in_many_steps_is_not_specific() {
+    fn length_and_words_are_counted_for_any_language() {
+        assert_eq!(content("已经发货"), (8, 2));
+        assert_eq!(content("order so-1001 已经发货"), (22, 5));
+        assert_eq!(says_nothing("发货"), Some("is too short"));
+        assert_eq!(says_nothing("ส่งของแล้ว"), None);
+    }
+
+    /// A quote in many of the run's steps isn't specific to the one it names: it may support
+    /// only a claim about it.
+    #[test]
+    fn a_quote_in_many_steps_supports_only_a_claim_about_it() {
         let mut trace = trace();
-        let call = json!({"name": "look", "result": "{\"status\": \"ok\"}"});
+        let call = json!({"name": "look", "result": "{\"status\": \"timed out\"}"});
         for seq in 20..24 {
             trace.events.push(testkit::event(
                 seq,
@@ -287,10 +410,19 @@ mod tests {
                 call.clone(),
             ));
         }
-        assert!(too_common(&trace, "\"status\": \"ok\"")
-            .unwrap()
-            .contains("4 of the run's 6"));
-        assert_eq!(too_common(&trace, "return requested"), None);
+        let quote = "\"status\": \"timed out\"";
+        let counted = common(&trace, quote).unwrap();
+        assert_eq!(counted.1, 6);
+        let why = not_about("The order shipped late.", quote, counted).unwrap();
+        assert!(
+            why.contains("of the run's 6") && why.contains("about it"),
+            "{why}"
+        );
+        assert_eq!(
+            not_about("The lookup timed out each time.", quote, counted),
+            None
+        );
+        assert_eq!(common(&trace, "return requested"), None);
     }
 
     #[test]

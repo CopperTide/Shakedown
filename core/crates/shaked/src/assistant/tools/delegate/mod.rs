@@ -26,6 +26,7 @@ use crate::assistant::{
     kit::{agent_tools, Agent, Kit, Source},
     llm::Usage,
     options::Tier,
+    prompt::inert,
     transcript::{Subagent as Row, SubagentState},
 };
 use crate::text::cut_chars;
@@ -305,7 +306,8 @@ fn outcome(tasks: &[(&Agent, String)], ended: Vec<Ended>) -> Outcome {
             found: e.found,
             steps: e.steps,
         });
-        told.push(fit::fit(done.clone(), MAX_RESULT / n).to_string());
+        // A report is data: no text in it can open or close one of the prompt's blocks.
+        told.push(inert(&fit::fit(done.clone(), MAX_RESULT / n).to_string()));
         let mut with_usage = fit::fit(done, (MAX_SHOWN - SHOWN_FRAME) / n);
         with_usage["usage"] = json!(e.usage);
         shown.push(with_usage);

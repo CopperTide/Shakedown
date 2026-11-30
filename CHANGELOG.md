@@ -57,8 +57,9 @@
   question's $3.00; at a limit of its own, or after a model call that failed, it gets one last call to report. Each
   claim in a report says whether its quotes hold where they say: in a step of a run, in lines of the docs or in an
   experiment's results (`verified`, with a `page` for each quote that holds), and `checked` counts them. A quote must
-  be two words or more, and one from a run specific to its step. Reports reach the assistant whole, each in its
-  share, cut by their fields. One that fails fails no other, and stopping the answer stops them all. Subagents with
+  be two words or more (counted for languages without spaces too), more than a field with an id, and specific to its
+  step, unless the claim is about it (`common: true`, as with an error that recurs). Reports reach the assistant
+  whole, as data, each in its share, cut by their fields; what was cut says `shortened: true`. One that fails fails no other, and stopping the answer stops them all. Subagents with
   one prompt start after the first one's answer begins, or after 15 seconds, so they read its cache entry. Four are built in (`trace-investigator`,
   `run-comparer`, `docs-researcher`, `experiment-analyst`); a project adds its own in `assistant/agents/`, saved with
   `kit_save` after you see the diff, and listed in the brief and in `GET /api/assistant/kit`. The tool item's
@@ -72,17 +73,28 @@
   A lost call is an unknown outcome and is never sent again by itself. Programs get a clean environment and are
   stopped after five idle minutes, on a change and when shaked stops, with what they started. Subagents and blind
   conversations never get these tools. See [docs/assistant.md](docs/assistant.md#other-tools-mcp-servers).
-  After a security review:
-  - Once a call may have reached the server, only its own answer counts: a gateway's 502, a broken or unreadable
-    stream, or a 404 to a reply now leaves the call unknown, never "not taken".
+  After two security reviews:
+  - Once a call may have reached the server, only its own answer counts, or a status that turned it away before it
+    was handled (400, 401, 403, 404, 405, 406, 413, 415, 422, 429: refused, and it may be made again). A 5xx, any
+    other 4xx, a broken or unreadable stream, or a 404 to a reply leaves the call unknown, never "not taken".
   - A server's secret values are hidden in all that comes from it: errors, results, its tools, a program's output.
+    Each text is hidden before it is cut, and the part of a value at the edge of a text cut before (a long body, a
+    program's output) is hidden too. Of a program's variables only the secret ones are hidden: by name (`TOKEN`,
+    `KEY`, `SECRET`, `PASSWORD`, `AUTH`, `COOKIE`, `CREDENTIAL`), a URL with a sign-in, or a value that looks
+    random; `NODE_ENV`, `TZ` and paths stay. Keys and tool names are never changed: one that holds a secret is left
+    out, and that is said.
   - Every text and time a server controls is bounded: error fields, error bodies (1 KB), a whole listing (60 s),
-    the wait for a busy server (60 s), and a program that writes before it reads no longer holds a call.
+    the wait for a busy server (60 s), and a program that writes before it reads no longer holds a call. A first
+    start has its own limit (3 minutes from Settings, 60 s from the assistant), and one that takes longer says what
+    the program wrote last.
   - A program starts in an empty private folder of its own, never in shaked's; a command is a program name in
-    `PATH` or an absolute path. Programs are stopped on SIGTERM and on an error too, none starts once shaked is
-    stopping, and a group is killed before its program is reaped.
-  - The card escapes invisible, bidirectional and lookalike characters, quotes each argument of a command, and is
-    pinned to the server's id as well as its version. A `tools_find` answer fits what the model reads.
+    `PATH` or an absolute path, and Settings' answer has `warnings` for an argument that looks like a relative path.
+    Programs are stopped on SIGTERM and on an error too, none starts once shaked is stopping, and a group is killed
+    before its program is reaped, also when shaked stops.
+  - The card escapes what can't be seen, changes the direction or looks like something else in an identifier, an
+    address, a path or a command (lookalike scripts such as Lisu and Cherokee too), quotes each argument of a
+    command, and is pinned to the server's id as well as its version. Free text in any language stays readable;
+    right-to-left text is also shown escaped, in a third fact. A `tools_find` answer fits what the model reads.
   - A tool item has `outcome: "unknown"` when a call that changes something may have run without an answer
     saying so (also after a restart or the end of the answer).
   - A `PUT` keeps a variable's saved value with `null`, and removes the names left out, in one transaction. A
@@ -90,10 +102,15 @@
 - **The answer goes on at the main tier** when the fast tier the router picked has three calls end in an error, or
   needs more than 8 model calls: once, and it says so. A tier fixed in the options never changes; `escalate: false`
   turns this off. This notice, and the one for a switch of provider, name the model in `switched: {tier, model}`.
-  One model's thinking is never sent to another.
-- **A question's $3.00 holds before each call.** Every model call of the answer, of its subagents and of the helpers
-  that read runs first holds the most it can cost from the question's total, in one step, and room is kept for the
-  answer's last call. A call that is stopped or cut off counts at that estimate. See
+  One model's thinking is never sent to another, and Claude that takes over mid-answer gets the open calls and
+  results as words, so no call is left without the thinking that made it.
+- **A question's $3.00 holds before each call, and it always gets its last answer.** Every model call of the
+  answer, its routers, the summary of a long chat, its subagents and the helpers that read runs first holds the
+  most it can cost from the question's total, in one step. What the cache can still hold is priced as a read. The
+  answer keeps back its last call at the dearest model it may use, and that call is made without the last results
+  when only that fits. A call that is stopped or cut off counts at its estimate; one the provider surely didn't bill
+  (no connection, 401, 429, 529) costs nothing, so the backup still answers. A model without a known price counts
+  at the dearest listed one's; a free local model costs nothing. See
   [docs/assistant.md](docs/assistant.md#what-it-asks-first).
 - **An import from git is tied to its plan.** The assistant can confirm one only with the full commit that its plan
   named. For everyone, a full SHA as `ref` imports exactly that commit or nothing.
