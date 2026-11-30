@@ -92,29 +92,32 @@ read, as `docs/prices.toml` does. The list is asked for at the start of a questi
 screen, and again after an hour; only for the models this question may use (a router only when the question is
 routed). Only a question that a model without a price may answer waits for it, at most 2 seconds. A router's list
 comes in the background, so a question on Claude or a local model never waits: until it is there, the router is
-priced as below. A price found once counts until a new one comes, so it never lapses in the middle of a question,
+priced as below. That request also ends after 2 seconds, so a slower list isn't used. A price found once counts until a new one comes, so it never lapses in the middle of a question,
 and a failed fetch never takes it away. A host with an odd price (missing, zero, negative
 or above $1,000 per million tokens) may hide a dearer one: beside it, each kind of price is the dearer of the other
 hosts' highest and Claude Fable's. A list that can't be had in time, or whose hosts are
 all odd, leaves the model at the last price found or, without one, priced as below; it is asked for again a minute
 later. What OpenRouter reports a call cost still settles each call. A Claude tier on OpenRouter is priced as on Claude's API.
 
-**OpenAI's models called directly** have their Standard list prices in `docs/prices.toml`, with the long-context
-rates above 272,000 input tokens. A cache write is priced at the 12-hour rate, the dearer of the two (shaked asks
+**OpenAI's models called directly** have their Standard list prices in `docs/prices-assistant.toml`, with the long-context
+rates above 272,000 input tokens. Only the assistant uses that file, beside `docs/prices.toml`: for its limit and
+the costs it shows. Runs don't, because an agent of a run may ask for a dearer service tier, which these prices
+would count too low. The assistant asks for none; if your OpenAI project's own setting is a dearer tier, its limit
+counts too little. A cache write is priced at the 12-hour rate, the dearer of the two (shaked asks
 for no cache duration), and a model without a cached price reads its cache at the full input price.
 
-**Any other model without a known price** (one called directly that `docs/prices.toml` doesn't list) is priced like
+**Any other model without a known price** (one called directly that neither file lists) is priced like
 Claude's dearest model, Claude Fable 5.1 ($10 in and $50 out per million tokens), before its call and after it,
-for the tokens it used (`Prices::stand_in`). A model in the table that costs more, such as OpenAI's pro models, is
+for the tokens it used (`Prices::stand_in`). A listed model that costs more, such as OpenAI's pro models, is
 priced at its own price. An unknown model's cost is still shown as unknown; only the limit counts it. An unknown
 model dearer than Fable can cost more than the limit says. A model on your own server (`local:<name>`) costs its declared rate
 (`SHAKEDOWN_LOCAL_PRICE_<NAME>`), or nothing, so a free local model is never held back, and is never looked up.
 Runs it starts cost extra.
 
-The worst case, from the code: $3.00, plus what a provider bills above an estimate. That can happen in three ways:
+The worst case, from the code: $3.00, plus what a provider bills above an estimate. That can happen in four ways:
 a prompt with more than one token per three bytes (text in some scripts), a cache that the provider dropped before
-its 5 minutes, so tokens priced as reads are written again, and a model called directly that the table doesn't
-list and that is dearer than Fable. How many calls an answer gets before its last one, counted by the answer's own code (`spending/tests.rs`)
+its 5 minutes, so tokens priced as reads are written again, a model called directly that neither file
+lists and that is dearer than Fable, and an OpenAI project set to a dearer service tier or on a regional endpoint (10% more). How many calls an answer gets before its last one, counted by the answer's own code (`spending/tests.rs`)
 with a prompt that grows 4,000 tokens a step, a cold cache on the first call and a warm one after, and answers of
 1,000 tokens (at most 39: the 40th call is the last). Claude is billed at its list price; Kimi is held at its
 dearest host's ($4.60 in and $23.00 out a million) and billed at its cheapest's ($0.60, $0.15 cached, $2.50):
@@ -307,9 +310,11 @@ context. It uses them for questions that split into independent parts, such as t
   code that checks diagnoses), in at most 60 lines of Shakedown's own docs, or in the experiment's
   `experiments_results`. A report's check after its last call has 30 seconds.
   - A quote holds when it is in what its step recorded, or in the step's text as the steps show it (`called
-    ship_order({"id":"#W2"}) -> ERROR: not allowed`), if it still says something without the words that only the text
-    adds (`called`, `->`, `ERROR:`, `thought:`, `asks for` and the like). A step's number and agent, and a model
-    call's request, never count.
+    ship_order({"id":"#W2"}) -> ERROR: not allowed`), if it still says something without every word that the text
+    can add: its labels (`called`, `->`, `ERROR:`, `thought:`, `asks for` and the like), the names of kinds of steps
+    (`check:`, `idle:`), and what it writes for something that wasn't recorded (`the next agent`, `null`). Those
+    words don't count even where the step recorded them, so a very short quote with a label can be refused. A
+    step's number and agent, and a model call's request, never count.
   - A quote must say something: at least 8 characters and two words. In Chinese, Japanese, Thai, Lao, Khmer,
     Myanmar and Tibetan, written without spaces, each character counts twice toward the length and every two
     characters make a word, so `已经发货` says something and `发货` doesn't.

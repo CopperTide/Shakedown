@@ -43,22 +43,18 @@ pub fn shown(e: &Event) -> String {
     what(e, Detail::Whole)
 }
 
-/// The words the steps' text adds to what was recorded. Each is one that [`what`] writes.
-pub const LABELS: [&str; 13] = [
-    "called",
-    "->",
-    "ERROR:",
-    "model",
-    "thought:",
-    "said:",
-    "asks for",
-    "handed off to",
-    "message to",
-    "delegated to",
-    "reported to",
-    "finished the run:",
-    "run of task",
-];
+/// The words the steps' text adds to what was recorded, with those for what wasn't recorded
+/// (`the next agent`, `null`). A kind's name is one too ([`adds`]).
+const ADDED: &str = "called -> error model thought said asks for handed off to the next agent \
+                     message delegated reported finished the run of task by seed scenario null";
+
+/// True when the steps' text can add `word` (lower case) itself, whatever was recorded.
+pub fn adds(word: &str) -> bool {
+    let word = word.trim_matches([',', ':', '?', '(', ')']);
+    word.is_empty()
+        || ADDED.split(' ').any(|w| w == word)
+        || EventKind::ALL.iter().any(|k| k.as_str() == word)
+}
 
 fn what(e: &Event, detail: Detail) -> String {
     let (value, text) = detail.caps();
@@ -143,39 +139,33 @@ mod tests {
         );
     }
 
-    /// Each label is written by the kind of step it belongs to, and no other fixed words are.
+    /// Whatever the kind of a step, its text adds only words that [`adds`] knows: without them,
+    /// only the recorded one-letter values and a seed of 0 are left. Also for a step that
+    /// recorded nothing.
     #[test]
-    fn the_labels_are_what_the_text_adds() {
+    fn the_text_adds_only_words_that_adds_knows() {
         let message = json!({"reasoning": "R", "content": "C",
             "tool_calls": [{"function": {"name": "N", "arguments": "A"}}]});
         let reply = json!({"request": {"model": "M"},
             "response": {"choices": [{"message": message}], "error": "E"}});
-        let to = |key: &str| json!({"to": "T", key: "X"});
-        let all = [
-            (
-                EventKind::ToolCall,
-                json!({"name": "N", "args": "A", "error": "E"}),
-            ),
-            (EventKind::ModelCall, reply),
-            (EventKind::Reasoning, json!({"text": "X"})),
-            (EventKind::Handoff, to("note")),
-            (EventKind::Message, to("text")),
-            (EventKind::Delegation, to("task")),
-            (EventKind::Report, to("text")),
-            (EventKind::Finish, json!({"summary": "X"})),
-            (EventKind::RunStart, json!({"task_id": "X"})),
-        ];
-        let texts = all.map(|(kind, payload)| shown(&event(1, Some("a"), kind, payload)));
-        for label in LABELS {
-            assert!(texts.iter().any(|t| t.contains(label)), "{label}");
+        let full = json!({"name": "N", "args": "A", "error": "E", "to": "T", "note": "X",
+            "text": "X", "task": "X", "summary": "X", "task_id": "X"});
+        let payloads = [json!({}), reply, full];
+        for kind in EventKind::ALL {
+            // The other kinds show their payload as it is.
+            let payloads = payloads.iter().filter(|p| {
+                let shows_all =
+                    shown(&event(1, None, *kind, json!({"k": 1}))).ends_with("{\"k\":1}");
+                !shows_all || p.as_object().is_some_and(|o| o.is_empty())
+            });
+            for payload in payloads {
+                let text = shown(&event(1, Some("a"), *kind, payload.clone())).to_lowercase();
+                let rest: Vec<&str> = text.split_whitespace().filter(|w| !adds(w)).collect();
+                let long = |w: &str| w.chars().filter(|c| c.is_alphanumeric()).count() > 2;
+                assert!(!rest.iter().any(|w| long(w)), "{rest:?} of {text}");
+            }
         }
-        // Without the labels, only the recorded one-letter values are left (and `run_start`'s
-        // own names for its parts).
-        for text in &texts[..8] {
-            let rest = LABELS.iter().fold(text.clone(), |t, l| t.replace(l, ""));
-            let words = rest.split(|c: char| !c.is_alphanumeric());
-            assert!(words.into_iter().all(|w| w.len() < 2), "{rest:?}");
-        }
+        assert!(!adds("refund") && !adds("{\"ok\":true}"));
     }
 
     /// A cut value says how much is missing; the whole step has it all.

@@ -43,6 +43,9 @@ pub struct Prices {
 
 const BUILT_IN: &str = include_str!("../../../../docs/prices.toml");
 
+/// The prices that only the assistant uses.
+const ASSISTANTS: &str = include_str!("../../../../docs/prices-assistant.toml");
+
 /// The provider whose dearest model stands in for a price that isn't known ([`Prices::stand_in`]).
 const STAND_IN_PROVIDER: &str = "anthropic";
 
@@ -52,6 +55,17 @@ static TABLE: LazyLock<Prices> =
 /// The built-in list prices.
 pub fn table() -> &'static Prices {
     &TABLE
+}
+
+static ASSISTANTS_TABLE: LazyLock<Prices> = LazyLock::new(|| {
+    Prices::parse(&format!("{BUILT_IN}\n{ASSISTANTS}"))
+        .expect("docs/prices-assistant.toml is valid: a test parses it")
+});
+
+/// The prices the assistant's own calls are counted at: the built-in ones and those of
+/// `docs/prices-assistant.toml`. Never for a run: its agents may ask for a dearer service tier.
+pub fn assistants_table() -> &'static Prices {
+    &ASSISTANTS_TABLE
 }
 
 impl Prices {
@@ -83,8 +97,8 @@ impl Prices {
 
     /// The price a model without one of its own is counted at: the dearest model of
     /// [`STAND_IN_PROVIDER`] (the highest output price, then input price), now Claude Fable 5.1.
-    /// The table also lists dearer models (OpenAI's pro models); each of those is counted at its
-    /// own price, and none of them makes every unknown model as dear.
+    /// The assistant's table also lists dearer models (OpenAI's pro models); each of those is
+    /// counted at its own price, and none of them makes every unknown model as dear.
     pub fn stand_in(&self) -> Option<&Price> {
         let key = |p: &&Price| (p.output_per_mtok, p.input_per_mtok);
         let of = self
@@ -202,7 +216,7 @@ mod tests {
 
     #[test]
     fn the_built_in_table_parses_and_names_its_sources() {
-        let t = table();
+        let t = assistants_table();
         assert!(!t.price.is_empty());
         for p in &t.price {
             assert!(p.source.starts_with("https://"), "{p:?}");
@@ -281,15 +295,18 @@ as_of = "2026-11-04""#,
     /// beside OpenAI's dearer pro models, which keep their own price.
     #[test]
     fn the_stand_in_is_claudes_dearest_model() {
-        let stand_in = table().stand_in().unwrap();
+        let stand_in = assistants_table().stand_in().unwrap();
         assert_eq!(stand_in.model, "claude-fable-5-1");
         assert_eq!(
             (stand_in.input_per_mtok, stand_in.output_per_mtok),
             (10.0, 50.0)
         );
-        let pro = table().find("openai", "gpt-5.5-pro").unwrap();
+        let pro = assistants_table().find("openai", "gpt-5.5-pro").unwrap();
         assert!(pro.output_per_mtok > stand_in.output_per_mtok);
-        let mut claude = table().price.iter().filter(|p| p.provider == "anthropic");
+        let mut claude = assistants_table()
+            .price
+            .iter()
+            .filter(|p| p.provider == "anthropic");
         assert!(claude.all(|p| p.output_per_mtok <= 50.0));
     }
 
@@ -297,7 +314,7 @@ as_of = "2026-11-04""#,
     /// scaled with them; a model without a cached price reads its cache at the full input price.
     #[test]
     fn openais_prices_have_a_long_context_and_a_safe_cache() {
-        let sol = table().find("openai", "gpt-6.1-sol").unwrap();
+        let sol = assistants_table().find("openai", "gpt-6.1-sol").unwrap();
         let short = tokens(0, 200_000, 0, 0);
         assert!(close(sol.call_cost(&short), 1.0), "the 12-hour write, $5");
         let at = tokens(272_000, 0, 0, 1_000_000);
@@ -307,12 +324,22 @@ as_of = "2026-11-04""#,
         );
         let long = tokens(272_001, 0, 0, 1_000_000);
         assert!(close(sol.call_cost(&long), 272_001.0 * 4.0 / 1e6 + 15.0));
-        let pro = table().find("openai", "o3-pro").unwrap();
+        let pro = assistants_table().find("openai", "o3-pro").unwrap();
         assert!(close(pro.call_cost(&tokens(0, 0, 1_000_000, 0)), 20.0));
         assert!(
-            table().find("openai", "gpt-5.6-sol").is_none(),
+            assistants_table().find("openai", "gpt-5.6-sol").is_none(),
             "its price ends today"
         );
+    }
+
+    /// A run is never priced at the assistant's own prices: its agents may ask for a dearer
+    /// service tier, so a limited run on OpenAI still stops at a cost that isn't known.
+    #[test]
+    fn runs_never_use_the_assistants_own_prices() {
+        assert!(table().price.iter().all(|p| p.provider != "openai"));
+        assert!(assistants_table().find("openai", "gpt-6.1-sol").is_some());
+        assert_eq!(table().highest("openai"), None);
+        assert_eq!(assistants_table().stand_in(), table().stand_in());
     }
 
     #[test]

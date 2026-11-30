@@ -93,7 +93,8 @@ impl Usage {
             cache_read: 0,
             output: tokens.output,
         };
-        let list = |t: &CallTokens| prices::call_cost(&model.provider.id, &model.name, t);
+        let listed = prices::assistants_table().find(&model.provider.id, &model.name);
+        let list = |t: &CallTokens| listed.map(|p| p.call_cost(t));
         let known = json!({"prompt_tokens": tokens.prompt(), "completion_tokens": tokens.output,
             "cost": self.reported_cost});
         let cost = model.provider.cost(&known).or_else(|| list(&tokens));

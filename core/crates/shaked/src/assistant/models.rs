@@ -173,7 +173,7 @@ impl Models {
 /// The list price of `model`: its own, or for a Claude tier on OpenRouter, the one on Claude's
 /// own API, which OpenRouter charges too. `None` for a model the table doesn't have.
 pub fn list_price(model: &Model) -> Option<&'static Price> {
-    let table = prices::table();
+    let table = prices::assistants_table();
     let own = CLAUDE.iter().find(|(_, routed)| *routed == model.name);
     let own = || table.find(ANTHROPIC, own?.0);
     table.find(&model.provider.id, &model.name).or_else(own)

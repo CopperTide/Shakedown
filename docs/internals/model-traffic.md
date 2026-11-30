@@ -44,7 +44,7 @@ shaked holds the model keys. An agent never sees one: the gateway adds the key c
 | `src/agents/session.rs` | Agents that stay alive across turns (dispatch). |
 | `src/mcp.rs`, `src/jsonrpc.rs` | The world MCP endpoint: `initialize`, `tools/list`, `tools/call` → `ToolExec::run_outcome`. |
 | `src/proxy/` | The recording proxy: tickets, request reading, forwarding, per-branch CA and TLS, `CONNECT` tunnel, record format. |
-| `src/budget.rs`, `src/prices.rs` | Spend estimate and limit per run. List prices of `docs/prices.toml`. |
+| `src/budget.rs`, `src/prices.rs` | Spend estimate and limit per run. List prices of `docs/prices.toml` (and `docs/prices-assistant.toml`, for the assistant's own calls only). |
 | `src/reasoning.rs` | Reasoning pulled from model responses, recorded as `reasoning` events. |
 | `src/auth/` | `Caller`, `engine_check` (`can.rs`), the `/api` middleware, API tokens, run tokens, system scopes. |
 | `src/layer.rs`, `src/layer/types.rs` | The `Layer` trait, `LocalLayer`, `WorkerLayer`, `Policy`, the hook types. |
