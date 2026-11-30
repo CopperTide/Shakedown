@@ -5,7 +5,10 @@
 //! - [`hands`]: using the app the person has open, through the page that asked.
 //! - [`session`], [`transcript`]: the conversation, as the model is sent it and as it is shown.
 //! - [`screen`]: what the person is looking at, so their question can leave it out.
-//! - [`router`], [`models`]: how strong a model a question needs, and what to read first.
+//! - [`router`], [`models`]: how strong a model a question needs, what to read first, and
+//!   which skill fits.
+//! - [`brief`]: what the project holds, sent with a question when it changed.
+//! - [`kit`]: skills, subagents, plugins and the memory: built in, and the project's own.
 //! - [`tools`]: what it can do. Operations of the registry, and a few tools of its own.
 //! - [`notes`], [`compact`]: making a long run, and a long conversation, short enough to read.
 //! - [`llm`]: streaming model calls laid out for the provider's prompt cache.
@@ -17,8 +20,10 @@
 //! Conversations are kept in the database for the person at this machine. Their table names no
 //! owner, so a shaked that serves others has no assistant yet ([`available`]).
 
+mod brief;
 mod compact;
 pub mod hands;
+pub mod kit;
 pub mod llm;
 mod models;
 mod notes;

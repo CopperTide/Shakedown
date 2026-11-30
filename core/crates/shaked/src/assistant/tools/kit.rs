@@ -1,0 +1,288 @@
+//! The kit's tools: loading a skill, and saving or deleting the project's own skills, subagents
+//! and memory. Saving and deleting are tools of the chat only, never operations of the registry:
+//! there, any connected program could call them over MCP or HTTP and steer later conversations.
+//! They always ask with a diff, whatever the project's edit setting says, and working out what
+//! to show never writes.
+
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+use super::{spec, Needs, Outcome, Proposal, Stakes, Toolbox};
+use crate::assistant::kit::{
+    memory, parse, valid_name,
+    write::{self, fingerprint},
+    Kit, Shape, MAX_EACH,
+};
+use crate::ops::unified_diff;
+
+#[cfg(test)]
+mod tests;
+
+pub const LOAD: &str = "load_skill";
+pub const SAVE: &str = "kit_save";
+pub const DELETE: &str = "kit_delete";
+
+const LOAD_ABOUT: &str =
+    "Gives the steps of a skill: how to do one kind of work well. Load one when a \
+question matches its description, before you start that work.";
+const SAVE_ABOUT: &str = "Saves one of the project's own skills (assistant/skills/NAME/SKILL.md) or \
+subagents (assistant/agents/NAME.md), or the assistant's memory of this project. For a skill or a \
+subagent, `text` is the whole file: front matter with name and description (a subagent also has tier and \
+tools), then Markdown. For the memory, `text` is all of it, at most 4 KB: read the memory in the project \
+brief and change only what the person asked. The person always sees the change first.";
+const DELETE_ABOUT: &str =
+    "Deletes one of the project's own skills or subagents. The person always sees \
+it first. Built-in ones and those of plugins can't be deleted.";
+
+pub(super) fn specs() -> (Value, [Value; 2]) {
+    let load = spec(
+        LOAD,
+        LOAD_ABOUT,
+        json!({"name": {"type": "string"}}),
+        &["name"],
+    );
+    let kind = |kinds: &[&str]| json!({"type": "string", "enum": kinds});
+    let save = json!({"kind": kind(&["skill", "agent", "memory"]),
+        "name": {"type": "string", "description": "For a skill or a subagent: its name, such as `check-refunds`."},
+        "text": {"type": "string"}});
+    let delete = json!({"kind": kind(&["skill", "agent"]), "name": {"type": "string"}});
+    let save = spec(SAVE, SAVE_ABOUT, save, &["kind", "text"]);
+    (
+        load,
+        [save, spec(DELETE, DELETE_ABOUT, delete, &["kind", "name"])],
+    )
+}
+
+/// What a save or a delete is of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum What {
+    Skill,
+    Agent,
+    Memory,
+}
+
+/// A save or a delete, as the model asks for it, and, once shown, what it was shown against.
+#[derive(Deserialize)]
+struct Asked {
+    kind: What,
+    #[serde(default)]
+    name: Option<String>,
+    /// The new text; `None` for a delete.
+    #[serde(default)]
+    text: Option<String>,
+    /// The file's fingerprint when it was shown.
+    #[serde(default)]
+    seen: Option<String>,
+    /// The memory's version when it was shown.
+    #[serde(default)]
+    version: Option<i64>,
+}
+
+/// The text of a skill, for the model.
+pub(super) async fn load(tools: &Toolbox, input: &Value) -> Outcome {
+    let kit = Kit::of(&tools.ctx().project).await;
+    let name = input["name"].as_str().unwrap_or_default();
+    let name = name.trim_start_matches('/');
+    match kit.skill(name) {
+        Some(skill) => Outcome {
+            text: skill.given(),
+            shown: json!({"name": skill.name, "from": skill.from.label()}),
+            ok: true,
+            usage: Default::default(),
+        },
+        None => {
+            let names: Vec<&str> = kit.skills.iter().map(|s| s.name.as_str()).collect();
+            Outcome::error(format!(
+                "There is no skill {name:?}. The skills are: {}.",
+                names.join(", ")
+            ))
+        }
+    }
+}
+
+/// What a save or delete would change, shown to the person. Nothing is written finding out.
+pub(super) async fn needs(tools: &Toolbox, tool: &str, input: &Value) -> Needs {
+    let mut asked: Asked = match serde_json::from_value(input.clone()) {
+        Ok(asked) => asked,
+        Err(e) => return Needs::Refused(format!("the input doesn't fit {tool}: {e}")),
+    };
+    // Whether it writes or deletes is the tool's, never what else the input holds.
+    match tool {
+        SAVE if asked.text.is_none() => {
+            return Needs::Refused("kit_save needs `text`: the whole new file or memory.".into())
+        }
+        SAVE => {}
+        _ => asked.text = None,
+    }
+    let found = match (tool, asked.kind) {
+        (SAVE, What::Memory) => memory_change(tools, &asked).await,
+        (_, What::Memory) => Err("The memory can't be deleted; save it empty instead.".into()),
+        (_, What::Skill) => file_change(tools, Shape::Skill, &asked).await,
+        (_, What::Agent) => file_change(tools, Shape::Agent, &asked).await,
+    };
+    match found {
+        Ok(proposal) => Needs::Yes(proposal),
+        Err(why) => Needs::Refused(why),
+    }
+}
+
+async fn memory_change(tools: &Toolbox, asked: &Asked) -> Result<Proposal, String> {
+    let text = asked.text.as_deref().unwrap_or_default();
+    if let Some(why) = memory::refused(text) {
+        return Err(why);
+    }
+    let now = memory::read(&tools.state, &tools.caller).await;
+    let now = now.map_err(|e| e.message().to_string())?;
+    let Some(folder) = now.folder else {
+        return Err("The memory is kept for a project folder, and none is open.".into());
+    };
+    if now.text == text {
+        return Err("The memory already says exactly this, so nothing would change.".into());
+    }
+    Ok(Proposal {
+        access: "edit",
+        diff: Some(unified_diff(&now.text, text)),
+        stakes: facts(format!("Changes what the assistant remembers for {folder}")),
+        input: json!({"kind": "memory", "text": text, "version": now.version}),
+    })
+}
+
+fn facts(fact: String) -> Stakes {
+    Stakes {
+        facts: vec![fact],
+        files: vec![],
+    }
+}
+
+/// The change to a skill's or subagent's file: the whole new file, or (without text) none.
+async fn file_change(tools: &Toolbox, shape: Shape, asked: &Asked) -> Result<Proposal, String> {
+    let name = asked.name.as_deref().unwrap_or_default();
+    named(shape, name)?;
+    let project = tools.ctx().project.current().await;
+    let project = project.map_err(|e| e.to_string())?;
+    let now = write::current(&**project.store(), shape, name)?;
+    let (file, _) = write::path(shape, name);
+    let new = asked.text.as_deref();
+    match new {
+        Some(text) => checked(&project, shape, name, text, now.is_none())?,
+        None if now.is_none() => return Err(format!("There is no {file} to delete.")),
+        None => {}
+    }
+    if now.as_deref() == new {
+        return Err(format!(
+            "{file} already says exactly this, so nothing would change."
+        ));
+    }
+    let change = Change {
+        shape,
+        name,
+        file: &file,
+    };
+    Ok(change.proposal(now.as_deref(), new))
+}
+
+/// A file a save or a delete changes.
+struct Change<'a> {
+    shape: Shape,
+    name: &'a str,
+    file: &'a str,
+}
+
+impl Change<'_> {
+    /// What the person is asked: the file going from `now` to `new` (`None`: none).
+    fn proposal(&self, now: Option<&str>, new: Option<&str>) -> Proposal {
+        let file = self.file;
+        let (access, fact) = match new {
+            Some(_) => ("edit", format!("Writes {file} in the project")),
+            None => ("delete", format!("Deletes {file} from the project")),
+        };
+        let seen = fingerprint(now);
+        let mut input = json!({"kind": self.shape.as_str(), "name": self.name, "seen": seen});
+        if let Some(text) = new {
+            input["text"] = json!(text);
+        }
+        let diff = unified_diff(now.unwrap_or_default(), new.unwrap_or_default());
+        Proposal {
+            access,
+            diff: Some(diff),
+            stakes: facts(fact),
+            input,
+        }
+    }
+}
+
+/// Why `name` can't be a project's own skill or subagent, if it can't.
+fn named(shape: Shape, name: &str) -> Result<(), String> {
+    let kind = shape.as_str();
+    let built_in = match shape {
+        Shape::Skill => Kit::built_in().skill(name).is_some(),
+        Shape::Agent => Kit::built_in().agent(name).is_some(),
+    };
+    match () {
+        _ if !valid_name(name) => Err(format!(
+            "A {kind}'s name is 1 to 40 lowercase letters, digits and dashes (a plugin's can't be \
+             written here); {name:?} isn't."
+        )),
+        _ if built_in => Err(format!(
+            "{name:?} is a built-in {kind}, which can't be changed. Save the project's own \
+             under another name."
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Why `text` can't be saved, if it can't: it must pass the rules a loaded file must pass, and
+/// a new file must leave the project within the number that is read.
+fn checked(
+    project: &shakedown_project::Project,
+    shape: Shape,
+    name: &str,
+    text: &str,
+    new: bool,
+) -> Result<(), String> {
+    let parsed = parse(text, shape, name);
+    parsed.map_err(|why| format!("Nothing was saved: {why}."))?;
+    let kit = Kit::of_project(project);
+    let count = match shape {
+        Shape::Skill => kit.own_skills().count(),
+        Shape::Agent => kit.own_agents().count(),
+    };
+    match new && count >= MAX_EACH {
+        true => Err(format!(
+            "The project has {MAX_EACH} already, the most that are read."
+        )),
+        false => Ok(()),
+    }
+}
+
+/// Saves or deletes exactly what the person agreed to.
+pub(super) async fn run(tools: &Toolbox, tool: &str, input: Value) -> Outcome {
+    let asked: Asked = match serde_json::from_value(input) {
+        Ok(asked) => asked,
+        Err(e) => return Outcome::error(format!("the input doesn't fit {tool}: {e}")),
+    };
+    let text = asked.text.as_deref();
+    let done = match (asked.kind, asked.seen.as_deref(), asked.version) {
+        (What::Memory, _, Some(version)) => {
+            let text = text.unwrap_or_default();
+            let kept = memory::write(&tools.state, &tools.caller, text, version).await;
+            kept.map(|m| json!({"remembered": m.text, "version": m.version}))
+        }
+        (What::Skill | What::Agent, Some(seen), _) => {
+            let shape = match asked.kind {
+                What::Agent => Shape::Agent,
+                _ => Shape::Skill,
+            };
+            let name = asked.name.as_deref().unwrap_or_default();
+            let ctx = tools.ctx();
+            let file = write::put(&ctx.project, (shape, name), text, seen).await;
+            file.map(|file| match text {
+                Some(_) => json!({"saved": file}),
+                None => json!({"deleted": file}),
+            })
+        }
+        _ => return Outcome::error("Nothing was saved: the person must see this first."),
+    };
+    Outcome::of(done.map_err(|e| e.message().to_string()))
+}

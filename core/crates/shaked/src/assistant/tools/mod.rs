@@ -1,12 +1,14 @@
-//! What the assistant can do. The run, experiment and docs operations are tools of their own,
-//! since nearly every question needs them. Every other operation is found by what it does and
-//! called by name ([`catalog`]): a list of all their schemas would fill every prompt. A few tools
-//! exist only here: reading a whole run, testing a fix, waiting for runs, reporting a
-//! diagnosis whose evidence is checked, and using the app the person has open.
+//! What the assistant can do. The core operations ([`ops::CORE`]: runs, experiments, the docs
+//! and the project's items) are tools of their own, since most work needs them. Every other
+//! operation is found by what it does and called by name ([`catalog`]): a list of all their
+//! schemas would fill every prompt. A few tools exist only here: reading a whole run, testing a
+//! fix, waiting for runs, reporting a diagnosis whose evidence is checked, using the app the
+//! person has open, and loading and saving skills ([`kit`]).
 
 pub(super) mod app;
 mod catalog;
 mod diagnosis;
+mod kit;
 mod stakes;
 mod test_fix;
 mod wait;
@@ -34,22 +36,15 @@ use crate::{
 use diagnosis::DIAGNOSIS;
 pub use stakes::Stakes;
 
-/// The operations that are tools of their own, in the order the model sees them. The order is
-/// part of the cached prompt: add new ones at the end.
-const DIRECT: [&str; 12] = [
-    "runs.list",
-    "runs.overview",
-    "runs.steps",
-    "runs.find",
-    "runs.compare",
-    "experiments.results",
-    "docs.search",
-    "docs.read",
-    "runs.start",
-    "runs.fork",
-    "experiments.start",
-    "runs.state",
-];
+/// The operations that are tools of their own under `options`, in the order the model sees
+/// them: all of [`ops::CORE`], or (with `core: false`) the first ones only. A blind evaluation
+/// gets only those too: the project's items say which disruptions were planted.
+fn direct(options: &Options) -> &'static [&'static str] {
+    match options.core && !options.blind {
+        true => &ops::CORE,
+        false => &ops::CORE[..ops::CORE_FIRST],
+    }
+}
 
 /// The most of a result the model is sent, in bytes.
 const MAX_RESULT: usize = 30_000;
@@ -107,6 +102,8 @@ enum Kind {
     Operation,
     /// Using the app: one page, one call at a time, in the order the model made them.
     App,
+    /// Saving or deleting a skill, a subagent or the memory: it always asks, with a diff.
+    Kit,
 }
 
 /// The kind of tool `name`, under `options`; `None` for one that isn't offered.
@@ -114,20 +111,39 @@ fn kind(options: &Options, name: &str) -> Option<Kind> {
     let blind = options.blind;
     match name {
         READ_RUN => (options.notes != NotesMode::Off).then_some(Kind::Reads),
-        WAIT | DIAGNOSIS => Some(Kind::Reads),
+        WAIT | DIAGNOSIS | kit::LOAD => Some(Kind::Reads),
         FIND => (!blind).then_some(Kind::Reads),
         TEST_FIX => Some(Kind::TestFix),
         USE => (!blind).then_some(Kind::Operation),
+        kit::SAVE | kit::DELETE => (!blind).then_some(Kind::Kit),
         _ if app::NAMES.contains(&name) => (!blind).then_some(Kind::App),
-        _ => (mcp::by_tool(name).is_some_and(|op| DIRECT.contains(&op.name)))
+        _ => (mcp::by_tool(name).is_some_and(|op| direct(options).contains(&op.name)))
             .then_some(Kind::Operation),
     }
 }
 
-/// The tools as the model is offered them under `options`.
+/// The tools as the model is offered them under `options`. New ones come after all the old
+/// ones, so the cached prompt before them stays the same.
 fn specs_of(options: &Options) -> Vec<Value> {
-    let direct = DIRECT.iter().filter_map(|name| ops::find(name));
-    let mut out: Vec<Value> = direct.map(of_operation).collect();
+    let (first, later) = direct(options).split_at(ops::CORE_FIRST);
+    let operations = |names: &[&str]| -> Vec<Value> {
+        let found = names.iter().filter_map(|name| ops::find(name));
+        found.map(of_operation).collect()
+    };
+    let mut out = operations(first);
+    out.extend(own_specs(options));
+    out.extend(operations(later));
+    let (load, kit) = kit::specs();
+    out.push(load);
+    if !options.blind {
+        out.extend(kit);
+    }
+    out
+}
+
+/// The tools of the assistant's own that came first, and the app's.
+fn own_specs(options: &Options) -> Vec<Value> {
+    let mut out = vec![];
     if options.notes != NotesMode::Off {
         out.push(spec(
             READ_RUN,
@@ -240,7 +256,7 @@ impl Toolbox {
         if name == USE && !self.options.blind {
             return catalog::called(input);
         }
-        let op = mcp::by_tool(name).filter(|op| DIRECT.contains(&op.name))?;
+        let op = mcp::by_tool(name).filter(|op| direct(&self.options).contains(&op.name))?;
         Some((op, input.clone()))
     }
 
@@ -251,7 +267,7 @@ impl Toolbox {
             Some(Kind::Operation) => {
                 (self.operation(name, input)).is_some_and(|(op, _)| op.access == Access::Read)
             }
-            Some(Kind::TestFix | Kind::App) | None => false,
+            Some(Kind::TestFix | Kind::App | Kind::Kit) | None => false,
         }
     }
 
@@ -268,6 +284,7 @@ impl Toolbox {
             Some(Kind::Reads) => Needs::Nothing,
             Some(Kind::TestFix) => test_fix::needs(self, input).await,
             Some(Kind::App) => app::needs(self, name, input),
+            Some(Kind::Kit) => kit::needs(self, name, input).await,
             Some(Kind::Operation) => self.operation_needs(name, input).await,
         }
     }
@@ -297,15 +314,23 @@ impl Toolbox {
             TEST_FIX => Outcome::of(test_fix::run(self, input, told).await),
             WAIT => Outcome::of(wait::run(self, input, told).await),
             DIAGNOSIS => Outcome::of(diagnosis::check(&self.ctx(), input).await),
-            FIND if !self.options.blind => Outcome::of(Ok(catalog::find(&input))),
-            _ if kind(&self.options, name) == Some(Kind::App) => app::run(self, name, &input).await,
-            _ => match self.operation(name, &input) {
-                Some((op, args)) => {
-                    let done = (op.run)(&self.ctx(), op, args).await;
-                    Outcome::of(done.map_err(|e| e.message().to_string()))
-                }
-                None => Outcome::error(catalog::unknown(name, &input)),
+            FIND if !self.options.blind => Outcome::of(Ok(catalog::find(&self.options, &input))),
+            kit::LOAD => kit::load(self, &input).await,
+            _ => match kind(&self.options, name) {
+                Some(Kind::App) => app::run(self, name, &input).await,
+                Some(Kind::Kit) => kit::run(self, name, input).await,
+                _ => self.run_operation(name, input).await,
             },
+        }
+    }
+
+    async fn run_operation(&self, name: &str, input: Value) -> Outcome {
+        match self.operation(name, &input) {
+            Some((op, args)) => {
+                let done = (op.run)(&self.ctx(), op, args).await;
+                Outcome::of(done.map_err(|e| e.message().to_string()))
+            }
+            None => Outcome::error(catalog::unknown(name, &input)),
         }
     }
 
@@ -360,13 +385,34 @@ fn of_operation(op: &Operation) -> Value {
 mod tests {
     use super::*;
 
-    /// Every operation named here exists, and those that start something are asked about.
+    fn names(options: &Options) -> Vec<String> {
+        let specs = specs_of(options);
+        specs
+            .iter()
+            .map(|s| s["name"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    fn first_only() -> Options {
+        Options {
+            core: false,
+            ..Options::default()
+        }
+    }
+
+    /// Every core operation exists, and those that start or steer runs are asked about.
     #[test]
-    fn the_direct_tools_are_operations() {
-        for name in DIRECT {
+    fn the_core_tools_are_operations() {
+        let spend = [
+            "runs.start",
+            "runs.fork",
+            "experiments.start",
+            "experiments.deploy",
+            "runs.control",
+        ];
+        for name in ops::CORE {
             let op = ops::find(name).unwrap_or_else(|| panic!("no operation {name}"));
-            let spends = ["runs.start", "runs.fork", "experiments.start"].contains(&name);
-            assert_eq!(op.access == Access::Spend, spends, "{name}");
+            assert_eq!(op.access == Access::Spend, spend.contains(&name), "{name}");
         }
     }
 
@@ -383,27 +429,47 @@ mod tests {
             ..Options::default()
         };
         // Every tool there is is offered by default.
-        let all = specs_of(&Options::default());
-        let mut names: Vec<&str> = all.iter().map(|s| s["name"].as_str().unwrap()).collect();
-        names.push("no_such_tool");
-        for options in [Options::default(), blind, no_notes] {
+        let mut all = names(&Options::default());
+        all.push("no_such_tool".into());
+        for options in [Options::default(), blind, no_notes, first_only()] {
             let specs = specs_of(&options);
-            for name in &names {
+            for name in &all {
                 let offered = specs.iter().any(|s| s["name"] == *name);
                 assert_eq!(kind(&options, name).is_some(), offered, "{name}");
             }
         }
         assert_eq!(kind(&Options::default(), "no_such_tool"), None);
         assert_eq!(kind(&Options::default(), "app_act"), Some(Kind::App));
+        assert_eq!(kind(&Options::default(), "kit_save"), Some(Kind::Kit));
     }
 
-    /// New tools come after the old ones, so the cached prompt before them stays the same.
+    /// New tools come after all the old ones, so the cached prompt before them stays the same.
     #[test]
-    fn the_app_tools_come_last() {
-        let specs = specs_of(&Options::default());
-        let names: Vec<&str> = specs.iter().map(|s| s["name"].as_str().unwrap()).collect();
-        assert_eq!(names[names.len() - app::NAMES.len()..], app::NAMES);
-        assert_eq!(names[..DIRECT.len()][0], "runs_list");
+    fn new_tools_come_after_the_old_ones() {
+        let (now, before) = (names(&Options::default()), names(&first_only()));
+        let old = &before[..before.len() - 3];
+        assert_eq!(now[..old.len()], *old);
+        assert_eq!(old[0], "runs_list");
+        assert_eq!(old[old.len() - app::NAMES.len()..], app::NAMES);
+        let new: Vec<&str> = now[old.len()..].iter().map(String::as_str).collect();
+        assert_eq!(new[0], "project_status");
+        assert_eq!(new[new.len() - 3..], [kit::LOAD, kit::SAVE, kit::DELETE]);
+    }
+
+    /// Each operation is either a tool of its own or found by `find_operations`, never both.
+    #[test]
+    fn core_false_offers_the_first_tools_and_finds_the_rest() {
+        assert!(names(&Options::default()).contains(&"worlds_put".to_string()));
+        assert!(!names(&first_only()).contains(&"worlds_put".to_string()));
+        let found = |options: &Options| {
+            catalog::find(options, &json!({"query": "change a world"})).to_string()
+        };
+        assert!(found(&first_only()).contains("worlds_put"));
+        assert!(!found(&Options::default()).contains("\"worlds_put\""));
+        let operations = names(&first_only())
+            .into_iter()
+            .filter(|n| mcp::by_tool(n).is_some());
+        assert_eq!(operations.count(), ops::CORE_FIRST);
     }
 
     #[test]

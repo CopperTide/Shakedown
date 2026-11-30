@@ -1,6 +1,6 @@
 //! The assistant over HTTP: its conversations, asking in one, following the answer as it is
-//! worked on, deciding on a call that waits, stopping, and the page taking and answering what
-//! the assistant asks of it. For people only ([`assistant::available`]).
+//! worked on, deciding on a call that waits, stopping, the page taking and answering what the
+//! assistant asks of it, its kit and its memory. For people only ([`assistant::available`]).
 
 use std::{convert::Infallible, sync::Arc, time::Duration};
 
@@ -21,6 +21,7 @@ use crate::{
     assistant::{
         self,
         hands::{Report, Tab},
+        kit::memory::{self as kit_memory, Memory},
         options::{Options, Tier},
         screen::Screen,
         session::{Decision, Session},
@@ -47,6 +48,40 @@ pub(super) fn router() -> Router<Arc<AppState>> {
         .route("/api/assistant/sessions/{id}/stop", post(stop))
         .route("/api/assistant/sessions/{id}/ui/{call}/take", post(take))
         .route("/api/assistant/sessions/{id}/ui/{call}", post(report))
+        .route("/api/assistant/kit", get(kit))
+        .route("/api/assistant/memory", get(memory).put(remember))
+}
+
+/// `{folder, skills, agents, problems}`: the skills and subagents there are, built in and the
+/// project's, and the files that were left out.
+async fn kit(State(state): State<Arc<AppState>>, Who(caller): Who) -> ApiResult<Value> {
+    assistant::available(&state, &caller)?;
+    let kit = assistant::kit::Kit::of(&state.project_for(&caller)).await;
+    Ok(Json(kit.view()))
+}
+
+/// `{folder, text, version}`: what the assistant keeps for the open project folder.
+async fn memory(State(state): State<Arc<AppState>>, Who(caller): Who) -> ApiResult<Memory> {
+    assistant::available(&state, &caller)?;
+    Ok(Json(kit_memory::read(&state, &caller).await?))
+}
+
+/// A new memory, and the version it was based on (0 while there is none).
+#[derive(Deserialize)]
+struct Remembered {
+    text: String,
+    version: i64,
+}
+
+/// Replaces the memory; 409 when it changed since `version`.
+async fn remember(
+    State(state): State<Arc<AppState>>,
+    Who(caller): Who,
+    JsonBody(req): JsonBody<Remembered>,
+) -> ApiResult<Memory> {
+    assistant::available(&state, &caller)?;
+    let kept = kit_memory::write(&state, &caller, &req.text, req.version).await;
+    Ok(Json(kept?))
 }
 
 /// `{ready, why?, models?}`: whether it can answer, and with which models.

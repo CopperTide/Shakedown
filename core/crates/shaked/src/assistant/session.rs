@@ -45,6 +45,9 @@ struct Saved {
     /// How many looks the model was given.
     #[serde(default)]
     looks: u64,
+    /// The last project brief the model was given; forgotten when the conversation starts over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    brief: Option<String>,
 }
 
 /// The person's decision on a call that waits.
@@ -309,11 +312,22 @@ impl Session {
     }
 
     /// Starts over from `messages`: the only time what the model is sent isn't just added to.
-    /// The last look is forgotten with them, so the next one is sent whole.
+    /// The last look and the last brief are forgotten with them, so the next ones are sent.
     pub fn restart_from(&self, messages: Vec<Value>) {
         let mut s = self.state();
         s.saved.messages = messages;
         s.saved.look = None;
+        s.saved.brief = None;
+    }
+
+    /// `brief`, when it isn't the last one the model was given; it is then the last one.
+    pub fn brief_if_new(&self, brief: String) -> Option<String> {
+        let mut s = self.state();
+        if s.saved.brief.as_ref() == Some(&brief) {
+            return None;
+        }
+        s.saved.brief = Some(brief.clone());
+        Some(brief)
     }
 
     /// Says that the last answer was cut off, when it has neither an end nor an error. Other notices
@@ -500,6 +514,21 @@ mod tests {
         assert_eq!(s.messages()[0]["content"], json!(turn));
         s.use_frame("b");
         assert_eq!(s.messages()[0]["content"], json!([turn[1]]));
+    }
+
+    /// A brief is sent once, again after it changed, and again once the conversation was
+    /// summarized: the model no longer has it then. It is kept with the conversation.
+    #[test]
+    fn a_brief_is_sent_when_the_model_does_not_have_it() {
+        let s = session();
+        assert_eq!(s.brief_if_new("a".into()), Some("a".into()));
+        assert_eq!(s.brief_if_new("a".into()), None);
+        let (title, doc) = s.document();
+        let back = Session::open("s", &title, &doc).unwrap();
+        assert_eq!(back.brief_if_new("a".into()), None, "kept");
+        assert_eq!(back.brief_if_new("b".into()), Some("b".into()));
+        back.restart_from(vec![]);
+        assert_eq!(back.brief_if_new("b".into()), Some("b".into()));
     }
 
     #[test]

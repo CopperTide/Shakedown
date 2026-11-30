@@ -47,6 +47,7 @@ pub mod recorded;
 pub mod replay;
 pub mod restore;
 pub mod review;
+pub mod run_control;
 pub mod runner;
 pub mod runtimes;
 pub mod save_calls;

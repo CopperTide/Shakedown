@@ -3,6 +3,7 @@
 //! so the buttons, the API, the assistant and any agent can do the same things.
 
 mod analytics_ops;
+mod control_ops;
 mod data_ops;
 pub(crate) mod delete_ops;
 pub(crate) mod deploy;
@@ -217,6 +218,7 @@ pub fn all() -> &'static [Operation] {
         ops.extend(observability_ops::ops());
         ops.extend(analytics_ops::ops());
         ops.extend(explore_ops::ops());
+        ops.extend(control_ops::ops());
         ops
     })
 }
@@ -225,6 +227,41 @@ pub fn all() -> &'static [Operation] {
 pub fn find(name: &str) -> Option<&'static Operation> {
     all().iter().find(|op| op.name == name)
 }
+
+/// The operations most work needs. The assistant offers them as tools of its own, and
+/// `/mcp?tools=core` and `shaked mcp --core` list only these. The order is part of the
+/// assistant's cached prompt: add new ones at the end.
+pub const CORE: [&str; 25] = [
+    "runs.list",
+    "runs.overview",
+    "runs.steps",
+    "runs.find",
+    "runs.compare",
+    "experiments.results",
+    "docs.search",
+    "docs.read",
+    "runs.start",
+    "runs.fork",
+    "experiments.start",
+    "runs.state",
+    // Set-up work, and steering a live run.
+    "project.status",
+    "worlds.get",
+    "worlds.put",
+    "scenarios.get",
+    "scenarios.put",
+    "setups.get",
+    "setups.put",
+    "experiments.get",
+    "experiments.put",
+    "experiments.deploy",
+    "project.example",
+    "project.import_git",
+    "runs.control",
+];
+
+/// How many of [`CORE`] there were at first: the evaluation compares with only these.
+pub const CORE_FIRST: usize = 12;
 
 /// Names one item.
 #[derive(serde::Deserialize, schemars::JsonSchema)]
@@ -285,13 +322,18 @@ fn diff_first(
     new: &str,
     confirm: bool,
 ) -> ControlFlow<Value, String> {
-    let diff = similar::TextDiff::from_lines(old, new)
-        .unified_diff()
-        .to_string();
+    let diff = unified_diff(old, new);
     if policy == EditPolicy::DiffFirst && !confirm {
         return ControlFlow::Break(json!({ "proposed": true, "diff": diff }));
     }
     ControlFlow::Continue(diff)
+}
+
+/// The change from `old` to `new` text, as a unified diff.
+pub(crate) fn unified_diff(old: &str, new: &str) -> String {
+    similar::TextDiff::from_lines(old, new)
+        .unified_diff()
+        .to_string()
 }
 
 /// What the person agreed to isn't what would happen now (409).

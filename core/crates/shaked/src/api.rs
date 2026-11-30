@@ -137,7 +137,7 @@ async fn providers_of(state: &AppState, caller: &Caller) -> providers::ProviderC
 }
 
 /// Runs `f` on its own task and waits for it, so a client disconnect can't cancel it midway.
-async fn detached<T: Send + 'static>(
+pub(crate) async fn detached<T: Send + 'static>(
     f: impl std::future::Future<Output = Result<T, ApiError>> + Send + 'static,
 ) -> Result<T, ApiError> {
     tokio::spawn(f).await.map_err(|e| {

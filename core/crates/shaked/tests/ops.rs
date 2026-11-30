@@ -58,8 +58,9 @@ fn access_classes_follow_the_verb() {
             | "summary" | "search" | "schema" | "query" | "drill" | "sql" | "overview"
             | "steps" | "find" | "compare" | "results" | "read" | "state" => Access::Read,
             "delete" | "data_delete" => Access::Delete,
-            // Deploying and asking spend; exporting sends a run's record out: all are asked for.
-            "deploy" | "ask" | "export" | "start" | "fork" => Access::Spend,
+            // Deploying and asking spend; exporting sends a run's record out; controlling changes
+            // a run that spends: all are asked for.
+            "deploy" | "ask" | "export" | "start" | "fork" | "control" => Access::Spend,
             _ => Access::Edit,
         };
         assert_eq!(op.access, want, "{}", op.name);

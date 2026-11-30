@@ -318,7 +318,10 @@ fn a_reimport_keeps_what_another_import_holds() {
 async fn tool_text(ctx: &OpCtx<'_>, arguments: Value) -> String {
     let call = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
                       "params": {"name": "project_import_git", "arguments": arguments}});
-    let reply = mcp::handle(ctx, &mcp::Asker::Local, &call).await.unwrap();
+    let all = mcp::Offered::All;
+    let reply = mcp::handle(ctx, &mcp::Asker::Local, all, &call)
+        .await
+        .unwrap();
     assert_eq!(reply["result"]["isError"], true, "{reply}");
     reply["result"]["content"][0]["text"]
         .as_str()
@@ -333,7 +336,10 @@ fn the_import_is_an_mcp_tool_and_refuses_other_transports() {
         let state = ProjectState::new(Some(project.path().to_path_buf()));
         let ctx = OpCtx::project_only(Arc::new(state));
         let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
-        let tools = mcp::handle(&ctx, &mcp::Asker::Local, &list).await.unwrap();
+        let all = mcp::Offered::All;
+        let tools = mcp::handle(&ctx, &mcp::Asker::Local, all, &list)
+            .await
+            .unwrap();
         let names = rows(&tools["result"], "tools", &["name"]);
         assert!(names.iter().any(|n| n == "project_import_git"), "{names:?}");
         let text = tool_text(&ctx, json!({"url": "ext::sh -c touch% /tmp/x"})).await;

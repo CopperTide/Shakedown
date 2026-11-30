@@ -34,21 +34,54 @@ async fn base() -> Result<()> {
     crate::serve::build_base(store.with_layer(Arc::new(LocalLayer)), &opts).await
 }
 
-/// `mcp [--project <dir>]`: the control MCP server over stdio for the project folder `dir`
-/// (default `SHAKEDOWN_PROJECT`).
-async fn mcp(args: &[String]) -> Result<()> {
-    let dir = match args {
-        [flag, dir] if flag == "--project" => Some(std::path::PathBuf::from(dir)),
-        [] => parts::settings::var_os("SHAKEDOWN_PROJECT")
+/// The project folder `given`, else `SHAKEDOWN_PROJECT`.
+fn project_dir(given: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
+    given.or_else(|| {
+        parts::settings::var_os("SHAKEDOWN_PROJECT")
             .filter(|v| !v.is_empty())
-            .map(Into::into),
-        _ => bail!("usage: shaked mcp [--project <folder>]"),
-    };
-    let Some(dir) = dir else {
+            .map(Into::into)
+    })
+}
+
+const MCP_USAGE: &str = "usage: shaked mcp [--project <folder>] [--core]";
+
+/// What `shaked mcp` was asked.
+#[derive(Debug, PartialEq)]
+struct McpArgs {
+    project: Option<std::path::PathBuf>,
+    /// Only the core operations.
+    core: bool,
+}
+
+impl McpArgs {
+    fn parse(args: &[&str]) -> Result<McpArgs> {
+        let (mut project, mut core) = (None, false);
+        let mut it = args.iter();
+        while let Some(&flag) = it.next() {
+            match flag {
+                "--core" => core = true,
+                "--project" => project = Some(it.next().context(MCP_USAGE)?.into()),
+                _ => bail!(MCP_USAGE),
+            }
+        }
+        Ok(McpArgs { project, core })
+    }
+}
+
+/// `mcp [--project <dir>] [--core]`: the control MCP server over stdio for the project folder
+/// `dir` (default `SHAKEDOWN_PROJECT`); with `--core`, only the core operations.
+async fn mcp(args: &[String]) -> Result<()> {
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    let asked = McpArgs::parse(&words)?;
+    let Some(dir) = project_dir(asked.project) else {
         bail!("shaked mcp needs a project: pass --project <folder> or set SHAKEDOWN_PROJECT");
     };
+    let offered = match asked.core {
+        true => crate::ops::mcp::Offered::Core,
+        false => crate::ops::mcp::Offered::All,
+    };
     let project = crate::project_state::ProjectState::unopened(dir);
-    crate::ops::stdio::run(std::sync::Arc::new(project)).await
+    crate::ops::stdio::run(std::sync::Arc::new(project), offered).await
 }
 
 const IMPORT_USAGE: &str =
@@ -107,12 +140,7 @@ fn absolute_source(source: &str) -> String {
 async fn import(args: &[String]) -> Result<()> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let asked = ImportArgs::parse(&words)?;
-    let dir = asked.project.clone().or_else(|| {
-        parts::settings::var_os("SHAKEDOWN_PROJECT")
-            .filter(|v| !v.is_empty())
-            .map(Into::into)
-    });
-    let Some(dir) = dir else {
+    let Some(dir) = project_dir(asked.project.clone()) else {
         bail!("shaked import needs a project folder: pass --project <folder> or set SHAKEDOWN_PROJECT");
     };
     std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
@@ -300,6 +328,22 @@ async fn store_copy(args: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mcp_reads_its_flags() {
+        let asked = McpArgs::parse(&["--core", "--project", "p"]).unwrap();
+        assert_eq!(asked.project, Some("p".into()));
+        assert!(asked.core);
+        assert_eq!(
+            McpArgs::parse(&[]).unwrap(),
+            McpArgs {
+                project: None,
+                core: false
+            }
+        );
+        assert!(McpArgs::parse(&["--project"]).is_err());
+        assert!(McpArgs::parse(&["--all"]).is_err());
+    }
 
     #[test]
     fn import_reads_its_flags() {

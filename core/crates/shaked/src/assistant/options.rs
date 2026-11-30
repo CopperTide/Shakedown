@@ -19,6 +19,11 @@ pub struct Options {
     pub blind: bool,
     /// Send every look at a page whole, never only what changed.
     pub full_looks: bool,
+    /// Offer all the core operations as tools of their own. Off: only the first 12, as before
+    /// set-up work had its own.
+    pub core: bool,
+    /// Send a brief on the project with a question, when it changed.
+    pub brief: bool,
 }
 
 impl Default for Options {
@@ -31,6 +36,8 @@ impl Default for Options {
             tier: None,
             blind: false,
             full_looks: false,
+            core: true,
+            brief: true,
         }
     }
 }

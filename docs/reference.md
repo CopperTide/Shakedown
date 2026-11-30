@@ -42,13 +42,17 @@ All JSON on `http://127.0.0.1:4510`, except the event stream. Errors are `{error
 | `GET /api/project/setups/{id}/madl` | `setups.madl`: a MADL setup's `{valid, diagnostics: [{code, severity, pointer, message}], graph: {agents, edges}}` (patterns expanded) |
 | `GET /api/assistant` | `{ready, why?, models?}`: whether the [assistant](assistant.md) can answer, and with which models. All its routes are for a person on their own shaked: 403 for a token, 409 where shaked serves others (this one says so in `why`) |
 | `GET /api/assistant/sessions` | the latest 50 conversations, `[{id, title, updated_at}]` |
-| `POST /api/assistant/sessions` | `{options?}`: a new conversation, saved with its first question. `options` turn parts off for the evaluation (`routing`, `cache`, `notes`, `tier`, `blind`; see `assistant/options.rs`) |
+| `POST /api/assistant/sessions` | `{options?}`: a new conversation, saved with its first question. `options` turn parts off for the evaluation (`routing`, `fast_router`, `cache`, `notes`, `tier`, `blind`, `full_looks`, `core`, `brief`; see `assistant/options.rs`) |
 | `GET`, `DELETE /api/assistant/sessions/{id}` | the conversation `{id, title, running, items, usage}`; or deletes it, stopping its answer |
-| `POST /api/assistant/sessions/{id}/messages` | `{text, screen?}`: asks. `screen` is `{path, title, details, selection, problems, recent}`. Answers at once; the answer is worked on whether or not anyone follows it. 409 while one is |
-| `GET /api/assistant/sessions/{id}/events` | server-sent events: first the whole conversation (`type: session`), then each change (`item`, `delta`, `state`). When nothing happens, `{type: ping}` every 10 seconds |
+| `POST /api/assistant/sessions/{id}/messages` | `{text, screen?, page?, shared?}`: asks. `screen` is `{path, title, details, selection, problems, recent}`; `page` is the asking tab's id and `shared` whether the person shares their screen (both for [using the app](assistant.md#using-the-app)). A question that starts with `/name` loads that skill. Answers at once; the answer is worked on whether or not anyone follows it. 409 while one is |
+| `GET /api/assistant/sessions/{id}/events` | server-sent events: first the whole conversation (`type: session`), then each change (`item`, `delta`, `state`, and `ui`: `{requests: [{call, page}]}`, the whole list of what waits for a tab, each time it changes). When nothing happens, `{type: ping}` every 10 seconds. A `plan` item names the `skill` loaded for the question, if any |
 | `POST /api/assistant/sessions/{id}/decisions` | `{item, allow, note?}`: decides on a call that waits. 409 when it was decided already |
 | `POST /api/assistant/sessions/{id}/stop` | stops the answer. Runs it has started go on |
-| `POST /mcp` | the control MCP server (JSON-RPC, protocol `2025-06-18`): every operation above as a tool (`worlds_list`, `scenarios_put`, …), each checked against the caller's token like its route. See [Use Shakedown from an agent](#use-shakedown-from-an-agent-mcp) |
+| `POST /api/assistant/sessions/{id}/ui/{call}/take` | `{page}`: the tab that asked takes what it is to do, `{do, agreed, warned}`, once; 409 ever after, for another tab, and once the request was withdrawn |
+| `POST /api/assistant/sessions/{id}/ui/{call}` | `{page, result: {look?, done?, error?}}`: how a request went, from the tab that took it. It may be sent again until it gets an answer; only the first counts |
+| `GET /api/assistant/kit` | `{folder, skills: [{name, description, from}], agents: [{name, description, from, tier, tools}], problems: [{path, problem}]}`: the assistant's skills and subagents, built in and the project's (`from` is `built in`, `project` or `plugin <name>`), and the kit files left out with why |
+| `GET`, `PUT /api/assistant/memory` | `{folder, text, version}`: what the assistant keeps for the open project folder (`version` 0 while there is none; `folder` null with no project folder). `PUT {text, version}` replaces it if it is still at `version`: 409 when it changed meanwhile, 400 over 4,096 bytes, 409 with no project folder |
+| `POST /mcp` | the control MCP server (JSON-RPC, protocol `2025-06-18`): every operation above as a tool (`worlds_list`, `scenarios_put`, …), each checked against the caller's token like its route; `?tools=core` lists and calls only the core operations. The assistant's skills are its prompts. See [Use Shakedown from an agent](#use-shakedown-from-an-agent-mcp) |
 | `GET /api/tokens` | the live API tokens, `[{id, name, prefix, scopes, created_at, last_used_at, expires_at}]`: never a token or its hash |
 | `POST /api/tokens` | `{name, scopes: ["read"\|"run"\|"admin"], expires_days?}`: `{id, token, prefix}`, the token (`sd_…`) shown this once. `read` views; `run` also starts, forks, stops and records; `admin` does everything, model keys and tokens included |
 | `DELETE /api/tokens/{id}` | revokes a token; calls with it then get 401 |
@@ -118,6 +122,7 @@ All JSON on `http://127.0.0.1:4510`, except the event stream. Errors are `{error
 | `POST /api/branches/{id}/pause` | pauses a live branch, whoever drives it: new tool calls and gateway model calls wait (they don't fail) and the world clock stops; records a `pause` event; returns `{paused, changed}` (404 for no branch, 409 when it isn't running). `GET /api/branches/{id}` reports `paused` |
 | `POST /api/branches/{id}/resume` | releases the calls that wait and starts the clock again; records a `resume` event `{paused_ms}` (the pause is counted as overhead `pause`, so it is no part of the estimate in production); returns `{paused, changed}` |
 | `POST /api/branches/{id}/stop` | stops a live branch: its agents are dropped where they are (a CLI agent's process is killed), calls that wait are refused, and it ends `stopped`, unscored; a queued cloud run ends `stopped` at once and never starts; returns `{stopping}` (false when it was stopping already). The stream's final `status` says when it has ended |
+| `POST /api/branches/{id}/control` | `runs.control`: `{action: pause\|resume\|stop}`, exactly as the three routes above (the same code, `core/crates/shaked/src/run_control.rs`), for the assistant and agents over MCP. Access `spend`: it changes a run that spends money, so the assistant always asks, with the run, its status, the action and the run's spending limit |
 | `GET /api/branches/{id}/stream` | Server-Sent Events: each `event`, then the final `status` |
 | `GET /api/branches/{id}/rows?seq=N\|final&keys=<kind>/<id>,...[&part=]` | the state of those keys just after step N, or at the branch's end with `seq=final` (its check's final saves; a step at or after the check reads them too); at most 50 keys. A clock part saved before step N is shown moved on to step N's clock: its save is started in a scratch instance, advanced and inspected ([concepts](concepts.md#a-clock-parts-state-at-a-step)) |
 | `POST /api/branches/{id}/fork` | `{at_seq, changes: {<agent id>: {prompt?, model?, kind?, provider?, read_only?, tools?}}, restore: "exact"\|"approximate"\|"none", team?, disruptions?: {add?: [{id, params?}], remove?: [id]}}` (default exact; `tools` is exactly the agent's world tools from the fork on: a tool the world doesn't offer or an empty list is 400, and tools beyond the agent's setup are named in the fork note; `none`, for evaluation only, keeps the agents' context but leaves the world as the parent ended, see concepts.md "Restore modes"; `disruptions` adds scenario options, chosen as a run's `scenario` chooses them, and removes disruptions the branch's setups armed before the fork point, from the fork point on: an unknown option or id is 400, a part whose scenario tool can't take the change 409); `team` (a run an external system drives only, and not with `changes`; else 400) gives the new branch another team, such as a single agent in place of a team: its agents' `history` holds the events of any agent of the same id, and the fork note says the team changed; returns `{branch_id, start_seq, moved_from, reason}`, and for an external run `agents`: each agent's `{agent, mcp_url, gateway_url, spec, history}` on the new branch, which stays live for the external system (`history` is the agent's recorded events before `start_seq`). The changes are checked on the team the fork would run, as `POST /api/runs` checks a team |
@@ -329,9 +334,9 @@ from. The retail example reads its data from `data/retail` (relative to its pack
 
 ## Commands
 
-- `shaked mcp [--project <folder>]`: the control MCP server over stdio for a project folder (default
+- `shaked mcp [--project <folder>] [--core]`: the control MCP server over stdio for a project folder (default
   `SHAKEDOWN_PROJECT`), one JSON-RPC message per line. It runs as the person at this machine on the folder
-  alone: no database, no server.
+  alone: no database, no server. `--core` offers only the core operations.
 - `shaked import <git-url-or-path> [--ref <ref>] [--id <id>] [--project <folder>] [--dry-run]`: imports a git
   repo into the project folder (default `SHAKEDOWN_PROJECT`; a folder that is not a project yet becomes one with
   the repo's `shakedown.yaml`), as `project.import_git` with `confirm` (the person typing is the confirmation):
@@ -478,6 +483,16 @@ A test (`core/crates/shaked/tests/parity.rs`) fails if an operation is missing f
   asks before a deploy, and an MCP client's token scope alone decides.
 - `shaked mcp` (stdio) has no running engine, so `experiments_deploy` and `experiments_runs` answer that they need
   one; use `POST /mcp` on a running shaked for those.
+- **Core tools.** `POST /mcp?tools=core` and `shaked mcp --core` list (and call) only the 25 core operations, the
+  ones the assistant has as tools of its own (`ops::CORE`): reading runs, starting, forking and controlling them,
+  experiments, the docs, the project's status, and reading and writing worlds, scenarios, setups and experiments.
+  A short list keeps another agent's prompt small. Without it, nothing changes.
+- **Skills as prompts.** `prompts/list` and `prompts/get` give the [assistant's skills](assistant.md#skills-subagents-and-memory),
+  each as one user message. Over stdio, and over HTTP for a person (no token), they include the project's own and
+  its plugins'. A caller with a token gets the built-in ones only: a project's skills are its files.
+- **Never over MCP:** saving or deleting a skill, a subagent or the memory. Those are tools of the assistant's chat
+  only, so no connected program can steer later conversations (`tests/control_mcp.rs` checks that neither the
+  registry, `POST /mcp` nor stdio has them).
 - Hosted, the server is `https://app.coppertide.ai/sd/mcp` with an API token (Project settings → Use from an agent).
 
 This is separate from the MCP endpoint an agent under test gets in a run (`/mcp/{branch}/{agent}`, the world's

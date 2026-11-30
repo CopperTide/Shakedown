@@ -125,14 +125,16 @@ dropped. If the answer is stopped or ends in any way, the request is withdrawn (
 `Session::finish`), so these calls don't run apart from the answer as other changes do. A page that had taken it stops before its next step, when the list no longer has its call.
 
 `do` is one of `{"look": {}}`, `{"open": {"path"}}`,
-`{"act": {"steps": [{"do": "click"|"fill"|"choose"|"press", "value"?, "control": Control}]}}` and
-`{"point": {"control"?: Control, "note", "wait"}}`. Beside it, `take` answers `agreed` and `warned`:
+`{"act": {"path", "steps": [{"do": "click"|"fill"|"choose"|"press", "value"?, "control": Control}]}}` and
+`{"point": {"path"?, "control"?: Control, "note", "wait"}}`. `path` is the path and query of the look
+that the controls come from. On any other page, nothing is done. Beside it, `take` answers `agreed` and `warned`:
 `{"do": ..., "agreed": bool, "warned": bool}`.
 The result is `{"look"?: Look, "done"?: n, "error"?: string}`; `error` is a short sentence for the model.
 
 ### Saying only what changed
 
-Each look is kept in the conversation's saved state as the last one the model was given, and is forgotten when the
+Each look is kept in the conversation's saved state as the last one the model was given, once its result is in what
+the model is sent (never before), and is forgotten when the
 conversation is compacted. The first look at a page is sent whole. A later one of the same page is sent as the lines that changed (a unified
 diff without context beyond one line) if that is at most 60% as long. Both carry a number, and a full look can be
 asked for with `app_look {full: true}`. The conversation is only ever added to, so the cached prompt stays valid.
@@ -149,7 +151,7 @@ rest stay behind `find_operations` and `use_operation`.
 
 New: `project.status`, `worlds.get`, `worlds.put`, `scenarios.get`, `scenarios.put`,
 `setups.get`, `setups.put`, `experiments.get`, `experiments.put`, `experiments.deploy`, `project.example`,
-`project.import_git`, and a new `runs.control {branch, action: pause|resume|stop}` (access `Spend`: it changes a
+`project.import_git`, and a new `runs.control {id, action: pause|resume|stop}` (`id` is the branch, as for `runs.fork`) (access `Spend`: it changes a
 live run; it calls the code behind the existing routes, moved to one place, not a copy; its card names the run, its
 status, the action and the run's spending limit). In the list of tools the model is given, all new tools come
 after all old ones, so `read_run` and the others stay where they are. Which tools are offered directly, and which
@@ -228,7 +230,7 @@ subagent's context. Built in: `trace-investigator`, `run-comparer`, `docs-resear
 Those that share a model, instructions and tools share a prompt prefix. With three or more, the first starts
 alone, and the rest start when its first output arrives, because a cache entry can be read from then on
 (our own E8: 83% cached instead of 7%). "The same prefix" means the same model, instructions and tools. All
-share the parent's running total, and check the parent's limit before each model call. The option `warm: false` turns this off. The panel shows each subagent as
+share the parent's running total, and check the parent's limit before each model call. The option `warm: false` turns this off, and `delegate: false` leaves the tool out. The panel shows each subagent as
 a row with its state, its steps and its cost.
 
 ## 6. Other tools: MCP servers

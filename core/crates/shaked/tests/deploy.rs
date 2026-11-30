@@ -217,7 +217,10 @@ fn deploy_over_stdio_needs_shaked() {
         let ctx = OpCtx::project_only(std::sync::Arc::new(project));
         let req = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                          "params": {"name": "experiments_deploy", "arguments": {"id": "supplier-slip-solo-vs-team"}}});
-        let reply: Value = mcp::handle(&ctx, &mcp::Asker::Local, &req).await.unwrap();
+        let all = mcp::Offered::All;
+        let reply: Value = mcp::handle(&ctx, &mcp::Asker::Local, all, &req)
+            .await
+            .unwrap();
         assert_eq!(reply["result"]["isError"], true, "{reply}");
         let text = reply["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("needs a running shaked"), "{text}");

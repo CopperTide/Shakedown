@@ -6,6 +6,8 @@ mod support;
 
 #[path = "assistant/app.rs"]
 mod app;
+#[path = "assistant/kit.rs"]
+mod kit;
 
 use std::time::Duration;
 

@@ -1,6 +1,6 @@
-//! The assistant's conversations and its notes on runs, in the metadata database. Both are for
-//! personal use only: their tables name no owner, so a shaked that serves others calls none of
-//! this (`crate::assistant`).
+//! The assistant's conversations, its notes on runs and its memory of each project folder, in
+//! the metadata database. All are for personal use only: their tables name no owner, so a shaked
+//! that serves others calls none of this (`crate::assistant`).
 
 use anyhow::Result;
 use chrono::{DateTime, Utc};
@@ -62,6 +62,38 @@ impl Scoped<'_> {
         let sql = "SELECT doc FROM assistant_notes WHERE key = $1";
         let row = self.query_opt(sql, &[&key]).await?;
         Ok(row.map(|r| r.get("doc")))
+    }
+
+    /// The memory kept for project folder `folder` and its version; `None` when there is none.
+    pub async fn assistant_memory(&self, folder: &str) -> Result<Option<(String, i64)>> {
+        let sql = "SELECT text, version FROM assistant_memory WHERE folder = $1";
+        let row = self.query_opt(sql, &[&folder]).await?;
+        Ok(row.map(|r| (r.get("text"), r.get("version"))))
+    }
+
+    /// Replaces the memory of `folder` with `text` if it is still at version `seen` (0: there
+    /// is none yet). The new version; `None` when another change came first.
+    pub async fn put_assistant_memory(
+        &self,
+        folder: &str,
+        text: &str,
+        seen: i64,
+    ) -> Result<Option<i64>> {
+        let sql = match seen {
+            0 => {
+                "INSERT INTO assistant_memory (folder, text, version) VALUES ($1, $2, 1)
+                 ON CONFLICT (folder) DO NOTHING RETURNING version"
+            }
+            _ => {
+                "UPDATE assistant_memory SET text = $2, version = version + 1, updated_at = now()
+                 WHERE folder = $1 AND version = $3 RETURNING version"
+            }
+        };
+        let row = match seen {
+            0 => self.query_opt(sql, &[&folder, &text]).await?,
+            _ => self.query_opt(sql, &[&folder, &text, &seen]).await?,
+        };
+        Ok(row.map(|r| r.get("version")))
     }
 
     /// Keeps notes under `key`. Another call may have kept its own meanwhile: either will do.

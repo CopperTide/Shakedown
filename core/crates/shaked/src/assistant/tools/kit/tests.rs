@@ -1,0 +1,164 @@
+//! The built-in skills are the product: each names only tools, fields and pages that exist, and
+//! every file it shows passes the same checks a real file does.
+
+use std::collections::BTreeSet;
+
+use serde_json::Value;
+use shakedown_project::format::{parse, ExperimentFile, ScenarioFile, SetupFile, WorldFile};
+
+use super::super::{specs_of, Options};
+use crate::assistant::kit::{self, Kit, Shape};
+use crate::ops::{self, mcp};
+
+/// A skill's text as written: what it puts in backticks, and its fenced blocks by language.
+struct Quoted<'a> {
+    inline: Vec<&'a str>,
+    blocks: Vec<(&'a str, String)>,
+}
+
+fn quoted(text: &str) -> Quoted<'_> {
+    let (mut inline, mut blocks) = (vec![], vec![]);
+    let mut open: Option<(&str, String)> = None;
+    for line in text.lines() {
+        match (line.strip_prefix("```"), open.take()) {
+            (Some(lang), None) => open = Some((lang, String::new())),
+            (Some(_), Some(block)) => blocks.push(block),
+            (None, Some((lang, mut block))) => {
+                block.push_str(line);
+                block.push('\n');
+                open = Some((lang, block));
+            }
+            (None, None) => inline.extend(line.split('`').skip(1).step_by(2)),
+        }
+    }
+    Quoted { inline, blocks }
+}
+
+/// Every property name in `value`, a schema, however deep.
+fn properties(value: &Value, out: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(Value::Object(props)) = map.get("properties") {
+                out.extend(props.keys().cloned());
+            }
+            map.values().for_each(|v| properties(v, out));
+        }
+        Value::Array(all) => all.iter().for_each(|v| properties(v, out)),
+        _ => {}
+    }
+}
+
+/// The tools the model is offered, every operation, and every field of their inputs.
+fn known() -> BTreeSet<String> {
+    let specs = specs_of(&Options::default());
+    let mut out: BTreeSet<String> = specs
+        .iter()
+        .map(|s| s["name"].as_str().unwrap().into())
+        .collect();
+    out.extend(ops::all().iter().map(mcp::tool_name));
+    specs.iter().for_each(|s| properties(s, &mut out));
+    ops::all()
+        .iter()
+        .for_each(|op| properties(&(op.input_schema)(), &mut out));
+    out
+}
+
+/// The app's pages, as its router names them (`/runs/:runId/:branchId`).
+fn pages() -> Vec<String> {
+    let app = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../ui/src/App.tsx");
+    let app = std::fs::read_to_string(app).expect("the UI's routes are next to the core");
+    let after = app.split("path=\"").skip(1);
+    after
+        .filter_map(|rest| rest.split('"').next())
+        .map(String::from)
+        .collect()
+}
+
+/// True when `path` (query left out) is a page of the app.
+fn is_page(path: &str, pages: &[String]) -> bool {
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+    let parts: Vec<&str> = path.split('/').collect();
+    pages.iter().any(|page| {
+        let pattern: Vec<&str> = page.split('/').collect();
+        pattern.len() == parts.len()
+            && (pattern.iter().zip(&parts))
+                .all(|(p, s)| p == s || (p.starts_with(':') && !s.is_empty()))
+    })
+}
+
+/// A fenced YAML block passes the checks of the file format it names.
+fn parses_as_its_format(yaml: &str) -> Result<(), String> {
+    let format = yaml.lines().find_map(|l| l.strip_prefix("format: "));
+    let checked = match format.unwrap_or_default() {
+        "shakedown-world/3" => parse::<WorldFile>("world.yaml", yaml).map(drop),
+        "shakedown-scenario/1" => parse::<ScenarioFile>("scenario.yaml", yaml).map(drop),
+        "shakedown-setup/1" => parse::<SetupFile>("setup.yaml", yaml).map(drop),
+        "shakedown-experiment/1" => parse::<ExperimentFile>("experiment.yaml", yaml).map(drop),
+        other => return Err(format!("a YAML block of no file format: {other:?}")),
+    };
+    checked.map_err(|e| e.to_string())
+}
+
+/// A fenced Markdown block with front matter is a kit file that loads.
+fn loads_as_a_kit_file(text: &str) -> Result<(), String> {
+    let name = text.lines().find_map(|l| l.strip_prefix("name: "));
+    let shape = match text.contains("\ntier: ") {
+        true => Shape::Agent,
+        false => Shape::Skill,
+    };
+    kit::parse(text, shape, name.unwrap_or_default()).map(drop)
+}
+
+#[test]
+fn the_built_in_skills_name_only_what_exists() {
+    let (known, pages) = (known(), pages());
+    for skill in &Kit::built_in().skills {
+        // Its front matter is four lines.
+        let lines = skill.body.lines().count() + 4;
+        assert!((40..=90).contains(&lines), "{}: {lines} lines", skill.name);
+        let quoted = quoted(&skill.body);
+        for word in quoted.inline {
+            let snake =
+                word.contains('_') && word.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+            assert!(
+                !snake || known.contains(word),
+                "{}: no tool or field {word}",
+                skill.name
+            );
+            assert!(
+                !word.starts_with('/') || is_page(word, &pages),
+                "{}: no page {word}",
+                skill.name
+            );
+        }
+        for (lang, block) in quoted.blocks {
+            let checked = match lang {
+                "yaml" => parses_as_its_format(&block),
+                "markdown" => loads_as_a_kit_file(&block),
+                other => Err(format!("a block in {other:?}")),
+            };
+            checked.unwrap_or_else(|why| panic!("{}: {why}\n{block}", skill.name));
+        }
+    }
+}
+
+#[test]
+fn the_check_finds_what_does_not_exist() {
+    let (known, pages) = (known(), pages());
+    for real in [
+        "runs_overview",
+        "kit_save",
+        "per_setup",
+        "add_to_prompt",
+        "runtimes_install",
+    ] {
+        assert!(known.contains(real), "{real}");
+    }
+    assert!(!known.contains("runs_rewind") && !known.contains("per_team"));
+    assert!(is_page("/runs/RUN/BRANCH?step=4", &pages) && is_page("/settings/models", &pages));
+    assert!(!is_page("/get-help", &pages) && !is_page("/runs/a/b/c", &pages));
+    assert!(
+        parses_as_its_format("format: shakedown-setup/1\nlabel: x\nteam: {kind: codex}\n").is_ok()
+    );
+    assert!(parses_as_its_format("format: shakedown-setup/1\nlabel: x\nteams: []\n").is_err());
+}

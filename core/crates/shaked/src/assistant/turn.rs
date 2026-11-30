@@ -20,8 +20,9 @@ use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
 use super::{
-    compact,
+    brief, compact,
     hands::Tab,
+    kit::Kit,
     llm::{self, Call, Delta, Failure, Model, Reply, Stop, Usage, BAD_INPUT},
     models::{Models, NO_MODEL},
     options::{Options, Routing, Tier},
@@ -116,6 +117,14 @@ struct Turn {
     put: AtomicBool,
 }
 
+/// What was worked out for a question before its turn is put to the model.
+struct Prepared<'a> {
+    kit: &'a Kit,
+    plan: &'a Plan,
+    seen: &'a Seen,
+    read: &'a [String],
+}
+
 /// A tool call the model made, and the item that shows it.
 struct Made {
     name: String,
@@ -190,11 +199,42 @@ impl Turn {
         let tools = self.toolbox(&models, &question.tab);
         self.session.use_frame(&frame(&tools.specs()));
         compact::if_long(&self.state, &self.session, &models, |u| self.add(u, true)).await;
-        let plan = self.plan(&models, &seen, &question.text).await;
+        let kit = Kit::of(&tools.ctx().project).await;
+        let plan = self.plan(&models, &seen, &question.text, &kit).await;
         let read = self.read_first(&tools, &plan, &seen).await;
-        self.put(&seen, &read, &question.text).await;
+        let prepared = Prepared {
+            kit: &kit,
+            plan: &plan,
+            seen: &seen,
+            read: &read,
+        };
+        self.put(&tools, &prepared, &question.text).await;
         self.work(models, &tools, plan.tier, &seen, &question.text)
             .await
+    }
+
+    /// Adds the question's turn to what the model is sent, after everything that is cached:
+    /// the brief if the model doesn't have it as it is now, and the skill the plan loads.
+    async fn put(&self, tools: &Toolbox, prepared: &Prepared<'_>, question: &str) {
+        let brief = match self.options.brief {
+            true => self
+                .session
+                .brief_if_new(brief::of(tools, prepared.kit).await),
+            false => None,
+        };
+        let project = self.state.project_for(&self.caller).current().await;
+        let skill = prepared.plan.skill.as_deref();
+        let asked = prompt::Asked {
+            project: &project.map_or("none open".into(), |p| p.config.name.clone()),
+            seen: &prepared.seen.text,
+            read_first: prepared.read,
+            brief: brief.as_deref(),
+            skill: skill.and_then(|name| prepared.kit.skill(name)),
+            text: question,
+        };
+        let asked = json!({"type": "text", "text": prompt::question(&asked)});
+        self.session.push("user", vec![asked]);
+        self.put.store(true, Ordering::Relaxed);
     }
 
     /// The tools of this answer, for the tab that asked.
@@ -212,25 +252,21 @@ impl Turn {
         }
     }
 
-    /// Adds the question to what the model is sent, after everything that is cached.
-    async fn put(&self, seen: &Seen, read: &[String], question: &str) {
-        let project = self.state.project_for(&self.caller).current().await;
-        let project = project.map_or("none open".into(), |p| p.config.name.clone());
-        let asked = prompt::question(&project, &seen.text, read, question);
-        self.session
-            .push("user", vec![json!({"type": "text", "text": asked})]);
-        self.put.store(true, Ordering::Relaxed);
-    }
-
     // ------------------------------------------------------------ before the first call
 
-    /// How to work on the question, shown to the person.
-    async fn plan(&self, models: &Models, seen: &Seen, question: &str) -> Plan {
+    /// How to work on the question, shown to the person. A skill the question names with
+    /// `/name` at its start wins over the router, which then has none to pick.
+    async fn plan(&self, models: &Models, seen: &Seen, question: &str, kit: &Kit) -> Plan {
+        let named = kit.asked_for(question).map(|s| s.name.clone());
         let context = last_answer(&self.session.messages());
         let asked = Asked {
             seen,
             question,
             context: &cut_chars(&context, MAX_CONTEXT),
+            skills: match named {
+                Some(_) => &[],
+                None => &kit.skills,
+            },
         };
         let mut plan = match self.options.routing {
             Routing::Off => Plan::unrouted(Tier::Main),
@@ -239,15 +275,21 @@ impl Turn {
             }
         };
         plan.tier = self.options.tier.unwrap_or(plan.tier);
+        plan.skill = named.or(plan.skill);
         self.add(&plan.usage, true);
+        self.show_plan(models, &plan);
+        plan
+    }
+
+    fn show_plan(&self, models: &Models, plan: &Plan) {
         self.session.show(Body::Plan {
             tier: plan.tier.as_str().into(),
             model: models.at(plan.tier).label(),
             read_first: plan.read_first.iter().map(|r| r.as_str().into()).collect(),
+            skill: plan.skill.clone(),
             router: plan.router.clone(),
             seconds: plan.seconds,
         });
-        plan
     }
 
     /// What the plan reads before the first call, all at once. Nothing here fails the question:
@@ -361,6 +403,7 @@ impl Turn {
             seen,
             question,
             context: &context,
+            skills: &[],
         };
         let plan = route(&self.state.http, &models.routers, &asked).await;
         self.add(&plan.usage, true);
@@ -403,7 +446,7 @@ impl Turn {
         let call = Call {
             model,
             tools: specs,
-            system: prompt::SYSTEM,
+            system: prompt::system(),
             messages: &messages,
             max_tokens: MAX_TOKENS,
             cache: self.options.cache,
@@ -640,7 +683,7 @@ fn add(spent: &Mutex<Spent>, usage: &Usage, helper: bool) {
 
 /// What tells two versions of the instructions and tools apart.
 fn frame(specs: &[Value]) -> String {
-    let made_of = format!("{}\n{}", prompt::SYSTEM, json!(specs));
+    let made_of = format!("{}\n{}", prompt::system(), json!(specs));
     let hash = Sha256::digest(made_of.as_bytes());
     hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
 }

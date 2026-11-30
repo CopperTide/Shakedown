@@ -40,6 +40,7 @@ pub(super) async fn of(ctx: &OpCtx<'_>, op: &str, args: &Value) -> Result<Stakes
     let limit = Limit::Named(args["max_cost_usd"].as_f64());
     let (branch, runs, limit) = match op {
         "experiments.deploy" => return deployed(ctx, text("id")).await,
+        "runs.control" => return controlled(ctx, text("id"), text("action")).await,
         "experiments.start" => (text("like"), trial_ops::runs_of(args), limit),
         "runs.start" => (text("like"), 1, limit),
         "runs.fork" => (text("id"), 1, Limit::Kept),
@@ -58,14 +59,8 @@ impl FromRun<'_> {
         let trace = Trace::load(ctx, self.branch).await;
         let trace = trace.map_err(|e| e.message().to_string())?;
         let rules = crate::recorded::rules(&trace.events);
-        let task = crate::model::RunStartPayload::of(&trace.events).and_then(|s| s.task_id);
         // Not its status: a run that ends while the person decides changes nothing they agree to.
-        let source = format!(
-            "Uses the run of task {} by {} (branch {})",
-            task.as_deref().unwrap_or("unknown"),
-            trace.branch.team.name,
-            self.branch
-        );
+        let source = format!("Uses {}", named(&trace));
         let limit = match self.limit {
             Limit::Kept => rules.max_cost_usd,
             Limit::Named(named) => or_default(named.or(rules.max_cost_usd)),
@@ -75,6 +70,43 @@ impl FromRun<'_> {
             files: Vec::new(),
         })
     }
+}
+
+/// `the run of task 27 by The team (branch b1)`.
+fn named(trace: &Trace) -> String {
+    let task = crate::model::RunStartPayload::of(&trace.events).and_then(|s| s.task_id);
+    format!(
+        "the run of task {} by {} (branch {})",
+        task.as_deref().unwrap_or("unknown"),
+        trace.branch.team.name,
+        trace.branch.id
+    )
+}
+
+/// What pausing, resuming or stopping a run changes: which run, how it stands now, and what it
+/// may spend while it goes on.
+async fn controlled(ctx: &OpCtx<'_>, branch: &str, action: &str) -> Result<Stakes, String> {
+    let does = match action {
+        "pause" => "Pauses",
+        "resume" => "Resumes",
+        "stop" => "Stops, unscored,",
+        _ => return Err("action must be pause, resume or stop".into()),
+    };
+    let trace = Trace::load(ctx, branch).await;
+    let trace = trace.map_err(|e| e.message().to_string())?;
+    let rules = crate::recorded::rules(&trace.events);
+    let status = trace.branch.status.as_str();
+    let limit = match rules.max_cost_usd {
+        Some(limit) => format!("Its spending limit is ${limit:.2} of model costs"),
+        None => "It has no spending limit".into(),
+    };
+    Ok(Stakes {
+        facts: vec![
+            format!("{does} {}, which is {status} now", named(&trace)),
+            limit,
+        ],
+        files: Vec::new(),
+    })
 }
 
 async fn deployed(ctx: &OpCtx<'_>, id: &str) -> Result<Stakes, String> {

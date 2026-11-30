@@ -5,8 +5,9 @@ use std::sync::OnceLock;
 use serde_json::{json, Value};
 use shakedown_project::format::EditPolicy;
 
-use super::{spec, stakes, Needs, Proposal, Stakes, DIRECT, FIND, USE};
+use super::{direct, spec, stakes, Needs, Proposal, Stakes, FIND, USE};
 use crate::{
+    assistant::options::Options,
     library::Index,
     ops::{self, delete_ops, mcp, Access, OpCtx, Operation},
 };
@@ -23,8 +24,9 @@ const PLAIN: [&str; 5] = [
 ];
 
 /// The edits that can be previewed before the person is asked, because a preview only reads the
-/// project. Others may fetch from an address the model chose, so even their plan waits for a yes.
-const LOCAL: [&str; 7] = [
+/// project (and, for the example, the caller's own keys). Others may fetch from an address the
+/// model chose, so even their plan waits for a yes.
+const LOCAL: [&str; 8] = [
     "worlds.put",
     "scenarios.put",
     "setups.put",
@@ -32,6 +34,7 @@ const LOCAL: [&str; 7] = [
     "worlds.rename_group",
     "project.update",
     "project.restore",
+    "project.example",
 ];
 
 /// How many operations a search gives, each with its input schema.
@@ -65,32 +68,46 @@ new item (read it first) and don't set `confirm`. To import or install something
     ]
 }
 
-/// The operations it covers.
-fn covered() -> &'static [&'static Operation] {
-    static COVERED: OnceLock<Vec<&Operation>> = OnceLock::new();
-    COVERED.get_or_init(|| {
-        let all = ops::all().iter();
-        all.filter(|op| !DIRECT.contains(&op.name)).collect()
+/// The operations it covers under `options`, and their search index: every operation that isn't
+/// a tool of its own.
+struct Covered {
+    ops: Vec<&'static Operation>,
+    index: Index,
+}
+
+fn covered(options: &Options) -> &'static Covered {
+    static ALL: OnceLock<Covered> = OnceLock::new();
+    static FIRST: OnceLock<Covered> = OnceLock::new();
+    let direct = direct(options);
+    let once = match direct.len() == ops::CORE_FIRST {
+        true => &FIRST,
+        false => &ALL,
+    };
+    once.get_or_init(|| {
+        let ops: Vec<&Operation> = (ops::all().iter())
+            .filter(|op| !direct.contains(&op.name))
+            .collect();
+        let about = |op: &&Operation| {
+            let (name, means) = (mcp::tool_name(op), meaning(op));
+            format!("{name} {} {} {means}", op.area, op.summary)
+        };
+        let index = Index::of(ops.iter().map(about));
+        Covered { ops, index }
     })
 }
 
 /// The operations that do what `input.query` says best.
-pub(super) fn find(input: &Value) -> Value {
-    static INDEX: OnceLock<Index> = OnceLock::new();
-    let about = |op: &&Operation| {
-        let (name, means) = (mcp::tool_name(op), meaning(op));
-        format!("{name} {} {} {means}", op.area, op.summary)
-    };
-    let index = INDEX.get_or_init(|| Index::of(covered().iter().map(about)));
+pub(super) fn find(options: &Options, input: &Value) -> Value {
+    let covered = covered(options);
     let query = input["query"].as_str().unwrap_or_default();
-    let found = index.search(query, FOUND);
-    let ops = found.into_iter().map(|i| covered()[i]).map(
+    let found = covered.index.search(query, FOUND);
+    let ops = found.into_iter().map(|i| covered.ops[i]).map(
         |op| json!({"name": mcp::tool_name(op), "does": op.summary, "input": (op.input_schema)()}),
     );
     let ops: Vec<Value> = ops.collect();
     match ops.is_empty() {
         false => json!({ "operations": ops }),
-        true => json!({ "operations": [], "all": names() }),
+        true => json!({ "operations": [], "all": names(covered) }),
     }
 }
 
@@ -106,8 +123,8 @@ fn meaning(op: &Operation) -> &'static str {
     }
 }
 
-fn names() -> Vec<String> {
-    covered().iter().map(|op| mcp::tool_name(op)).collect()
+fn names(covered: &Covered) -> Vec<String> {
+    covered.ops.iter().map(|op| mcp::tool_name(op)).collect()
 }
 
 /// The operation a `use_operation` call names (with its dot or without), and its arguments.
@@ -151,9 +168,36 @@ pub(super) async fn needs(ctx: &OpCtx<'_>, op: &'static Operation, args: Value) 
         Access::Edit if PLAIN.contains(&op.name) && !asks_first(ctx).await => Needs::Nothing,
         Access::Edit => match preview(ctx, op, &args).await {
             Err(why) => Needs::Refused(why),
-            Ok(shown) => yes("edit", Some(diff_of(&shown)), agreed(args, &shown)),
+            Ok(shown) => previewed(args, &shown),
         },
     }
+}
+
+/// What the person is asked about an edit that showed what it would do: the items it adds, a
+/// line each, else its change.
+fn previewed(args: Value, shown: &Value) -> Needs {
+    let facts = shown["items"]
+        .as_array()
+        .map(|items| items.iter().map(adds).collect());
+    let (diff, facts) = match facts {
+        Some(facts) => (None, facts),
+        None => (Some(diff_of(shown)), vec![]),
+    };
+    Needs::Yes(Proposal {
+        access: "edit",
+        diff,
+        stakes: Stakes {
+            facts,
+            files: vec![],
+        },
+        input: agreed(args, shown),
+    })
+}
+
+/// A line on an item an edit adds.
+fn adds(item: &Value) -> String {
+    let text = |key: &str| item[key].as_str().unwrap_or_default().to_string();
+    format!("Adds {} {} ({})", text("kind"), text("id"), text("label"))
 }
 
 fn yes(access: &'static str, diff: Option<String>, input: Value) -> Needs {
@@ -259,21 +303,36 @@ mod tests {
 
     #[test]
     fn operations_are_found_by_what_they_do() {
+        let first_only = Options {
+            core: false,
+            ..Options::default()
+        };
         for (query, want) in [
             ("change an agent setup", "setups_put"),
             ("delete a scenario", "scenarios_delete"),
             ("import worlds from a git repository", "project_import_git"),
         ] {
-            let found = find(&json!({ "query": query })).to_string();
+            let found = find(&first_only, &json!({ "query": query })).to_string();
             assert!(found.contains(want), "{query}: {found:.300}");
         }
-        assert!(
-            find(&json!({"query": "zzz"}))["all"]
-                .as_array()
-                .unwrap()
-                .len()
-                > 20
-        );
+        let found = find(&Options::default(), &json!({"query": "delete a scenario"}));
+        assert!(found.to_string().contains("scenarios_delete"));
+        let all = find(&Options::default(), &json!({"query": "zzz"}))["all"].clone();
+        let all = all.as_array().unwrap();
+        assert!(all.len() > 20 && !all.contains(&json!("setups_put")));
+    }
+
+    /// The example's card lists what it adds, one line each.
+    #[test]
+    fn a_previewed_example_lists_its_items() {
+        let shown = json!({"proposed": true, "items": [
+            {"kind": "world", "id": "order-desk", "label": "Order desk"}]});
+        let Needs::Yes(asked) = previewed(json!({}), &shown) else {
+            panic!("an edit that previewed asks");
+        };
+        assert_eq!(asked.stakes.facts, ["Adds world order-desk (Order desk)"]);
+        assert_eq!(asked.diff, None);
+        assert_eq!(asked.input["confirm"], true);
     }
 
     #[test]

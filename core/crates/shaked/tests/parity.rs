@@ -13,7 +13,7 @@ async fn mcp_tool_names() -> Vec<String> {
     let project = ProjectState::new(None);
     let ctx = OpCtx::project_only(std::sync::Arc::new(project));
     let req = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
-    let reply = mcp::handle(&ctx, &mcp::Asker::Local, &req)
+    let reply = mcp::handle(&ctx, &mcp::Asker::Local, mcp::Offered::All, &req)
         .await
         .expect("a reply");
     let tools = reply["result"]["tools"]

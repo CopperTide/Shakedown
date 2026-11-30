@@ -32,6 +32,10 @@ pub enum Body {
         model: String,
         /// What was read before the model was asked anything.
         read_first: Vec<String>,
+        /// The skill loaded for the question, by `/name` or by the router. Conversations
+        /// saved before skills have none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        skill: Option<String>,
         /// The routing model, when one decided.
         router: Option<String>,
         seconds: f64,
@@ -123,4 +127,21 @@ pub struct Approval {
     /// The change it would make, as a unified diff.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diff: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// A conversation saved before skills still opens, and a plan without one says nothing.
+    #[test]
+    fn a_plan_saved_before_skills_still_opens() {
+        let old = json!({"id": 3, "kind": "plan", "tier": "main", "model": "m",
+            "read_first": [], "router": null, "seconds": 0.1});
+        let item: Item = serde_json::from_value(old.clone()).unwrap();
+        assert!(matches!(&item.body, Body::Plan { skill: None, .. }));
+        assert_eq!(serde_json::to_value(&item).unwrap(), old);
+    }
 }
