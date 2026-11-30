@@ -2,5 +2,6 @@ kind = "benchmark"
 name = "mcp-public-docs"
 version = "0.1.0"
 protocol = 1
+opt_in = true
 run = { command = ["uv", "run", "--project", ".", "python", "benchmark.py"] }
 needs = { gpu_vram_gb = 0, services = [] }
