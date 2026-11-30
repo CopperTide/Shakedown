@@ -185,7 +185,7 @@ def score(case, diagnosis):
     }
 
 
-def main():
+def arguments():
     p = argparse.ArgumentParser()
     p.add_argument("--configs", nargs="+", default=list(CONFIGS), choices=[*CONFIGS, ONE_PROMPT])
     p.add_argument("--repeats", type=int, default=3)
@@ -196,49 +196,70 @@ def main():
                    help="ask the development cases instead of the others")
     p.add_argument("--max-usd", type=float, help="start no more questions once the answers, "
                    "those not counted too, cost this much (one under way may still end)")
-    a = p.parse_args()
-    cases = [c for c in json.loads((HERE / a.cases).read_text())
-             if c.get("development", False) == a.development]
-    out = HERE / "results" / f"{a.out}.jsonl"
-    out.parent.mkdir(exist_ok=True)
-    lines = out.read_text().splitlines() if out.exists() else []
-    done = {(r["config"], r["branch"], r["repeat"]) for r in map(json.loads, lines)}
-    # Configurations take turns, so a slow or busy hour falls on all of them.
-    todo = [(c, case, n) for n in range(a.repeats) for case in cases for c in a.configs]
-    todo = [t for t in todo if (t[0], t[1]["branch"], t[2]) not in done]
-    write = threading.Lock()
-    kept_apart = out.with_name(f"{a.out}_failed.jsonl")
-    before = [*lines, *(kept_apart.read_text().splitlines() if kept_apart.exists() else [])]
-    spent = [sum(json.loads(line)["usage"]["cost_usd"] for line in before)]
+    return p.parse_args()
 
-    def work(job):
-        config, case, n = job
-        with write:
-            if a.max_usd is not None and spent[0] >= a.max_usd:
-                return
-        try:
-            got = one_prompt(case) if config == ONE_PROMPT else answer_of(ask(case, CONFIGS[config], config))
-        except Exception as e:  # One failure must not end the evaluation; it is asked again later.
-            print(config, case["fault"], case["task"], f"not recorded: {type(e).__name__}", flush=True)
-            return
+
+def rows_of(path):
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+class Answers:
+    """The answers so far: which are done, what all of them cost, and where the next go."""
+
+    def __init__(self, name, max_usd):
+        self.out = HERE / "results" / f"{name}.jsonl"
+        self.out.parent.mkdir(exist_ok=True)
         # An answer the provider cut off (a rate limit, an outage) says nothing about the
         # assistant, whatever the configuration. It is kept apart and asked again next time.
-        kept = out if got["end"] != "failed" else kept_apart
-        row = {"config": config, "repeat": n, "fault": case["fault"], "task": case["task"],
-               "branch": case["branch"], "steps": case["steps"], "truth_step": case["step"],
-               "truth_source": case["source"], **score(case, got["diagnosis"]), **got}
-        with write, kept.open("a") as f:
-            f.write(json.dumps(row) + "\n")
-            spent[0] += got["usage"]["cost_usd"]
-        print(config, case["fault"], case["task"], n, "NOT COUNTED" if kept != out else
-              "right" if row["step_right"] else
-              f"wrong ({(got['diagnosis'] or {}).get('step')}, not {case['step']})",
-              f"${got['usage']['cost_usd']:.3f} {got['seconds']:.0f}s", flush=True)
+        self.apart = self.out.with_name(f"{name}_failed.jsonl")
+        counted = rows_of(self.out)
+        self.done = {(r["config"], r["branch"], r["repeat"]) for r in counted}
+        self.spent = sum(r["usage"]["cost_usd"] for r in [*counted, *rows_of(self.apart)])
+        self.max_usd = max_usd
+        self.lock = threading.Lock()
 
+    def at_limit(self):
+        return self.max_usd is not None and self.spent >= self.max_usd
+
+    def add(self, row):
+        """Keeps `row`; true when it counts."""
+        counts = row["end"] != "failed"
+        with self.lock, (self.out if counts else self.apart).open("a") as f:
+            f.write(json.dumps(row) + "\n")
+            self.spent += row["usage"]["cost_usd"]
+        return counts
+
+
+def work(answers, config, case, n):
+    """Asks one question, keeps its answer and prints how it went."""
+    if answers.at_limit():
+        return
+    try:
+        got = one_prompt(case) if config == ONE_PROMPT else answer_of(ask(case, CONFIGS[config], config))
+    except Exception as e:  # One failure must not end the evaluation; it is asked again later.
+        print(config, case["fault"], case["task"], f"not recorded: {type(e).__name__}", flush=True)
+        return
+    row = {"config": config, "repeat": n, "fault": case["fault"], "task": case["task"],
+           "branch": case["branch"], "steps": case["steps"], "truth_step": case["step"],
+           "truth_source": case["source"], **score(case, got["diagnosis"]), **got}
+    wrong = f"wrong ({(got['diagnosis'] or {}).get('step')}, not {case['step']})"
+    how = "right" if row["step_right"] else wrong
+    print(config, case["fault"], case["task"], n, how if answers.add(row) else "NOT COUNTED",
+          f"${got['usage']['cost_usd']:.3f} {got['seconds']:.0f}s", flush=True)
+
+
+def main():
+    a = arguments()
+    cases = [c for c in json.loads((HERE / a.cases).read_text())
+             if c.get("development", False) == a.development]
+    answers = Answers(a.out, a.max_usd)
+    # Configurations take turns, so a slow or busy hour falls on all of them.
+    todo = [(c, case, n) for n in range(a.repeats) for case in cases for c in a.configs]
+    todo = [t for t in todo if (t[0], t[1]["branch"], t[2]) not in answers.done]
     with ThreadPoolExecutor(a.at_once) as pool:
-        list(pool.map(work, todo))
-    if a.max_usd is not None and spent[0] >= a.max_usd:
-        print(f"stopped at the cost limit: ${spent[0]:.2f}")
+        list(pool.map(lambda job: work(answers, *job), todo))
+    if answers.at_limit():
+        print(f"stopped at the cost limit: ${answers.spent:.2f}")
 
 
 if __name__ == "__main__":
