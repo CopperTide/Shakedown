@@ -16,7 +16,8 @@ use crate::{
     suite::Suite,
 };
 
-const COLS: &str = "id, name, task_id, benchmark, runs, created_at, ended_at, error";
+const COLS: &str =
+    "id, name, task_id, benchmark, runs, created_at, ended_at, error, project_experiment";
 
 /// One setup of a new experiment: its name, team and runner.
 pub struct NewSetup<'a> {
@@ -56,6 +57,7 @@ fn experiment_from(r: &Row) -> Experiment {
         created_at: r.get("created_at"),
         ended_at: r.get("ended_at"),
         error: r.get("error"),
+        project_experiment: r.get("project_experiment"),
     }
 }
 

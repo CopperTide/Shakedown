@@ -425,6 +425,17 @@ again); the others wait for work; the
   refused (400), and so is an empty list, which would mean every tool rather than none (make the agent `read_only`
   or list what it keeps). Tools the fork gives an agent beyond its setup's list are named in the fork note.
 
+### Result runs
+
+A run and its forks are one fork tree, and one branch of it says what the run came to: its **result run**
+(`core/crates/shaked/src/result_run.rs`). It is the newest branch that reached the end (it passed, or it failed its
+checks with no error); else the newest branch still running or queued; else the newest branch. So a run whose first
+branch lost its connection and whose fork finished the day is done, and scored from that fork. An experiment's
+run rows, rates and summaries count each run by its result run, and `GET /api/runs` names it
+(`result_branch_id`). The web UI words every run, fork and experiment the same way: ○ Queued, ● Running, ✓ Done
+(the world reached the end; checks passed is a number beside it), ■ Stopped (by you, or at the spend cap) and
+✗ Failed (with a short reason; the full error on hover).
+
 ## External designs
 
 A design that lives in its own code (or in CopperTide) drives a run itself, and Shakedown records it:

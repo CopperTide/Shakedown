@@ -46,6 +46,7 @@ pub mod reasoning;
 pub mod recorded;
 pub mod replay;
 pub mod restore;
+pub mod result_run;
 pub mod review;
 pub mod runner;
 pub mod runtimes;
