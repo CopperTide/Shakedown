@@ -20,7 +20,7 @@ function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
         return (
           <Fragment key={`${i}${c.label}`}>
             <span className={hide}>
-              {i > 0 && <span aria-hidden="true" className="text-faint">›</span>}
+              {i > 0 && <span aria-hidden="true" className={i === crumbs.length - 2 ? 'hidden text-faint sm:inline' : 'text-faint'}>›</span>}
               {last || !c.to
                 ? <span aria-current={last ? 'page' : undefined} className={last ? 'min-w-0 truncate font-medium text-fg' : 'truncate text-muted'}>{c.label}</span>
                 : <Link to={c.to} className="max-w-48 shrink-0 truncate text-muted hover:text-fg">{c.label}</Link>}
