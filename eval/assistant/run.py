@@ -194,6 +194,8 @@ def main():
     p.add_argument("--at-once", type=int, default=AT_ONCE, help="how many questions at a time")
     p.add_argument("--development", action="store_true",
                    help="ask the development cases instead of the others")
+    p.add_argument("--max-usd", type=float, help="start no more questions once the answers, "
+                   "those not counted too, cost this much (one under way may still end)")
     a = p.parse_args()
     cases = [c for c in json.loads((HERE / a.cases).read_text())
              if c.get("development", False) == a.development]
@@ -205,9 +207,15 @@ def main():
     todo = [(c, case, n) for n in range(a.repeats) for case in cases for c in a.configs]
     todo = [t for t in todo if (t[0], t[1]["branch"], t[2]) not in done]
     write = threading.Lock()
+    kept_apart = out.with_name(f"{a.out}_failed.jsonl")
+    before = [*lines, *(kept_apart.read_text().splitlines() if kept_apart.exists() else [])]
+    spent = [sum(json.loads(line)["usage"]["cost_usd"] for line in before)]
 
     def work(job):
         config, case, n = job
+        with write:
+            if a.max_usd is not None and spent[0] >= a.max_usd:
+                return
         try:
             got = one_prompt(case) if config == ONE_PROMPT else answer_of(ask(case, CONFIGS[config], config))
         except Exception as e:  # One failure must not end the evaluation; it is asked again later.
@@ -215,12 +223,13 @@ def main():
             return
         # An answer the provider cut off (a rate limit, an outage) says nothing about the
         # assistant, whatever the configuration. It is kept apart and asked again next time.
-        kept = out if got["end"] != "failed" else out.with_name(f"{a.out}_failed.jsonl")
+        kept = out if got["end"] != "failed" else kept_apart
         row = {"config": config, "repeat": n, "fault": case["fault"], "task": case["task"],
                "branch": case["branch"], "steps": case["steps"], "truth_step": case["step"],
                "truth_source": case["source"], **score(case, got["diagnosis"]), **got}
         with write, kept.open("a") as f:
             f.write(json.dumps(row) + "\n")
+            spent[0] += got["usage"]["cost_usd"]
         print(config, case["fault"], case["task"], n, "NOT COUNTED" if kept != out else
               "right" if row["step_right"] else
               f"wrong ({(got['diagnosis'] or {}).get('step')}, not {case['step']})",
@@ -228,6 +237,8 @@ def main():
 
     with ThreadPoolExecutor(a.at_once) as pool:
         list(pool.map(work, todo))
+    if a.max_usd is not None and spent[0] >= a.max_usd:
+        print(f"stopped at the cost limit: ${spent[0]:.2f}")
 
 
 if __name__ == "__main__":

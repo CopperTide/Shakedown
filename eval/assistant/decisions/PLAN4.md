@@ -28,3 +28,22 @@ about the assistant: does it find the failed step more often when `read_run` add
   still stays off by default until someone else has seen the result: it sends run content to
   another host.
 - **Cost:** at most $15 on OpenRouter for the answers. Each answer is still limited to $3.
+
+## Notes added later
+
+**30 Nov, before any planned case was asked:** the build is `23be471d` (with OpenRouter's prices for the spending
+limit), and Kimi K3.1 Pro is set as the assistant's model in the copy's project. As a trial, one old development
+case (lost-write, task 27; `results/smoke_hints.jsonl`, not used) was asked once in each configuration. Both named
+the right step, for $0.29 (`full`) and $0.38 (`step_checks`), in 118 and 157 s. The hints came from one Jev
+call (24 steps, 0.15 s, $0.0004). From this trial, three changes, made before any case of this plan was asked:
+
+- **Cost:** 100 answers would cost about $34, not $15. The limit is now **$45** (`run.py --max-usd 45`). Linus
+  allows $150 to $200 on OpenRouter tonight, and $25.16 had been used. If the limit stops the run early,
+  the test is over only the cases that have all four answers, and the report says how many were left out.
+- **Two questions at a time.** Waiting because of the account's limit (20 Kimi requests a minute) makes
+  times useless, so they still aren't compared. An answer the provider cuts off isn't counted and
+  is asked again, as `run.py` always does.
+- **What the assistant can see:** the copy also holds other runs of the same tasks, some of them
+  passed. In both trial answers, the assistant looked at another run of the same task on its own.
+  A blind conversation hides forks, so it can't see our confirming reruns. Both configurations can do
+  this, and how often they did is reported.
