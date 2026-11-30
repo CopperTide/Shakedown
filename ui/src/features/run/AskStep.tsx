@@ -7,6 +7,7 @@ import { Input, Textarea } from '@/components/ui/input';
 import { ErrorState } from '@/components/ui/state';
 import { POLL_MS } from '@/features/review/useReview';
 import { useServerReview } from '@/features/review/setting';
+import { useUnsaved } from '@/hooks/useOnScreen';
 import { errorMessage } from '@/lib/errors';
 import type { Evidence, StepQuestion } from '@/model/review';
 import { formatCost } from './timeline';
@@ -90,6 +91,7 @@ export default function AskStep({ branchId, seq, onStep }: { branchId: string; s
   const [model, setModel] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
+  useUnsaved(question.trim() !== '');
   if (!settings?.ask) return null;
   const submit = async () => {
     setBusy(true); setAskError(null);

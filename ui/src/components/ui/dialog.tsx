@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Button } from './button';
 import { Hint } from './hint';
+import { useLayer } from './layer';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -12,12 +13,11 @@ export const DialogClose = DialogPrimitive.Close;
 /** A centred dialog with a title (`hint`: what it does, on hovering the title), an optional description, and a close button. */
 export function DialogContent({ title, description, hint, className, children, bare = false, ...props }:
   ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: ReactNode; hint?: ReactNode; bare?: boolean }) {
+  const layer = useLayer(props, cn('fixed top-[12vh] left-1/2 z-50 flex max-h-[80vh] w-[min(560px,calc(100vw-24px))] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-pop', className));
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/30" />
-      <DialogPrimitive.Content
-        className={cn('fixed top-[12vh] left-1/2 z-50 flex max-h-[80vh] w-[min(560px,calc(100vw-24px))] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-pop', className)}
-        {...props}>
+      <DialogPrimitive.Content {...props} {...layer}>
         <div className={cn('border-b border-line py-3 pr-12 pl-4', bare && 'sr-only')}>
           <DialogPrimitive.Title className="text-base font-semibold"><Hint hint={hint}>{title}</Hint></DialogPrimitive.Title>
           {description

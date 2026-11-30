@@ -6,7 +6,7 @@ import { Field, NativeSelect, Textarea } from '@/components/ui/input';
 import { Hint } from '@/components/ui/hint';
 import { ErrorState } from '@/components/ui/state';
 import { useAction } from '@/hooks/useAction';
-import { useOnScreen } from '@/hooks/useOnScreen';
+import { useOnScreen, useUnsaved } from '@/hooks/useOnScreen';
 import { useProviderList } from '@/hooks/useProviders';
 import { cn } from '@/lib/cn';
 import { MODE_LABEL, modelProblem, providerId, providerOf } from '@/model/providers';
@@ -159,6 +159,8 @@ export default function ForkPanel({ branch, seq, onForked, onClose, choice = 'ag
   const f = useFork(branch, seq, onForked, choice);
   const a = f.architecture;
   useOnScreen('Fork panel', `open, rerun from step ${seq}`);
+  const [first] = ARCHITECTURES;
+  useUnsaved(Object.keys(f.edits).length > 0 || a.arch !== first.id || a.rules !== first.rules || f.restore !== 'exact');
   return (
     <div className="flex flex-col">
       <div className="flex items-start gap-2 px-3 py-2">

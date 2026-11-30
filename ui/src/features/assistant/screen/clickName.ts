@@ -10,7 +10,7 @@ const SKIPPED = `${FIELD}, script, style, svg, [aria-hidden="true"]`;
 const MAX_NAME = 80;
 
 /** The words of `el`, one space between its parts, without what any field in it holds. */
-function wordsOf(el: Element): string {
+export function wordsOf(el: Element): string {
   let out = '';
   for (const node of el.childNodes) {
     if (out.length > MAX_NAME * 2) break;

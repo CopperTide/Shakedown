@@ -3,9 +3,11 @@
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { type ReactNode, useState } from 'react';
 import { cn } from '@/lib/cn';
+import { useSurfaceRoot } from '@/lib/surface';
 
 export function Hint({ hint, children, className }: { hint?: ReactNode; children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
+  const root = useSurfaceRoot('z-50 max-w-xs rounded-md border border-line bg-raised px-2.5 py-1.5 text-xs font-normal whitespace-pre-line text-fg shadow-pop');
   if (!hint) return <>{children}</>;
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
@@ -18,8 +20,7 @@ export function Hint({ hint, children, className }: { hint?: ReactNode; children
         </span>
       </PopoverPrimitive.Anchor>
       <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content side="top" align="start" sideOffset={4} onOpenAutoFocus={(e) => e.preventDefault()}
-          className="z-50 max-w-xs rounded-md border border-line bg-raised px-2.5 py-1.5 text-xs font-normal whitespace-pre-line text-fg shadow-pop">
+        <PopoverPrimitive.Content side="top" align="start" sideOffset={4} onOpenAutoFocus={(e) => e.preventDefault()} {...root}>
           {hint}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>

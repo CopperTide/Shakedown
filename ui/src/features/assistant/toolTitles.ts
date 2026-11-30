@@ -4,6 +4,7 @@ import { plural } from '@/lib/plural';
 import { asRecord } from '@/lib/record';
 import type { ToolItem } from '@/model/assistant';
 import { calledOperation, humanized, operationReads, operationTitle } from './operations';
+import { pageLabel } from './screen/pages';
 
 type Input = Record<string, unknown>;
 /** What it is doing and what it did; one text when both are the same. */
@@ -38,6 +39,14 @@ function docLines(i: Input): string {
 }
 
 const atStep = (i: Input) => (num(i.at_step) !== null ? ` from step ${num(i.at_step)}` : '');
+
+/** A page by its name ("Runs"), else by its path. */
+function pageNamed(v: unknown): string {
+  const path = str(v);
+  if (!path) return 'a page';
+  const label = pageLabel(path);
+  return label === 'This page' ? path : label;
+}
 const waitedFor = (i: Input) => (i.experiment ? 'the experiment' : count(i.branches) ? plural(count(i.branches), 'run') : 'the runs');
 
 const TITLES: Record<string, (i: Input) => Title> = {
@@ -58,10 +67,14 @@ const TITLES: Record<string, (i: Input) => Title> = {
   experiments_start: (i) => (str(i.name) ? `Start experiment ${quoted(i.name)}` : `Compare ${plural(count(i.variants), 'changed team')}`),
   test_fix: (i) => `Test a fix${atStep(i)}`,
   report_diagnosis: () => both('the diagnosis', 'Checking', 'Checked'),
+  app_look: () => both('the page', 'Looking at', 'Looked at'),
+  app_open: (i) => both(pageNamed(i.path), 'Opening', 'Opened'),
+  app_act: (i) => `Use the page: ${plural(count(i.steps), 'step')}`,
+  app_point: (i) => both(quoted(i.note), 'Showing you', 'Showed you'),
 };
 
 /** Operations whose title can't be told (their name is missing), by what they may do. */
-const BY_ACCESS = { edit: 'Make a change', spend: 'Start something that costs money', delete: 'Delete' } as const;
+const BY_ACCESS = { edit: 'Make a change', spend: 'Start something that costs money', delete: 'Delete', app: 'Use the page' } as const;
 
 function operation(t: ToolItem): Title {
   const called = calledOperation(t.input);
@@ -80,7 +93,7 @@ export function toolTitle(t: ToolItem): string {
 const RUN_READS = ['runs_list', 'runs_overview', 'runs_steps', 'runs_find', 'runs_state', 'runs_compare', 'read_run'];
 const ABOUT: Record<string, string> = {
   ...Object.fromEntries(RUN_READS.map((n) => [n, 'runs'])),
-  experiments_results: 'results', docs_search: 'docs', docs_read: 'docs', find_operations: 'operations',
+  experiments_results: 'results', docs_search: 'docs', docs_read: 'docs', find_operations: 'operations', app_look: 'the page',
 };
 
 /** What a call that only reads is about ("runs", "docs"); null for a call that may do more, or whose result matters on its own. */

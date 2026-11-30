@@ -28,7 +28,8 @@ describe('what is sent about the page', () => {
     expect(s.recent).toEqual(['x', 'y', 'x']);
   });
   it('is nothing when turned off', () => expect(buildScreen(around(), false)).toEqual(NOTHING));
-  it.each(['/settings/models', '/settings/tokens', '/get-started', '/connect', '/connect/', '/Settings/Models', '/settings/observability'])('is only the path and title on %s', (pathname) => {
+  it.each(['/settings/models', '/settings/tokens', '/get-started', '/connect', '/connect/', '/Settings/Models', '/settings/observability',
+    '/%73ettings/models', '/settings%2Fmodels', '/settings/models/', '/settings/assistant'])('is only the path and title on %s', (pathname) => {
     expect(buildScreen(around({ pathname, search: '?token=abc' }), true)).toEqual({ ...NOTHING, path: pathname, title: 'Task 27' });
   });
 });

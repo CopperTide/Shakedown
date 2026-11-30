@@ -2,11 +2,12 @@
 // a decision or change the project, so each is looked at now and then until its answer ends.
 import { getSession } from '@/api/assistant';
 import { ApiError } from '@/api/client';
-import type { Item } from '@/model/assistant';
+import type { Item, UiRequest } from '@/model/assistant';
 import { changedSomething, fromView, waitingIn } from './events';
 import { mayChange } from './toolTitles';
 
-export interface Away { id: string; title: string; waiting: boolean }
+/** `ui`: what its answer waits for a tab to do on its page. */
+export interface Away { id: string; title: string; waiting: boolean; ui: UiRequest[] }
 
 /** A conversation on the list, and its items when it was last seen. */
 interface Watched { away: Away; items: Item[] }
@@ -42,7 +43,7 @@ export class AwayWatch {
     try {
       const c = fromView(await getSession(was.away.id));
       if (changedSomething({ ...c, items: was.items }, c, mayChange)) this.edited();
-      return c.running ? { away: { id: was.away.id, title: c.title, waiting: waitingIn(c) !== null }, items: c.items } : null;
+      return c.running ? { away: { id: was.away.id, title: c.title, waiting: waitingIn(c) !== null, ui: c.ui }, items: c.items } : null;
     } catch (e) {
       return e instanceof ApiError && e.status === 404 ? null : was;
     }

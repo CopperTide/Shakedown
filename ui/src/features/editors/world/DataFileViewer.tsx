@@ -5,6 +5,7 @@ import { putWorldData, worldDataFile, worldDataFiles } from '@/api/project';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useUnsaved } from '@/hooks/useOnScreen';
 import { errorMessage } from '@/lib/errors';
 import { type Row, type Table, cellText, matching, parsedCell, segment, tablesOf } from './jsonTables';
 
@@ -19,6 +20,7 @@ const kb = (n: number) => `${Math.max(1, Math.round(n / 1024))} KB`;
 function Cell({ value, onSet }: { value: unknown; onSet: (v: unknown) => Promise<void> }) {
   const [text, setText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useUnsaved(text !== null && text !== cellText(value));
   if (text === null) {
     return <button type="button" className="max-w-[28ch] truncate text-left hover:text-primary" title="Edit this value" onClick={() => setText(cellText(value))}>{cellText(value) || <span className="text-faint">—</span>}</button>;
   }

@@ -1,15 +1,15 @@
-// What the assistant is never told about: pages and forms for keys, tokens and models, and the
-// requests they make.
+// What the assistant is never told about: pages and forms for keys, tokens, models and its own
+// tool servers, and the requests they make.
+import { isUnder } from '@/lib/url';
 
 /** Pages of which only the path and the title are sent. */
-const PRIVATE_PAGES = ['/settings/models', '/settings/tokens', '/settings/observability', '/get-started', '/connect'];
+const PRIVATE_PAGES = ['/settings/models', '/settings/tokens', '/settings/observability', '/settings/assistant', '/get-started', '/connect'];
 /** What those pages call, wherever the call is made from: a refusal could repeat what was typed. */
 const PRIVATE_CALLS = ['/api/models', '/api/tokens', '/api/connections', '/api/agents/check', '/api/observability', '/api/secrets'];
 
-const under = (roots: string[], path: string) => roots.some((r) => path === r || path.startsWith(`${r}/`));
-
-export const isPrivatePage = (pathname: string) => under(PRIVATE_PAGES, pathname.toLowerCase());
-export const isPrivateCall = (path: string) => under(PRIVATE_CALLS, path);
+/** A page about keys, however its path is written: the router shows the same page. */
+export const isPrivatePage = (pathname: string) => isUnder(pathname, PRIVATE_PAGES);
+export const isPrivateCall = (path: string) => isUnder(path, PRIVATE_CALLS);
 
 const holdsPassword = (form: Element) => form.querySelector('input[type="password" i]') !== null;
 

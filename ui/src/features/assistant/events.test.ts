@@ -37,6 +37,16 @@ describe('the conversation from events', () => {
     for (const bad of ['', '{', 'null', '{"type":"delta","id":"1"}', '{"type":"session"}']) expect(parseEvent(bad)).toBeNull();
     expect(parseEvent('{"type":"delta","id":1,"text":"a"}')).toEqual({ type: 'delta', id: 1, text: 'a' });
   });
+  it('keeps what waits for a tab: the whole list each time, from the session and from its own event', () => {
+    const c = after({ type: 'session', ...view([], { ui: [{ call: 'c1', page: 'p1' }] }) });
+    expect(c.ui).toEqual([{ call: 'c1', page: 'p1' }]);
+    const event = parseEvent('{"type":"ui","requests":[{"call":7,"page":"p2"},{"call":"c3"},null,{"page":"p"}]}');
+    expect(event).toEqual({ type: 'ui', requests: [{ call: '7', page: 'p2' }] });
+    expect(reduce(c, event!).ui).toEqual([{ call: '7', page: 'p2' }]);
+    expect(reduce(c, { type: 'ui', requests: [] }).ui).toEqual([]);
+    expect(after({ type: 'session', ...view([]) }).ui).toEqual([]);
+    expect(parseEvent('{"type":"ui"}')).toBeNull();
+  });
   it('a call waits only while the answer runs; the last question is found', () => {
     const items = [user(1, 'first'), user(2, 'second'), tool(3, 'runs_fork', {}, { state: 'waiting' })];
     expect(waitingIn({ ...EMPTY, running: true, items })?.id).toBe(3);

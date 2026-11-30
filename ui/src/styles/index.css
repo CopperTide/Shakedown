@@ -223,6 +223,10 @@
   ::selection {
     background: var(--accent-soft);
   }
+  /* A modal layer of the page turns pointer events off for the rest; the assistant beside it stays usable. */
+  [data-assistant] {
+    pointer-events: auto;
+  }
   code,
   pre,
   kbd,

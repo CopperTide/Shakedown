@@ -10,6 +10,7 @@ import { assistant } from './AssistantStore';
 import { type Ask, askOf } from './approvals';
 import ChangeList from './ChangeList';
 import DiffView from './DiffView';
+import { unsaved } from './hands/unsaved';
 import Readable from './Readable';
 import { useAssistant } from './useAssistant';
 
@@ -17,10 +18,10 @@ import { useAssistant } from './useAssistant';
 function What({ ask }: { ask: Ask }) {
   return (
     <div tabIndex={0} role="group" aria-label="What would happen" className="grid max-h-[45dvh] min-w-0 gap-2.5 overflow-y-auto px-3 py-2.5 -outline-offset-2">
+      {ask.warning && <p role="alert" className="rounded-md bg-alarm-soft px-2 py-1.5 text-xs font-medium text-alarm">{ask.warning}</p>}
       {ask.facts.length > 0 && (
-        <ul className="grid gap-1 text-xs break-words">
-          {ask.facts.map((f) => <li key={f}>{f}</li>)}
-        </ul>
+        // Steps on the page come numbered, in the order they are done; two may read the same.
+        <ul className="grid gap-1 text-xs break-words">{ask.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
       )}
       {ask.changes.map((c, i) => (
         <section key={i} className="grid min-w-0 gap-1">
@@ -78,7 +79,7 @@ function Buttons({ ask, busy, decide }: Deciding & { ask: Ask }) {
 }
 
 export default function ApprovalCard({ tool }: { tool: ToolItem }) {
-  const ask = askOf(tool);
+  const ask = askOf(tool, tool.approval?.access === 'app' && unsaved());
   const busy = useAssistant((s) => s.decided.has(tool.id));
   const [error, setError] = useState<string | null>(null);
   const title = useId();

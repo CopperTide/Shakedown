@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageBody, PageHeader } from '@/components/ui/page';
 import { ErrorState } from '@/components/ui/state';
+import { useUnsaved } from '@/hooks/useOnScreen';
 import { useQuery } from '@/hooks/useQuery';
 import { errorMessage } from '@/lib/errors';
 import { track } from '@/lib/productAnalytics';
@@ -24,6 +25,7 @@ export default function NewExperimentPage() {
   const [body, setBody] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+  useUnsaved(JSON.stringify(body) !== JSON.stringify(EMPTY));
   const ready = body.label.trim() && body.world && body.scenario && body.setups.length > 0 && !capProblem(body);
   const create = async () => {
     const id = idFor(body.label);

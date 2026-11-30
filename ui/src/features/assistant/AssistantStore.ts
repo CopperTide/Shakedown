@@ -10,6 +10,8 @@ import type { AssistantEvent, Item, Screen } from '@/model/assistant';
 import { type Away, AwayWatch } from './AwayWatch';
 import { type Conversation, EMPTY, changedSomething, fromView, lastQuestion, reduce, waitingIn } from './events';
 import { Follower } from './Follower';
+import { TAB } from './hands/tab';
+import { isScreenShared } from './screen/useScreen';
 import { KEYS, recall, remember } from './storage';
 import { mayChange } from './toolTitles';
 
@@ -198,7 +200,7 @@ export class AssistantStore {
   start(id: string | null) {
     const left = this.state;
     if (id !== null && id === left.id) return;
-    if (left.id !== null && left.running) this.away.add({ id: left.id, title: left.title, waiting: waitingIn(left) !== null }, left.items);
+    if (left.id !== null && left.running) this.away.add({ id: left.id, title: left.title, waiting: waitingIn(left) !== null, ui: left.ui }, left.items);
     if (id !== null) this.away.drop(id);
     this.unfollow();
     remember(KEYS.session, id);
@@ -240,15 +242,16 @@ export class AssistantStore {
     const empty = !this.state.items.length;
     const id = await this.ensure(mine);
     this.follow();
+    const shared = isScreenShared();
     try {
-      await api.ask(id, text, screen);
+      await api.ask(id, text, screen, TAB, shared);
       return id;
     } catch (e) {
       if (!(empty && e instanceof ApiError && e.status === 404) || mine !== this.state.opened) throw e;
       this.unfollow();
       this.set({ id: null });
       const made = await this.ensure(mine);
-      await api.ask(made, text, screen);
+      await api.ask(made, text, screen, TAB, shared);
       this.follow();
       return made;
     }
@@ -283,7 +286,7 @@ export class AssistantStore {
   /** When the person opened another chat while a question was sent: its answer may need them. */
   private watchIfLeft(id: string, title: string, items: Item[]) {
     const watched = id === this.state.id || this.state.away.some((a) => a.id === id);
-    if (!watched) this.away.add({ id, title, waiting: false }, items);
+    if (!watched) this.away.add({ id, title, waiting: false, ui: [] }, items);
   }
 
   /** Asks the last question again. */

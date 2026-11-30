@@ -56,6 +56,14 @@ describe('what the person did', () => {
     expect(read().recent).toEqual(['opened /runs', 'clicked "Timeline"', 'opened /runs/r/b?step=2']);
     expect(read().path).toBe('/runs/r/b?step=3');
   });
+  it('keeps nothing of a private page written another way', () => {
+    watch.moved('/%73ettings/models/', '?key=x');
+    document.body.innerHTML = '<h1>Models</h1><button>Add sk-live</button>';
+    $('button').click();
+    expect(read()).toEqual({ path: '/%73ettings/models/', title: 'Models', details: [], selection: '', problems: [], recent: [] });
+    watch.moved('/runs', '');
+    expect(read().recent).toEqual(['opened /runs', 'opened /%73ettings/models/', 'opened /runs']);
+  });
   it('keeps nothing of a private page, also once the person has left it', async () => {
     watch.moved('/settings/models', '?x=1');
     document.body.innerHTML = '<h1>Models</h1><button>Add sk-live</button><p id="p">sk-live</p><div role="alert">key refused</div>';

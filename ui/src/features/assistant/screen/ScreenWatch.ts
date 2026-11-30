@@ -4,6 +4,7 @@
 import { type Failure, onFailure } from '@/api/failures';
 import { onScreen } from '@/hooks/useOnScreen';
 import type { Screen } from '@/model/assistant';
+import { byAssistant } from '../hands/acting';
 import { onSurface } from '../surface';
 import { MAX_RECENT, MAX_SELECTION, buildScreen, entry } from './buildScreen';
 import { clickName } from './clickName';
@@ -20,7 +21,7 @@ interface Problem { text: string; until: number }
 const isDrawn = (el: Element) => el.checkVisibility?.() ?? true;
 
 /** The text of the first heading the page shows. */
-function heading(): string {
+export function heading(): string {
   const all = [...document.querySelectorAll('h1')];
   return all.find((h) => !onSurface(h) && isDrawn(h))?.textContent ?? '';
 }
@@ -90,22 +91,23 @@ export class ScreenWatch {
     this.problems = [...this.problems.filter((p) => p.until > now && p.text !== text), { text, until: now + ms }].slice(-MAX_KEPT);
   }
 
-  /** The page is now at this address. */
-  moved(pathname: string, search: string) {
+  /** The page is now at this address. `assistantOpened`: the assistant opened it, so the person didn't. */
+  moved(pathname: string, search: string, assistantOpened = false) {
     const opened = pathname !== this.pathname;
     [this.pathname, this.search] = [pathname, search];
     if (!opened) return;
-    if (this.shared) this.did(`opened ${isPrivatePage(pathname) ? pathname : pathname + search}`);
+    if (this.shared && !assistantOpened) this.did(`opened ${isPrivatePage(pathname) ? pathname : pathname + search}`);
     this.clearSelection();
   }
 
+  /** A click; the assistant's own is not something the person did. */
   clicked = (e: Event) => {
-    if (this.keepsNothing) return;
+    if (this.keepsNothing || byAssistant(e)) return;
     const name = clickName(e.target);
     if (name) this.did(`clicked "${name}"`);
   };
 
-  pressed = (e: Event) => { this.lastPress = e.target; };
+  pressed = (e: Event) => { if (!byAssistant(e)) this.lastPress = e.target; };
 
   /**
    * Takes a new selection. One that just went because the person turned to the assistant is kept

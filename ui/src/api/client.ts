@@ -40,7 +40,25 @@ function told(e: unknown, path: string, init?: RequestInit): unknown {
   return e;
 }
 
+/**
+ * The page's own requests in flight, and when the last one began or ended: a page has settled once
+ * they are quiet. The assistant's are not the page's.
+ */
+export const traffic = { open: 0, last: 0 };
+
 async function send<T>(path: string, init?: RequestInit): Promise<T> {
+  if (path.startsWith('/api/assistant')) return receive<T>(path, init);
+  traffic.open += 1;
+  traffic.last = Date.now();
+  try {
+    return await receive<T>(path, init);
+  } finally {
+    traffic.open -= 1;
+    traffic.last = Date.now();
+  }
+}
+
+async function receive<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(api(path), withCsrf(init));
   remember(res);
   const text = await res.text();

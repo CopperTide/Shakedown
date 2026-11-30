@@ -1,15 +1,16 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
+import { useLayer } from './layer';
 
 export const DropdownMenu = Menu.Root;
 export const DropdownMenuTrigger = Menu.Trigger;
 
 export function DropdownMenuContent({ className, align = 'end', ...props }: ComponentProps<typeof Menu.Content>) {
+  const layer = useLayer(props, cn('z-50 max-h-[60vh] min-w-48 overflow-auto rounded-lg border border-line bg-raised p-1 text-sm shadow-pop', className));
   return (
     <Menu.Portal>
-      <Menu.Content align={align} sideOffset={4}
-        className={cn('z-50 max-h-[60vh] min-w-48 overflow-auto rounded-lg border border-line bg-raised p-1 text-sm shadow-pop', className)} {...props} />
+      <Menu.Content align={align} sideOffset={4} {...props} {...layer} />
     </Menu.Portal>
   );
 }

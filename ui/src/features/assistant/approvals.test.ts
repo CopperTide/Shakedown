@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Access } from '@/model/assistant';
-import { UNDO, askOf, diffLines } from './approvals';
+import { UNDO, UNSAVED_WARNING, askOf, diffLines } from './approvals';
 import { changeLines } from './changes';
 import { tool } from './testing';
 
@@ -65,6 +65,28 @@ describe('what the person is asked', () => {
       for (const input of [null, 'x', [], { variants: 'x', changes: 3, runs: 'many' }]) expect(asked(name, input).action).toBeTruthy();
     }
     expect(asked('odd', { a: 1 }, 'publish' as Access).input).toEqual({ a: 1 });
+  });
+});
+
+describe('using the page', () => {
+  const steps = { steps: [{ do: 'click', ref: 'e3' }, { do: 'fill', ref: 'e4', value: 'x' }] };
+  const facts = ['On the page /runs:', '1. Click the button "Delete" in "Refund task 27"', '2. Type "x" into the textbox "Note"'];
+
+  it('lists each step as shaked says it, and acts by its number of steps', () => {
+    const ask = asked('app_act', steps, 'app', undefined, facts);
+    expect(ask).toMatchObject({ access: 'app', action: 'Do 2 steps', facts, input: null, warning: null });
+    expect(asked('app_act', { steps: [steps.steps[0]] }, 'app', undefined, facts).action).toBe('Do it');
+    expect(asked('app_open', { path: '/runs' }, 'app', undefined, ['Opens /runs']).action).toBe('Open the page');
+  });
+  it('warns of unsaved work apart from the steps, whether shaked or the page knows of it', () => {
+    const warned = asked('app_open', { path: '/runs' }, 'app', undefined, ['Open the page /runs', UNSAVED_WARNING]);
+    expect(warned).toMatchObject({ facts: ['Open the page /runs'], warning: UNSAVED_WARNING });
+    const ask = askOf(tool(1, 'app_act', steps, { state: 'waiting', approval: { access: 'app', facts } }), true)!;
+    expect(ask.warning).toBe(UNSAVED_WARNING);
+    expect(asked('use_operation', { name: 'setups_put' }, 'edit').warning).toBeNull();
+  });
+  it('shows the input when shaked gave no steps', () => {
+    expect(asked('app_act', steps, 'app').input).toEqual(steps);
   });
 });
 

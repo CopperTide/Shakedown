@@ -16,7 +16,8 @@ export interface Usage {
   first_token_seconds: number | null;
 }
 
-export type Access = 'edit' | 'spend' | 'delete';
+/** `app`: the assistant uses the page the person looks at. */
+export type Access = 'edit' | 'spend' | 'delete' | 'app';
 export type ToolState = 'waiting' | 'running' | 'done' | 'failed' | 'denied' | 'stopped';
 
 export interface UserItem { id: number; kind: 'user'; text: string; seeing: string | null; at: string }
@@ -42,14 +43,44 @@ export interface EndItem { id: number; kind: 'end'; end: 'done' | 'stopped' | 'f
 
 export type Item = UserItem | PlanItem | ThinkingItem | TextItem | ToolItem | NoticeItem | EndItem;
 
-/** A whole conversation. */
-export interface SessionView { id: string; title: string; running: boolean; items: Item[]; usage: Usage }
+/** What a tab is asked to do on its page, after the person's yes. It never says what: the tab takes that. */
+export interface UiRequest { call: string; page: string }
+
+/** A whole conversation. `ui`: what waits for a tab now. */
+export interface SessionView { id: string; title: string; running: boolean; items: Item[]; usage: Usage; ui?: UiRequest[] }
 
 export type AssistantEvent =
   | ({ type: 'session' } & SessionView)
   | { type: 'item'; item: Item }
   | { type: 'delta'; id: number; text: string }
-  | { type: 'state'; running: boolean; title: string; usage?: Usage };
+  | { type: 'state'; running: boolean; title: string; usage?: Usage }
+  | { type: 'ui'; requests: UiRequest[] };
+
+// ------------------------------------------------------------ using the app
+
+/** `free`: it can only change what is shown. `asks`: it needs the person's yes. */
+export type ControlKind = 'free' | 'asks';
+
+/** A control on the page, as the model is shown it. `near`: the text of its row or list item. */
+export interface Control { ref: string; role: string; name: string; value: string; near: string; kind: ControlKind }
+
+/** What a page reads. `dirty`: it has unsaved work. `cut`: there was more than fits. */
+export interface Look { path: string; title: string; lines: string[]; controls: Control[]; dirty: boolean; cut: boolean }
+
+export type StepDo = 'click' | 'fill' | 'choose' | 'press';
+export interface Step { do: StepDo; value?: string; control: Control }
+
+export type UiDo =
+  | { look: Record<string, never> }
+  | { open: { path: string } }
+  | { act: { steps: Step[] } }
+  | { point: { control?: Control; note: string; wait: boolean } };
+
+/** A request taken: what to do, whether the person agreed, and whether the card warned of unsaved work. */
+export interface UiTake { do: UiDo; agreed: boolean; warned: boolean }
+
+/** `done`: how many steps were done. `error`: a short sentence for the model. */
+export interface UiResult { look?: Look; done?: number; error?: string }
 
 export interface SessionSummary { id: string; title: string; updated_at: string }
 

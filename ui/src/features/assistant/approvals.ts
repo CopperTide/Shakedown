@@ -20,6 +20,8 @@ export interface Ask {
   diff: string | null;
   /** The rest of the input, shown as it is when the words above don't cover it. */
   input: Record<string, unknown> | null;
+  /** That it may lose the person's work. */
+  warning: string | null;
 }
 
 type Input = Record<string, unknown>;
@@ -103,7 +105,15 @@ const BY_ACCESS: Record<Access, (input: Input, id: string, name: string, hasDiff
   },
   edit: (input, _id, name, hasDiff) => ({ action: operationReads(name) ? 'Read' : 'Apply', facts: [], input: hasDiff ? null : input }),
   spend: (input) => ({ action: 'Start', facts: ['It may cost money'], input }),
+  // shaked lists each step in the facts, with the control, its row and the page.
+  app: (input, _id, name) => {
+    const steps = list(input.steps).length;
+    return { action: name === 'app_open' ? 'Open the page' : steps > 1 ? `Do ${steps} steps` : 'Do it', facts: [], input };
+  },
 };
+
+/** What the card says when the page holds work the person could lose. */
+export const UNSAVED_WARNING = 'You have unsaved changes on this page. They may be lost.';
 
 /** An operation, by what it may do. `confirm` only says that the person agreed. */
 function operation(t: ToolItem, approval: NonNullable<ToolItem['approval']>): Words {
@@ -131,13 +141,26 @@ function starting({ words, covered }: (typeof STARTS)[string], input: Input): Wo
 /** Whether a change starts from nothing: what it changes doesn't exist yet. */
 const isNew = (diff?: string) => /^@@ -0,0 /m.test(diff ?? '');
 
-/** What the person is asked about a call that waits; null when nothing is asked. */
-export function askOf(t: ToolItem): Ask | null {
+/**
+ * What the person is asked about a call that waits; null when nothing is asked. `unsaved`: the page
+ * holds work they could lose, so a call on it warns even if shaked's facts don't.
+ */
+export function askOf(t: ToolItem, unsaved = false): Ask | null {
   if (!t.approval) return null;
   const words = Object.hasOwn(STARTS, t.name) ? starting(STARTS[t.name], asRecord(t.input)) : operation(t, t.approval);
-  const facts = [...words.facts, ...(t.approval.facts ?? [])];
+  const given = t.approval.facts ?? [];
+  const facts = [...words.facts, ...given.filter((f) => f !== UNSAVED_WARNING)];
   const title = isNew(t.approval.diff) ? toolTitle(t).replace(/^Change /, 'Create ') : toolTitle(t);
-  return { access: t.approval.access, title, changes: [], input: null, diff: t.approval.diff || null, ...words, facts };
+  return {
+    access: t.approval.access, title, changes: [], diff: t.approval.diff || null, ...words, facts,
+    ...onPage(t.approval.access, given, words.input ?? null, unsaved),
+  };
+}
+
+/** On the person's page, shaked's facts list each step, and the warning of lost work stands apart. */
+function onPage(access: Access, given: string[], input: Ask['input'], unsaved: boolean): Pick<Ask, 'input' | 'warning'> {
+  if (access !== 'app') return { input, warning: null };
+  return { input: given.length ? null : input, warning: unsaved || given.includes(UNSAVED_WARNING) ? UNSAVED_WARNING : null };
 }
 
 export type DiffKind = 'add' | 'remove' | 'hunk' | 'same';

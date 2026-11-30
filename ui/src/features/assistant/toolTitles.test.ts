@@ -28,6 +28,11 @@ describe('titles', () => {
     ['use_operation', op('experiments_deploy', { id: 'slip' }), 'Run experiment slip'],
     ['use_operation', op('some_new_thing'), 'Some new thing'],
     ['look_at_theMoon', {}, 'Look at the moon'],
+    ['app_look', {}, 'Looked at the page'],
+    ['app_open', { path: '/runs' }, 'Opened Runs'],
+    ['app_open', { path: '/nowhere/x' }, 'Opened /nowhere/x'],
+    ['app_act', { steps: [{ do: 'click', ref: 'e1' }, { do: 'fill', ref: 'e2', value: 'x' }] }, 'Use the page: 2 steps'],
+    ['app_point', { note: 'Press Deploy to start it', wait: true }, 'Showed you “Press Deploy to start it”'],
     ['constructor', {}, 'Constructor'],
   ])('%s %j is "%s"', (name, input, title) => expect(toolTitle(tool(1, name, input))).toBe(title));
 
@@ -47,6 +52,8 @@ describe('what a call does', () => {
     expect(readsAbout(tool(1, 'use_operation', op('setups_get'), { approval: { access: 'edit' } }))).toBeNull();
     expect(mayChange(tool(1, 'use_operation', op('setups_put')))).toBe(true);
     expect(mayChange(tool(1, 'runs_list'))).toBe(false);
+    expect(readsAbout(tool(1, 'app_look'))).toBe('the page');
+    expect(readsAbout(tool(1, 'app_act'))).toBeNull();
   });
   it('a group says what was read, how often, and what failed', () => {
     expect(groupTitle([tool(1, 'runs_list'), tool(2, 'runs_steps'), tool(3, 'docs_read', {}, { state: 'failed' })])).toBe('Read runs and docs · 3 calls, 1 failed');

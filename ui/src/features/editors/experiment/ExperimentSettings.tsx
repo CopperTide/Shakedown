@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { putItem } from '@/api/project';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/state';
+import { useUnsaved } from '@/hooks/useOnScreen';
 import { useQuery } from '@/hooks/useQuery';
 import { errorMessage } from '@/lib/errors';
 import type { ExperimentBody } from '@/model/project';
@@ -15,6 +16,7 @@ export default function ExperimentSettings({ id, body, revision, onSaved }: { id
   const [draft, setDraft] = useState(body);
   const [error, setError] = useState<string | null>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(body);
+  useUnsaved(dirty);
   const save = async () => {
     try { await putItem('experiments', id, draft, true, revision); setError(null); onSaved(); } catch (e) { setError(errorMessage(e)); }
   };

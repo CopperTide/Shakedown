@@ -33,3 +33,9 @@ export function useOnScreen(name: string, value: string | number | boolean | nul
   useEffect(() => { reportOnScreen(id, line); }, [id, line]);
   useEffect(() => () => reportOnScreen(id, null), [id]);
 }
+
+/** The line of work the person could lose: the assistant asks and warns before it acts on such a page. */
+export const UNSAVED = 'Unsaved changes';
+
+/** Tells the assistant that a form or dialog holds a draft that leaving or closing it would lose. */
+export const useUnsaved = (dirty: boolean) => useOnScreen(UNSAVED, dirty);

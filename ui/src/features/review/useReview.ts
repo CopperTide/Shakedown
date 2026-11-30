@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getReview, startReview } from '@/api/reviews';
+import { openedByAssistant } from '@/features/assistant/hands/acting';
 import { errorMessage } from '@/lib/errors';
 import type { CompareReview, RunReview, StoredReview, Target } from '@/model/review';
 
@@ -10,7 +11,8 @@ const keyOf = (t: Target | null) => (t ? JSON.stringify(t) : '');
 
 /**
  * A target's review: read when shown, started when `auto` and there is none yet, followed while
- * it runs. Nothing is asked while `enabled` is false.
+ * it runs. Nothing is asked while `enabled` is false. A review costs money, so none starts by
+ * itself on a page the assistant opened: the person starts it, or goes to another page.
  */
 export function useReview<R extends RunReview | CompareReview>(target: Target | null, enabled: boolean, auto: boolean) {
   const [stored, setStored] = useState<StoredReview<R> | null>(null);
@@ -36,7 +38,7 @@ export function useReview<R extends RunReview | CompareReview>(target: Target | 
     if (!target || !enabled) return;
     getReview<R>(target).then((r) => {
       land(key, r);
-      if (!r && auto) start();
+      if (!r && auto && !openedByAssistant()) start();
     }, (e) => fail(key, e));
   }, [key, enabled, auto]); // eslint-disable-line react-hooks/exhaustive-deps
   const running = stored?.status === 'running';

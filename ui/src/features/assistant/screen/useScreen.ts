@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useSonner } from 'sonner';
 import type { Screen } from '@/model/assistant';
+import { isActing } from '../hands/acting';
 import { KEYS, recall, remember } from '../storage';
 import { ScreenWatch } from './ScreenWatch';
 
@@ -10,7 +11,7 @@ let shared = recall(KEYS.screen) !== '0';
 export const screenWatch = new ScreenWatch(shared);
 const readers = new Set<() => void>();
 
-const isScreenShared = () => shared;
+export const isScreenShared = () => shared;
 
 export function shareScreen(on: boolean): void {
   shared = on;
@@ -37,7 +38,7 @@ export function useScreenWatch(): void {
   const { pathname, search } = useLocation();
   const { toasts } = useSonner();
   // Before anything on the new page can be clicked or fail.
-  useLayoutEffect(() => screenWatch.moved(pathname, search), [pathname, search]);
+  useLayoutEffect(() => screenWatch.moved(pathname, search, isActing()), [pathname, search]);
   useEffect(() => screenWatch.start(), []);
   useEffect(() => toasts.forEach((t) => screenWatch.toasted(t)), [toasts]);
 }

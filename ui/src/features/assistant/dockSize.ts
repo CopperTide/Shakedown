@@ -19,7 +19,9 @@ function subscribe(changed: () => void) {
 }
 
 /** Whether the window is wide enough to dock the panel. */
-export const useDocked = () => useSyncExternalStore(subscribe, () => query()?.matches ?? true);
+export const isDocked = () => query()?.matches ?? true;
+
+export const useDocked = () => useSyncExternalStore(subscribe, isDocked);
 
 export const fitting = (width: number, windowWidth: number) => clampWidth(width, WIDTHS, windowWidth, PAGE_MIN);
 

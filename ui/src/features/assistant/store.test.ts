@@ -5,6 +5,7 @@ import { PROJECT_CHANGED } from '@/hooks/useProjectItems';
 import type { Screen } from '@/model/assistant';
 import { AssistantStore, GONE, LOST, isBusy } from './AssistantStore';
 import { NOTHING } from './screen/buildScreen';
+import { TAB } from './hands/tab';
 import { KEYS } from './storage';
 import { FakeStream, USAGE, mockApi, text, tool, user, view } from './testing';
 
@@ -46,7 +47,8 @@ describe('asking', () => {
     expect(isBusy(store.get())).toBe(true);
     expect(await asked).toBe(true);
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([`POST ${S}`, `POST ${S}/s1/messages`]);
-    expect(calls[1].body).toEqual({ text: 'Why?', screen: SCREEN });
+    // This tab's id goes along, so that only it does what the answer asks of a page.
+    expect(calls[1].body).toEqual({ text: 'Why?', screen: SCREEN, page: TAB, shared: true });
     expect(localStorage.getItem(KEYS.session)).toBe('s1');
     FakeStream.last.session(view([]));
     FakeStream.last.send({ type: 'state', running: true, title: 'Why?' });
@@ -93,7 +95,7 @@ describe('asking', () => {
   it('try again sends the last question', async () => {
     const calls = mockApi({ [`POST ${S}/s1/messages`]: { running: true } });
     await opened([user(1, 'One'), user(2, 'Two')]).retry(SCREEN);
-    expect(calls.at(-1)?.body).toEqual({ text: 'Two', screen: SCREEN });
+    expect(calls.at(-1)?.body).toEqual({ text: 'Two', screen: SCREEN, page: TAB, shared: true });
   });
 });
 
@@ -312,7 +314,7 @@ describe('several conversations', () => {
     expect(store.get()).toMatchObject({ id: null, items: [], running: false, away: [{ id: 's1', title: 'Long one', waiting: false }] });
     expect(FakeStream.open).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(3000);
-    expect(store.get().away).toEqual([{ id: 's1', title: 'Long one', waiting: true }]);
+    expect(store.get().away).toEqual([{ id: 's1', title: 'Long one', waiting: true, ui: [] }]);
     now = view([]);
     await vi.advanceTimersByTimeAsync(3000);
     expect(store.get().away).toEqual([]);

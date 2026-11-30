@@ -1,32 +1,50 @@
 // The conversation as the page follows it: each event from shaked turned into the next state. An
 // item that didn't change keeps its identity, so only what changed is drawn again.
 import { asRecord } from '@/lib/record';
-import type { AssistantEvent, Item, SessionView, ToolItem, Usage, UserItem } from '@/model/assistant';
+import type { AssistantEvent, Item, SessionView, ToolItem, UiRequest, Usage, UserItem } from '@/model/assistant';
 
 export interface Conversation {
   title: string;
   running: boolean;
   items: Item[];
   usage: Usage | null;
+  /** What waits for a tab to do on its page. */
+  ui: UiRequest[];
 }
 
-export const EMPTY: Conversation = { title: '', running: false, items: [], usage: null };
+export const EMPTY: Conversation = { title: '', running: false, items: [], usage: null, ui: [] };
 
 const KINDS = new Set<string>(['user', 'plan', 'thinking', 'text', 'tool', 'notice', 'end'] satisfies Item['kind'][]);
 
 /** Whether `v` is an item this page can draw; a newer shaked may send others. */
 const isItem = (v: unknown): v is Item => typeof asRecord(v).id === 'number' && KINDS.has(String(asRecord(v).kind));
 
-export const fromView = (v: Pick<SessionView, 'title' | 'running' | 'items' | 'usage'>): Conversation =>
-  ({ title: v.title, running: v.running, items: v.items.filter(isItem), usage: v.usage });
+/** The requests that are well formed; a call id may come as a number. */
+export function uiRequests(v: unknown): UiRequest[] {
+  if (!Array.isArray(v)) return [];
+  return v.map(asRecord).flatMap(({ call, page }) =>
+    ((typeof call === 'string' || typeof call === 'number') && typeof page === 'string' ? [{ call: String(call), page }] : []));
+}
+
+export const fromView = (v: Pick<SessionView, 'title' | 'running' | 'items' | 'usage' | 'ui'>): Conversation =>
+  ({ title: v.title, running: v.running, items: v.items.filter(isItem), usage: v.usage, ui: uiRequests(v.ui) });
+
+/** What each kind of event must hold. */
+const SHAPES: Record<string, (e: Record<string, unknown>) => boolean> = {
+  session: (e) => Array.isArray(e.items),
+  item: (e) => isItem(e.item),
+  delta: (e) => typeof e.id === 'number' && typeof e.text === 'string',
+  state: (e) => typeof e.running === 'boolean',
+  ui: (e) => Array.isArray(e.requests),
+};
 
 /** An event's data, or null when it isn't one. */
 export function parseEvent(data: string): AssistantEvent | null {
   let e;
   try { e = asRecord(JSON.parse(data)); } catch { return null; }
-  const ok = (e.type === 'session' && Array.isArray(e.items)) || (e.type === 'item' && isItem(e.item))
-    || (e.type === 'delta' && typeof e.id === 'number' && typeof e.text === 'string') || (e.type === 'state' && typeof e.running === 'boolean');
-  return ok ? (e as unknown as AssistantEvent) : null;
+  const type = String(e.type);
+  if (!Object.hasOwn(SHAPES, type) || !SHAPES[type](e)) return null;
+  return type === 'ui' ? { type: 'ui', requests: uiRequests(e.requests) } : (e as unknown as AssistantEvent);
 }
 
 /** The last item `is` holds for: what changes is nearly always at the end. */
@@ -56,6 +74,7 @@ export function reduce(c: Conversation, e: AssistantEvent): Conversation {
     case 'item': return { ...c, items: withItem(c.items, e.item) };
     case 'delta': return { ...c, items: withDelta(c.items, e.id, e.text) };
     case 'state': return { ...c, running: e.running, title: e.title ?? c.title, usage: e.usage ?? c.usage };
+    case 'ui': return { ...c, ui: e.requests };
   }
 }
 

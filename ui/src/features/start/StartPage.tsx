@@ -11,6 +11,7 @@ import { useScenario } from '@/features/scenario/ScenarioBuilder';
 import { useAction } from '@/hooks/useAction';
 import { useBenchmark } from '@/hooks/useBenchmark';
 import { useHealth } from '@/hooks/useHealth';
+import { useUnsaved } from '@/hooks/useOnScreen';
 import { useTaskNames, useTasks } from '@/hooks/useTasks';
 import { useStoredTeam, useSuggestedTeams } from '@/hooks/useTeam';
 import { missingFor, restoringLine, runLine, runnerProblem, taskName } from '@/model/summary';
@@ -73,7 +74,9 @@ function useSetup() {
   useConnected(team.replace);
   // The world this page shows: the run is made on it, even if another is chosen elsewhere meanwhile.
   const benchmark = useBenchmark().data?.name;
-  return { tasks, team, suggested, task, setTaskId, runner, setRunner, scenario, nameOf, benchmark };
+  // The team is kept in the browser; the task and how it runs are lost when the page goes.
+  const changed = taskId !== '' || runner !== teamRunner;
+  return { tasks, team, suggested, task, setTaskId, runner, setRunner, scenario, nameOf, benchmark, changed };
 }
 
 type Setup = ReturnType<typeof useSetup>;
@@ -117,6 +120,7 @@ function missingOf(s: Setup, health: Health | null): string[] {
 /** Before a run: the world and its task, the team, and the Run button. */
 function SetupView({ s, health, start }: { s: Setup; health: Health | null; start: ReturnType<typeof useStart> }) {
   const preview = useWorldPreview();
+  useUnsaved(s.changed);
   const team = s.team.team;
   const missing = missingOf(s, health);
   const loadError = s.tasks.error ?? s.team.error;

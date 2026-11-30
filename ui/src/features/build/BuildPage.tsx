@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { PageBody, PageHeader } from '@/components/ui/page';
 import { ErrorState, LoadingState } from '@/components/ui/state';
 import { Panel } from '@/components/ui/panel';
+import { useUnsaved } from '@/hooks/useOnScreen';
 import type { Person, Preview, TemplateForm, TemplateSummary } from '@/model/world';
 import { BuildingView } from './Building';
 import { chooseTemplate, type Draft, keptRoles, memoryLine, roleCount, STEPS, type Step, stepProblem } from './builder';
@@ -91,6 +92,8 @@ export function BuildView(p: ViewProps) {
 export default function BuildPage() {
   const b = useBuilder();
   const nav = useNavigate();
+  // Past the first step, the choices made are lost if the page goes before the world is built.
+  useUnsaved(!b.built.name && b.step !== 'template');
   if (b.built.name) {
     const world = b.built.world;
     return (

@@ -17,6 +17,7 @@ import ImportDialog from '@/features/team/ImportDialog';
 import { useAction } from '@/hooks/useAction';
 import { useBenchmark } from '@/hooks/useBenchmark';
 import { useHealth } from '@/hooks/useHealth';
+import { useUnsaved } from '@/hooks/useOnScreen';
 import { useTasks } from '@/hooks/useTasks';
 import { useStoredTeam, useSuggestedTeams } from '@/hooks/useTeam';
 import type { NewExperiment } from '@/model/experiment';
@@ -89,6 +90,12 @@ function useDrafts(firstTeam: string | undefined, initial: SetupDraft[], keys: s
 /** The first reason the experiment can't start, or null. */
 const firstProblem = (why: (string | null | undefined)[]): string | null => why.find((w) => !!w) ?? null;
 
+/**
+ * Whether the form holds work the person would lose by leaving. Fields typed in count by themselves
+ * (the assistant watches them); these change in other ways too.
+ */
+const isEdited = (k: Kept) => k.name.trim() !== '' || k.taskId !== '' || k.runs !== DEFAULT_RUNS || k.drafts.length > 1;
+
 /** Everything the page holds, what it comes to, and why it can't start yet. */
 function useNewExperiment(health: Health | null) {
   const { tasks, error: tasksError } = useTasks();
@@ -112,7 +119,8 @@ function useNewExperiment(health: Health | null) {
     setups: drafts.drafts.map((x, i) => setupFor(x.name.trim(), built[i]!, teamForRun)),
   } : null);
   const keep = (): Kept => ({ name, taskId, runs, drafts: drafts.drafts });
-  return { tasks, tasksError, teams, drafts, task, setTaskId, name, setName, runs, setRuns, scenario, built, problem, body, keep };
+  const edited = back.kept !== null || isEdited(keep());
+  return { tasks, tasksError, teams, drafts, task, setTaskId, name, setName, runs, setRuns, scenario, built, problem, body, keep, edited };
 }
 
 /** What keeps a setup's team from running: a CLI or provider missing, or a Codex agent under a dispatching lead. */
@@ -191,6 +199,7 @@ export default function NewExperimentPage() {
   const health = useHealth();
   const preview = useWorldPreview();
   const f = useNewExperiment(health);
+  useUnsaved(f.edited);
   const s = useStart();
   const [importFor, setImportFor] = useState<number | null>(null);
   const nav = useNavigate();

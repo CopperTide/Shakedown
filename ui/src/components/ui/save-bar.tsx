@@ -1,6 +1,10 @@
+import { useUnsaved } from '@/hooks/useOnScreen';
 import { Button } from './button';
 
-/** The bar that appears after a change on a settings page: what changed, Discard and Save. Centred beside a docked assistant (`--dock` wide). */
+/**
+ * The bar that appears after a change on a settings page: what changed, Discard and Save. Centred beside a docked
+ * assistant (`--dock` wide), which hears that the page has unsaved changes.
+ */
 export function SaveBar({ dirty, summary, onSave, onDiscard, saving = false }: {
   dirty: boolean;
   summary: string;
@@ -8,6 +12,7 @@ export function SaveBar({ dirty, summary, onSave, onDiscard, saving = false }: {
   onDiscard: () => void;
   saving?: boolean;
 }) {
+  useUnsaved(dirty);
   if (!dirty) return null;
   return (
     <div role="region" aria-label="Unsaved changes" className="fixed bottom-6 left-[calc((100vw-var(--dock,0px))/2)] z-40 flex w-[min(560px,calc(100vw-var(--dock,0px)-48px))] -translate-x-1/2 items-center gap-3 rounded-lg bg-primary py-2 pl-4 pr-2 text-sm text-primary-fg shadow-pop">

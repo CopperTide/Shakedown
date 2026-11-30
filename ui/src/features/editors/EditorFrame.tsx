@@ -28,7 +28,6 @@ export default function EditorFrame({ title, hint, meta, actions, nav, sections,
   children: ReactNode;
 }) {
   useOnScreen('Section', sections.find((s) => s.id === active)?.label);
-  useOnScreen('Unsaved changes', dirty);
   return (
     <>
       <PageHeader title={<Hint hint={hint}>{title}</Hint>} meta={meta} actions={actions} width="wide">{nav}</PageHeader>
