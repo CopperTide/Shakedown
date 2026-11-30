@@ -6,6 +6,8 @@ mod support;
 
 #[path = "assistant/app.rs"]
 mod app;
+#[path = "assistant/claude.rs"]
+mod claude;
 #[path = "assistant/decide.rs"]
 mod decide;
 #[path = "assistant/delegate.rs"]
@@ -72,7 +74,8 @@ enum Via {
     /// OpenRouter's, with this model. It reports what each call cost (`usage.cost`), and its
     /// routers are open models.
     OpenRouter(&'static str),
-    /// Claude's own API, which the server doesn't speak, and OpenRouter as its backup.
+    /// Claude's own API, and OpenRouter as its backup. Only a server made with
+    /// `fake_streaming_llm_and_claude` speaks Claude's API; others refuse it.
     Claude,
     /// A server the person runs (`local:box`), with model `m` and no declared price: free.
     Local,
