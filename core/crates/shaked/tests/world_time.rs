@@ -80,6 +80,58 @@ impl TimeFx {
             .collect()
     }
 
+    /// Stops the ticks and lets the clock run on past the last one, so the end has to move the
+    /// world. Otherwise a tick can land on the very millisecond the clock is frozen at (recording
+    /// it stops the clock): the world is then at its end already, and nothing is recorded.
+    async fn leave_behind(&self) {
+        let ctx = self.fx.state.live.get(&self.branch).unwrap();
+        ctx.stop_ticker().await;
+        let last = ctx.world.advanced_to().unwrap_or(0);
+        while ctx.clock.now_ms() <= last {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    }
+
+    /// Waits for a tick to reach the clock part after the wall clock `after`, however busy the
+    /// machine is.
+    async fn ticked_after(&self, after: i64) {
+        let late = |l: &Vec<String>| l[0] == "advance" && l[3].parse::<i64>().unwrap() > after;
+        for _ in 0..1_000 {
+            if self.lines().iter().any(late) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("no tick in 10 s");
+    }
+
+    /// Waits until the clock at `path` runs: shaked stops it for a moment while it records, and
+    /// the route says so.
+    async fn runs(&self, path: &str) {
+        for _ in 0..1_000 {
+            if self.fx.get(path).await.1["paused"] == false {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("the clock stands still for 10 s");
+    }
+
+    /// Waits for a world event past the world clock `after`.
+    async fn event_past(&self, after: i64) {
+        for _ in 0..1_000 {
+            let evs = records(&self.fx.state.store).events(&self.branch).await;
+            let past = |e: &Event| {
+                e.kind == EventKind::WorldEvent && e.payload["clock_ms"].as_i64() > Some(after)
+            };
+            if evs.unwrap().iter().any(past) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("no world event in 10 s");
+    }
+
     async fn on(&self, branch: &str, what: &str) -> (u16, Value) {
         self.fx
             .post(&format!("/api/branches/{branch}/{what}"), json!({}))
@@ -100,7 +152,8 @@ fn wall_ms() -> i64 {
         .as_millis() as i64
 }
 
-/// `(clock_ms, wall_ms)` of the last advance before `before` and the first after `after`.
+/// `(clock_ms, wall_ms)` of the last advance up to `before` (one in its very millisecond came
+/// before what follows it) and the first after `after`.
 fn advances_around(lines: &[Vec<String>], before: i64, after: i64) -> ((i64, i64), (i64, i64)) {
     let advances: Vec<(i64, i64)> = (lines.iter().filter(|l| l[0] == "advance"))
         .map(|l| (l[2].parse().unwrap(), l[3].parse().unwrap()))
@@ -108,7 +161,7 @@ fn advances_around(lines: &[Vec<String>], before: i64, after: i64) -> ((i64, i64
     let last = advances
         .iter()
         .rev()
-        .find(|a| a.1 < before)
+        .find(|a| a.1 <= before)
         .copied()
         .unwrap();
     let first = advances.iter().find(|a| a.1 > after).copied().unwrap();
@@ -119,14 +172,14 @@ fn advances_around(lines: &[Vec<String>], before: i64, after: i64) -> ((i64, i64
 fn a_clock_parts_stamps_leave_out_the_time_the_branch_was_paused() {
     run(async {
         let fx = TimeFx::new("paused", &["--clock-start", "2026-03-10T06:00:00"]).await;
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        fx.ticked_after(0).await;
         assert_eq!(fx.timed_starts()[0].1, 1_773_122_400_000);
         let paused_at = wall_ms();
         assert_eq!(fx.on(&fx.branch, "pause").await.0, 200);
         tokio::time::sleep(Duration::from_millis(600)).await;
         assert_eq!(fx.on(&fx.branch, "resume").await.0, 200);
         let resumed_at = wall_ms();
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        fx.ticked_after(resumed_at).await;
         let (before, after) = advances_around(&fx.lines(), paused_at, resumed_at);
         let (world, wall) = (after.0 - before.0, after.1 - before.1);
         // ended first, so the clock part writes no more to the log the fixture removes
@@ -178,7 +231,8 @@ fn the_clock_route_tells_world_time() {
             v["world_ms"].as_i64().unwrap(),
         );
         assert!((world - 1_773_122_400_000 - clock).abs() <= 50, "{v}");
-        assert!(v["speed"].as_f64().unwrap() > 0.0 && v["paused"] == false);
+        assert!(v["speed"].as_f64().unwrap() > 0.0);
+        fx.runs(&path).await;
         assert_eq!(fx.on(&fx.branch, "pause").await.0, 200);
         assert_eq!(fx.fx.get(&path).await.1["paused"], true);
         assert_eq!(fx.on(&fx.branch, "finish").await.0, 200);
@@ -238,6 +292,7 @@ fn a_finished_runs_clock_parts_are_scored_at_the_frozen_clock() {
     run(async {
         let fx = TimeFx::new("frozen", &[]).await;
         tokio::time::sleep(Duration::from_millis(300)).await;
+        fx.leave_behind().await;
         assert_eq!(fx.on(&fx.branch, "finish").await.0, 200);
         let evs = records(&fx.fx.state.store)
             .events(&fx.branch)
@@ -276,7 +331,7 @@ fn rows_show_a_clock_part_at_the_steps_clock_and_at_the_end() {
         let exec = shaked::exec::ToolExec::new(fx.fx.state.store.clone());
         tokio::time::sleep(Duration::from_millis(250)).await;
         assert!(exec.run(&ctx, "planner", "poke", json!({}), None).await["error"].is_null());
-        tokio::time::sleep(Duration::from_millis(600)).await;
+        fx.event_past(ctx.clock.now_ms()).await;
         let evs = records(&fx.fx.state.store)
             .events(&fx.branch)
             .await
@@ -290,15 +345,33 @@ fn rows_show_a_clock_part_at_the_steps_clock_and_at_the_end() {
             .expect("a tick's event after the poke");
         let at = later.seq.to_string();
         assert_eq!(clock_row(&fx.fx, &fx.branch, &at).await, clock(later));
+        fx.leave_behind().await;
+        assert_eq!(fx.on(&fx.branch, "finish").await.0, 200);
+        let end = end_clock(&fx).await;
+        assert_eq!(clock_row(&fx.fx, &fx.branch, "final").await, end);
+    })
+}
+
+/// A run that ends at the clock of its last tick is at its end already: no move is recorded, and
+/// its final state is the one at that tick.
+#[test]
+fn a_run_that_ends_at_its_last_ticks_clock_records_no_move() {
+    run(async {
+        let fx = TimeFx::with_part("attick", &["--event-every", "--clock-doc"], &[]).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let ctx = fx.fx.state.live.get(&fx.branch).unwrap();
+        ctx.stop_ticker().await;
+        ctx.clock.pause();
+        let exec = shaked::exec::ToolExec::new(fx.fx.state.store.clone());
+        exec.tick(&ctx).await.unwrap();
+        let at = ctx.clock.now_ms();
         assert_eq!(fx.on(&fx.branch, "finish").await.0, 200);
         let evs = records(&fx.fx.state.store)
             .events(&fx.branch)
             .await
             .unwrap();
-        let end = (evs.iter().rev())
-            .find(|e| e.kind == EventKind::WorldEvent && e.payload["data"]["reason"] == "end")
-            .unwrap();
-        assert_eq!(clock_row(&fx.fx, &fx.branch, "final").await, clock(end));
+        assert!(evs.iter().all(|e| e.payload["data"]["reason"] != "end"));
+        assert_eq!(clock_row(&fx.fx, &fx.branch, "final").await, at);
     })
 }
 
@@ -380,7 +453,7 @@ fn a_worlds_view_evaluates_live_at_a_step_and_at_the_end() {
         let part = ["--event-every", "--clock-doc"];
         let fx = TimeFx::build("views", &part, &[], Some(project.path().to_path_buf())).await;
         assert_listed(&fx).await;
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        fx.event_past(0).await;
         let (live, at) = clock_figure(&fx.fx, &fx.branch, "live").await;
         assert!(live.as_i64().unwrap() > 0 && at["point"] == "live", "{at}");
         let evs = records(&fx.fx.state.store)
@@ -395,6 +468,7 @@ fn a_worlds_view_evaluates_live_at_a_step_and_at_the_end() {
             (&value, &at["clock_ms"]),
             (&tick.payload["clock_ms"], &tick.payload["clock_ms"])
         );
+        fx.leave_behind().await;
         assert_eq!(fx.on(&fx.branch, "finish").await.0, 200);
         let (value, at) = clock_figure(&fx.fx, &fx.branch, "final").await;
         assert_eq!(
