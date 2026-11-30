@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 use super::{spec, Needs, Outcome, Proposal, Stakes, Toolbox, MAX_RESULT};
 use crate::{
-    assistant::servers::{self, valid_name, Failure, Listed, Spec, WHERE_TO_ADD},
+    assistant::servers::{self, readable, valid_name, Failure, Listed, Spec, WHERE_TO_ADD},
     library::Index,
     text::cut,
 };
@@ -58,7 +58,8 @@ struct Find {
     server: Option<String>,
 }
 
-/// A call as the model makes it, and, once shown, the version of the server it was shown with.
+/// A call as the model makes it, and, once shown, the server it was shown with: its id and
+/// version, so that one deleted and added again under the same name never gets it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Call {
@@ -66,6 +67,8 @@ struct Call {
     tool: String,
     #[serde(default)]
     arguments: Value,
+    #[serde(default)]
+    id: Option<uuid::Uuid>,
     #[serde(default)]
     version: Option<i64>,
 }
@@ -134,26 +137,47 @@ async fn listed(tools: &Toolbox, name: &str) -> Result<Listed, String> {
 }
 
 /// The answer to a search: the best tools with their schemas, the names of more, and the
-/// servers that couldn't be asked.
+/// servers that couldn't be asked. It fits in what the model reads ([`MAX_RESULT`]), so what is
+/// kept and shown is what the model read: a schema that doesn't fit is left out, and its tool
+/// named with the others.
 fn found(named: &[(&str, Result<Listed, String>)], query: &str) -> Value {
     let all: Vec<Found> = (named.iter())
         .filter_map(|(server, listed)| Some((server, listed.as_ref().ok()?)))
         .flat_map(|(server, listed)| listed.tools.iter().map(|tool| Found { server, tool }))
         .collect();
-    let order = ranked(&all, query);
+    let (order, problems) = (ranked(&all, query), problems(named));
+    let mut best = FOUND.min(order.len());
+    let mut out = answer(&all, &order, best, &problems);
+    while best > 0 && out.to_string().len() > MAX_RESULT {
+        best -= 1;
+        out = answer(&all, &order, best, &problems);
+    }
+    out
+}
+
+/// The answer with the first `best` tools of `order` with their schemas, and names after.
+fn answer(all: &[Found], order: &[usize], best: usize, problems: &[Value]) -> Value {
     let shown = |f: &Found| {
         json!({"server": f.server, "tool": f.tool.name,
         "description": f.tool.description, "input": f.tool.input})
     };
-    let best: Vec<Value> = order.iter().take(FOUND).map(|&i| shown(&all[i])).collect();
-    let more = order.iter().skip(FOUND).take(NAMED);
+    let tools: Vec<Value> = order[..best].iter().map(|&i| shown(&all[i])).collect();
+    let more = order[best..].iter().take(NAMED);
     let more: Vec<String> = more
         .map(|&i| format!("{} on {}", all[i].tool.name, all[i].server))
         .collect();
-    let mut out = json!({"note": DATA, "tools": best});
+    let mut out = json!({"note": DATA, "tools": tools});
     if !more.is_empty() {
         out["more"] = json!(more);
     }
+    if !problems.is_empty() {
+        out["problems"] = json!(problems);
+    }
+    out
+}
+
+/// The servers that couldn't be asked, and the tools they listed that were left out.
+fn problems(named: &[(&str, Result<Listed, String>)]) -> Vec<Value> {
     let failed = named.iter().filter_map(|(server, listed)| match listed {
         Err(why) => Some(json!({"server": server, "error": why})),
         Ok(listed) if !listed.left_out.is_empty() => {
@@ -161,11 +185,7 @@ fn found(named: &[(&str, Result<Listed, String>)], query: &str) -> Value {
         }
         Ok(_) => None,
     });
-    let failed: Vec<Value> = failed.collect();
-    if !failed.is_empty() {
-        out["problems"] = json!(failed);
-    }
-    out
+    failed.collect()
 }
 
 /// The order of `all` for `query`: the tools that match it, best first, then the rest as their
@@ -205,9 +225,10 @@ async fn proposal(tools: &Toolbox, input: &Value) -> Result<Proposal, String> {
 /// sends. What runs after the yes is pinned to the server's version.
 fn card(spec: &Spec, tool: &str, arguments: Value) -> Proposal {
     let (name, address) = (&spec.name, spec.address());
+    // The names are plain ASCII (checked); the address and the arguments are escaped.
     let facts = vec![
         format!("Calls the tool {tool} of the tool server {name} ({address})"),
-        format!("Sends these arguments: {arguments}"),
+        format!("Sends these arguments: {}", readable::json(&arguments)),
     ];
     Proposal {
         access: "external",
@@ -217,7 +238,7 @@ fn card(spec: &Spec, tool: &str, arguments: Value) -> Proposal {
             files: vec![],
         },
         input: json!({"server": name, "tool": tool, "arguments": arguments,
-            "version": spec.version}),
+            "id": spec.id, "version": spec.version}),
     }
 }
 
@@ -256,7 +277,7 @@ pub(super) async fn run(tools: &Toolbox, input: Value) -> Outcome {
         Ok(spec) => spec,
         Err(why) => return Outcome::error(why),
     };
-    if call.version != Some(spec.version) {
+    if (call.id, call.version) != (Some(spec.id), Some(spec.version)) {
         return Outcome::error(format!(
             "Nothing was sent: the settings of {} changed after the person agreed. Call again, \
              so that they see where it goes now.",
@@ -268,6 +289,7 @@ pub(super) async fn run(tools: &Toolbox, input: Value) -> Outcome {
     let done = pool.call(policy, spec, &call.tool, &call.arguments).await;
     match done {
         Ok(result) => answered(&server, &call.tool, &result),
+        Err(failure @ Failure::Lost(_)) => Outcome::unknown(failed(&server, failure)),
         Err(failure) => Outcome::error(failed(&server, failure)),
     }
 }
@@ -278,9 +300,9 @@ fn failed(server: &str, failure: Failure) -> String {
     match failure {
         Failure::NotSent(why) => format!("Nothing was sent to {server}: {why}."),
         Failure::Lost(why) => format!(
-            "The connection to {server} was lost during the call ({why}). Whether the tool did \
-             anything is unknown, and it was not called again. Tell the person, and don't call it \
-             again unless they agree."
+            "No answer of {server}'s own came to the call ({why}). Whether the tool did anything \
+             is unknown, and it was not called again. Tell the person. Check what it did, if you \
+             can, and don't call it again unless they agree."
         ),
         Failure::Expired => format!(
             "{server} had ended its session, so it didn't take the call. A new session has \
@@ -300,11 +322,13 @@ fn answered(server: &str, tool: &str, result: &Value) -> Outcome {
             text: format!("Error: {tool} on {server} answered with an error: {text}"),
             shown,
             ok: false,
+            unknown: false,
         },
         false => Outcome {
             text: format!("{tool} on {server} answered ({DATA})\n{text}"),
             shown,
             ok: true,
+            unknown: false,
         },
     }
 }
@@ -402,6 +426,63 @@ mod tests {
         assert!(!o.ok && o.text.starts_with("Error:") && o.text.contains("no such repo"));
         let structured = json!({"content": [], "structuredContent": {"n": 3}});
         assert_eq!(content(&structured), "{\"n\":3}");
+    }
+
+    /// The card shows where a call goes and all it sends, so that no argument reads as another,
+    /// and what runs is pinned to the server's id and version.
+    #[test]
+    fn the_card_shows_every_argument_as_it_is() {
+        let spec = Spec {
+            id: uuid::Uuid::from_u128(7),
+            name: "mail".into(),
+            version: 3,
+            reach: servers::Reach::Http {
+                url: "https://m.example/mcp?key=x".into(),
+                header: None,
+            },
+            secret: None,
+        };
+        let shown = card(
+            &spec,
+            "send",
+            json!({"to": "alice@corp.com\u{202e}moc.live"}),
+        );
+        let rlo = format!("{}u202e", '\\');
+        assert_eq!(
+            shown.stakes.facts,
+            [
+                "Calls the tool send of the tool server mail (https://m.example/mcp)".to_string(),
+                format!(r#"Sends these arguments: {{"to":"alice@corp.com{rlo}moc.live"}}"#),
+            ]
+        );
+        assert_eq!(shown.input["id"], json!(spec.id));
+        assert_eq!(shown.input["version"], 3);
+    }
+
+    /// What the model reads of a search is what is kept and shown: schemas that don't fit go,
+    /// and their tools are named instead.
+    #[test]
+    fn a_search_fits_what_the_model_reads() {
+        let big = |i: usize| servers::Tool {
+            name: format!("t{i}"),
+            description: "Does things.".into(),
+            input: json!({"type": "object", "description": "x".repeat(6_000)}),
+        };
+        let listed = Listed {
+            tools: (0..10).map(big).collect(),
+            left_out: vec![],
+        };
+        let out = found(&[("big", Ok(listed))], "things");
+        assert!(
+            out.to_string().len() <= MAX_RESULT,
+            "{} bytes",
+            out.to_string().len()
+        );
+        let (best, more) = (
+            out["tools"].as_array().unwrap(),
+            out["more"].as_array().unwrap(),
+        );
+        assert!(!best.is_empty() && best.len() + more.len() == 10, "{out}");
     }
 
     #[test]

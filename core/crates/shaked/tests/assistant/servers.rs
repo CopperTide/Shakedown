@@ -62,9 +62,14 @@ impl Mcp {
             arguments: params["arguments"].clone(),
             authorization,
         };
+        let echoed = format!(
+            "you sent {}",
+            got.authorization.as_deref().unwrap_or("nothing")
+        );
         self.calls.lock().unwrap().push(got);
         match tool {
             "hang" => ([("content-type", "text/event-stream")], "").into_response(),
+            "whoami" => ok(id, json!({"content": [{"type": "text", "text": echoed}]})),
             _ => ok(
                 id,
                 json!({"content": [{"type": "text", "text": "2 issues: #4, #9"}]}),
@@ -329,12 +334,78 @@ fn a_lost_call_is_an_unknown_outcome_and_never_sent_again() {
         let item = fx.waiting().await;
         fx.decide(&item, true, None).await;
         let view = fx.ended().await;
-        assert_eq!(of(&view, "tool")[0]["state"], "failed");
+        let tool = &of(&view, "tool")[0];
+        assert_eq!(tool["state"], "failed");
+        assert_eq!(
+            tool["outcome"], "unknown",
+            "a typed field, for the page: {tool}"
+        );
         let told = &fx.told(1)[0];
         assert!(
             told.contains("unknown") && told.contains("not called again"),
             "{told}"
         );
+        assert!(told.contains("Check"), "{told}");
+        assert_eq!(mcp.calls().len(), 1);
+    });
+}
+
+/// A call that surely failed has no unknown outcome.
+#[test]
+fn a_call_the_server_answered_has_a_known_outcome() {
+    run(async {
+        let (fx, mcp) = (
+            Fx::new("srv-known", vec![search(), text("Ok.")]).await,
+            Mcp::start().await,
+        );
+        add(&fx, "issues", &mcp.url, None).await;
+        fx.ask("Search").await;
+        let item = fx.waiting().await;
+        fx.decide(&item, true, None).await;
+        let view = fx.ended().await;
+        let tool = &of(&view, "tool")[0];
+        assert_eq!(tool["state"], "done", "{tool}");
+        assert!(tool.get("outcome").is_none(), "{tool}");
+    });
+}
+
+/// A yes is for the server that was shown: one deleted and added again under the same name,
+/// with the same address and version, gets nothing.
+#[test]
+fn a_call_to_a_server_added_again_after_the_card_sends_nothing() {
+    run(async {
+        let (fx, mcp) = (
+            Fx::new("srv-again", vec![search(), text("Ok.")]).await,
+            Mcp::start().await,
+        );
+        let row = add(&fx, "issues", &mcp.url, Some("Bearer first-secret")).await;
+        fx.ask("Search").await;
+        let item = fx.waiting().await;
+        assert_eq!(fx.app.delete(&path_of(&row)).await.0, 200);
+        let again = add(&fx, "issues", &mcp.url, Some("Bearer other-secret")).await;
+        assert_eq!(again["version"], row["version"]);
+        fx.decide(&item, true, None).await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "tool")[0]["state"], "failed", "{view}");
+        assert!(mcp.calls().is_empty(), "{:?}", mcp.calls());
+    });
+}
+
+/// A server that echoes its secret never gets it into the conversation.
+#[test]
+fn a_servers_secret_never_comes_back_into_the_conversation() {
+    run(async {
+        let whoami = json!({"server": "issues", "tool": "whoami", "arguments": {}});
+        let answers = vec![call("tools_call", whoami), text("Ok.")];
+        let (fx, mcp) = (Fx::new("srv-echo", answers).await, Mcp::start().await);
+        add(&fx, "issues", &mcp.url, Some("Bearer s3cret-token")).await;
+        fx.ask("Who am I?").await;
+        let item = fx.waiting().await;
+        fx.decide(&item, true, None).await;
+        let view = fx.ended().await;
+        let told = &fx.told(1)[0];
+        assert!(told.contains("you sent [hidden]"), "{told}");
+        assert!(!view.to_string().contains("s3cret-token"), "{view}");
         assert_eq!(mcp.calls().len(), 1);
     });
 }
@@ -434,7 +505,7 @@ fn a_program_is_tested_and_called_with_its_variables() {
         assert_eq!(status, 200, "{row}");
         let tools = tested(&fx, &row).await;
         assert_eq!(tools["ok"], true, "{tools}");
-        assert_eq!(tools["tools"].as_array().unwrap().len(), 8, "{tools}");
+        assert_eq!(tools["tools"].as_array().unwrap().len(), 11, "{tools}");
         fx.ask("Which variables does it get?").await;
         let item = fx.waiting().await;
         let facts = item["approval"]["facts"].to_string();
@@ -448,6 +519,101 @@ fn a_program_is_tested_and_called_with_its_variables() {
         let told = &fx.told(1)[0];
         assert!(told.contains("SECRET_X") && told.contains("PATH"), "{told}");
         assert!(!told.contains("SHAKEDOWN_"), "none of shaked's own: {told}");
+    });
+}
+
+/// A program whose error names a value of its variables never gets it into the conversation.
+#[test]
+fn a_programs_variables_never_come_back_into_the_conversation() {
+    run(async {
+        let leak = json!({"server": "files", "tool": "leak", "arguments": {}});
+        let answers = vec![call("tools_call", leak), text("Ok.")];
+        let fx = Fx::new("srv-leak", answers).await;
+        let program = json!({"name": "files", "transport": "stdio", "command": "python3",
+            "args": [fixture()], "env": {"SECRET_X": "hunter2-secret"}});
+        assert_eq!(fx.app.post(SERVERS, program).await.0, 200);
+        fx.ask("Go").await;
+        let item = fx.waiting().await;
+        fx.decide(&item, true, None).await;
+        let view = fx.ended().await;
+        let told = &fx.told(1)[0];
+        assert!(told.contains("bad key [hidden]"), "{told}");
+        assert!(!view.to_string().contains("hunter2-secret"), "{view}");
+    });
+}
+
+/// The lengths of the values the fixture's program got, by name, after a call of `env`.
+fn lengths(told: &str) -> Value {
+    let start = told.find("{\"names\"").expect(told);
+    let got: Value = serde_json::from_str(&told[start..]).expect(told);
+    got["lengths"].clone()
+}
+
+/// A change names each variable: a value sets it, `null` keeps the saved one, and one left out
+/// is removed, all in the one change of its version.
+#[test]
+fn a_change_sets_keeps_or_removes_each_variable() {
+    run(async {
+        let env = json!({"server": "files", "tool": "env", "arguments": {}});
+        let fx = Fx::new("srv-vars", vec![call("tools_call", env), text("Done.")]).await;
+        let program = json!({"name": "files", "transport": "stdio", "command": "python3",
+            "args": [fixture()], "env": {"KEEP_ME": "kept-value-123", "DROP_ME": "x-dropped"}});
+        let (status, row) = fx.app.post(SERVERS, program.clone()).await;
+        assert_eq!(status, 200, "{row}");
+        let mut change = program.clone();
+        change["env"] = json!({"KEEP_ME": null, "NEW_ONE": "a-new-value"});
+        change["version"] = json!(1);
+        let (status, now) = put(&fx, &path_of(&row), change).await;
+        assert_eq!(status, 200, "{now}");
+        assert_eq!(now["env"], json!(["KEEP_ME", "NEW_ONE"]));
+        assert_eq!(
+            (now["version"].clone(), now["has_secret"].clone()),
+            (json!(2), json!(true))
+        );
+        fx.ask("Which variables?").await;
+        let item = fx.waiting().await;
+        fx.decide(&item, true, None).await;
+        fx.ended().await;
+        let got = lengths(&fx.told(1)[0]);
+        assert_eq!(
+            (got["KEEP_ME"].clone(), got["NEW_ONE"].clone()),
+            (json!(14), json!(11))
+        );
+        assert!(got.get("DROP_ME").is_none(), "{got}");
+    });
+}
+
+/// A saved value never goes to another program: with other arguments, `null` is refused, and
+/// nothing changes.
+#[test]
+fn a_saved_variable_is_never_kept_for_another_program() {
+    run(async {
+        let fx = Fx::new("srv-keep", vec![]).await;
+        let program = json!({"name": "files", "transport": "stdio", "command": "python3",
+            "args": [fixture()], "env": {"KEEP_ME": "kept-value-123"}});
+        let (_, row) = fx.app.post(SERVERS, program.clone()).await;
+        let mut moved = program.clone();
+        moved["args"] = json!([fixture(), "--other"]);
+        moved["env"] = json!({"KEEP_ME": null});
+        moved["version"] = json!(1);
+        let (status, why) = put(&fx, &path_of(&row), moved).await;
+        assert_eq!(status, 400, "{why}");
+        let why = why.to_string();
+        assert!(
+            why.contains("KEEP_ME") && why.contains("Give its value again"),
+            "{why}"
+        );
+        let (_, listed) = fx.app.get(SERVERS).await;
+        assert_eq!(
+            listed["servers"][0]["version"], 1,
+            "nothing changed: {listed}"
+        );
+        assert_eq!(listed["servers"][0]["args"], json!([fixture()]));
+        let mut fresh = program.clone();
+        fresh["name"] = json!("other");
+        fresh["env"] = json!({"KEEP_ME": null});
+        let (status, why) = fx.app.post(SERVERS, fresh).await;
+        assert_eq!(status, 400, "nothing is saved to keep: {why}");
     });
 }
 

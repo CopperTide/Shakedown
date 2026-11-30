@@ -23,7 +23,7 @@ use super::{
     llm::Usage,
     options::Options,
     tools::only_reads,
-    transcript::{Body, Item, SubagentState, ToolItem, ToolState},
+    transcript::{Body, CallOutcome, Item, SubagentState, ToolItem, ToolState},
 };
 
 /// How many changes a slow page may fall behind before it is sent the whole conversation again.
@@ -408,6 +408,8 @@ impl Session {
             self.update(id, |t| {
                 let reads = only_reads(&options, &t.name, &t.input);
                 t.result = Some(why(Some(t.state), reads).into());
+                // One that waited never ran; one that only reads changed nothing.
+                t.outcome = CallOutcome::of(!reads && t.state == ToolState::Running);
                 t.state = ToolState::Stopped;
                 t.progress = None;
                 let rows = t.subagents.iter_mut().flatten();
@@ -523,6 +525,7 @@ mod tests {
             approval: None,
             result: None,
             seconds: None,
+            outcome: None,
         })
     }
 
@@ -664,6 +667,17 @@ mod tests {
             (&shown[2]["result"], &shown[4]["result"]),
             (&json!(told[1]), &json!(told[3]))
         );
+        // The page reads it from a field: the one that was running may have happened.
+        let outcomes: Vec<&Value> = (0..5).map(|i| &shown[i]["outcome"]).collect();
+        let unknown = json!("unknown");
+        let want = [
+            &Value::Null,
+            &Value::Null,
+            &unknown,
+            &Value::Null,
+            &Value::Null,
+        ];
+        assert_eq!(outcomes, want, "{shown}");
     }
 
     /// A call that was never shown, or whose item is another call's, isn't said to be safe.
@@ -695,6 +709,7 @@ mod tests {
                 approval: None,
                 result: None,
                 seconds: None,
+                outcome: None,
             }));
         };
         let s = session();
@@ -705,6 +720,7 @@ mod tests {
             "{said:?}"
         );
         assert_eq!(back.view()["items"][0]["result"], json!(said[0]));
+        assert_eq!(back.view()["items"][0]["outcome"], Value::Null);
         let s = session();
         s.begin("Go").unwrap();
         delegated(&s);
@@ -722,6 +738,9 @@ mod tests {
         let told = told(&s);
         assert!(told[0].contains("may still finish"), "{}", told[0]);
         assert!(told[1].contains("never ran"), "{}", told[1]);
+        let shown = s.view()["items"].clone();
+        let outcomes = (&shown[0]["outcome"], &shown[1]["outcome"]);
+        assert_eq!(outcomes, (&json!("unknown"), &Value::Null), "{shown}");
     }
 
     #[test]

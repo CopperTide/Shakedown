@@ -143,9 +143,11 @@ fn said(tools: &Toolbox, name: &str, input: &Value, report: Report) -> Outcome {
             text,
             shown,
             ok: true,
+            unknown,
         },
         Err(why) => Outcome {
             text: format!("Error: {text}"),
+            unknown,
             ..Outcome::error(why)
         },
     }

@@ -72,6 +72,21 @@
   A lost call is an unknown outcome and is never sent again by itself. Programs get a clean environment and are
   stopped after five idle minutes, on a change and when shaked stops, with what they started. Subagents and blind
   conversations never get these tools. See [docs/assistant.md](docs/assistant.md#other-tools-mcp-servers).
+  After a security review:
+  - Once a call may have reached the server, only its own answer counts: a gateway's 502, a broken or unreadable
+    stream, or a 404 to a reply now leaves the call unknown, never "not taken".
+  - A server's secret values are hidden in all that comes from it: errors, results, its tools, a program's output.
+  - Every text and time a server controls is bounded: error fields, error bodies (1 KB), a whole listing (60 s),
+    the wait for a busy server (60 s), and a program that writes before it reads no longer holds a call.
+  - A program starts in an empty private folder of its own, never in shaked's; a command is a program name in
+    `PATH` or an absolute path. Programs are stopped on SIGTERM and on an error too, none starts once shaked is
+    stopping, and a group is killed before its program is reaped.
+  - The card escapes invisible, bidirectional and lookalike characters, quotes each argument of a command, and is
+    pinned to the server's id as well as its version. A `tools_find` answer fits what the model reads.
+  - A tool item has `outcome: "unknown"` when a call that changes something may have run without an answer
+    saying so (also after a restart or the end of the answer).
+  - A `PUT` keeps a variable's saved value with `null`, and removes the names left out, in one transaction. A
+    header's name has at most 100 characters.
 - **The answer goes on at the main tier** when the fast tier the router picked has three calls end in an error, or
   needs more than 8 model calls: once, and it says so. A tier fixed in the options never changes; `escalate: false`
   turns this off. This notice, and the one for a switch of provider, name the model in `switched: {tier, model}`.

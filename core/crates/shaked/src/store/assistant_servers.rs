@@ -3,15 +3,20 @@
 //! and never listed. A change of the URL or the command line clears it in the same statement, so
 //! a secret never goes to a new address or another program. Personal use only, like the assistant's other tables.
 
+use std::collections::BTreeMap;
+
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 use tokio_postgres::{error::SqlState, Row};
 use uuid::Uuid;
 
-use super::Scoped;
-use crate::vault::{Vault, Zeroed};
+use super::{Scoped, Tx};
+use crate::{
+    assistant::servers::settings::Env,
+    vault::{Vault, Zeroed},
+};
 
 /// A server as lists show it: never its secret.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -55,12 +60,20 @@ pub enum SecretChange<'a> {
         plain: &'a [u8],
         env: &'a [String],
     },
+    /// A program's variables, each with its value or `None` to keep the saved one. Only a
+    /// change does this, for the same command line.
+    Merge(&'a Env),
 }
 
 /// Another server already has the name.
 #[derive(Debug, thiserror::Error)]
 #[error("a tool server named \"{0}\" already exists: choose another name")]
 pub struct ServerNameTaken(pub String);
+
+/// A variable's saved value can't be kept; says which and why.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct ValueNotKept(pub String);
 
 /// The vault context of server `id`'s secret.
 fn context(id: Uuid) -> String {
@@ -114,9 +127,10 @@ fn named(e: anyhow::Error, name: &str) -> anyhow::Error {
 }
 
 impl SecretChange<'_> {
-    /// Whether it sets the secret, the sealed value and the variable names it then holds.
-    fn sealed(&self, v: &Vault, id: Uuid) -> (bool, Option<Vec<u8>>, Value) {
-        match self {
+    /// Whether it sets the secret, the sealed value and the variable names it then holds. A
+    /// merge is worked out first ([`merged`]); there is nothing to keep for a new server.
+    fn sealed(&self, v: &Vault, id: Uuid) -> Result<(bool, Option<Vec<u8>>, Value)> {
+        Ok(match self {
             SecretChange::Keep => (false, None, Value::Array(vec![])),
             SecretChange::Clear => (true, None, Value::Array(vec![])),
             SecretChange::Set { plain, env } => (
@@ -124,8 +138,77 @@ impl SecretChange<'_> {
                 Some(v.seal(&context(id), plain)),
                 serde_json::json!(env),
             ),
-        }
+            SecretChange::Merge(env) => return Err(not_kept(env, NOTHING_SAVED).into()),
+        })
     }
+}
+
+const NOTHING_SAVED: &str = "nothing is saved for this server yet";
+const OTHER_PROGRAM: &str = "the command or its arguments change, and a saved value never goes to \
+another program";
+
+/// Why the variables sent without a value in `env` can't keep their saved ones.
+fn not_kept(env: &Env, why: &str) -> ValueNotKept {
+    let kept: Vec<&str> = (env.iter())
+        .filter(|(_, v)| v.is_none())
+        .map(|(k, _)| k.as_str())
+        .collect();
+    ValueNotKept(format!(
+        "the saved value of {} can't be kept: {why}. Give its value again",
+        kept.join(", ")
+    ))
+}
+
+/// What a change does to the secret, as [`SecretChange::sealed`] says; `None` when the server
+/// is no longer at version `seen`.
+async fn changed_secret(
+    tx: &Tx,
+    v: &Vault,
+    (id, seen): (Uuid, i64),
+    s: &PutServer<'_>,
+) -> Result<Option<(bool, Option<Vec<u8>>, Value)>> {
+    let SecretChange::Merge(given) = s.secret else {
+        return s.secret.sealed(v, id).map(Some);
+    };
+    let merged = merged(tx, v, (id, seen), s, given).await?;
+    Ok(merged.map(|(plain, names)| (true, Some(v.seal(&context(id), &plain)), json!(names))))
+}
+
+/// The variables of a change that keeps some saved values: the value sent, or else the one
+/// saved, for each name. The row is locked until the change is written, so nothing changes it
+/// meanwhile. `None` when it is no longer at version `seen`.
+async fn merged(
+    tx: &Tx,
+    v: &Vault,
+    (id, seen): (Uuid, i64),
+    s: &PutServer<'_>,
+    env: &Env,
+) -> Result<Option<(Vec<u8>, Vec<String>)>> {
+    let sql = "SELECT command, args, sealed_secret FROM assistant_servers
+        WHERE id = $1 AND version = $2 FOR UPDATE";
+    let Some(row) = tx.query_opt(sql, &[&id, &seen]).await? else {
+        return Ok(None);
+    };
+    let args: Vec<String> = serde_json::from_value(row.get("args")).unwrap_or_default();
+    let command: Option<String> = row.get("command");
+    if command.as_deref() != s.command || args != s.args {
+        return Err(not_kept(env, OTHER_PROGRAM).into());
+    }
+    let sealed: Option<Vec<u8>> = row.get("sealed_secret");
+    let opened = sealed.map(|s| v.open(&context(id), &s)).transpose();
+    let opened = opened.map_err(anyhow::Error::msg)?;
+    let saved: BTreeMap<String, String> = opened
+        .map(|plain| serde_json::from_slice(&plain).unwrap_or_default())
+        .unwrap_or_default();
+    let mut all = BTreeMap::new();
+    for (name, value) in env {
+        let value = value.as_ref().or_else(|| saved.get(name));
+        let none = || ValueNotKept(format!("{name} has no saved value to keep. Give its value"));
+        let value = value.ok_or_else(none)?;
+        all.insert(name.clone(), value.clone());
+    }
+    let plain = serde_json::to_vec(&all)?;
+    Ok(Some((plain, all.into_keys().collect())))
 }
 
 impl Scoped<'_> {
@@ -166,7 +249,7 @@ impl Scoped<'_> {
     /// Adds a server; [`ServerNameTaken`] when the name is used.
     pub async fn add_assistant_server(&self, v: &Vault, s: &PutServer<'_>) -> Result<ServerRow> {
         let id = Uuid::new_v4();
-        let (_, sealed, env) = s.secret.sealed(v, id);
+        let (_, sealed, env) = s.secret.sealed(v, id)?;
         let args = serde_json::json!(s.args);
         let tx = self.store.tx(self.caller).await?;
         let params: [&(dyn tokio_postgres::types::ToSql + Sync); 9] = [
@@ -189,7 +272,8 @@ impl Scoped<'_> {
     }
 
     /// Changes server `id`, if it is still at version `seen`: `None` when there is no such
-    /// server or it changed meanwhile.
+    /// server or it changed meanwhile; [`ValueNotKept`] when a saved value can't be kept. One
+    /// transaction reads the saved values, checks the version and writes.
     pub async fn change_assistant_server(
         &self,
         v: &Vault,
@@ -197,7 +281,10 @@ impl Scoped<'_> {
         seen: i64,
         s: &PutServer<'_>,
     ) -> Result<Option<ServerRow>> {
-        let (set, sealed, env) = s.secret.sealed(v, id);
+        let tx = self.store.tx(self.caller).await?;
+        let Some((set, sealed, env)) = changed_secret(&tx, v, (id, seen), s).await? else {
+            return Ok(None);
+        };
         let args = serde_json::json!(s.args);
         let params: [&(dyn tokio_postgres::types::ToSql + Sync); 11] = [
             &id,
@@ -212,7 +299,6 @@ impl Scoped<'_> {
             &set,
             &seen,
         ];
-        let tx = self.store.tx(self.caller).await?;
         let changed = tx.execute(UPDATE, &params).await;
         let changed = changed.map_err(|e| named(e, s.name))?;
         tx.commit().await?;

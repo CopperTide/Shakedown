@@ -118,6 +118,26 @@ pub struct ToolItem {
     pub result: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seconds: Option<f64>,
+    /// Set when the call may have done something, in full or in part, though no answer says
+    /// so: a lost connection, or a restart or the end of the answer while it ran. Calls saved
+    /// before it have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<CallOutcome>,
+}
+
+/// What is known of what a call did, when its state doesn't say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CallOutcome {
+    /// It may have happened: check before making it again.
+    Unknown,
+}
+
+impl CallOutcome {
+    /// `Unknown` when `unknown`.
+    pub fn of(unknown: bool) -> Option<CallOutcome> {
+        unknown.then_some(CallOutcome::Unknown)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
