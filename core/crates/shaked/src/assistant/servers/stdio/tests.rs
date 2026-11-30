@@ -47,6 +47,23 @@ fn alive(pid: i32) -> bool {
     unsafe { libc::kill(pid, 0) == 0 }
 }
 
+/// How far a starting program got is its last whole line: one it is still writing may hold
+/// the start of a value, which can't be told from other text yet.
+#[test]
+fn progress_is_the_last_whole_line() {
+    let tail = Tail {
+        kept: Arc::default(),
+        hider: Hider::of(["sk-abcdef123456"]),
+    };
+    assert_eq!(tail.last_line(), None);
+    tail.take_in(b"starting\ntoken=sk-ab");
+    assert_eq!(tail.last_line().as_deref(), Some("starting"));
+    tail.take_in(b"cdef123456\n\n");
+    assert_eq!(tail.last_line().as_deref(), Some("token=[hidden]"));
+    tail.take_in(b"ready");
+    assert_eq!(tail.last_line().as_deref(), Some("token=[hidden]"));
+}
+
 #[tokio::test]
 async fn a_program_is_listed_and_called_one_line_at_a_time() {
     let mut client = Client::new(connect_with(vec![]));

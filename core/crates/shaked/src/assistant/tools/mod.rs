@@ -25,7 +25,7 @@ use serde_json::{json, Value};
 use tokio::sync::watch;
 
 use super::{
-    decide::Decider,
+    decide::{checks::BLOCK as HINTS, Decider},
     hands::Tab,
     llm::{Model, BAD_INPUT},
     models::Models,
@@ -95,9 +95,12 @@ impl Outcome {
         }
     }
 
-    /// What the model reads: at most `max` bytes of `text`, then `after`.
+    /// What the model reads: at most `max` bytes of `text`, then `after`. Whatever a tool read
+    /// can't open or close the block of a decision model's hints, which only `after` holds;
+    /// other text is as it was.
     pub fn read(&self, max: usize) -> String {
-        cut(&self.text, max) + self.after.as_deref().unwrap_or_default()
+        let text = prompt::inert_to(&self.text, &[HINTS]);
+        cut(&text, max) + self.after.as_deref().unwrap_or_default()
     }
 
     /// A call that failed. Its error is cut to [`MAX_RESULT`], whoever wrote it.

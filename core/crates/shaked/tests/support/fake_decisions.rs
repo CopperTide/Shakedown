@@ -11,8 +11,11 @@ use axum::routing::post;
 use axum::Router;
 use serde_json::{json, Value};
 
-/// The cost each whole answer reports.
-pub const COST: f64 = 0.0004;
+/// The cost each whole answer reports: its [`INPUT`] tokens at $0.042 a million. It must be
+/// below the most a request can cost (a token for each byte), or it isn't believed.
+pub const COST: f64 = 0.0000252;
+/// The input tokens each whole answer reports: a token for three bytes of a small request.
+pub const INPUT: i64 = 600;
 
 /// A request as it came.
 #[derive(Debug, Clone)]
@@ -75,10 +78,15 @@ async fn decide(State(d): State<Decisions>, headers: HeaderMap, text: String) ->
         at: Instant::now(),
     });
     let answerer = d.answerer.lock().unwrap().clone();
-    let mut reply = match answerer {
+    let reply = match answerer {
         Some(answerer) => answerer(&body),
         None => Reply::Text(404, "{}".into()),
     };
+    sent(reply).await
+}
+
+/// `reply` as it is sent, after its waits.
+pub async fn sent(mut reply: Reply) -> Response {
     while let Reply::After(wait, then) = reply {
         tokio::time::sleep(wait).await;
         reply = *then;
@@ -98,7 +106,7 @@ fn dropped() -> Response {
 /// A whole answer with `answers`.
 pub fn whole(answers: Value) -> Value {
     json!({"model": "typesafe/jev-1.14-20261014", "answers": answers, "id": "gen-1",
-        "provider": "TypeSafe", "usage": {"input_tokens": 9_000, "output_tokens": 40,
+        "provider": "TypeSafe", "usage": {"input_tokens": INPUT, "output_tokens": 40,
             "cost": COST, "is_byok": false}})
 }
 

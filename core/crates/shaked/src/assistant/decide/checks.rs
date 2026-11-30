@@ -16,7 +16,7 @@
 //! - A step that wasn't checked isn't ranked, and is named. There, every step had answers.
 //! - One answer that can't be trusted throws away its whole call.
 
-use std::{future::Future, time::Duration};
+use std::{future::Future, sync::Arc, time::Duration};
 
 use futures_util::{future::BoxFuture, stream, FutureExt, StreamExt};
 use serde::Serialize;
@@ -33,6 +33,7 @@ use crate::{
         spending::Spending,
     },
     model::EventKind,
+    trace::Trace,
 };
 
 /// Changes whenever the answers to the same call would mean something else: kept answers of
@@ -315,18 +316,29 @@ pub struct Checker<'a> {
     pub spending: &'a Spending,
 }
 
+/// A failed run's steps, and the calls that check them.
+pub struct Prepared {
+    run: FailedRun,
+    calls: Vec<Call>,
+}
+
+/// The step checks of the run of `trace`, if it failed and they ask anything. Making them
+/// takes a while for a long run (the text of every step, up to 16 states of 400 KB), so it is
+/// done on a thread of its own: the task that reads the run goes on meanwhile.
+pub async fn prepare(trace: Arc<Trace>) -> Option<Prepared> {
+    let made = tokio::task::spawn_blocking(move || {
+        let run = FailedRun::of(&trace)?;
+        let calls = calls(&run);
+        (!calls.is_empty()).then_some(Prepared { run, calls })
+    });
+    made.await.ok()?
+}
+
 impl Checker<'_> {
-    /// Checks the steps of `run` with what is answered until `enough`; `None` when there is
-    /// nothing to ask. A call that is still open then is dropped and counts at its estimate.
-    pub async fn check(
-        &self,
-        run: &FailedRun,
-        enough: impl Future<Output = ()>,
-    ) -> Option<Checked> {
-        let calls = calls(run);
-        if calls.is_empty() {
-            return None;
-        }
+    /// Checks the steps of a `prepared` run with what is answered until `enough`. A call that
+    /// is still open then is dropped and counts at its estimate.
+    pub async fn check(&self, prepared: &Prepared, enough: impl Future<Output = ()>) -> Checked {
+        let Prepared { run, calls } = prepared;
         // A slow or failed call never holds up the others.
         let asking: Vec<BoxFuture<'_, Option<(Answers, bool)>>> =
             calls.iter().map(|call| self.one(call).boxed()).collect();
@@ -347,22 +359,40 @@ impl Checker<'_> {
                 None => break,
             }
         }
-        Some(checked(run, &answers, kept))
+        checked(run, &answers, kept)
     }
 
     /// The answers to `call`, and whether they were kept from an earlier one.
     async fn one(&self, call: &Call) -> Option<(Answers, bool)> {
-        // The body has the state, the questions, the model and who may serve it.
-        let key = kept::key(&["step checks", VERSION, call.body()]);
-        let before: Option<Answers> = self.kept.get(&key).await;
-        if let Some(answers) = before.filter(|kept| call.accepts(kept)) {
+        if let Some(answers) = self.kept_for(call).await {
             return Some((answers, true));
         }
         let asked = (self.spending, PATIENCE);
-        let answers = self.decider.ask(self.http, call, asked).await?;
-        self.kept.put(&key, &answers).await;
-        Some((answers, false))
+        let given = self.decider.ask(self.http, call, asked).await?;
+        let key = self.key(call, &given.version);
+        self.kept.put(&key, &given.answers).await;
+        Some((given.answers, false))
     }
+
+    /// The answers kept for `call` from the version of the model that last answered at this
+    /// base, if any. Answers of an older one are not used once a newer one answered; and none
+    /// before one answered since shaked started, since only an answer says its version.
+    async fn kept_for(&self, call: &Call) -> Option<Answers> {
+        let key = self.key(call, &self.decider.latest()?);
+        let before: Option<Answers> = self.kept.get(&key).await;
+        before.filter(|kept| call.accepts(kept))
+    }
+
+    fn key(&self, call: &Call, version: &str) -> String {
+        kept_key(self.decider.base(), version, call.body())
+    }
+}
+
+/// Where the answers of `version` of the model (dated, as it said it) at `base` to a call of
+/// `body` are kept. The body has the state, the questions, the model asked for and who may
+/// serve it.
+fn kept_key(base: &str, version: &str, body: &str) -> String {
+    kept::key(&["step checks", VERSION, base, version, body])
 }
 
 #[cfg(test)]

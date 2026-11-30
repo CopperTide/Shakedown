@@ -34,7 +34,7 @@ fn words(message: &Value) -> String {
 
 /// The parent answers with what `parent` gives for its request; a subagent with what `sub`
 /// gives for its task and its turn.
-fn scripted(
+pub(super) fn scripted(
     parent: impl Fn(&Value) -> (u16, Value) + Send + Sync + 'static,
     sub: impl Fn(&str, usize) -> Scripted + Send + Sync + 'static,
 ) -> StreamAnswerer {
@@ -385,7 +385,8 @@ fn calls_at_once_never_take_the_question_over_its_limit() {
 }
 
 /// Four long reads in one reply make the next call dearer than what is left. The question
-/// still gets its last answer: that call is made without the results, on what was kept back.
+/// still gets its last answer: that call is made with only how each read ended and its start,
+/// on what was kept back.
 #[test]
 fn a_question_always_gets_its_last_answer() {
     run(async {
@@ -397,9 +398,9 @@ fn a_question_always_gets_its_last_answer() {
         ];
         let reads =
             calls(&queries.map(|(id, q)| (id, "docs_search", json!({"query": q, "limit": 12}))));
-        // $0.38 is left: the next call's 16k answer at Opus ($0.32) fits, its prompt with the
-        // four results (about 25k more tokens) does not.
-        let llm = fake_streaming_llm(vec![costing(reads, 2.62), text("Done.")]).await;
+        // $0.25 is left: a last call's 8k answer at Opus ($0.16) fits, its prompt with the four
+        // results (about 25k more tokens, $0.13) does not.
+        let llm = fake_streaming_llm(vec![costing(reads, 2.75), text("Done.")]).await;
         let fx = Fx::via(
             "lastword",
             llm,
@@ -507,37 +508,88 @@ fn a_long_task_is_kept_once() {
     });
 }
 
-/// A model call that fails ends a subagent's work like a limit: the results it was last given
-/// become short errors, and it gets one last call to report.
+/// A parent that hands one task over, and its subagent: it searches the docs `reads` times,
+/// then gets `failure` each time it is tried, then reports when told its call is the last.
+fn reads_then(reads: usize, failure: (u16, Value)) -> StreamAnswerer {
+    let sub = move |body: &Value| -> Scripted {
+        let turn = who(body).1;
+        match () {
+            _ if body.to_string().contains("This is your last call") => {
+                now(report("What I found.", json!([])))
+            }
+            _ if turn < reads => now(call("docs_search", json!({"query": format!("q{turn}")}))),
+            _ => now(failure.clone()),
+        }
+    };
+    let parent = [delegate(&[("docs-researcher", "search")]), text("Done.")];
+    Arc::new(move |body| match who(body).0 {
+        None => now(parent[who(body).1.min(1)].clone()),
+        Some(_) => sub(body),
+    })
+}
+
+/// [`reads_then`]'s results, as the subagent's last request was told of them.
+async fn fails_after_reads(tag: &str, reads: usize, failure: (u16, Value)) -> Vec<String> {
+    let fx = fx(tag, reads_then(reads, failure), json!({})).await;
+    fx.ask("Look").await;
+    // After an overload a subagent waits ten seconds before its last call.
+    for _ in 0..60 {
+        if fx.view().await["running"] == false {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    let (_, results) = delegated(&fx).await;
+    let ended = ended_by(&results[0]);
+    assert_eq!(
+        ended,
+        ("reported", "error", reads as u64 + 1),
+        "{}",
+        results[0]
+    );
+    let asked = requests_of(&fx, Some("search"));
+    let last = &asked.last().unwrap().1;
+    assert!(last.to_string().contains("This is your last call"));
+    tool_messages(last)
+}
+
+/// A model call that fails for any reason but the prompt's size (an overload, here, after it
+/// was tried again) ends a subagent's work like a limit, and it reports from all it read.
 #[test]
-fn a_failed_model_call_still_ends_in_a_report() {
+fn a_failed_model_call_keeps_what_was_read() {
     run(async {
-        let failed = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let sub = move |_: &str, turn: usize| match turn {
-            0 => now(call("runs_overview", json!({"id": "x"}))),
-            _ if !failed.swap(true, std::sync::atomic::Ordering::SeqCst) => now(refused()),
-            _ => now(report("What I had.", json!([]))),
-        };
-        let tasks = [("trace-investigator", "look")];
-        let fx = fx(
-            "failedcall",
-            script(vec![delegate(&tasks), text("Done.")], sub),
-            json!({}),
-        )
-        .await;
-        fx.ask("Look").await;
-        let (_, results) = delegated(&fx).await;
-        assert_eq!(
-            ended_by(&results[0]),
-            ("reported", "error", 2),
-            "{}",
-            results[0]
-        );
-        let asked = requests_of(&fx, Some("look"));
-        let last = &asked.last().unwrap().1;
-        let told = tool_messages(last).join("\n");
-        assert!(told.contains("left out"), "{told}");
-        assert!(last["messages"].to_string().contains("no such model"));
+        let overloaded = (529, json!({"error": {"message": "Overloaded"}}));
+        let told = fails_after_reads("overloadedsub", 6, overloaded).await;
+        assert_eq!(told.len(), 6, "{told:?}");
+        assert!(told.iter().all(|t| !t.contains("left out")), "{told:?}");
+        assert!(told.iter().all(|t| t.contains("sections")), "{told:?}");
+        let refused = fails_after_reads("refusedsub", 1, refused()).await;
+        assert!(refused[0].contains("sections"), "{refused:?}");
+    });
+}
+
+/// A prompt too long to send is most likely the results' fault: they all become short errors,
+/// and it gets one last call to report.
+#[test]
+fn a_prompt_too_long_leaves_out_every_result() {
+    run(async {
+        for (tag, failure) in [
+            (
+                "toolongsub",
+                (
+                    400,
+                    json!({"error": {"message": "prompt is too long: 212345 tokens > 200000 maximum"}}),
+                ),
+            ),
+            (
+                "toolargesub",
+                (413, json!({"error": {"message": "Request too large"}})),
+            ),
+        ] {
+            let told = fails_after_reads(tag, 2, failure).await;
+            assert_eq!(told.len(), 2, "{told:?}");
+            assert!(told.iter().all(|t| t.contains("left out")), "{told:?}");
+        }
     });
 }
 

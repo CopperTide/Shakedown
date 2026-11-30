@@ -30,8 +30,10 @@
 //! escaped: what [`ESCAPED`] lists (except fullwidth punctuation, flags, and an emoji's joiner
 //! and variation selector), a letter of [`LOOKALIKE_SCRIPTS`], and a Cyrillic, Greek or
 //! Armenian letter in a word with Latin letters. Right-to-left letters stay too, though they may
-//! change the order of what is around them: then the card also shows every value strict, beneath
-//! ([`turns`]).
+//! change the order of what is around them, and so does a word made only of letters that look
+//! Latin (Greek `ΑΜΑΖΟΝ`), since ordinary Greek and Russian words must stay readable. Then the
+//! card also shows the arguments beneath with every string strict and every right-to-left
+//! letter escaped, keys too ([`turns`], [`strict_json`]).
 
 use serde_json::Value;
 
@@ -131,8 +133,14 @@ pub fn text(s: &str) -> String {
 /// `s` as the inside of a JSON string, strict.
 pub fn escaped(s: &str) -> String {
     let chars: Vec<char> = s.chars().collect();
-    let keep = kept_strict(&chars);
+    let keep = kept_strict(&chars, true);
     written(&chars, &keep)
+}
+
+/// `s` as a JSON string, quoted, strict and with every right-to-left letter escaped too.
+fn left_to_right(s: &str) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    format!("\"{}\"", written(&chars, &kept_strict(&chars, false)))
 }
 
 /// `s` as a JSON string, quoted, as a value: free text stays as written, and each word that is
@@ -144,37 +152,54 @@ fn value_text(s: &str) -> String {
 
 /// `v` as compact JSON for the card: keys strict, values as [`value_text`] writes them.
 pub fn json(v: &Value) -> String {
-    json_with(v, &value_text)
+    json_with(v, (&text, &value_text))
 }
 
-/// `v` as compact JSON with every string strict: shown beneath when [`turns`].
+/// `v` as compact JSON with every string strict and every right-to-left letter escaped, keys
+/// too: shown beneath when [`turns`].
 pub fn strict_json(v: &Value) -> String {
-    json_with(v, &text)
+    json_with(v, (&left_to_right, &left_to_right))
 }
 
-/// True when [`json`] shows a right-to-left letter of `v`'s, which may change the order in
-/// which what is around it is drawn: the card then shows [`strict_json`] too.
+/// True when [`json`] shows what may read as something else: a right-to-left letter of `v`'s,
+/// which may change the order in which what is around it is drawn, or a word of a value made
+/// only of letters that look Latin (Greek `ΑΜΑΖΟΝ`), kept there since ordinary Greek and
+/// Russian words must stay readable. The card then shows [`strict_json`] too.
 pub fn turns(v: &Value) -> bool {
     match v {
         Value::String(s) => {
             let chars: Vec<char> = s.chars().collect();
             let keep = kept_value(&chars);
-            chars.iter().zip(keep).any(|(c, k)| k && rtl(*c))
+            chars.iter().zip(keep).any(|(c, k)| k && rtl(*c)) || lookalike_word(&chars)
         }
         Value::Array(all) => all.iter().any(turns),
-        Value::Object(map) => map.values().any(turns),
+        Value::Object(map) => map
+            .iter()
+            .any(|(k, v)| text(k).chars().any(rtl) || turns(v)),
         _ => false,
     }
 }
 
-fn json_with(v: &Value, string: &dyn Fn(&str) -> String) -> String {
+/// True when a word of `chars` (between spaces and punctuation) is made only of letters that
+/// look Latin.
+fn lookalike_word(chars: &[char]) -> bool {
+    let mut words = chars.split(|c| !c.is_alphanumeric());
+    words.any(|w| !w.is_empty() && w.iter().all(|c| LOOKALIKE.contains(*c)))
+}
+
+/// How a string is written as JSON, quoted.
+type Writes<'a> = &'a dyn Fn(&str) -> String;
+
+/// `v` as compact JSON, its keys and its string values written as `strings` says.
+fn json_with(v: &Value, strings: (Writes, Writes)) -> String {
+    let (key, value) = strings;
     match v {
-        Value::String(s) => string(s),
-        Value::Array(all) => format!("[{}]", joined(all.iter().map(|v| json_with(v, string)))),
+        Value::String(s) => value(s),
+        Value::Array(all) => format!("[{}]", joined(all.iter().map(|v| json_with(v, strings)))),
         Value::Object(map) => {
             let pairs = map
                 .iter()
-                .map(|(k, v)| format!("{}:{}", text(k), json_with(v, string)));
+                .map(|(k, v)| format!("{}:{}", key(k), json_with(v, strings)));
             format!("{{{}}}", joined(pairs))
         }
         other => other.to_string(),
@@ -219,7 +244,7 @@ fn kept_value(chars: &[char]) -> Vec<bool> {
             .count();
         let word = &chars[start..start + len];
         let kept = match technical(word) {
-            true => kept_strict(word),
+            true => kept_strict(word, true),
             false => kept_free(word),
         };
         keep[start..start + len].copy_from_slice(&kept);
@@ -278,11 +303,13 @@ fn is_emoji(c: char) -> bool {
     matches!(c as u32, 0x2600..=0x27BF | 0x2B00..=0x2BFF | 0x1F300..=0x1FAFF)
 }
 
-/// Strict: for each character of `chars`, whether it is shown as it is (ASCII aside).
-fn kept_strict(chars: &[char]) -> Vec<bool> {
-    let rtl_alone = chars
-        .iter()
-        .all(|&c| c == ' ' || (rtl(c) && !c.is_numeric()));
+/// Strict: for each character of `chars`, whether it is shown as it is (ASCII aside). Right-to-
+/// left letters are kept in a string of nothing else but spaces, when `rtl_alone` allows.
+fn kept_strict(chars: &[char], rtl_alone: bool) -> Vec<bool> {
+    let rtl_alone = rtl_alone
+        && chars
+            .iter()
+            .all(|&c| c == ' ' || (rtl(c) && !c.is_numeric()));
     let mut keep = vec![false; chars.len()];
     let mut start = 0;
     while start < chars.len() {

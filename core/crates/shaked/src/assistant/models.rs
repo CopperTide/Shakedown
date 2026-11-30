@@ -161,6 +161,17 @@ impl Models {
     pub fn helper(&self) -> &Model {
         &self.fast
     }
+
+    /// Every model these may call: the tiers and the routers, and the backup's tiers.
+    pub fn all(&self) -> Vec<&Model> {
+        let tiers = [&self.fast, &self.main, &self.deep];
+        let backup = self.backup.iter().flat_map(|b| [&b.fast, &b.main, &b.deep]);
+        tiers
+            .into_iter()
+            .chain(&self.routers)
+            .chain(backup)
+            .collect()
+    }
 }
 
 /// The list price of `model`: its own, or for a Claude tier on OpenRouter, the one on Claude's

@@ -52,38 +52,66 @@ of them and cost at most $3.00, with its subagents, the routers, the summary of 
 read runs and the decision models (`spending.rs`). Before each model call, the most it can cost is held from that total, in one step, so
 calls at the same time can't all pass. The estimate prices the whole answer at its limit, and the prompt in two
 parts. The tokens that the provider's cache served or was given in the last call of the same conversation, to the
-same model, less than 4 minutes ago, are priced at the cache-read rate; 10% of them are priced as a write, as a
-margin. Every other prompt token is priced as a cache write (at the long-context rate above its threshold). The
-prompt is what the provider counted at the last call, plus each byte added since as a third of a token.
+same model, are priced at the cache-read rate when that call started less than 4 minutes ago (the cache's 5
+minutes count from when it read the prompt); 10% of them are priced as a write, as a margin. Every other prompt
+token is priced as a cache write (at the long-context rate above its threshold). The prompt is what the provider
+counted at the last call, plus each byte added since as a third of a token.
 
 When the call ends, its real cost takes the estimate's place. A call that the provider surely didn't bill costs
 nothing: one that couldn't connect, or that got 401, 429 or 529 before anything streamed, on every try. So the
 backup provider can still answer. Any other failure, a cut-off or a stop keeps the estimate, since what it was
-billed isn't known. A call that doesn't fit isn't made: a router's or a summary's is then skipped, and the answer
+billed isn't known. A router that doesn't answer within its 2.5 seconds, and said nothing before, keeps only what
+its prompt may cost. A call that doesn't fit isn't made: a router's or a summary's is then skipped, and the answer
 goes on without it.
 
-**A question always gets its last answer.** Each call of the answer's own keeps back what a last call after it
-can cost: after a whole answer (16,000 tokens, counted as 96 KB) and a whole result (30 KB) more, at the dearest
-model the answer may use by then. That is every tier with `routing: step`, the main tier too when the fast one may
-hand over, and the same tiers on the backup provider. Helpers and subagents can't use what is kept back. When the
-last call can't pay to read the results of the step before (several long results at once), those results are
-replaced by a short note, and the last call is made on what was kept. A Claude tier on OpenRouter is priced as on
-Claude's API.
+**A question always gets its last answer.** The answer's calls ask for at most 16,000 tokens, and its last call
+for at most 8,000: it only writes the answer from what was found. In the 741 questions of our evaluations
+(`eval/assistant/results`), all the calls of a question together wrote fewer than 8,000 tokens, Claude's thinking
+included, which counts toward it. Each call of the answer's own keeps back what a last call after it can cost:
+after a whole answer (16,000 tokens, counted as 96 KB) and a whole result (30 KB) more, at the dearest model the
+answer may use by then. That is every tier with `routing: step`, the main tier too when the fast one may hand
+over, and the same tiers on the backup provider. Helpers and subagents can't use what is kept back. A call for
+which that doesn't fit is made the last instead, also right after a provider failed (its estimate is kept) and
+when the prompt grew a little since the last check. When even the last call can't pay to read the results of the
+step before (several long results at once), the results of calls that only read are shortened: each keeps how its
+call ended (done or failed) and its first 200 characters, and, if that is still too much, only how it ended, in
+one line. A call that changes something or calls a tool server keeps its whole result, so the next question can
+still tell what was done. The shortened results stay so in the conversation. Only when not even that fits does
+the question stop at its limit without a last answer.
 
-**A model without a known price** is priced like the dearest model in `docs/prices.toml` (now Claude Fable 5.1,
-$10 in and $50 out per million tokens), before its call and after it, for the tokens it used. Its cost is still
-shown as unknown; only the limit counts it. A model on your own server (`local:<name>`) costs its declared rate
-(`SHAKEDOWN_LOCAL_PRICE_<NAME>`), or nothing, so a free local model is never held back. Runs it starts cost extra.
+**A model without a price in `docs/prices.toml`** that you use through OpenRouter is priced from OpenRouter's own
+list of the hosts that serve it (`GET <base>/models/<author>/<slug>/endpoints`, with no key sent): at the
+highest price of any listed host for input, output, cache reads and cache writes, so the limit holds whichever host
+answers. A host that lists no cache price is taken to charge 1.25 times its input for a write and 0.1 times for a
+read, as `docs/prices.toml` does. The list is kept in memory for an hour. A question waits at most 2 seconds for
+it; a list that can't be had by then, or that is odd (a price missing, zero, negative or above $1,000 per million
+tokens), leaves the model priced as below, and is asked for again a minute later. What OpenRouter reports a call
+cost still settles each call. A Claude tier on OpenRouter is priced as on Claude's API.
 
-The worst case, from the code: $3.00, plus what a provider bills above an estimate. That can happen in two ways:
-a prompt with more than one token per three bytes (text in some scripts), or a cache that the provider dropped
-before its 5 minutes, so tokens priced as reads are written again. What is held: on Opus 5.5, a step of a long
-answer (160,000 tokens of prompt, 4,000 of them new, the rest from the cache) holds about $0.45, mostly for its
-16,000 tokens of answer, and keeps about $0.5 back for the last call; it costs about $0.08. Such an answer gets
-24 ordinary steps (about $1.93) before its last call, instead of 7 when every token was priced as a write. On
-Sonnet 5.5 all of this is about half. A subagent's call at its largest prompt (about 170,000 tokens: 9 replies of
-4,000 tokens and 4 results of 10,000 bytes each) and 4,000 tokens out holds about $0.46 on Sonnet without a warm
-cache. Held amounts are let go as each call ends, so they only matter near the limit.
+**Any other model without a known price** (one called directly, such as OpenAI's) is priced like the dearest model
+in `docs/prices.toml` (now Claude Fable 5.1, $10 in and $50 out per million tokens), before its call and after it,
+for the tokens it used. Its cost is still shown as unknown; only the limit counts it. A model dearer than that can
+cost more than the limit says. A model on your own server (`local:<name>`) costs its declared rate
+(`SHAKEDOWN_LOCAL_PRICE_<NAME>`), or nothing, so a free local model is never held back, and is never looked up.
+Runs it starts cost extra.
+
+The worst case, from the code: $3.00, plus what a provider bills above an estimate. That can happen in three ways:
+a prompt with more than one token per three bytes (text in some scripts), a cache that the provider dropped before
+its 5 minutes, so tokens priced as reads are written again, and a model called directly that is dearer than
+Fable. How many calls an answer gets before its last one, counted by the answer's own code (`spending/tests.rs`)
+with a prompt that grows 4,000 tokens a step, a cold cache on the first call and a warm one after, and answers of
+1,000 tokens (at most 39: the 40th call is the last). Claude is billed at its list price; Kimi is held at its
+dearest host's ($4.60 in and $23.00 out a million) and billed at its cheapest's ($0.60, $0.15 cached, $2.50):
+
+| Prompt | Sonnet 5.5 | Haiku 5.5 | Opus 5.5 | Kimi on OpenRouter |
+|---|---|---|---|---|
+| 20,000 tokens | 39 | 39 | 35 | 39 |
+| 60,000 tokens | 39 | 39 | 29 | 39 |
+| 150,000 tokens | 39 | 39 | 17 | 39 |
+
+A subagent's call at its largest prompt (about 170,000 tokens: 9 replies of 4,000 tokens and 4 results of 10,000
+bytes each) and 4,000 tokens out holds about $0.46 on Sonnet without a warm cache. Held amounts are let go as each
+call ends, so they only matter near the limit.
 
 Only a person on their own shaked can use it. An agent with a token could agree to its own calls; agents have
 the same operations over [MCP](reference.md#use-shakedown-from-an-agent-mcp). Where shaked serves others
@@ -241,10 +269,11 @@ context. It uses them for questions that split into independent parts, such as t
   call (of at most a minute) to report with what it has; at the question's limit it makes no further call. If it
   doesn't report, its result says why, with its own words so far. A call of its that was cut off counts at its
   estimate, in the question's total and in the subagent's `usage`.
-- **One that fails never fails the others.** A model call that fails ends its work like a limit (`error`): every
-  result it was given becomes a short error, the older ones too, since they may be why (a prompt too long), and
-  it gets its last call. When the provider was overloaded or rate-limited, it waits 10 seconds first. What a
-  failed or stopped subagent spent still counts. Stopping the answer stops them all.
+- **One that fails never fails the others.** A model call that fails ends its work like a limit (`error`), and
+  it gets its last call to report from what it read. Only when the provider refused the prompt as too long (413,
+  or 400 saying so) does every result it was given become a short error, the older ones too, since they are most
+  likely why. When the provider was overloaded or rate-limited, it waits 10 seconds first. What a failed or
+  stopped subagent spent still counts. Stopping the answer stops them all.
 - **A report** is `{answer, claims: [{claim, evidence: [{branch, step, quote}], docs: [{file, from, to, quote}],
   results: [{experiment, quote}]}], open_questions}`. Each quote is looked up where it says: in its step (with the
   code that checks diagnoses), in at most 60 lines of Shakedown's own docs, or in the experiment's
@@ -252,13 +281,16 @@ context. It uses them for questions that split into independent parts, such as t
   - A quote must say something: at least 8 characters and two words. In Chinese, Japanese, Thai, Lao, Khmer,
     Myanmar and Tibetan, written without spaces, each character counts twice toward the length and every two
     characters make a word, so `已经发货` says something and `发货` doesn't.
-  - A quote that is only fields with one-token values, such as `"id":"toolu_01X"` or `order: #W1`, proves only
-    that the step has that id. It may stand with other quotes, but a claim with only such quotes isn't verified
-    (`problem` says so).
+  - A quote that is only fields whose values are ids, such as `"id":"toolu_01X"` or `order: #W1`, proves only
+    that the step has those ids. A value is an id when it is one token with a digit or a `#`, or one that looks
+    random; a word such as `"status":"failed"`, `false` or `ConnectionRefused` says something. A quote of ids may
+    stand with other quotes, but a claim with only such quotes isn't verified (`problem` says so).
   - A quote in more than a quarter of a run's steps (and more than two), or of the rows of the longest list in an
     experiment's results, isn't specific. It can still verify a claim about it, such as an error that recurs: when
-    the claim shares one of its words (of 4 or more letters, or any word in a script without spaces), the quote
-    holds and is marked `common: true`. Otherwise it doesn't hold. Docs quotes aren't checked for this.
+    the claim has most of the words of its values (of 4 or more letters, or any word in a script without spaces;
+    a field's key doesn't count), the quote holds and is marked `common: true`. So `"error": "timed out"` supports
+    "the lookup timed out", not "the error came from a wrong id". Otherwise it doesn't hold. Docs quotes aren't
+    checked for this.
   - At most 6 runs and 6 experiments are looked up, one at a time; quotes from others say "too many".
   - A claim gets `verified: true` only when it has a quote, every quote holds, and one of them is more than an id.
     This proves that each quote is written where it says and says something; it can't prove that a quote supports
@@ -345,15 +377,19 @@ this; a token or an MCP client can't.
 **The secret never comes back.** A server may echo what it was sent, such as `invalid token "Bearer sk-…"`. So
 everything that comes from a server (errors, results, the list of its tools, a program's error output) has the
 server's secret values hidden as `[hidden]` before anyone reads it: each value whole and word by word,
-percent-encoded, as JSON text, in base64 when it is at most 512 bytes, what a base64 word holds (a `Basic`
-header's user and password), and a URL's user and password. shaked's own tokens are hidden too.
+percent-encoded, as JSON text (also with PHP's `\/` and Go's `&`), in base64 when it is at most 512 bytes,
+what a base64 word holds (a `Basic` header's user and password), and a URL's user and password. shaked's own
+tokens are hidden too.
 
 - **Hidden first, then cut, everywhere.** An error's code and version, its message, a status's body and a
   program's error output are each hidden before they are cut, so a cut never shows the start of a value. Where a
   text was cut before it could be hidden (the first 1 KB of a long body, the last 4 KB of a program's error
-  output), the part of a value at the cut edge is hidden too.
+  output), the part of a value at the cut edge is hidden too. How far a starting program got is its last whole
+  line: one it is still writing may end in the start of a value.
 - **Which values.** An HTTP server's secret always is one. Of a program's variables, those are secret whose name
-  has `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`, `AUTH`, `COOKIE` or `CREDENTIAL` in it (in any case), whose
+  has `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`, `PASSPHRASE`, `AUTH`, `COOKIE` or `CREDENTIAL` in it, or
+  has `PASS`, `PWD`, `PIN`, `PRIVATE`, `SESSION` or `DSN` as a whole part between `_`, `-` or `.` (`DB_PASS`,
+  `MYSQL_PWD`, `SENTRY_DSN`, but not `COMPASS` or `SPIN_MODE`), in any case; whose
   value is a URL with a user or password, or whose value looks random: at least 16 characters without a space,
   and either letters and digits with at least 3 bits of entropy a character (`q7Zp2Lx9Rk4mWv8T`, a UUID, a hex
   digest), or at least 32 characters of base64's alphabet with at least 3.5 bits (a key without digits); a URL's
@@ -427,8 +463,8 @@ came, and a call that was running when the answer ended or shaked restarted. Cal
 
 1. `Calls the tool <tool> of the tool server <name> (<address>)`
 2. `Sends these arguments: <json>`
-3. Only when `<json>` shows a right-to-left letter: `The same arguments with every right-to-left letter escaped:
-   <strict json>`
+3. Only when `<json>` shows a right-to-left letter, or a word of a value made only of letters that look Latin:
+   `The same arguments with every right-to-left letter escaped: <strict json>`
 
 The tool and server names are plain ASCII (checked). `<address>` is the URL without its query, or the command and
 each argument quoted (`"npx" "-y" "@scope/server"`), strict. `<json>` is the arguments as compact JSON that parses
@@ -451,8 +487,10 @@ back to exactly what is sent, so two different inputs never read the same; what 
   and an emoji's variation selector or the joiner between two emoji stay), a letter of a lookalike script, and a
   Cyrillic, Greek or Armenian letter in a run of letters with Latin ones (`pаypal`; `iPhone-ом` stays).
 - **Right-to-left text** in free text stays readable, but its letters may change the order in which what is
-  around them is drawn. Then the third fact shows the same arguments with every string strict, so nothing can
-  hide in the order.
+  around them is drawn. So does a word made only of Cyrillic, Greek or Armenian letters that look Latin (Greek
+  `ΑΜΑΖΟΝ`), since ordinary Greek and Russian words must stay readable. Then the third fact shows the same
+  arguments with every string and key strict and every right-to-left letter escaped, also in a string of nothing
+  else, so nothing can hide in the order or pass for Latin.
 
 The page should draw the facts as plain text in a left-to-right block, never as Markdown, each on its own line.
 Of the item's raw `input`, it may draw `server` and `tool` (plain ASCII) and `id` and `version`;
@@ -510,13 +548,15 @@ the model in a field the page reads, never only in their words (a notice saved b
 `tier` is `fast`, `main` or `deep`, as in the plan; the page calls them Fast, Standard and Deep. The model that
 answered before a switch made its own thinking, so that thinking is left out of what any other model is sent; its
 words, calls and results stay. With Claude's thinking on, its API wants a tool loop to go on with the thinking that
-started it, which only the model before has. So when Claude takes over in the middle of an answer, after an
-escalation or on the backup provider, the calls and results since the question are given to it as words
-(`[I called runs_steps (t1) with {…}]`, `[runs_steps (t1) answered: …]`): no call is then open, and it starts a
-turn of its own. A model without thinking gets them as they are. With `routing: step`, a router that doesn't
-answer, or that the question can't pay for, keeps the tier. Verified with a scripted model in
-`core/crates/shaked/tests/assistant/escalate.rs`; whether Claude's API would take the loop as it is wasn't tried
-live, so the safe form is used.
+started it, which only the model before has. So when an escalation or a failed provider hands an open loop to a
+Claude model on its own API, the calls and results since the question are given to it as words, each result a block
+of data that nothing in it can close (`[I called runs_steps (t1) with {…}]`, then `<call_result of="runs_steps (t1)" ended="done">`, the
+result, `</call_result>`): no call is then open, and it starts a turn of its own. A model without thinking gets them
+as they are. With `routing: step`, the router's pick of a Claude model on its own API waits until the loop ends,
+which is the end of the answer, since it may change again at the next call. A router that doesn't answer, or that the question
+can't pay for, keeps the tier. Verified with a scripted model in `core/crates/shaked/tests/assistant/escalate.rs`
+(OpenRouter, without thinking) and in `session/turns.rs`; whether Claude's API would take the loop as it is wasn't
+tried live, so the safe form is used.
 
 ## Decision models
 
@@ -564,12 +604,17 @@ a system's answer conflicts with another answer or the check, and whether a hand
   step is asked about once, in the window with the most steps before it.
 - **Limits:** a run gets at most 16 calls, four at a time. That is 1,024 questions, or about 500 steps, starting
   with the first. Steps after that are named as not checked, and so are those whose call failed. Each call may
-  take 10 seconds. The checks run while the run is read, and end at most 3 seconds after that.
+  take 10 seconds. The checks run while the run is read, and end at most 3 seconds after that. Making a long
+  run's calls takes a while (259 ms for 5,000 steps on a debug build), so it is done on a thread of its own and
+  the read never waits for it.
 - **Cost:** at that price, one call can't cost more than $0.011, since Jev reads at most 262,144 tokens, so one `read_run` can't
   cost more than $0.18. The 22 short runs of the experiment cost about $0.0003 each, for one call.
 - **Kept:** answers are kept like notes, in the database and only where the assistant runs. Their key is a hash
-  of the state, the questions, the model, the hosts allowed and a version. They are used again only for exactly
-  the same state. A fork is a run of its own. In a blind conversation the state has only what that conversation
+  of the state, the questions, the model, the hosts allowed, a version, the base URL they came from and the dated
+  version of the model that gave them (`typesafe/jev-1.14-20261014`). They are used again only for exactly the
+  same state at the same base, and only while that version is the latest that answered there since shaked
+  started: once a newer one answers, older answers are no longer used, and before any answered, none are. A fork
+  is a run of its own. In a blind conversation the state has only what that conversation
   can read (a long ticket is cut later than in the overview), and forks can't be read there at all.
 
 **The skill.** The question is that of design S1, word for word, with the router's skills in the router's order
@@ -583,12 +628,15 @@ never again. The API is alpha, so its answers are read strictly. Each question n
 kind, with a number from 0 to 1 and only options that were offered, and the answer must come from Jev 1.14.
 Anything else makes the whole call no answer. Each call first holds the most it can cost (a token for each byte,
 at most 262,144), under the same rules as the other helpers. Its reported cost then takes that place, also when
-the answer is refused.
+the answer is refused. A reported cost above that most isn't believed: the call counts at the most, and its
+answer is no answer. A project's skill named `none` in any case can't be told from no skill, so then nothing is
+asked.
 
 **Text in a run or a skill is data.** A step, or the description of a project's skill, may try to steer the
 answers. Answers are only numbers and names that we offered, so the worst result is a wrong hint or a wrong
-skill. They never start an action. No text of a run gets into the block, and a step can't open or close it. A
-quote from the block is never evidence: quotes are looked up in the recorded steps, so it can't verify a claim.
+skill. They never start an action. No text of a run gets into the block, and a step can't open or close it, nor
+take its place: whatever a tool reads has `<step_checks` made inert, also with the option off or when no block is
+added. A quote from the block is never evidence: quotes are looked up in the recorded steps, so it can't verify a claim.
 The state of a step check doesn't say that its text is data, because its tested sentences stay as they are. The
 state of the skill question does say it.
 

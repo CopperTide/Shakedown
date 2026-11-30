@@ -194,3 +194,48 @@ fn arguments_are_compact_json_with_their_keys_escaped_too() {
     assert_eq!(shown, want);
     assert_eq!(serde_json::from_str::<Value>(&shown).unwrap(), v);
 }
+
+/// The strict line escapes every right-to-left letter, also in a string, or a key, of nothing
+/// else; the readable line keeps them.
+#[test]
+fn the_strict_line_escapes_every_right_to_left_letter() {
+    let (david, moshe) = ("\u{5d3}\u{5d5}\u{5d3}", "\u{5de}\u{5e9}\u{5d4}");
+    for v in [
+        json!({ "to": [david, moshe] }),
+        json!({ david: 1 }),
+        json!({ "note": format!("{david} {moshe}") }),
+    ] {
+        assert!(turns(&v), "{v}");
+        let strict = strict_json(&v);
+        assert!(!strict.chars().any(rtl), "{strict}");
+        assert_eq!(serde_json::from_str::<Value>(&strict).unwrap(), v);
+        assert!(json(&v).contains(david), "{}", json(&v));
+    }
+    let hebrew: String = ["05d3", "05d5", "05d3"].map(u).concat();
+    let strict = strict_json(&json!({ "to": [david] }));
+    assert_eq!(strict, format!("{{\"to\":[\"{hebrew}\"]}}"));
+}
+
+/// A word made only of letters that look Latin stays as written on the readable line, where an
+/// ordinary Greek or Russian word must stay readable; the strict line beneath shows it escaped.
+#[test]
+fn a_word_of_lookalikes_is_also_shown_strict() {
+    let amazon = "\u{391}\u{39c}\u{391}\u{396}\u{39f}\u{39d}";
+    let v = json!({ "vendor": amazon, "n": 1 });
+    assert_eq!(json(&v), format!("{{\"n\":1,\"vendor\":\"{amazon}\"}}"));
+    assert!(turns(&v));
+    let escaped: String = ["0391", "039c", "0391", "0396", "039f", "039d"]
+        .map(u)
+        .concat();
+    assert_eq!(
+        strict_json(&v),
+        format!("{{\"n\":1,\"vendor\":\"{escaped}\"}}")
+    );
+    let said = json!({ "note": format!("Pay {amazon} today") });
+    assert!(turns(&said));
+    for (i, sentence) in SENTENCES.iter().enumerate() {
+        let v = json!({ "note": sentence });
+        assert_eq!(turns(&v), i == 7 || i == 8, "{sentence}");
+        assert_eq!(json(&v), format!("{{\"note\":\"{sentence}\"}}"));
+    }
+}

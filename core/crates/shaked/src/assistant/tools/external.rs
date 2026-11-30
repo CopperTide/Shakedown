@@ -228,7 +228,7 @@ fn card(spec: &Spec, tool: &str, arguments: Value) -> Proposal {
     let (name, address) = (&spec.name, spec.address());
     // The names are plain ASCII (checked); the address and the arguments are escaped where
     // they aren't plainly readable. Right-to-left text, which may change the order of what is
-    // around it, is shown strict beneath.
+    // around it, and a word that only looks Latin are shown strict beneath.
     let mut facts = vec![
         format!("Calls the tool {tool} of the tool server {name} ({address})"),
         format!("Sends these arguments: {}", readable::json(&arguments)),

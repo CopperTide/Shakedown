@@ -19,6 +19,7 @@ use super::{
     Decider,
 };
 use crate::assistant::{
+    kit::Doc,
     router::{about, Asked},
     spending::Spending,
 };
@@ -65,17 +66,18 @@ pub async fn choose(
     spending: &Spending,
 ) -> Option<Pick> {
     let call = call(asked)?;
-    let mut answers = decider.ask(http, &call, (spending, PATIENCE)).await?;
-    match answers.remove(SKILL)? {
+    let mut given = decider.ask(http, &call, (spending, PATIENCE)).await?;
+    match given.answers.remove(SKILL)? {
         Answer::Choice { choice, .. } => Some(Pick(Some(choice).filter(|c| c != NONE))),
         Answer::Noul { .. } => None,
     }
 }
 
-/// The call; `None` without skills, or when one is called `none`, so an answer could mean two
-/// things.
+/// The call; `None` without skills, or when one is called `none` in any case, so an answer could
+/// mean two things.
 fn call(asked: &Asked<'_>) -> Option<Call> {
-    if asked.skills.is_empty() {
+    let named_none = |s: &Doc| s.name.eq_ignore_ascii_case(NONE);
+    if asked.skills.is_empty() || asked.skills.iter().any(named_none) {
         return None;
     }
     let skills = asked.skills.iter().map(|s| (s.name.clone(), about(s)));
@@ -188,11 +190,14 @@ mod tests {
         assert!(sent["state"]["before"].is_null(), "nothing came before");
     }
 
-    /// Without skills there is nothing to ask, and a skill called `none` can't be told apart
-    /// from no skill.
+    /// Without skills there is nothing to ask, and a skill called `none`, in any case, can't be
+    /// told apart from no skill.
     #[test]
     fn nothing_is_asked_that_could_not_be_answered() {
         assert!(sent(&[], "").is_none());
-        assert!(sent(&[own("none", "d")], "").is_none());
+        for none in ["none", "None", "NONE", "nOnE"] {
+            assert!(sent(&[own(none, "d")], "").is_none(), "{none}");
+        }
+        assert!(sent(&[own("nonesuch", "d")], "").is_some());
     }
 }

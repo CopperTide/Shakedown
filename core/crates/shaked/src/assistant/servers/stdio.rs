@@ -79,19 +79,28 @@ impl Tail {
     /// kept was cut off, the part of a value there is hidden too.
     fn said(&self) -> String {
         let kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
-        let text = String::from_utf8_lossy(&kept.bytes);
-        let text = match kept.cut {
-            true => self.hider.window(&text, Cut::Start),
-            false => self.hider.text(&text),
-        };
+        let text = self.hidden(&kept.bytes, kept.cut);
         last_bytes(text.trim(), MAX_STDERR).to_string()
     }
 
-    /// Its last line, as a program that starts says how far it got.
+    /// Its last whole line, as a program that starts says how far it got. A line it is still
+    /// writing may end in the start of a value, which can't be told from other text yet.
     fn last_line(&self) -> Option<String> {
-        let said = self.said();
-        let line = said.lines().map(str::trim).rfind(|l| !l.is_empty())?;
+        let kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        let whole = kept.bytes.iter().rposition(|b| *b == b'\n')?;
+        let text = self.hidden(&kept.bytes[..whole], kept.cut);
+        let line = text.lines().map(str::trim).rfind(|l| !l.is_empty())?;
         Some(last_bytes(line, MAX_PROGRESS).to_string())
+    }
+
+    /// `bytes` of the output as text, hidden; when its start was `cut` off, the part of a
+    /// value there too.
+    fn hidden(&self, bytes: &[u8], cut: bool) -> String {
+        let text = String::from_utf8_lossy(bytes);
+        match cut {
+            true => self.hider.window(&text, Cut::Start),
+            false => self.hider.text(&text),
+        }
     }
 }
 

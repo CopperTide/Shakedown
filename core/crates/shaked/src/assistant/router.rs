@@ -175,9 +175,7 @@ pub async fn route(
     let mut usage = Usage::default();
     let prompt = [json!({"role": "user", "content": [{"type": "text", "text": question(asked)}]})];
     for model in routers {
-        let asking = ask(http, model, &prompt, (&mut usage, spending));
-        let answer = tokio::time::timeout(PATIENCE, asking).await;
-        if let Ok(Some(answer)) = answer {
+        if let Some(answer) = ask(http, model, &prompt, (&mut usage, spending)).await {
             return plan(answer, asked, model, started, usage);
         }
     }
@@ -237,7 +235,18 @@ async fn ask(
     };
     let prompt = Measured::default().prompt(model, bytes_of(SYSTEM, &tools, messages));
     let hold = spending.hold(estimate(model, prompt, MAX_TOKENS))?;
-    let reply = llm::call(http, &call, &mut |_| {}).await;
+    let mut heard = false;
+    let mut hear = |_| heard = true;
+    let reply = tokio::time::timeout(PATIENCE, llm::call(http, &call, &mut hear)).await;
+    let reply = match reply {
+        Ok(reply) => reply,
+        // Given up before anything came: it may have read the prompt, but answered nothing.
+        Err(_) if !heard => {
+            hold.unanswered();
+            return None;
+        }
+        Err(_) => return None,
+    };
     hold.ended(reply.as_ref().map(|r| &r.usage));
     let reply = reply.ok()?;
     usage.add(&reply.usage);

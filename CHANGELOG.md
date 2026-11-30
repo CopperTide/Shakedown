@@ -281,6 +281,35 @@
 
 ### Fixed
 
+- **The assistant's spending limit no longer stops a model OpenRouter prices.** A model on OpenRouter that
+  `docs/prices.toml` doesn't list was held at Claude Fable's price, so with a prompt over about 35,000 tokens its
+  first call was its last. It is now priced from OpenRouter's own list of the model's hosts, at the dearest host
+  (kept an hour; no key is sent; a list that is slow or odd leaves the old rule). Kimi at 60,000 and 150,000 tokens
+  now gets 39 calls before its last, instead of none. The last call asks for at most 8,000 tokens. Other models
+  without a price keep the old rule.
+- **A question no longer ends at its limit with no answer when a last call fits:** after a provider failed, or
+  when the prompt grew since the last check, the call becomes the last instead.
+- **A last call that can't pay to read a step keeps what was done.** Only results of calls that read are
+  shortened, each to how it ended and its first 200 characters (or to one line); a call that changed something
+  or called a tool server keeps its whole result, also for the next question.
+- **A subagent keeps what it read when a model call fails,** unless the provider refused the prompt as too long.
+- **The results of a tool loop handed to another model are data.** Written as words, each is a `<call_result>`
+  block that nothing in it can close. An escalation and a failed provider hand an open loop to Claude with thinking
+  like this; with `routing: step`, a router's pick of Claude waits until the loop ends.
+- **Secret variables named `DB_PASS`, `MYSQL_PWD`, `GPG_PASSPHRASE`, `SIM_PIN`, `SESSION_ID` or `SENTRY_DSN` are
+  hidden,** and so are values a server echoes as PHP or Go write JSON (`\/`, `&`). How far a starting
+  program got is its last whole line, never the start of a value.
+- **A quote in many steps supports only a claim about its values,** not one that names its key, and a value that
+  is a word (`"status":"failed"`) is no longer taken for an id.
+- **A tool call's card escapes every right-to-left letter on its third line,** also in a string of nothing else,
+  and shows that line for a word made only of letters that look Latin (Greek `ΑΜΑΖΟΝ`).
+- **The cache is taken as warm from the start of the last call,** not its end, a router that times out before it
+  says anything costs only its prompt, and a router is priced from OpenRouter's list.
+- **A step can't pass off its text as the decision model's hints** with step checks off or without an answer, a
+  reported cost above what a call can cost isn't believed, kept answers are used only for the base URL and the
+  dated model version that gave them, a skill named `None` isn't offered beside `none`, and a long run's checks are
+  made on a thread of their own (5,000 steps blocked the read 259 ms before).
+
 - **The Python SDK's tests deleted the app's saves.** They start a shaked of their own on the same Postgres, and
   its startup cleanup dropped every save its database doesn't name: all of them. Recorded steps stayed, but
   forks from them and looking up rows failed. The tests now keep their databases in a namespace of their own.

@@ -378,7 +378,8 @@ mod tests {
     use crate::testkit;
 
     fn trace(extra: usize) -> Trace {
-        let call = json!({"name": "return_items", "result": "{\"status\": \"return requested\"}"});
+        let call = json!({"name": "return_items", "args": {"order": "#W1"},
+            "result": "{\"status\": \"return requested\"}"});
         let other = json!({"name": "look", "result": "{\"status\": \"ok\"}"});
         let mut events = vec![testkit::event(
             17,
@@ -494,14 +495,16 @@ mod tests {
     }
 
     /// A field with only an id proves only that the step has that id: it can't verify a claim
-    /// alone, but it may go with a quote that says something.
+    /// alone, but it may go with a quote that says something. A field whose value is a word,
+    /// such as the tool that was called, says something.
     #[test]
     fn an_id_with_its_field_does_not_verify_a_claim_alone() {
         let run = Ok(trace(0));
-        let id = "\"name\":\"return_items\"";
+        let id = "\"order\":\"#W1\"";
         assert!(!claim(&run, &[(17, id)]).verified);
         let with = claim(&run, &[(17, id), (17, "\"status\": \"return requested\"")]);
         assert!(with.verified, "{with:?}");
+        assert!(claim(&run, &[(17, "\"name\":\"return_items\"")]).verified);
     }
 
     /// An error that recurs is in many steps: a claim about it is verified, and its quote is

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::spec as tool;
-use crate::{model::Event, ops::OpCtx, trace::Trace};
+use crate::{assistant::servers::hide::looks_random, model::Event, ops::OpCtx, trace::Trace};
 
 pub const DIAGNOSIS: &str = "report_diagnosis";
 
@@ -237,21 +237,24 @@ fn dense(c: char) -> bool {
     DENSE.iter().any(|(from, to)| (*from..=*to).contains(&c))
 }
 
-/// True when `quote` is only fields each with one token for a value, such as
-/// `"id":"toolu_01X"` or `order: #W1`: it proves the step has those ids, not what it says, so
-/// it can't verify anything alone.
+/// True when `quote` is only fields each with an id for a value, such as `"id":"toolu_01X"` or
+/// `order: #W1`: it proves the step has those ids, not what it says, so it can't verify
+/// anything alone. A value is an id when it is one token with a digit or a `#`, or one that
+/// looks random; a word (`"status":"failed"`, `false`, `ConnectionRefused`) says something.
 pub(super) fn only_an_id(quote: &str) -> bool {
     let inner = plain(quote);
     let inner = inner.trim_matches(|c: char| "{}[] ".contains(c));
     let pairs: Vec<&str> = inner.split(',').map(str::trim).collect();
-    let one_token = |pair: &&str| {
+    let an_id = |pair: &&str| {
         let Some((_, value)) = pair.split_once([':', '=']) else {
             return false;
         };
         let value = value.trim().trim_matches(|c: char| "\"' ".contains(c));
-        !value.is_empty() && !value.contains(char::is_whitespace)
+        let marked = value.contains(|c: char| c.is_ascii_digit() || c == '#');
+        let one = !value.is_empty() && !value.contains(char::is_whitespace);
+        one && (marked || looks_random(value))
     };
-    pairs.iter().all(one_token)
+    pairs.iter().all(an_id)
 }
 
 /// How often `quote` recurs in the run, when it is in more than a quarter of its steps and in
@@ -269,19 +272,18 @@ pub(super) fn common(trace: &Trace, quote: &str) -> Option<(usize, usize)> {
     (found > most).then_some((found, steps))
 }
 
-/// Why a common `quote` can't support `claim`, if it can't: only a claim about it, which shares
-/// one of its words, may rest on it. Then it is verified and marked common.
+/// Why a common `quote` can't support `claim`, if it can't: only a claim about it may rest on
+/// it, one that has most of the words of its values (a field's key says nothing of what
+/// happened). Then it is verified and marked common.
 pub(super) fn not_about(
     claim: &str,
     quote: &str,
     (found, steps): (usize, usize),
 ) -> Option<String> {
     let claim = plain(claim);
-    let words = plain(quote);
-    let words = words.split(|c: char| !c.is_alphanumeric());
-    let about = words
-        .filter(|w| w.chars().count() >= 4 || w.chars().any(dense))
-        .any(|w| claim.contains(w));
+    let words = said_words(&plain(quote));
+    let shared = words.iter().filter(|w| claim.contains(w.as_str())).count();
+    let about = shared * 2 > words.len();
     (!about).then(|| {
         format!(
             "{quote:?} is in more than {} of the run's {steps} steps, so it isn't specific; it can \
@@ -289,6 +291,23 @@ pub(super) fn not_about(
             found - 1
         )
     })
+}
+
+/// The words of the values in `quote` that say something: of 4 letters or more, or of a script
+/// without spaces. A field's key (one token before a `:` or `=`) is left out.
+fn said_words(quote: &str) -> Vec<String> {
+    let pieces = quote.split(|c: char| "{}[],".contains(c));
+    let words = pieces.flat_map(|p| value_of(p).split(|c: char| !c.is_alphanumeric()));
+    let says = |w: &&str| w.chars().count() >= 4 || w.chars().any(dense);
+    words.filter(says).map(str::to_string).collect()
+}
+
+/// The value of a field `piece` (after a key of one token and a `:` or `=`), or all of it.
+fn value_of(piece: &str) -> &str {
+    match piece.split_once([':', '=']) {
+        Some((key, value)) if !key.trim().trim_matches(['"', '\'']).contains(' ') => value,
+        _ => piece,
+    }
 }
 
 /// True when `quote` (plain) is in something the step recorded: a text, or a value as JSON, as
@@ -375,7 +394,7 @@ mod tests {
         for id in [
             "\"id\":\"toolu_01X\"",
             "order: #W1",
-            "{\"a\": 1, \"b\": \"x\"}",
+            "{\"a\": 1, \"b\": \"x7\"}",
         ] {
             assert!(only_an_id(id), "{id}");
         }
@@ -423,6 +442,85 @@ mod tests {
             None
         );
         assert_eq!(common(&trace, "return requested"), None);
+    }
+
+    /// Common quotes, each with a claim that only names its key and one about its values.
+    const COMMON: [(&str, &str, &str); 7] = [
+        (
+            "\"error\": \"timed out\"",
+            "The error came from a wrong order id.",
+            "The lookup timed out each time.",
+        ),
+        (
+            "\"status\": \"payment declined by bank\"",
+            "The status of the order was wrong.",
+            "The bank declined the payment.",
+        ),
+        (
+            "{\"result\": \"connection refused\"}",
+            "The lookup result was empty.",
+            "Every connection was refused.",
+        ),
+        (
+            "message: inventory service unavailable",
+            "Its message was misleading.",
+            "The inventory service was unavailable.",
+        ),
+        (
+            "\"order_total\": \"refund rejected twice\"",
+            "The order total was wrong.",
+            "The refund was rejected twice.",
+        ),
+        (
+            "request=\"quota exceeded for workspace\"",
+            "The request was retried.",
+            "The workspace's quota was exceeded.",
+        ),
+        (
+            "\"error\": \"库存不足\"",
+            "The error was wrong.",
+            "库存不足 again.",
+        ),
+    ];
+
+    /// A common quote supports a claim only through what its values say, most of their words:
+    /// a key the claim happens to name is no link.
+    #[test]
+    fn a_common_quote_supports_only_a_claim_about_its_values() {
+        let counted = (5, 6);
+        for (quote, of_its_key, of_its_values) in COMMON {
+            assert!(not_about(of_its_key, quote, counted).is_some(), "{quote}");
+            assert_eq!(not_about(of_its_values, quote, counted), None, "{quote}");
+        }
+    }
+
+    /// A value that is a word (a state, a truth, an error's name) says something; one with a
+    /// digit or a `#`, or that looks random, is an id.
+    #[test]
+    fn only_a_value_that_looks_like_an_id_is_one() {
+        for said in [
+            "\"status\":\"failed\"",
+            "\"refunded\":false",
+            "\"error\":\"ConnectionRefused\"",
+            "state: cancelled",
+            "\"ok\": true, \"mode\": \"dry_run\"",
+            "\"carrier\":\"DHL\"",
+            "\"currency\":\"EUR\", \"paid\":\"no\"",
+            "{\"reason\": \"duplicate\"}",
+        ] {
+            assert!(!only_an_id(said), "{said}");
+        }
+        for id in [
+            "\"id\":\"toolu_01X\"",
+            "order: #W1",
+            "{\"a\": 1, \"b\": \"x7\"}",
+            "\"sku\":\"A-1001\", \"qty\":2",
+            "\"session\":\"q7ZpLxRkmWvTyhgfdsa\"",
+            "ticket=#4411",
+        ] {
+            assert!(only_an_id(id), "{id}");
+        }
+        assert!(found(17, "\"status\": \"return requested\"").is_empty());
     }
 
     #[test]

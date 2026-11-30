@@ -139,8 +139,9 @@ pub fn question(asked: &Asked<'_>) -> String {
     out + asked.text
 }
 
-/// The blocks that hold data: the question's own, the router's and those of the run notes.
-const BLOCKS: [&str; 11] = [
+/// The blocks that hold data: the question's own, the router's, those of the run notes, a
+/// decision model's hints after a run, and a call's result written as words.
+const BLOCKS: [&str; 13] = [
     "screen",
     "read_first",
     "summary",
@@ -152,6 +153,8 @@ const BLOCKS: [&str; 11] = [
     "before",
     "task",
     "steps",
+    "step_checks",
+    "call_result",
 ];
 
 /// `data` unable to open or close any block: the `<` of a tag that names one, in any case and
