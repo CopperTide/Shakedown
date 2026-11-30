@@ -47,3 +47,8 @@ call (24 steps, 0.15 s, $0.0004). From this trial, three changes, made before an
   passed. In both trial answers, the assistant looked at another run of the same task on its own.
   A blind conversation hides forks, so it can't see our confirming reruns. Both configurations can do
   this, and how often they did is reported.
+
+**30 Nov, after the first pass (89 of 100 answers count):** 11 answers were cut off by the provider (Kimi's
+limit of 20 calls a minute, with two questions at once). As planned, they are asked again, this time one
+at a time. I had not looked at any results, except for the last two lines of the script's output. They show
+one right and one wrong answer. Nothing else is changed.
