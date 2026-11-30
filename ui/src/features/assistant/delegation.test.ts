@@ -95,6 +95,22 @@ describe('a claim', () => {
     expect(read(claim(false, [], 'it has no evidence'))).toBe('No proof in the record: no evidence was given.');
     expect(read(claim(false, [quote(4, 'step 4 doesn’t contain "x"')]))).toBe('No proof in the record: its quote doesn’t hold.');
     expect(read(claim(false, [quote(4), quote(9, 'there is no step 9')]))).toBe('No proof in the record: 1 of its 2 quotes doesn’t hold.');
+    // Quotes that are only ids all hold, and the claim's own problem says why it still isn't verified.
+    const ids = 'its quotes are only fields with an id: quote what the step says too';
+    expect(read(claim(false, [quote(4), quote(5)], ids))).toBe(`No proof in the record: ${ids}.`);
+  });
+
+  it('marks a quote that recurs, and a claim or quote that was shortened; older results have neither', () => {
+    const c = { claim: 'c', verified: true, shortened: true,
+      evidence: [{ ...quote(17), common: true, page: '/runs/r1/b1?step=17' }, { ...quote(18), shortened: true }, quote(19)],
+      results: [{ experiment: 'e1', quote: 'q', common: true, shortened: 'yes' }] };
+    const read = (x: unknown) => delegationOf(tool(1, 'delegate', {}, { result: { results: [{ report: { answer: 'a', claims: [x] } }] } })).subagents[0].report!.claims[0];
+    const marked = read(c);
+    expect(marked.shortened).toBe(true);
+    expect(marked.verified).toBe(true);
+    expect(marked.quotes.map((q) => [q.common, q.shortened])).toEqual([[true, false], [false, true], [false, false], [true, false]]);
+    const old = read(claim(true, [quote(17)]));
+    expect([old.shortened, old.quotes[0].common, old.quotes[0].shortened]).toEqual([false, false, false]);
   });
 
   it('takes its quotes from steps, the docs and results, each with the page shaked gave or its own problem', () => {

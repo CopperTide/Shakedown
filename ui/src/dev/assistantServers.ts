@@ -1,6 +1,7 @@
 // Dev only: /api/assistant/servers as shaked answers it. A secret goes in and never comes out, a
 // new address or command line drops it, a variable sent as null keeps its saved value only on the
-// same command line, and a change on an older version is refused. The first
+// same command line, and a change on an older version is refused. A save answers with warnings
+// about arguments that look like relative paths, and never refuses them. The first
 // change of `linear` finds it changed meanwhile, to show the newer settings beside yours.
 import type { ServerSettings, ServerTest, ToolServer } from '@/model/assistant';
 
@@ -78,6 +79,23 @@ function rowOf(s: ServerSettings, old?: ToolServer): ToolServer {
   });
 }
 
+const FILES = /\.(py|js|mjs|cjs|ts|rb|php|jar|sh|json|ya?ml|toml)$/;
+
+/** shaked's test of an argument that looks like a relative path (`servers/settings.rs` `relative_path`). */
+function relativePath(arg: string): boolean {
+  const eq = arg.indexOf('=');
+  const value = !arg.startsWith('-') ? arg : eq < 0 ? '' : arg.slice(eq + 1);
+  if (value.includes('://')) return false;
+  return value.split(':').some((part) => /^(\.\/|\.\.\/|~\/)/.test(part) || ['.', '..', '~'].includes(part)
+    || (FILES.test(part) && !part.startsWith('/') && !part.startsWith('@')));
+}
+
+/** `row` as a save answers it: with what may not work as meant, never a refusal. */
+const saved = (row: ToolServer, s: ServerSettings) => ({
+  ...row,
+  warnings: (s.args ?? []).filter(relativePath).map((arg) => `The argument ${JSON.stringify(arg)} looks like a path relative to a folder. The program starts in an empty folder of its own, where it finds nothing: use an absolute path, such as /Users/you/project/${arg.replace(/^[./~]+/, '')}`),
+});
+
 function change(id: string, s: ServerSettings): [number, unknown] {
   const old = servers.find((x) => x.id === id);
   if (!old) return [404, { error: `there is no tool server ${id}` }];
@@ -93,7 +111,7 @@ function change(id: string, s: ServerSettings): [number, unknown] {
   if (kept) return [400, { error: kept }];
   const next = rowOf(s, now);
   servers = servers.map((x) => (x.id === id ? next : x));
-  return [200, next];
+  return [200, saved(next, s)];
 }
 
 function add(s: ServerSettings): [number, unknown] {
@@ -101,7 +119,7 @@ function add(s: ServerSettings): [number, unknown] {
   if (why) return [why.startsWith('there is already') ? 409 : 400, { error: why }];
   const next = rowOf(s);
   servers = [...servers, next].sort((a, b) => a.name.localeCompare(b.name));
-  return [200, next];
+  return [200, saved(next, s)];
 }
 
 /** A request to the tool servers answered; null for any other address. */

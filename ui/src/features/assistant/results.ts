@@ -8,7 +8,8 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const rows = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(asRecord) : []);
 
-export interface Evidence { step: number | null; quote: string; shows: string; page: string | null }
+/** `common`: the quote is in many other steps, and holds since the diagnosis is about it. `shortened`: it was cut. Each only when shaked says so. */
+export interface Evidence { step: number | null; quote: string; shows: string; page: string | null; common: boolean; shortened: boolean }
 export interface Fix { title: string; kind: string; detail: string }
 export interface Diagnosis {
   headline: string; cause: string; step: number | null; source: string; agent: string; confidence: string;
@@ -20,7 +21,9 @@ export function asDiagnosis(v: unknown): Diagnosis | null {
   if (!str(d.headline) || !str(d.cause)) return null;
   return {
     headline: str(d.headline), cause: str(d.cause), step: num(d.step), source: str(d.source), agent: str(d.agent), confidence: str(d.confidence),
-    evidence: rows(d.evidence).filter((e) => str(e.quote)).map((e) => ({ step: num(e.step), quote: str(e.quote), shows: str(e.shows), page: inApp(e.page) })),
+    evidence: rows(d.evidence).filter((e) => str(e.quote)).map((e) => ({
+      step: num(e.step), quote: str(e.quote), shows: str(e.shows), page: inApp(e.page), common: e.common === true, shortened: e.shortened === true,
+    })),
     fixes: rows(d.fixes).filter((f) => str(f.title)).map((f) => ({ title: str(f.title), kind: str(f.kind), detail: str(f.detail) })),
     page: inApp(d.page),
   };

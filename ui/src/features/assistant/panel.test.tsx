@@ -384,6 +384,23 @@ describe('what is drawn', () => {
     await waitFor(() => expect(calls.find((c) => c.path.endsWith('/messages'))?.body).toMatchObject({ text: 'Test this fix: Check twice. Add a rule.' }));
   });
 
+  it('a diagnosis’s quote that recurs gets a small label with a hint, isolated from the card’s words; one without the field has none', async () => {
+    mockApi(BASE);
+    const hebrew = `${String.fromCodePoint(0x5e9, 0x5dc, 0x5d5, 0x5dd)} 2`;
+    const result = {
+      headline: 'Every lookup timed out.', cause: 'The system was down.', step: 4, page: '/runs/r/b?step=4',
+      evidence: [{ step: 4, quote: '"status": "timed out"', shows: 'it timed out', page: '/runs/r/b?step=4', common: true }, { step: 6, quote: hebrew, shows: 'the note', page: '/runs/r/b?step=6' }],
+      fixes: [],
+    };
+    await openChat([user(1), tool(2, 'report_diagnosis', {}, { result })]);
+    const card = within(screen.getByRole('article', { name: 'Diagnosis' }));
+    const recurs = card.getAllByText('Recurs', { exact: false, selector: 'span[title]' });
+    expect(recurs).toHaveLength(1);
+    expect(recurs[0].closest('li')?.textContent).toContain('timed out');
+    expect([...document.querySelectorAll('article bdi')].map((b) => b.textContent)).toEqual(['"status": "timed out"', hebrew]);
+    expect(card.getByText('Quotes checked against the record')).toBeTruthy();
+  });
+
   it('a tested fix shows both sides, each rerun a link that says how it ended', async () => {
     mockApi(BASE);
     const rerun = (branch: string, status: string, cost_usd: number) => ({ branch, page: `/runs/r/${branch}`, status, seconds: 60, cost_usd });
@@ -563,6 +580,44 @@ describe('subagents', () => {
     expect(card.getByText('the model’s provider couldn’t be reached')).toBeTruthy();
   });
 
+  it('a quote that recurs and a claim or quote that was shortened get a small label with a hint; nothing else of a verified claim changes', async () => {
+    mockApi(BASE);
+    const ids = 'its quotes are only fields with an id: quote what the step says too';
+    const marked = { results: [{ agent: 'trace-investigator', state: 'reported', steps: 2, checked: { claims: 3, verified: 2 }, report: { answer: 'a', claims: [
+      { claim: 'Every read timed out.', verified: true, evidence: [{ branch: 'b1', step: 4, quote: '"status": "timed out"', page: '/runs/r1/b1?step=4', common: true }] },
+      { claim: `Step 17 released the batch ${'and more '.repeat(20)}… [3000 more bytes]`, verified: true, shortened: true,
+        evidence: [{ branch: 'b1', step: 17, quote: 'release the batch now… [900 more bytes]', page: '/runs/r1/b1?step=17', shortened: true }] },
+      { claim: 'The order was W1.', verified: false, evidence: [{ branch: 'b1', step: 2, quote: '"id":"W1"', page: '/runs/r1/b1?step=2' }], problem: ids },
+    ] } }] };
+    await openChat([user(1), tool(2, 'delegate', { tasks: [TASKS.tasks[0]] }, { result: marked })]);
+    fireEvent.click(screen.getByRole('button', { name: /^trace-investigator/ }));
+    const recurs = screen.getByText('Recurs', { exact: false, selector: 'span[title]' });
+    expect(recurs.getAttribute('title')).toMatch(/also in many other steps/);
+    // A screen reader hears the hint with the label; the eye sees the word.
+    expect(recurs.textContent).toMatch(/^Recurs.*also in many other steps/);
+    const shortened = screen.getAllByText('Shortened', { exact: false, selector: 'span[title]' });
+    expect(shortened).toHaveLength(2);
+    expect(shortened[0].getAttribute('title')).toMatch(/cut to fit/i);
+    // Both verified claims still read as verified, with their links.
+    expect(screen.getAllByRole('img', { name: 'Verified' })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Step 4' }).getAttribute('href')).toBe('/runs/r1/b1?step=4');
+    expect(screen.getByRole('link', { name: 'Step 17' })).toBeTruthy();
+    expect(screen.getAllByText('Unverified')).toHaveLength(1);
+    expect(screen.getByText(`No proof in the record: ${ids}.`)).toBeTruthy();
+  });
+
+  it('a quote or claim in right-to-left letters is isolated, so it can’t move the card’s own words', async () => {
+    mockApi(BASE);
+    const hebrew = `${String.fromCodePoint(0x5e9, 0x5dc, 0x5d5, 0x5dd)} 2`;
+    const rtl = { results: [{ agent: 'trace-investigator', state: 'reported', steps: 2, report: { answer: 'a', claims: [
+      { claim: hebrew, verified: true, shortened: true, evidence: [{ branch: 'b1', step: 4, quote: hebrew, page: '/runs/r1/b1?step=4', common: true }] },
+    ] } }] };
+    await openChat([user(1), tool(2, 'delegate', { tasks: [TASKS.tasks[0]] }, { result: rtl })]);
+    fireEvent.click(screen.getByRole('button', { name: /^trace-investigator/ }));
+    const isolated = [...document.querySelectorAll('bdi')].map((b) => b.textContent);
+    expect(isolated).toEqual([hebrew, hebrew]);
+  });
+
   it('evidence from an older shaked, without pages, is plain text', async () => {
     mockApi(BASE);
     const old = { results: [{ agent: 'trace-investigator', state: 'reported', steps: 2, report: { answer: 'a', claims: [
@@ -610,6 +665,11 @@ describe('subagents', () => {
     expect(states.some((s) => /\d of \d claims checked/.test(s))).toBe(true);
     expect(states.some((s) => s.includes('A model call failed'))).toBe(true);
     expect(screen.getByText('Fast · claude-haiku-5-5, then Standard · anthropic:claude-sonnet-5-5 · read first: the run')).toBeTruthy();
+    // Its first report marks a quote that recurs and a claim that was shortened, and says why an id alone isn't proof.
+    fireEvent.click(screen.getAllByRole('button', { name: /^trace-investigator/ })[0]);
+    expect(screen.getAllByText('Recurs', { exact: false, selector: 'span[title]' })).toHaveLength(1);
+    expect(screen.getAllByText('Shortened', { exact: false, selector: 'span[title]' })).toHaveLength(2);
+    expect(screen.getByText(/No proof in the record: its quotes are only fields with an id/)).toBeTruthy();
   });
 });
 
@@ -625,6 +685,7 @@ describe('tool servers', () => {
     tool(id, 'tools_call', { server: 'github', tool: 'create_issue', arguments: ARGS, id: 'srv-1', version: 3 }, { approval: { access: 'external', facts: FACTS }, ...more });
   const opened = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   const raw = () => [ZERO_WIDTH, CYRILLIC_A, 'srv-1'].filter((c) => document.body.textContent?.includes(c) || document.body.innerHTML.includes(c));
+  const down: Item = { id: 3, kind: 'notice', text: 'The provider is down.', error: true, retry: true };
 
   it('the card shows the arguments only as shaked’s fact escapes them, whole, and its button says what it does', async () => {
     const calls = mockApi({ ...BASE, [`POST ${S}/s1/decisions`]: {} });
@@ -654,6 +715,108 @@ describe('tool servers', () => {
     expect(screen.getAllByLabelText('The arguments it sends').map((b) => b.textContent)).toEqual([SHOWN, SHOWN]);
     expect(screen.getByText('Not shown: shaked gave no checked copy of them for this call.')).toBeTruthy();
     expect(raw()).toEqual([]);
+  });
+
+  describe('right-to-left text', () => {
+    // Hebrew, built at run time like the escapes above. shaked keeps it readable in the second fact,
+    // and escapes it in the third; a direction mark is escaped in both.
+    const SHALOM = String.fromCodePoint(0x5e9, 0x5dc, 0x5d5, 0x5dd);
+    const NOTE = `${`${SHALOM} 2 `.repeat(400)}END`;
+    const READABLE = `{"labels":["bug"],"note":"\\u202e${NOTE}"}`;
+    const STRICT = READABLE.replaceAll(SHALOM, '\\u05e9\\u05dc\\u05d5\\u05dd');
+    const THIRD = 'The same arguments with every right-to-left letter escaped';
+    const facts = [FACTS[0], `Sends these arguments: ${READABLE}`, `${THIRD}: ${STRICT}`];
+    const turned = (id: number, more: Partial<ToolItem>) =>
+      tool(id, 'tools_call', { server: 'github', tool: 'create_issue', arguments: { note: NOTE }, id: 'srv-1', version: 3 }, { approval: { access: 'external', facts }, ...more });
+
+    it('the card shows the arguments and, under them, the same with every right-to-left letter escaped, both whole', async () => {
+      mockApi(BASE);
+      await openChat([user(1), turned(2, { state: 'waiting' })], { running: true });
+      const card = within(screen.getByRole('region', { name: 'Call create_issue on github' }));
+      const [sent, strict] = [card.getByLabelText('The arguments it sends'), card.getByLabelText('The arguments with every right-to-left letter escaped')];
+      expect(sent.textContent).toBe(READABLE);
+      expect(strict.textContent).toBe(STRICT);
+      expect(strict.textContent).not.toContain(SHALOM);
+      expect(card.getByRole('heading', { name: THIRD })).toBeTruthy();
+      expect(card.getByText(/Right-to-left letters can change the order/)).toBeTruthy();
+      expect(card.queryByText(new RegExp(`^${THIRD}: `))).toBeNull();
+      // One under the other, in the same kind of box: never cut, each scrolls and is reached by Tab.
+      for (const box of [sent, strict]) {
+        expect(box.className).toMatch(/overflow-auto/);
+        expect(box.className).not.toMatch(/truncate|line-clamp/);
+        expect(box.tabIndex).toBe(0);
+      }
+      expect(sent.compareDocumentPosition(strict) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('each box is isolated left to right, so its letters can’t turn the card’s own words around', async () => {
+      mockApi(BASE);
+      await openChat([user(1), turned(2, { state: 'waiting' })], { running: true });
+      const card = within(screen.getByRole('region', { name: 'Call create_issue on github' }));
+      for (const label of ['The arguments it sends', 'The arguments with every right-to-left letter escaped']) {
+        const box = card.getByLabelText(label);
+        expect(box.getAttribute('dir')).toBe('ltr');
+        expect(box.className).toContain('[unicode-bidi:isolate]');
+      }
+      // The headings and the button are elements of their own, outside any box.
+      for (const own of [card.getByRole('heading', { name: 'Sends these arguments' }), card.getByRole('heading', { name: THIRD }), card.getByRole('button', { name: 'Send to github' })]) {
+        expect(own.closest('pre, code, [aria-label^="The arguments"]')).toBeNull();
+      }
+    });
+
+    it('however long, the buttons stay in view, outside what scrolls, and work by keyboard', async () => {
+      const calls = mockApi({ ...BASE, [`POST ${S}/s1/decisions`]: {} });
+      await openChat([user(1), turned(2, { state: 'waiting' })], { running: true });
+      const card = within(screen.getByRole('region', { name: 'Call create_issue on github' }));
+      const what = card.getByRole('group', { name: 'What would happen' });
+      expect(what.className).toMatch(/overflow-y-auto/);
+      const send = card.getByRole('button', { name: 'Send to github' });
+      expect(what.contains(send)).toBe(false);
+      expect(card.getByRole('button', { name: 'No' })).toBeTruthy();
+      expect(send.getAttribute('aria-describedby')).toBeTruthy();
+      send.focus();
+      expect(document.activeElement).toBe(send);
+      fireEvent.click(send);
+      await waitFor(() => expect(calls.find((c) => c.path.endsWith('/decisions'))?.body).toEqual({ item: 2, allow: true }));
+    });
+
+    it('after the decision, the call’s details show both, the same way', async () => {
+      mockApi(BASE);
+      await openChat([user(1), turned(2, { state: 'done', result: { server: 'github', tool: 'create_issue', text: 'Created #12' } })]);
+      opened(/Call create_issue on github/);
+      expect(screen.getByLabelText('The arguments it sends').textContent).toBe(READABLE);
+      const strict = screen.getByLabelText('The arguments with every right-to-left letter escaped');
+      expect(strict.textContent).toBe(STRICT);
+      expect(strict.getAttribute('dir')).toBe('ltr');
+    });
+
+    it('a call without the third fact, such as one saved before it, shows the arguments alone', async () => {
+      mockApi(BASE);
+      await openChat([user(1), call(2, { state: 'waiting' })], { running: true });
+      expect(screen.queryByLabelText('The arguments with every right-to-left letter escaped')).toBeNull();
+      expect(screen.queryByRole('heading', { name: THIRD })).toBeNull();
+    });
+  });
+
+  it('a result that ends with a note of left-out fields shows the note', async () => {
+    mockApi(BASE);
+    const note = '(shaked left out 2 field(s) of this result whose name held a secret value)';
+    await openChat([user(1), call(2, { state: 'done', result: { server: 'github', tool: 'create_issue', text: `Created #12\n${note}` } })]);
+    opened(/Call create_issue on github/);
+    expect(screen.getByLabelText('The answer').textContent).toBe(`Created #12\n${note}`);
+  });
+
+  it('a call the server refused with a 4xx is a plain failure with its error, never an unknown outcome', async () => {
+    mockApi(BASE);
+    const refused = 'github refused the call: the server answered HTTP 422 Unprocessable Entity: {"message":"title is required"}.';
+    await openChat([user(1), call(2, { state: 'failed', result: refused }), down]);
+    const line = screen.getByRole('button', { name: /Call create_issue on github/ });
+    expect(line.textContent).toContain('Failed');
+    expect(line.textContent).not.toMatch(/unknown/i);
+    fireEvent.click(line);
+    expect(screen.getByText(refused)).toBeTruthy();
+    expect(screen.queryByText(/Outcome unknown|may have been done/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('a program’s address reads as shaked quotes it', async () => {
@@ -688,8 +851,6 @@ describe('tool servers', () => {
     expect(screen.getByLabelText('The error').textContent).toBe('Validation failed: title is empty');
     expect(document.querySelector('img, b')).toBeNull();
   });
-
-  const down: Item = { id: 3, kind: 'notice', text: 'The provider is down.', error: true, retry: true };
 
   it('a call whose outcome is unknown doesn’t look like a failure, and nothing offers to run it again', async () => {
     mockApi(BASE);
@@ -739,13 +900,20 @@ describe('tool servers', () => {
     mockApi(BASE);
     const chat = sessions().find((s) => s.id === 'fixture-servers')!;
     await openChat(chat.items, chat);
-    expect(screen.getByRole('region', { name: 'Call create_issue on github' })).toBeTruthy();
     expect(screen.getByText(/Looking up tools of linear/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Look up tools of jira.*Failed/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Call create_issue on github.*You said no/ })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/tools_find|tools_call/);
-    // The fixture's lookalike hyphen shows escaped, never as itself.
-    expect(screen.getByLabelText('The arguments it sends').textContent).toContain('found\\u2011by\\u2011shakedown');
+    // The card waits with right-to-left text: readable, and again with each letter escaped.
+    const card = within(screen.getByRole('region', { name: 'Call add_labels on github' }));
+    expect(card.getByLabelText('The arguments with every right-to-left letter escaped').textContent).toContain('\\u05e2\\u05d3');
+    // A refused call is a plain failure; the result's note of left-out fields is in its text.
+    fireEvent.click(screen.getByRole('button', { name: /Call add_labels on github.*Failed/ }));
+    expect(screen.getByText(/github refused the call: the server answered HTTP 422/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Call search_issues on github/ }));
+    expect(screen.getByLabelText('The answer').textContent).toMatch(/shaked left out 1 field\(s\)/);
+    // The lookalike hyphen shows escaped, never as itself.
+    fireEvent.click(screen.getByRole('button', { name: /Call create_issue on github.*You said no/ }));
+    expect(screen.getAllByLabelText('The arguments it sends').some((b) => b.textContent?.includes('found\\u2011by\\u2011shakedown'))).toBe(true);
     expect(document.body.innerHTML).not.toContain('‑');
   });
 

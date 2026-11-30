@@ -5,7 +5,7 @@ import { plural } from '@/lib/plural';
 import { asRecord } from '@/lib/record';
 import type { Access, ToolItem } from '@/model/assistant';
 import { type ChangeLine, changeLines } from './changes';
-import { CALL, SENDS, argumentsOf, callOf } from './external';
+import { CALL, SENDS, STRICT, argumentsOf, callOf, strictArgumentsOf } from './external';
 import { calledOperation, operationReads } from './operations';
 import { controlTitle, toolTitle } from './toolTitles';
 
@@ -25,10 +25,12 @@ export interface Ask {
   warning: string | null;
   /** For a call to a tool server: all its arguments, as shaked's fact shows them (JSON, unreadable characters escaped). */
   sends: string | null;
+  /** The same arguments with every right-to-left letter escaped, when shaked gives them: nothing can hide in the order. */
+  strict: string | null;
 }
 
 type Input = Record<string, unknown>;
-type Words = Pick<Ask, 'action' | 'facts'> & Partial<Pick<Ask, 'changes' | 'input' | 'sends'>>;
+type Words = Pick<Ask, 'action' | 'facts'> & Partial<Pick<Ask, 'changes' | 'input' | 'sends' | 'strict'>>;
 
 /** The deletes that keep the files, so that the last one can be taken back. */
 const IN_TRASH = /^(worlds|scenarios|setups|experiments)_delete$/;
@@ -134,12 +136,14 @@ export const NO_ARGUMENTS = 'The arguments it would send can’t be shown. Say n
 
 /**
  * A call to a tool server: shaked's facts name the tool, the server and its address; the arguments
- * are shown whole, however long, only as shaked's fact escapes them.
+ * are shown whole, however long, only as shaked's fact escapes them, and again with every
+ * right-to-left letter escaped when shaked gives that too.
  */
 function calling(t: ToolItem): Words {
   const { server } = callOf(t.input);
   const sends = argumentsOf(t);
-  return { action: server ? `Send to ${server}` : 'Send', facts: sends === null ? [NO_ARGUMENTS, LEAVES] : [LEAVES], sends, input: null };
+  const facts = sends === null ? [NO_ARGUMENTS, LEAVES] : [LEAVES];
+  return { action: server ? `Send to ${server}` : 'Send', facts, sends, strict: strictArgumentsOf(t), input: null };
 }
 
 /** What the card says when the page holds work the person could lose. */
@@ -176,11 +180,12 @@ export function askOf(t: ToolItem, unsaved = false): Ask | null {
   if (!t.approval) return null;
   const words = t.name === CALL ? calling(t) : Object.hasOwn(STARTS, t.name) ? starting(STARTS[t.name], asRecord(t.input)) : operation(t, t.approval);
   const given = t.approval.facts ?? [];
-  const shown = (f: string) => f !== UNSAVED_WARNING && !(words.sends != null && f.startsWith(SENDS));
+  const drawn = (f: string) => (words.sends != null && f.startsWith(SENDS)) || (words.strict != null && f.startsWith(STRICT));
+  const shown = (f: string) => f !== UNSAVED_WARNING && !drawn(f);
   // A call to a server says first where it goes, then that it leaves.
   const facts = t.name === CALL ? [...given.filter(shown), ...words.facts] : [...words.facts, ...given.filter(shown)];
   return {
-    access: t.approval.access, title: toolTitle(t), changes: [], diff: t.approval.diff || null, sends: null, ...words, facts,
+    access: t.approval.access, title: toolTitle(t), changes: [], diff: t.approval.diff || null, sends: null, strict: null, ...words, facts,
     ...onPage(t.approval.access, given, words.input ?? null, unsaved),
   };
 }

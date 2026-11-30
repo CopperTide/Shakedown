@@ -1,6 +1,7 @@
 // Any input or result, as text a person can read: a label and a value a line, long text in a box
 // of its own, pages as links, and anything nested as JSON.
 import { CodeBlock } from '@/components/ui/code-block';
+import { cn } from '@/lib/cn';
 import { pretty } from '@/lib/format';
 import { asRecord } from '@/lib/record';
 import { inApp } from '@/lib/url';
@@ -9,9 +10,15 @@ import { PageLink } from './PageLink';
 
 const LONG = 80;
 
-/** Scrolls in its own box, also by keyboard. */
-export function TextBox({ text, label }: { text: string; label: string }) {
-  return <CodeBlock tabIndex={0} aria-label={label} className="max-h-64 text-left break-words whitespace-pre-wrap">{text}</CodeBlock>;
+/**
+ * Scrolls in its own box, also by keyboard. `ltr`: left to right and isolated, for text that may
+ * hold right-to-left letters: they reorder only inside the box, never the words around it.
+ */
+export function TextBox({ text, label, ltr = false }: { text: string; label: string; ltr?: boolean }) {
+  return (
+    <CodeBlock tabIndex={0} aria-label={label} dir={ltr ? 'ltr' : undefined}
+      className={cn('max-h-64 text-left break-words whitespace-pre-wrap', ltr && '[unicode-bidi:isolate]')}>{text}</CodeBlock>
+  );
 }
 
 function Value({ name, value }: { name: string; value: unknown }) {

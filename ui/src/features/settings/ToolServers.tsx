@@ -1,7 +1,7 @@
 // Settings › Assistant › Tool servers: the MCP servers the assistant may use, each with where it
 // is and whether a secret is saved. Add, change, test and delete; a delete asks first. Kept in
 // shaked, never in a project file, so a project can't start programs or send data away.
-import { Plus } from 'lucide-react';
+import { Plus, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { deleteServer, listServers, testServer } from '@/api/assistant';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state';
 import { useQuery } from '@/hooks/useQuery';
 import { errorMessage } from '@/lib/errors';
 import { plural } from '@/lib/plural';
-import type { ServerTest, ToolServer } from '@/model/assistant';
+import type { SavedServer, ServerTest, ToolServer } from '@/model/assistant';
 import ServerEditor from './ServerEditor';
 import { addressOf } from './servers';
 
@@ -48,13 +48,29 @@ export function TestResult({ tested }: { tested: Tested }) {
   );
 }
 
+/** What shaked says may not work as meant in the saved settings. A warning, never in the way: it was saved. */
+function Warnings({ name, warnings }: { name: string; warnings: string[] }) {
+  return (
+    <div role="status" className="grid min-w-0 gap-1 text-xs text-warn">
+      <p className="flex items-center gap-1.5 font-medium"><TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />Saved with {plural(warnings.length, 'warning')}</p>
+      {/* An argument quoted in one may be written right to left: the sentence stays left to right. */}
+      <ul dir="ltr" aria-label={`Warnings about ${name}`} className="grid gap-0.5 pl-5">
+        {warnings.map((w, i) => <li key={i} className="break-words">{w}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+/** shaked's warnings in an answer to a save; none from an older shaked. */
+const warningsOf = (s: SavedServer) => (Array.isArray(s.warnings) ? s.warnings.filter((w) => typeof w === 'string' && w.trim()) : []);
+
 function secretLine(s: ToolServer): string | null {
   if (!s.has_secret) return null;
   return s.transport === 'http' ? 'Secret saved' : `Variables saved: ${s.env.join(', ')}`;
 }
 
-function ServerRow({ s, tested, locked, onTest, onChange, onDelete }: {
-  s: ToolServer; tested?: Tested; locked: boolean; onTest: () => void; onChange: () => void; onDelete: () => void;
+function ServerRow({ s, tested, warnings, locked, onTest, onChange, onDelete }: {
+  s: ToolServer; tested?: Tested; warnings?: string[]; locked: boolean; onTest: () => void; onChange: () => void; onDelete: () => void;
 }) {
   const secret = secretLine(s);
   return (
@@ -74,6 +90,7 @@ function ServerRow({ s, tested, locked, onTest, onChange, onDelete }: {
           <Button size="sm" variant="ghost" disabled={locked} onClick={onDelete} aria-label={`Delete ${s.name}`}>Delete</Button>
         </div>
       </div>
+      {warnings && <Warnings name={s.name} warnings={warnings} />}
       {tested && <TestResult tested={tested} />}
     </li>
   );
@@ -126,11 +143,19 @@ export default function ToolServers() {
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<ToolServer | null>(null);
   const { tests, test, forget } = useTests();
+  const [warned, setWarned] = useState<Record<string, string[]>>({});
   const servers = list.data?.servers;
-  const done = (saved: boolean) => {
-    if (saved && editing) { forget(editing.id); void list.reload(); }
+  /** A save replaces the server's warnings with those of its answer. */
+  const done = (saved: SavedServer | null) => {
+    if (saved && editing) {
+      forget(editing.id);
+      const warnings = warningsOf(saved);
+      setWarned(({ [editing.id]: _, ...rest }) => (warnings.length ? { ...rest, [saved.id]: warnings } : rest));
+      void list.reload();
+    }
     setEditing(null);
   };
+  const deleted = (id: string) => { forget(id); setWarned(({ [id]: _, ...rest }) => rest); };
   const add = <Button size="sm" disabled={!!editing || !servers} onClick={() => setEditing({ id: 'new' })}><Plus aria-hidden="true" />Add a server</Button>;
   return (
     <Card title="Tool servers" hint={HINT} description={servers ? plural(servers.length, 'server') : undefined} actions={add}>
@@ -142,11 +167,11 @@ export default function ToolServers() {
           <ul className="divide-y divide-line">
             {servers.map((s) => (editing?.id === s.id
               ? <li key={s.id}><ServerEditor server={s} onDone={done} /></li>
-              : <ServerRow key={s.id} s={s} tested={tests[s.id]} locked={!!editing} onTest={() => { void test(s.id); }}
+              : <ServerRow key={s.id} s={s} tested={tests[s.id]} warnings={warned[s.id]} locked={!!editing} onTest={() => { void test(s.id); }}
                   onChange={() => setEditing({ id: s.id })} onDelete={() => setDeleting(s)} />))}
           </ul>
         )}
-      <DeleteDialog server={deleting} onClose={() => setDeleting(null)} onDeleted={() => { if (deleting) forget(deleting.id); setDeleting(null); void list.reload(); }} />
+      <DeleteDialog server={deleting} onClose={() => setDeleting(null)} onDeleted={() => { if (deleting) deleted(deleting.id); setDeleting(null); void list.reload(); }} />
     </Card>
   );
 }

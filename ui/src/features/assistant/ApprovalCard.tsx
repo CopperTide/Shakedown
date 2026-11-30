@@ -11,7 +11,8 @@ import { type Ask, askOf } from './approvals';
 import ChangeList from './ChangeList';
 import DiffView from './DiffView';
 import { unsaved } from './hands/unsaved';
-import Readable, { TextBox } from './Readable';
+import { STRICT_TITLE, SentBox, StrictBox } from './ExternalResult';
+import Readable from './Readable';
 import { useAssistant } from './useAssistant';
 
 /** Scrolls when it is long, so that the buttons under it stay in view. */
@@ -33,7 +34,13 @@ function What({ ask }: { ask: Ask }) {
         // Whole, however long: it scrolls in its own box and is never cut. Plain text, left to right.
         <section dir="ltr" className="grid min-w-0 gap-1">
           <h4 className="text-2xs font-medium text-faint">Sends these arguments</h4>
-          <TextBox text={ask.sends} label="The arguments it sends" />
+          <SentBox sends={ask.sends} />
+        </section>
+      )}
+      {ask.strict !== null && (
+        <section dir="ltr" className="grid min-w-0 gap-1">
+          <h4 className="text-2xs font-medium text-faint">{STRICT_TITLE}</h4>
+          <StrictBox strict={ask.strict} />
         </section>
       )}
       {ask.diff && <DiffView diff={ask.diff} />}
