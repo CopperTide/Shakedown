@@ -89,7 +89,7 @@ restore, so confirming restores that delete even if another delete came in betwe
 after a delete and under Project settings → Deleted files (`project.deleted` names the most recent delete). A world's
 data folder and a setup's own folder (a MADL team file) stay where they are: only the item's YAML file goes. The
 deployments of a deleted experiment are unlinked from it (`project_experiment` set to null) and noted in the delete's
-trash (`runs.json`), so its runs list under Earlier experiments, a new file with the same id starts with none, and
+trash (`runs.json`), so the Experiments page lists them by name (folded under a file of the same name), a new file with the same id starts with no deployments of its own, and
 undoing the delete links them again (`runs_relinked`). The files have moved by then, so a database failure answers
 `runs_unlinked: false` (or `runs_relinked: false`) and is logged rather than failing the request. The delete
 dialog, and the assistant's delete card, show all of this before anything is deleted. The Worlds page opens each world
