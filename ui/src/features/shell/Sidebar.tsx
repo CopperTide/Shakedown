@@ -14,7 +14,7 @@ import { FOOTER, NAV, type NavItem, isActive } from './nav';
 function RunningBadge() {
   const n = useRunningCount();
   if (!n) return null;
-  return <span aria-label={`${n} running`} title={`${n} running`} className="ml-auto grid h-4 min-w-4 place-items-center rounded-full bg-copper px-1 text-xs font-semibold text-surface tabular-nums">{n}</span>;
+  return <span aria-label={`${n} running`} title={`${n} running`} className="ml-auto grid h-4 min-w-4 place-items-center rounded-sm bg-fg px-1 text-xs font-semibold text-bg tabular-nums">{n}</span>;
 }
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {

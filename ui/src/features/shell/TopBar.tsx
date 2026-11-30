@@ -41,13 +41,13 @@ export default function TopBar({ onPalette }: { onPalette: (start?: Mode) => voi
   const section = sectionOf(pathname);
   const crumbs: Crumb[] = [...(section ? [section] : []), ...usePageCrumbs()];
   return (
-    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-3 border-b border-line bg-bg/90 px-4 backdrop-blur sm:px-8">
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-3 border-b border-line bg-bg px-4 sm:px-8">
       <Breadcrumb crumbs={crumbs} />
       <button type="button" onClick={() => onPalette()} className="hidden h-8 w-60 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-faint hover:border-line-strong sm:flex">
         <Search className="size-3.5" aria-hidden="true" /><span className="flex-1 text-left">Search…</span><Kbd>⌘K</Kbd>
       </button>
       <Button onClick={() => window.dispatchEvent(new CustomEvent(ASK_EVENT))} title="Ask the assistant (⌘J)">
-        <Sparkles className="text-copper" />Ask
+        <Sparkles />Ask
       </Button>
       <AccountMenu me={me} />
       <ToolsMenu onPalette={onPalette} />

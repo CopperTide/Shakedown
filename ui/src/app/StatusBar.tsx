@@ -36,7 +36,7 @@ function Disk({ h }: { h: Health }) {
   if (!fill) return null;
   return (
     <span className={cn('inline-flex items-center gap-2', fill.full && 'font-medium text-alarm')} title="Space used by saved worlds, and the limit above which new runs are refused">
-      {fill.full && <span aria-hidden="true">⚠</span>}
+      {fill.full && <MarkIcon glyph="⚠" className="size-3.5" />}
       {diskLine(h)}{fill.full && ' (full: new runs refused)'}
       <span aria-hidden="true" className="relative h-1.5 w-14 overflow-hidden rounded-full bg-sunken ring-1 ring-line">
         <span className={cn('absolute inset-y-0 left-0', fill.full ? 'bg-alarm' : 'bg-line-strong')} style={{ width: `${fill.fraction * 100}%` }} />
@@ -70,7 +70,7 @@ export default function StatusBar() {
   return (
     // `status-line`: the hook the capture scripts (examples/*/capture) hide the bar by.
     <footer className="status-line bottom-0 z-40 flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-3 py-1 text-xs text-muted sm:sticky">
-      {warning && <span className="font-medium text-alarm">⚠ {warning}</span>}
+      {warning && <span className="inline-flex items-center gap-1 font-medium text-alarm"><MarkIcon glyph="⚠" className="size-3.5" />{warning}</span>}
       {warning && statuses && <ApiMode statuses={statuses} />}
       {disk && <span className="ml-auto"><Disk h={h} /></span>}
     </footer>

@@ -7,7 +7,7 @@ export interface Turn { role: 'user' | 'assistant'; text: string; tools?: ToolUs
 
 /** `onSettle(i, outcome)`: the person applied or dismissed the turn's `i`th card. */
 export default function Message({ turn, onSettle }: { turn: Turn; onSettle: (card: number, outcome: 'done' | 'dismissed') => void }) {
-  if (turn.role === 'user') return <div className="max-w-[88%] self-end rounded-xl rounded-br-sm bg-sunken px-3 py-2 text-sm">{turn.text}</div>;
+  if (turn.role === 'user') return <div className="max-w-[88%] self-end rounded-lg bg-sunken px-3 py-2 text-sm">{turn.text}</div>;
   const n = turn.tools?.length ?? 0;
   return (
     <div className="grid gap-2 text-sm">

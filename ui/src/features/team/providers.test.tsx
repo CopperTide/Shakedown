@@ -49,9 +49,11 @@ describe('health line', () => {
   it('one entry per provider with glyph, word and reason; locals not checked', () => {
     const html = renderToStaticMarkup(<ProviderStatusLine statuses={HEALTH} loading={false} onCheck={() => {}} />);
     const t = text(html);
-    expect(t).toContain('✓ OpenRouter ready');
-    expect(t).toContain('✕ OpenAI unavailable : OPENAI_API_KEY is not set');
-    expect(t).toContain('✕ Anthropic (Claude) unavailable : ANTHROPIC_API_KEY is not set');
+    expect(t).toContain('OpenRouter ready');
+    expect(t).toContain('OpenAI unavailable : OPENAI_API_KEY is not set');
+    expect(t).toContain('Anthropic (Claude) unavailable : ANTHROPIC_API_KEY is not set');
+    expect(html.match(/lucide-check/g)).toHaveLength(1); // ready: a check mark
+    expect(html.match(/lucide-x/g)).toHaveLength(2); // unavailable: a cross
     expect(t).toContain('? ollama (local, 127.0.0.1:11434) not checked');
     expect(t).not.toContain('GET /api/providers asks');
     expect(html).toMatch(/<button[^>]*>Check<\/button>/);
@@ -65,7 +67,7 @@ describe('health line', () => {
     const statuses = bestProviders(got, HEALTH);
     expect(statuses).toBe(got);
     const html = renderToStaticMarkup(<ProviderStatusLine statuses={statuses} loading={false} onCheck={() => {}} />);
-    expect(text(html)).toContain('✓ ollama (local, 127.0.0.1:11434) ready');
+    expect(text(html)).toContain('ollama (local, 127.0.0.1:11434) ready');
     expect(html).toMatch(/<button[^>]*>Check again<\/button>/);
     expect(text(html)).not.toContain('not checked');
   });

@@ -7,6 +7,7 @@ import { type RuntimePlan, type RuntimeSource, base64Of, installRuntime } from '
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions, DialogContent } from '@/components/ui/dialog';
 import { Hint } from '@/components/ui/hint';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { Field, Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { errorMessage } from '@/lib/errors';
@@ -22,7 +23,7 @@ const KINDS = [{ id: 'git', label: 'Git URL' }, { id: 'archive', label: 'Archive
 export interface UpdateOf { id: string; url?: string; ref?: string; path?: string | null }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="grid gap-1"><h4 className="text-xs font-medium text-muted">{title}</h4>{children}</section>;
+  return <section className="grid gap-1"><h4 className="text-label font-semibold">{title}</h4>{children}</section>;
 }
 
 /** The packages found and what installing does; the checks once installed. */
@@ -135,7 +136,7 @@ export default function InstallRuntime({ onInstalled, update, trigger }: { onIns
       {trigger ? <span onClick={() => setOpen(true)}>{trigger}</span> : <Button variant="primary" onClick={() => setOpen(true)}><Download />Install a runtime</Button>}
       <DialogContent title={update ? `Update ${update.id}` : 'Install a runtime'}>
         <div className="grid max-h-[64vh] gap-3 overflow-auto px-4 py-3 text-sm">
-          <p role="note" className="rounded-md border border-warn/50 bg-warn-soft px-3 py-2 text-xs text-fg"><Hint hint={CODE_WARNING}>⚠ Installs and runs code on this machine</Hint></p>
+          <p role="note" className="flex items-center gap-2 rounded-md border border-warn/50 bg-warn-soft px-3 py-2 text-xs text-fg"><MarkIcon glyph="⚠" className="size-3.5 text-warn" /><Hint hint={CODE_WARNING}>Installs and runs code on this machine</Hint></p>
           <Segmented label="Source" value={s.kind} options={KINDS} onChange={s.setKind} />
           <SourceFields kind={s.kind} git={s.git} onGit={s.setGit} file={s.file} onFile={s.setFile} fixedId={update?.id} />
           {s.done && <p role="status" className="text-xs">Installed: {s.plan?.packages.length} packages registered.</p>}

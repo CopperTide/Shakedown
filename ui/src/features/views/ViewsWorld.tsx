@@ -3,6 +3,8 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { StatusChip } from '@/components/marks';
+import { MarkIcon } from '@/components/ui/mark-icon';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/cn';
 import RunMenu from '@/features/run/RunMenu';
 import { useStepParam } from '@/features/run/useStepParam';
@@ -27,14 +29,11 @@ function useParam(name: string): [string | null, (v: string) => void] {
 function ScreenTabs({ view, screen, onScreen }: { view: ViewDef; screen: ScreenDef | undefined; onScreen: (id: string) => void }) {
   if (view.screens.length < 2) return null;
   return (
-    <nav aria-label="Screens" className="flex h-full items-stretch gap-1">
-      {view.screens.map((s) => (
-        <button key={s.id} type="button" aria-current={s.id === screen?.id ? 'page' : undefined} onClick={() => onScreen(s.id)}
-          className={cn('-mb-px border-b-2 px-3 text-label font-medium', s.id === screen?.id ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg')}>
-          {s.label}
-        </button>
-      ))}
-    </nav>
+    <Tabs value={screen?.id} onValueChange={onScreen} className="self-stretch">
+      <TabsList aria-label="Screens" className="h-full items-stretch border-b-0">
+        {view.screens.map((s) => <TabsTrigger key={s.id} value={s.id} className="py-0">{s.label}</TabsTrigger>)}
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -109,7 +108,7 @@ export default function ViewsWorld({ runId, d, defs }: { runId: string; d: Branc
           <ViewPicker views={defs.views} view={view} onView={setView} />
           <ScreenTabs view={view} screen={screen} onScreen={setScreen} />
           <div className="ml-auto flex min-w-0 items-center gap-3">
-            {sd.error && <span className="truncate text-xs text-tone-critical" title={sd.error}>✕ {sd.error}</span>}
+            {sd.error && <span className="flex min-w-0 items-center gap-1 text-xs text-tone-critical" title={sd.error}><MarkIcon glyph="✕" className="size-3.5" /><span className="truncate">{sd.error}</span></span>}
             <Fallback at={shown.at} />
             <Clock live={live} playing={playing} at={shown.at} fetchedAt={shown.fetchedAt} pending={sd.pending && !playing} />
             <RunMenu runId={runId} d={d} page="world" step={s.point.seq} />

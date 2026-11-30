@@ -64,8 +64,8 @@ export default function AskDrawer() {
   return (
     <aside aria-label="Assistant" className="fixed inset-y-0 right-0 z-50 flex w-[min(440px,100vw)] flex-col border-l border-line bg-surface shadow-pop">
       <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-        <span className="grid size-7 place-items-center rounded-md bg-accent-soft text-copper"><Sparkles className="size-4" /></span>
-        <div className="flex-1"><div className="text-sm font-semibold"><Hint hint={POLICY}>Assistant</Hint></div><div className="text-xs text-faint">{page}</div></div>
+        <Sparkles aria-hidden="true" className="size-4 text-muted" />
+        <div className="flex-1"><h2 className="text-lg font-semibold"><Hint hint={POLICY}>Assistant</Hint></h2><div className="text-xs text-faint">{page}</div></div>
         <Button variant="ghost" size="icon" aria-label="Close" onClick={() => setOpen(false)}><X /></Button>
       </header>
       <div className="flex flex-1 flex-col gap-4 overflow-auto px-4 py-4">
@@ -75,7 +75,7 @@ export default function AskDrawer() {
       <footer className="grid gap-2 border-t border-line p-3">
         <Textarea aria-label="Ask the assistant" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask or tell it what to change…"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } }} />
-        <Button variant="primary" size="sm" className="justify-self-end" disabled={busy} onClick={go}>Send</Button>
+        <Button variant="primary" className="justify-self-end" disabled={busy} onClick={go}>Send</Button>
       </footer>
     </aside>
   );

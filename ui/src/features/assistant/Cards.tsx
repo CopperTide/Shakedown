@@ -24,7 +24,7 @@ function useApply(card: Card, onSettle: (outcome: 'done' | 'dismissed') => void)
 
 function Ended({ state }: { state: State }) {
   return state === 'done'
-    ? <p className="border-t border-line bg-sunken px-3 py-2 text-xs text-ok">Done.</p>
+    ? <p className="border-t border-line bg-sunken px-3 py-2 text-xs text-muted">Done.</p>
     : <p className="border-t border-line bg-sunken px-3 py-2 text-xs text-faint">Dismissed.</p>;
 }
 
@@ -32,7 +32,7 @@ function Footer({ go, label, onDismiss, dismissLabel, state }: { go: () => void;
   if (state === 'done' || state === 'dismissed') return <Ended state={state} />;
   return (
     <div className="flex gap-2 border-t border-line bg-sunken px-3 py-2">
-      <Button variant="primary" size="sm" disabled={state === 'busy'} onClick={go}>{label}</Button>
+      <Button size="sm" disabled={state === 'busy'} onClick={go}>{label}</Button>
       <span className="flex-1" />
       <Button variant="ghost" size="sm" onClick={onDismiss}>{dismissLabel}</Button>
     </div>
@@ -64,7 +64,7 @@ export function CardView({ card, onSettle }: { card: Card; onSettle: (outcome: '
     <div className="overflow-hidden rounded-lg border border-line-strong bg-surface shadow-panel">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2 text-sm font-medium">
         <span className="flex-1">{cardTitle(card)}</span>
-        {card.kind === 'confirm' && <span className="rounded-full bg-warn-soft px-2 py-1 text-xs text-warn">Needs your OK</span>}
+        {card.kind === 'confirm' && <span className="rounded-sm bg-warn-soft px-1 text-xs text-warn">Needs your OK</span>}
       </div>
       <Body card={card} a={a} />
     </div>

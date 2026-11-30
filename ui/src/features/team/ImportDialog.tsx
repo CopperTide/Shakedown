@@ -41,7 +41,7 @@ export default function ImportDialog({ open, onOpenChange, onImported }: { open:
         </div>
         <div className="flex justify-end gap-2 border-t border-line px-4 py-3">
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="primary" onClick={() => take(text)} disabled={!text.trim()}>Import</Button>
+          <Button variant="primary" onClick={() => take(text)} disabled={!text.trim()}>Import team</Button>
         </div>
       </DialogContent>
     </Dialog>

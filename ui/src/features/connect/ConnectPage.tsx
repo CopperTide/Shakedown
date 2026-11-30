@@ -6,7 +6,8 @@ import { createConnection, deleteConnection, testConnection } from '@/api/connec
 import { Button } from '@/components/ui/button';
 import { CodeBlock } from '@/components/ui/code-block';
 import { Field, Input, Textarea } from '@/components/ui/input';
-import { PageBody } from '@/components/ui/page';
+import { MarkIcon } from '@/components/ui/mark-icon';
+import { PageBody, PageHeader } from '@/components/ui/page';
 import { Segmented } from '@/components/ui/segmented';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
@@ -32,27 +33,27 @@ const shownProblem = (f: ConnectForm) => (typed(f) ? formProblem(f) : null);
 
 /** The one line under the form: testing, connected (name and round trip), or the plain reason in alarm ink. */
 function TestLine({ test, problem }: { test: TestState; problem: string | null }) {
-  const base = 'min-h-5 text-sm';
-  if (test.state === 'testing') return <p role="status" className={cn(base, 'text-muted')}>◐ Testing the connection…</p>;
+  const base = 'flex min-h-5 flex-wrap items-center gap-1 text-sm';
+  if (test.state === 'testing') return <p role="status" className={cn(base, 'text-muted')}><MarkIcon glyph="◐" className="animate-spin" />Testing the connection…</p>;
   if (test.state === 'ok') {
     return (
       <p role="status" className={base}>
-        ✓ Connected to <span className="font-medium">{test.agent.name}</span>
+        <MarkIcon glyph="✓" className="text-ok" />Connected to <span className="font-medium">{test.agent.name}</span>
         <span className="text-muted" title="Round trip"> · {Math.round(test.ms)} ms</span>
       </p>
     );
   }
   if (test.state === 'code') return <CodeTestLine t={test.result} />;
   const why = test.state === 'error' ? test.error : problem;
-  return <p role="status" className={cn(base, 'font-medium break-words text-alarm')}>{why ? `⚠ ${why}` : ''}</p>;
+  return <p role="status" className={cn(base, 'font-medium break-words text-alarm')}>{why && <><MarkIcon glyph="⚠" />{why}</>}</p>;
 }
 
 /** A Code connection's test: what its agents did, or why it didn't work and the end of the driver's stderr. */
 function CodeTestLine({ t }: { t: ConnectionTest }) {
-  if (t.ok) return <p role="status" className="min-h-5 text-sm">✓ {testLine(t)}</p>;
+  if (t.ok) return <p role="status" className="flex min-h-5 items-center gap-1 text-sm"><MarkIcon glyph="✓" className="text-ok" />{testLine(t)}</p>;
   return (
     <div role="status" className="flex flex-col gap-1 text-sm">
-      <p className="font-medium break-words text-alarm">⚠ {t.error ?? 'The test run did not work.'} <span className="font-normal text-muted">· {testLine(t)}</span></p>
+      <p className="flex flex-wrap items-center gap-1 font-medium break-words text-alarm"><MarkIcon glyph="⚠" />{t.error ?? 'The test run did not work.'} <span className="font-normal text-muted">· {testLine(t)}</span></p>
       {t.stderr_tail.trim() && <CodeBlock className="max-h-40 rounded whitespace-pre-wrap">{t.stderr_tail.trim().slice(-2000)}</CodeBlock>}
     </div>
   );
@@ -139,20 +140,22 @@ export function ConnectView({ form, test, onChange, onSubmit, onCancel }: {
   const ready = test.state === 'ok' || (test.state === 'code' && test.result.ok);
   const testable = form.kind === 'code' ? !!codeBody(form) : !!checkBody(form);
   return (
-    <PageBody width="narrow" className="max-w-xl gap-6 pt-10">
-      <h1 className="text-lg font-semibold tracking-tight">Connect your agent</h1>
-      <form onSubmit={submit} className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4 shadow-panel sm:p-6" noValidate>
-        <Segmented label="Where your agent runs" value={form.kind} options={KINDS} disabled={busy} onChange={(kind) => set({ kind })} />
-        <Fields form={form} set={set} busy={busy} />
-        <TestLine test={test} problem={shownProblem(form)} />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="primary" className="h-9 min-w-40 px-6 text-sm" disabled={busy || (!ready && !testable)}>
-            {ready ? <><Check />{form.kind === 'code' ? 'Use this connection' : 'Use this agent'}</> : <><PlugZap />{busy ? 'Testing…' : 'Test connection'}</>}
-          </Button>
-          <Button type="button" variant="ghost" className="h-9 text-muted" onClick={onCancel}>Cancel</Button>
-        </div>
-      </form>
-    </PageBody>
+    <>
+      <PageHeader title="Connect your agent" width="narrow" className="max-w-xl" />
+      <PageBody width="narrow" className="max-w-xl gap-6">
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <Segmented label="Where your agent runs" value={form.kind} options={KINDS} disabled={busy} onChange={(kind) => set({ kind })} />
+          <Fields form={form} set={set} busy={busy} />
+          <TestLine test={test} problem={shownProblem(form)} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" variant="primary" className="h-9 min-w-40 px-6 text-sm" disabled={busy || (!ready && !testable)}>
+              {ready ? <><Check />{form.kind === 'code' ? 'Use this connection' : 'Use this agent'}</> : <><PlugZap />{busy ? 'Testing…' : 'Test connection'}</>}
+            </Button>
+            <Button type="button" variant="ghost" className="h-9 text-muted" onClick={onCancel}>Cancel</Button>
+          </div>
+        </form>
+      </PageBody>
+    </>
   );
 }
 

@@ -30,11 +30,11 @@ export function WorldTime({ ms, seconds = false, className }: { ms: number | nul
 
 /** "Live 2,880×" (world time per real time), "Playing" (its rate is on the scrubber) or "Paused": the running clock's state. */
 function ClockState({ at, label }: { at: At | null; label: string }) {
-  if (at?.paused) return <span className="flex items-center gap-2 text-xs"><span aria-hidden="true" className="font-mono">‖</span>Paused</span>;
+  if (at?.paused) return <span className="flex items-center gap-2 text-xs"><Pause aria-hidden="true" className="size-3.5" />Paused</span>;
   const speed = label === 'Live' && at && at.speed > 0 ? `${Math.round(at.speed).toLocaleString('en-US')}×` : null;
   return (
     <span className="flex items-center gap-2 text-xs">
-      <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-copper" />{label}
+      <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-fg" />{label}
       {speed && <span className="font-mono text-xs text-faint tabular-nums" title="World time per real time">{speed}</span>}
     </span>
   );

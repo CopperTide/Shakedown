@@ -106,7 +106,7 @@ export default function Team() {
         actions={<><Button variant="ghost" className="text-muted" onClick={ed.reset}><RotateCcw />Reset</Button><Button variant="primary" onClick={ed.add} disabled={!ed.team}><Plus />Add agent</Button></>} />
       <PageBody width="default">
         {ed.error && <ErrorState error={ed.error} />}
-        {!ed.team && !ed.error && <Panel><LoadingState label="Loading your team…" /></Panel>}
+        {!ed.team && !ed.error && <LoadingState label="Loading your team…" />}
         {ed.team?.agents.map((a, i) => <AgentCard key={i} a={a} i={i} count={ed.team!.agents.length} openOk={openOk} list={list} ed={ed} />)}
       </PageBody>
     </>

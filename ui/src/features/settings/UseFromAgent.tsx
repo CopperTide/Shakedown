@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useMe } from '@/app/AccountMenu';
 import { CORE } from '@/api/core';
-import { Card } from '@/components/ui/card';
+import { Section } from '@/components/ui/card';
 import { Segmented } from '@/components/ui/segmented';
 
 type Tool = 'claude' | 'codex';
@@ -29,12 +29,12 @@ export function UseFromAgentView({ server, initial = 'claude' }: { server: strin
   const [tool, setTool] = useState<Tool>(initial);
   const commands = server ? hosted(server) : LOCAL;
   return (
-    <Card title="Use from an agent" hint={agentNote(!!server)}>
-      <div className="grid gap-3 p-4">
+    <Section title="Use from an agent" hint={agentNote(!!server)}>
+      <div className="grid gap-3">
         <Segmented label="Agent" value={tool} onChange={setTool} options={[{ id: 'claude', label: 'Claude Code' }, { id: 'codex', label: 'Codex' }]} />
         <pre className="whitespace-pre-wrap break-all rounded-md border border-line bg-sunken px-3 py-2 font-mono text-xs">{commands[tool]}</pre>
       </div>
-    </Card>
+    </Section>
   );
 }
 

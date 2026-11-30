@@ -1,10 +1,9 @@
-import { cn } from '@/lib/cn';
 import { formatValue } from './format';
 import { Chip, TONE_TEXT } from './tones';
 import { type KpisData, type KpisDef, asTone } from './types';
 import { useZone } from './zone';
 
-/** A strip of figures in the file's order: the label in small caps, the value large and toned. */
+/** A strip of figures in the file's order: the label small, the value large and toned. */
 export default function KpisPanel({ def, data }: { def: KpisDef; data: KpisData }) {
   const items = def.items ?? [];
   const zone = useZone();
@@ -16,10 +15,10 @@ export default function KpisPanel({ def, data }: { def: KpisDef; data: KpisData 
         const text = formatValue(got?.value, item.format, item.decimals, got?.chip, zone);
         return (
           <div key={`${i}-${item.label}`} className="flex min-w-[124px] flex-1 flex-col justify-center gap-1 border-r border-line px-3 py-2 last:border-r-0">
-            <span className="truncate text-xs leading-4 font-medium tracking-[0.04em] text-muted [font-variant-caps:all-small-caps]" title={item.label}>{item.label}</span>
+            <span className="truncate text-xs leading-4 font-medium text-muted" title={item.label}>{item.label}</span>
             {item.format === 'chip'
               ? <span className="py-1"><Chip tone={tone} className="text-xs leading-5">{text}</Chip></span>
-              : <span className={cn('font-mono text-display leading-7 font-medium tracking-tight whitespace-nowrap tabular-nums', TONE_TEXT[tone])}>{text}</span>}
+              : <span className={`font-mono text-display leading-7 font-medium tracking-tight whitespace-nowrap tabular-nums ${TONE_TEXT[tone]}`}>{text}</span>}
           </div>
         );
       })}

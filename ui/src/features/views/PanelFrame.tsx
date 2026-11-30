@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { cn } from '@/lib/cn';
 
 /** A ruled region of a screen: a title row (when there is a title or tools) over its body. */
@@ -24,7 +25,7 @@ export function PanelFrame({ id, title, meta, tools, children, className, bodyCl
 export function PanelErrorBody({ error }: { error: string }) {
   return (
     <div className="flex h-full min-h-16 items-start gap-2 px-3 py-3 text-xs text-tone-critical">
-      <span aria-hidden="true" className="font-mono">✕</span>
+      <MarkIcon glyph="✕" className="size-3.5" />
       <span className="min-w-0 font-mono break-words">{error}</span>
     </div>
   );
