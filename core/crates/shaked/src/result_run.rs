@@ -8,9 +8,15 @@
 //! 2. else the newest branch still going (running or queued): the run waits on it;
 //! 3. else the newest branch: the last attempt says why the run did not finish.
 //!
+//! Only branches that ran the run's own setup count ([`same_setup`]): a fork that changed a prompt,
+//! a model or the team, or left the world as its parent ended, measures something else, so it
+//! never scores the run (an experiment's figures stay its setups').
+//!
 //! Experiments (`suite::load`) and the runs list (`store::runs`) both use it.
 
-use crate::model::{Branch, BranchStatus};
+use serde_json::Value;
+
+use crate::model::{Branch, BranchStatus, RestoreMode};
 
 /// True when the branch ran its world to the end and was scored there: it passed, or it failed
 /// its checks with no error (an error means it stopped early and was scored as it stood).
@@ -22,13 +28,31 @@ pub fn reached_end(b: &Branch) -> bool {
     }
 }
 
+/// True when `b` ran the setup of the run's first branch `root`: the same team, no agent changes,
+/// and a world restored at its fork point (not the evaluation-only `none`).
+fn same_setup(b: &Branch, root: &Branch) -> bool {
+    let unchanged = match &b.changes {
+        Value::Null => true,
+        Value::Object(m) => m.is_empty(),
+        Value::Array(a) => a.is_empty(),
+        _ => false,
+    };
+    unchanged && b.team == root.team && b.restore_mode != Some(RestoreMode::NotRestored)
+}
+
 /// The run's result branch among `branches` (one run's); None when there are none.
 pub fn result_of(branches: &[Branch]) -> Option<&Branch> {
+    let oldest = |a: &&Branch, b: &&Branch| (a.created_at, &a.id).cmp(&(b.created_at, &b.id));
+    let root = branches
+        .iter()
+        .filter(|b| b.parent_id.is_none())
+        .min_by(oldest)
+        .or_else(|| branches.iter().min_by(oldest))?;
     let newest = |keep: &dyn Fn(&Branch) -> bool| {
         branches
             .iter()
-            .filter(|b| keep(b))
-            .max_by(|a, b| (a.created_at, &a.id).cmp(&(b.created_at, &b.id)))
+            .filter(|b| same_setup(b, root) && keep(b))
+            .max_by(oldest)
     };
     newest(&reached_end)
         .or_else(|| newest(&|b| b.status.goes_on()))
@@ -87,6 +111,22 @@ mod tests {
         ];
         assert_eq!(result_of(&ended).map(|b| b.id.as_str()), Some("fork"));
         assert!(result_of(&[]).is_none());
+    }
+
+    #[test]
+    fn a_fork_with_another_setup_never_scores_the_run() {
+        let mut changed = at("changed", 10, BranchStatus::Passed, None);
+        changed.parent_id = Some("run".into());
+        changed.changes = serde_json::json!({"agent": {"model": "other"}});
+        let mut unrestored = at("unrestored", 20, BranchStatus::Passed, None);
+        unrestored.parent_id = Some("run".into());
+        unrestored.restore_mode = Some(RestoreMode::NotRestored);
+        let tree = [
+            at("run", 0, BranchStatus::Failed, None),
+            changed,
+            unrestored,
+        ];
+        assert_eq!(result_of(&tree).map(|b| b.id.as_str()), Some("run"));
     }
 
     #[test]

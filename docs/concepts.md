@@ -429,7 +429,9 @@ again); the others wait for work; the
 
 A run and its forks are one fork tree, and one branch of it says what the run came to: its **result run**
 (`core/crates/shaked/src/result_run.rs`). It is the newest branch that reached the end (it passed, or it failed its
-checks with no error); else the newest branch still running or queued; else the newest branch. So a run whose first
+checks with no error); else the newest branch still running or queued; else the newest branch. Only branches that ran the run's own setup
+count: a fork that changed a prompt, a model or the team (or left the world unrestored) is shown in the tree but
+never scores the run, so an experiment's figures stay its setups'. So a run whose first
 branch lost its connection and whose fork finished the day is done, and scored from that fork. An experiment's
 run rows, rates and summaries count each run by its result run, and `GET /api/runs` names it
 (`result_branch_id`). The web UI words every run, fork and experiment the same way: ○ Queued, ● Running, ✓ Done
