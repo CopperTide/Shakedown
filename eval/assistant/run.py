@@ -34,6 +34,7 @@ CONFIGS = {
     "no_notes": {"notes": "off"},
     "truncated_notes": {"notes": "truncate"},
     "haiku_router": {"fast_router": True},
+    "step_checks": {"step_checks": True},
     "no_screen": {},
     "named_run": {},
 }
