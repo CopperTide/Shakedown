@@ -14,7 +14,7 @@ use crate::{
     model::Event,
     ops::OpCtx,
     trace::{
-        step::{shown, LABELS},
+        step::{adds, shown},
         Trace,
     },
 };
@@ -268,8 +268,14 @@ pub(super) fn only_an_id(quote: &str) -> bool {
 /// True when `quote` can't verify `claim` alone: it is only ids ([`only_an_id`]), or one field
 /// that is in nearly every result. That is a field `type` or `role`, or one whose value is only
 /// `true`, `false`, `null`, `ok`, `yes` or `no` and whose key shares no word with the claim:
-/// `"ok": true` proves nothing of a refund, `"refunded": false` does.
+/// `"ok": true` proves nothing of a refund, `"refunded": false` does. The display's own words
+/// don't change that: `idle: {"ok":true}` proves nothing either.
 pub(super) fn proves_nothing(claim: &str, quote: &str) -> bool {
+    let quote = plain(quote);
+    nothing_alone(claim, &quote) || nothing_alone(claim, &recorded(&quote))
+}
+
+fn nothing_alone(claim: &str, quote: &str) -> bool {
     const BARE: [&str; 6] = ["true", "false", "null", "ok", "yes", "no"];
     if only_an_id(quote) {
         return true;
@@ -364,19 +370,18 @@ fn value_of(piece: &str) -> &str {
 }
 
 /// True when `quote` (plain) is in something the step recorded (a text, or a value as JSON), or
-/// in the step's text as the steps show it, if it says something without the words that only
-/// the display adds: those, and a step's number and who did it, prove nothing.
+/// in the step's text as the steps show it, if it says something without the words that the
+/// display can add: those, and a step's number and who did it, prove nothing.
 fn holds(step: &Event, quote: &str) -> bool {
     in_a_value(&step.payload, quote)
-        || (plain(&shown(step)).contains(quote) && says_nothing(&without_labels(quote)).is_none())
+        || (plain(&shown(step)).contains(quote) && says_nothing(&recorded(quote)).is_none())
 }
 
-/// `quote` (plain) without the display's words ([`LABELS`]), where they are whole words.
-fn without_labels(quote: &str) -> String {
-    let start = format!(" {quote} ");
-    LABELS.iter().fold(start, |rest, label| {
-        rest.replace(&format!(" {} ", plain(label)), " ")
-    })
+/// `quote` (plain) without every word that the display can add ([`adds`]), also where the step
+/// recorded that word: a quote that says something says it with other words too.
+fn recorded(quote: &str) -> String {
+    let words: Vec<&str> = quote.split(' ').filter(|w| !adds(w)).collect();
+    words.join(" ")
 }
 
 /// True when `quote` (plain) is in a text of `v`, or in a part of it as JSON.
@@ -455,7 +460,10 @@ mod tests {
     fn a_quote_as_the_step_is_shown_holds() {
         for (step, quote) in [
             (17, "called return_items({\"order\":\"#W1\"}) -> "),
-            (10, "handed off to the next agent: Customer said:"),
+            (
+                10,
+                "handed off to the next agent: Customer said: \"exchange only\"",
+            ),
             (18, "thought: The order can't be cancelled."),
             (18, "asks for cancel_order({\"id\":\"#W2\"})"),
             (18, "ERROR: {\"message\":\"upstream returned 429\"}"),
@@ -469,12 +477,85 @@ mod tests {
         }
     }
 
+    /// What is wrong with the diagnosis "Refund" whose only quote is `quote`, from a step of
+    /// `kind` with `payload`.
+    fn alone(kind: EventKind, payload: Value, quote: &str) -> Vec<String> {
+        let mut t = trace();
+        t.events.push(testkit::event(20, Some("a"), kind, payload));
+        let d = serde_json::from_value(json!({
+            "branch": "b", "headline": "Refund", "cause": "c", "step": 20, "source": "agent",
+            "confidence": "high", "evidence": [{"step": 20, "quote": quote}]}));
+        problems(&d.unwrap(), &t)
+    }
+
+    /// No kind's name that the display adds makes a quote say more than its step records.
+    #[test]
+    fn the_displays_own_words_never_make_a_quote_evidence() {
+        use EventKind::*;
+        let nothing = json!({});
+        for (kind, payload, quote) in [
+            (Idle, json!({"ok": true}), "idle: {\"ok\":true}"),
+            (Idle, json!({"id": "a1b2"}), "idle: {\"id\":\"a1b2\"}"),
+            (
+                Check,
+                json!({"role": "judge"}),
+                "check: {\"role\":\"judge\"}",
+            ),
+            (Wake, nothing.clone(), "wake: {}"),
+            (AgentStart, nothing, "agent_start: {}"),
+        ] {
+            assert!(!alone(kind, payload, quote).is_empty(), "{quote}");
+        }
+    }
+
+    /// Nor do parts of its labels, or what it writes for something that wasn't recorded.
+    #[test]
+    fn parts_of_labels_and_defaults_never_make_a_quote_evidence() {
+        use EventKind::*;
+        let nothing = json!({});
+        for (kind, payload, quote) in [
+            (Finish, json!({"summary": "ok"}), "finished the run"),
+            (Finish, json!({"summary": "ok"}), "finished the run: ok"),
+            (
+                Handoff,
+                json!({"note": "ok"}),
+                "handed off to the next agent",
+            ),
+            (Handoff, json!({"note": "ok"}), "to the next agent: ok"),
+            (RunStart, nothing.clone(), "by , seed 0, scenario null"),
+            (RunStart, nothing.clone(), "run of task  by"),
+            (ToolCall, nothing.clone(), "called ?(null) -> null"),
+            (ModelCall, nothing, "model ?"),
+            (ToolCall, json!({"name": "pay", "result": true}), "-> true"),
+            (
+                ToolCall,
+                json!({"name": "x", "error": {"ok": false}}),
+                "-> ERROR: {\"ok\":false}",
+            ),
+        ] {
+            assert!(!alone(kind, payload, quote).is_empty(), "{quote}");
+        }
+    }
+
+    /// A step shown by its kind's name and its record still gives real quotes.
+    #[test]
+    fn a_quote_with_a_kinds_name_holds_when_its_record_says_something() {
+        let failed = json!({"passed": false, "why": "Refund missing for order"});
+        let quote = "check: {\"passed\":false,\"why\":\"Refund missing for order\"}";
+        assert_eq!(alone(EventKind::Check, failed, quote), Vec::<String>::new());
+        let ended = json!({"summary": "Refunded the wrong order"});
+        let quote = "finished the run: Refunded the wrong order";
+        assert_eq!(alone(EventKind::Finish, ended, quote), Vec::<String>::new());
+    }
+
     /// The labels alone, a step's number and agent, a model call's request and another step's
     /// text still prove nothing.
     #[test]
     fn what_only_the_display_adds_proves_nothing() {
         for (step, quote) in [
             (17, "[resolver] called"),
+            // "said" is a word the display can add, so one word is left: too little.
+            (10, "handed off to the next agent: Customer said:"),
             (17, "#17 [resolver] called return_items"),
             (19, "called -> ERROR:"),
             (19, ") -> ERROR:"),

@@ -313,11 +313,11 @@
   tool schemas went from 64,375 to 67,210 bytes. The tools `tools_find` and `tools_call` take 1,325 bytes of that,
   the instructions 1,394 more. They never change, so Claude's prompt cache pays for them once per conversation; a
   local model without a cache pays for them on every call.
-- **OpenAI's models called directly have list prices** in `docs/prices.toml`: the Standard tier's text models, from
-  OpenAI's pricing page of 30 November 2026, with the long-context rates above 272,000 input tokens. Runs of Codex
-  and of open agents on OpenAI now show a list-price estimate for them instead of an unknown cost, and a run with a
-  spending limit can use them. The assistant's limit counts them at their own price: GPT-5.1 and GPT-4.1 mini get
-  all 39 calls before the last, also at 150,000 tokens. A model called directly that the table doesn't list is held
+- **The assistant knows the list prices of OpenAI's models called directly** (`docs/prices-assistant.toml`): the
+  Standard tier's text models, from OpenAI's pricing page of 30 November 2026, with the long-context rates above
+  272,000 input tokens. Runs, their spending limits and their metrics don't use them: an agent of a run may ask for
+  a dearer service tier. The assistant's limit counts them at their own price: GPT-5.1 and GPT-4.1 mini get
+  all 39 calls before the last, also at 150,000 tokens. A model called directly that neither file lists is held
   at Claude Fable's price under the new limit, so it gets few calls (9 before the last at 20,000 tokens, none from
   60,000).
 
