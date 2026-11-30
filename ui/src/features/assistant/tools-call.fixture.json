@@ -1,0 +1,51 @@
+[
+  {
+    "approval": {
+      "access": "external",
+      "arguments": "{\"n\":2,\"to\":\"alice@corp.com\\u202emoc.live\"}",
+      "facts": [
+        "Calls the tool send of the tool server mail (https://m.example/mcp)",
+        "Sends these arguments: {\"n\":2,\"to\":\"alice@corp.com\\u202emoc.live\"}"
+      ]
+    },
+    "id": 1,
+    "input": {
+      "arguments": {
+        "n": 2,
+        "to": "alice@corp.com‮moc.live"
+      },
+      "id": "00000000-0000-0000-0000-000000000007",
+      "server": "mail",
+      "tool": "send",
+      "version": 3
+    },
+    "kind": "tool",
+    "name": "tools_call",
+    "state": "waiting"
+  },
+  {
+    "approval": {
+      "access": "external",
+      "arguments": "{\"note\":\"שלום 2\"}",
+      "facts": [
+        "Calls the tool send of the tool server mail (https://m.example/mcp)",
+        "Sends these arguments: {\"note\":\"שלום 2\"}",
+        "The same arguments with every right-to-left letter escaped: {\"note\":\"\\u05e9\\u05dc\\u05d5\\u05dd 2\"}"
+      ],
+      "strict_arguments": "{\"note\":\"\\u05e9\\u05dc\\u05d5\\u05dd 2\"}"
+    },
+    "id": 2,
+    "input": {
+      "arguments": {
+        "note": "שלום 2"
+      },
+      "id": "00000000-0000-0000-0000-000000000007",
+      "server": "mail",
+      "tool": "send",
+      "version": 3
+    },
+    "kind": "tool",
+    "name": "tools_call",
+    "state": "waiting"
+  }
+]

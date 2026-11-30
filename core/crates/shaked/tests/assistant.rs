@@ -71,6 +71,8 @@ struct Fx {
 enum Via {
     /// OpenAI's API, with model `m`.
     OpenAi,
+    /// OpenAI's API, with this model.
+    OpenAiModel(&'static str),
     /// OpenRouter's, with this model. It reports what each call cost (`usage.cost`), and its
     /// routers are open models.
     OpenRouter(&'static str),
@@ -86,8 +88,9 @@ impl Via {
     fn config(&self, base: &str) -> (String, ProviderConfig) {
         let endpoint = Endpoint::new(base, Some(Secret::new("k")));
         match self {
-            Via::OpenAi => (
-                "assistant:\n  model: m\n  provider: openai\n".into(),
+            Via::OpenAi => Via::OpenAiModel("m").config(base),
+            Via::OpenAiModel(model) => (
+                format!("assistant:\n  model: {model}\n  provider: openai\n"),
                 ProviderConfig {
                     openai: endpoint,
                     ..ProviderConfig::default()

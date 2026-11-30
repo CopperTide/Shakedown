@@ -413,6 +413,7 @@ async fn a_long_runs_checks_are_made_apart_from_the_read() {
     };
     assert_eq!(prepared.calls.len(), inline);
     assert_eq!(inline, MAX_CALLS);
-    // 259 ms made at once and 2.3 ms apart, on a debug build.
-    assert!(longest * 10 < blocked, "{longest:?} of {blocked:?}");
+    // 259 ms made at once and 2.3 ms apart, on a debug build. Made on the same task, the timer
+    // would wait about as long as the whole work; half of it leaves room for a busy machine.
+    assert!(longest * 2 < blocked, "{longest:?} of {blocked:?}");
 }

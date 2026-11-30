@@ -171,7 +171,7 @@ impl Settings {
                 format!(
                     "The argument {arg:?} looks like a path relative to a folder. The program \
                      starts in an empty folder of its own, where it finds nothing: use an \
-                     absolute path, such as /Users/you/project/{}",
+                     absolute path, such as /path/to/project/{}",
                     arg.trim_start_matches(['.', '/', '~'])
                 )
             })
@@ -386,6 +386,12 @@ mod tests {
                 "{w:?}"
             );
         }
+        // The example is no one system's home folder.
+        let w = program("python3", &["./server.py"]).warnings();
+        assert!(
+            w[0].ends_with("such as /path/to/project/server.py"),
+            "{w:?}"
+        );
     }
 
     /// The database keeps a header's name to 100 characters: a longer one is the person's to

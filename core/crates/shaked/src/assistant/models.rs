@@ -162,15 +162,11 @@ impl Models {
         &self.fast
     }
 
-    /// Every model these may call: the tiers and the routers, and the backup's tiers.
-    pub fn all(&self) -> Vec<&Model> {
+    /// Every model that may answer: the tiers, and the backup's tiers.
+    pub fn answering(&self) -> Vec<&Model> {
         let tiers = [&self.fast, &self.main, &self.deep];
         let backup = self.backup.iter().flat_map(|b| [&b.fast, &b.main, &b.deep]);
-        tiers
-            .into_iter()
-            .chain(&self.routers)
-            .chain(backup)
-            .collect()
+        tiers.into_iter().chain(backup).collect()
     }
 }
 

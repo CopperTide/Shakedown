@@ -2,7 +2,7 @@
 #
 # Each entry is the public list price, in US dollars per million tokens, of one model on one
 # provider: the base input price and the output price. An entry may also list its cache prices
-# (`cache_write_per_mtok`, 5-minute writes, and `cache_read_per_mtok`; else 1.25 and 0.1 times the
+# (`cache_write_per_mtok`, the write that shaked's requests make, and `cache_read_per_mtok`; else 1.25 and 0.1 times the
 # input price) and a long-context tier (`long_context_above` prompt tokens in one call, then
 # `long_input_per_mtok` and `long_output_per_mtok`; the cache prices scale with the input price).
 # The run spend limit prices each model call live with these (`max_cost_usd`). Batch discounts and
@@ -56,3 +56,325 @@ as_of = "2026-10-06"
 
 # Claude Haiku 5.5's price depends on the prompt's length (two tiers): a per-agent token total
 # can't tell them apart, so totals are never priced with it; one call at a time is (the spend limit).
+
+# OpenAI, called directly: the Standard tier's text models only. Batch, Flex, Fast (Priority) and
+# Ultrafast prices, regional endpoints (10% more) and background discounts are not modelled.
+# - Long context starts above 272K input tokens ("Short context: ≤272K input tokens").
+# - `cache_write_per_mtok` is the 12-hour write price, the dearer of the two the page lists. shaked
+#   asks for no cache duration, and the page doesn't say which one a request without one gets.
+# - Where the page lists no cached input price ("-"), a cached read is priced as fresh input: the
+#   0.1 default would count it at a tenth of what the page promises. A missing write price keeps the
+#   1.25 default, which counts more than fresh input.
+# Left out: gpt-5.6-sol (its promotional price ends on 2026-11-30, and the page doesn't say what
+# follows), chat-latest (an alias whose model changes), gpt-5-search-api (each search is also
+# billed per call), the Trusted Access, legal and healthcare models (promotional or by approval),
+# and the image, audio, realtime, transcription, embedding and fine-tuned models.
+
+[[price]]
+provider = "openai"
+model = "gpt-6.2-astra"
+input_per_mtok = 8.00
+output_per_mtok = 40.00
+cache_read_per_mtok = 0.40
+cache_write_per_mtok = 20.00
+long_context_above = 272000
+long_input_per_mtok = 16.00
+long_output_per_mtok = 60.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-6.2-sol"
+input_per_mtok = 2.00
+output_per_mtok = 10.00
+cache_read_per_mtok = 0.10
+cache_write_per_mtok = 5.00
+long_context_above = 272000
+long_input_per_mtok = 4.00
+long_output_per_mtok = 15.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-6-astra"
+input_per_mtok = 10.00
+output_per_mtok = 50.00
+cache_read_per_mtok = 1.00
+cache_write_per_mtok = 25.00
+long_context_above = 272000
+long_input_per_mtok = 20.00
+long_output_per_mtok = 75.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-6.1-sol"
+input_per_mtok = 2.00
+output_per_mtok = 10.00
+cache_read_per_mtok = 0.10
+cache_write_per_mtok = 5.00
+long_context_above = 272000
+long_input_per_mtok = 4.00
+long_output_per_mtok = 15.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-6.1-terra"
+input_per_mtok = 1.00
+output_per_mtok = 5.00
+cache_read_per_mtok = 0.05
+cache_write_per_mtok = 2.50
+long_context_above = 272000
+long_input_per_mtok = 2.00
+long_output_per_mtok = 7.50
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-6-luna"
+input_per_mtok = 0.10
+output_per_mtok = 0.50
+cache_read_per_mtok = 0.01
+cache_write_per_mtok = 0.25
+long_context_above = 272000
+long_input_per_mtok = 0.20
+long_output_per_mtok = 0.75
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-6-sol"
+input_per_mtok = 2.00
+output_per_mtok = 10.00
+cache_read_per_mtok = 0.20
+cache_write_per_mtok = 5.00
+long_context_above = 272000
+long_input_per_mtok = 4.00
+long_output_per_mtok = 15.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.6-terra"
+input_per_mtok = 2.00
+output_per_mtok = 12.00
+cache_read_per_mtok = 0.20
+cache_write_per_mtok = 5.00
+long_context_above = 272000
+long_input_per_mtok = 4.00
+long_output_per_mtok = 18.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.6-luna"
+input_per_mtok = 0.20
+output_per_mtok = 1.20
+cache_read_per_mtok = 0.02
+cache_write_per_mtok = 0.50
+long_context_above = 272000
+long_input_per_mtok = 0.40
+long_output_per_mtok = 1.80
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.5"
+input_per_mtok = 5.00
+output_per_mtok = 30.00
+cache_read_per_mtok = 0.50
+long_context_above = 272000
+long_input_per_mtok = 10.00
+long_output_per_mtok = 45.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.5-pro"
+input_per_mtok = 30.00
+output_per_mtok = 180.00
+cache_read_per_mtok = 30.00
+long_context_above = 272000
+long_input_per_mtok = 60.00
+long_output_per_mtok = 270.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.4"
+input_per_mtok = 2.50
+output_per_mtok = 15.00
+cache_read_per_mtok = 0.25
+long_context_above = 272000
+long_input_per_mtok = 5.00
+long_output_per_mtok = 22.50
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.4-pro"
+input_per_mtok = 30.00
+output_per_mtok = 180.00
+cache_read_per_mtok = 30.00
+long_context_above = 272000
+long_input_per_mtok = 60.00
+long_output_per_mtok = 270.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.4-mini"
+input_per_mtok = 0.75
+output_per_mtok = 4.50
+cache_read_per_mtok = 0.075
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.4-nano"
+input_per_mtok = 0.20
+output_per_mtok = 1.25
+cache_read_per_mtok = 0.02
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.3-codex"
+input_per_mtok = 1.75
+output_per_mtok = 14.00
+cache_read_per_mtok = 0.175
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.2"
+input_per_mtok = 1.75
+output_per_mtok = 14.00
+cache_read_per_mtok = 0.175
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.2-pro"
+input_per_mtok = 21.00
+output_per_mtok = 168.00
+cache_read_per_mtok = 21.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5.1"
+input_per_mtok = 1.25
+output_per_mtok = 10.00
+cache_read_per_mtok = 0.125
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5"
+input_per_mtok = 1.25
+output_per_mtok = 10.00
+cache_read_per_mtok = 0.125
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5-mini"
+input_per_mtok = 0.25
+output_per_mtok = 2.00
+cache_read_per_mtok = 0.025
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5-nano"
+input_per_mtok = 0.05
+output_per_mtok = 0.40
+cache_read_per_mtok = 0.005
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-5-pro"
+input_per_mtok = 15.00
+output_per_mtok = 120.00
+cache_read_per_mtok = 15.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-4.1"
+input_per_mtok = 2.00
+output_per_mtok = 8.00
+cache_read_per_mtok = 0.50
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-4.1-mini"
+input_per_mtok = 0.40
+output_per_mtok = 1.60
+cache_read_per_mtok = 0.10
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-4o"
+input_per_mtok = 2.50
+output_per_mtok = 10.00
+cache_read_per_mtok = 1.25
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "gpt-4o-mini"
+input_per_mtok = 0.15
+output_per_mtok = 0.60
+cache_read_per_mtok = 0.075
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "o3-pro"
+input_per_mtok = 20.00
+output_per_mtok = 80.00
+cache_read_per_mtok = 20.00
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"
+
+[[price]]
+provider = "openai"
+model = "o3"
+input_per_mtok = 2.00
+output_per_mtok = 8.00
+cache_read_per_mtok = 0.50
+source = "https://developers.openai.com/api/docs/pricing"
+as_of = "2026-11-30"

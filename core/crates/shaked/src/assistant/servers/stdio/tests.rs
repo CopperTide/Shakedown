@@ -79,12 +79,14 @@ async fn a_program_is_listed_and_called_one_line_at_a_time() {
 /// limit; when it takes longer, the error says how far it got, from its error output.
 #[tokio::test]
 async fn a_slow_first_start_says_how_far_it_got() {
-    let slow = vec![("SLOW_START".to_string(), "1.2".to_string())];
+    // Three seconds to start, and half of that to fail in: a busy machine still has a second and
+    // a half to start Python and write the first part.
+    let slow = vec![("SLOW_START".to_string(), "3".to_string())];
     let mut client = Client::new(connect_with(slow.clone()));
     let listed = client.tools(Duration::from_secs(20)).await;
     assert_eq!(listed.unwrap().tools.len(), 11);
     let mut client = Client::new(connect_with(slow));
-    let Err(Failure::NotSent(why)) = client.tools(Duration::from_millis(700)).await else {
+    let Err(Failure::NotSent(why)) = client.tools(Duration::from_millis(1_500)).await else {
         panic!("a start that takes too long sent nothing");
     };
     assert!(why.contains("fetching part"), "{why}");

@@ -17,7 +17,9 @@ use super::super::diagnosis::{
     common, in_a_value, list, not_about, plain, proves_nothing, quote_problem, says_nothing, step,
     strict, text, ONLY_IDS,
 };
-use crate::{library::Library, ops::docs_ops::library, ops::OpCtx, trace::Trace};
+use crate::{
+    library::Library, ops::docs_ops::library, ops::OpCtx, text::percent_encoded, trace::Trace,
+};
 
 pub const REPORT: &str = "report";
 /// The most lines one quote from the docs may name.
@@ -257,7 +259,8 @@ fn in_lines(library: &Library, d: &DocQuote) -> Found {
             d.file, d.quote
         ));
     }
-    let file = escaped(&d.file);
+    // For a query string: a `/` may stay.
+    let file = percent_encoded(&d.file, b"/", true);
     Ok(format!(
         "/api/docs/read?file={file}&from={}&lines={lines}",
         d.from
@@ -339,17 +342,6 @@ fn longest_list(v: &Value) -> &[Value] {
     inner
         .map(longest_list)
         .fold(own, |a, b| if b.len() > a.len() { b } else { a })
-}
-
-/// `text` for a query string: anything but letters, digits and `-._~/` as `%XX`.
-fn escaped(text: &str) -> String {
-    let keep = |b: u8| b.is_ascii_alphanumeric() || b"-._~/".contains(&b);
-    (text.bytes())
-        .map(|b| match keep(b) {
-            true => (b as char).to_string(),
-            false => format!("%{b:02X}"),
-        })
-        .collect()
 }
 
 impl Claim {

@@ -17,7 +17,8 @@ import ServerEditor from './ServerEditor';
 import { addressOf } from './servers';
 
 const HINT = 'Other tools for the assistant, from MCP servers you connect: a URL, or a program on this computer. '
-  + 'The assistant asks you before every call, with the server, the tool and all it sends. '
+  + 'The assistant asks you before every call of a tool, with the server, the tool and all it sends. '
+  + 'Testing a server, or finding its tools, starts or contacts it without asking. '
   + 'They are kept in shaked, never in a project file. Secrets are kept like passwords and never shown again.';
 
 type Tested = { busy: true } | { busy: false; result: ServerTest };

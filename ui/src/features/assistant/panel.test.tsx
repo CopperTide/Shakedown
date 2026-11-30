@@ -8,6 +8,7 @@ import { sessions } from '@/dev/assistantData';
 import { forgetShared } from '@/hooks/query';
 import { useOnScreen } from '@/hooks/useOnScreen';
 import type { Item, SessionView, ToolItem } from '@/model/assistant';
+import { NO_ARGUMENTS } from './approvals';
 import AskButton from './AskButton';
 import AssistantDock from './AssistantDock';
 import { assistant } from './AssistantStore';
@@ -817,6 +818,15 @@ describe('tool servers', () => {
     expect(screen.getByText(refused)).toBeTruthy();
     expect(screen.queryByText(/Outcome unknown|may have been done/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('a card whose arguments can’t be shown offers no Send, only No', async () => {
+    mockApi(BASE);
+    await openChat([user(1), call(2, { state: 'waiting', approval: { access: 'external', facts: [FACTS[0]] } })], { running: true });
+    const card = within(screen.getByRole('region', { name: 'Call create_issue on github' }));
+    expect(card.getByText(NO_ARGUMENTS)).toBeTruthy();
+    expect(card.queryByRole('button', { name: /^Send/ })).toBeNull();
+    expect(card.getByRole('button', { name: 'No' })).toBeTruthy();
   });
 
   it('a program’s address reads as shaked quotes it', async () => {

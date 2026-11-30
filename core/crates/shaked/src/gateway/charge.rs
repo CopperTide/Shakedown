@@ -172,17 +172,33 @@ mod tests {
         assert_eq!(input_tokens(&tiny), 1000);
     }
 
+    /// Bedrock has no prices in the table, so nothing bounds its cost.
     #[test]
     fn a_cost_not_even_a_ceiling_bounds_puts_only_a_limited_run_over() {
-        let openai = ProviderConfig::default().resolve(Some("openai")).unwrap();
+        let config = ProviderConfig::default();
+        let bedrock = config.resolve(Some("bedrock:us-east-1")).unwrap();
         let limited = Budget::new(Some(1.0));
-        let unpriced = linked(&limited, (&openai, &spoke()), None, false);
+        let unpriced = linked(&limited, (&bedrock, &spoke()), None, false);
         assert!(!unpriced.estimated, "{unpriced:?}");
         let why = limited.forced().unwrap();
         assert!(why.contains("is unknown"), "{why}");
         let unlimited = Budget::new(None);
-        linked(&unlimited, (&openai, &spoke()), None, true);
+        linked(&unlimited, (&bedrock, &spoke()), None, true);
         assert_eq!(unlimited.over(), None, "nothing to keep to");
+    }
+
+    /// OpenAI has list prices now: a call whose cost isn't known is charged at the dearest of
+    /// them, and a limited run goes on.
+    #[test]
+    fn an_openai_call_is_bounded_by_its_dearest_listed_price() {
+        let openai = ProviderConfig::default().resolve(Some("openai")).unwrap();
+        let limited = Budget::new(Some(1.0));
+        let charge = linked(&limited, (&openai, &spoke()), None, false);
+        let (inp, out) = crate::prices::table().highest("openai").unwrap();
+        assert_eq!((inp, out), (75.0, 270.0), "gpt-5.5-pro's long context");
+        let ceiling = (1000.0 * inp + 100.0 * out) / 1e6;
+        assert_eq!((charge.usd, charge.estimated), (Some(ceiling), true));
+        assert!(limited.forced().is_none());
     }
 
     #[test]

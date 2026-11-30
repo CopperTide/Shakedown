@@ -732,7 +732,7 @@ Details in [reference.md](reference.md#ask-about-a-step).
 - API mode with OpenAI, Anthropic or Bedrock: they report no price, so each call is priced at `docs/prices.toml`
   (cache writes and cache hits at their own rates, as the gateway charges them) for the models it lists, and the
   agent's end is labelled `list_price_estimate`; a model it doesn't list leaves the cost `unknown`. The table lists
-  Anthropic's models only for now, so OpenAI and Bedrock calls stay `unknown`. The model calls themselves keep no
+  Anthropic's models and OpenAI's Standard text models, so Bedrock calls stay `unknown`. The model calls themselves keep no
   provider label.
 - These labels are the providers' own. The metrics above also estimate a cost from `docs/prices.toml` where no
   provider reported one.

@@ -33,9 +33,17 @@ pub struct Options {
     pub escalate: bool,
     /// When a failed run is read, have a decision model check its agents' steps and say where
     /// to look first. The run's steps go to OpenRouter and the model's host.
+    #[serde(skip_serializing_if = "is_off")]
     pub step_checks: bool,
     /// Let a decision model choose the skill, beside the router.
+    #[serde(skip_serializing_if = "is_off")]
     pub decide_skill: bool,
+}
+
+/// True for an option that is off. An option added off by default is saved only when on: an
+/// older shaked refuses a field it doesn't know, and would then not open the conversation.
+fn is_off(on: &bool) -> bool {
+    !on
 }
 
 impl Default for Options {
@@ -99,5 +107,37 @@ impl Tier {
             Tier::Main => "main",
             Tier::Deep => "deep",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An option that is off by default isn't saved while it is off, so an older shaked, which
+    /// refuses fields it doesn't know, still opens a conversation saved with the defaults.
+    #[test]
+    fn options_off_by_default_are_saved_only_when_on() {
+        let saved = serde_json::to_value(Options::default()).unwrap();
+        for name in ["step_checks", "decide_skill"] {
+            assert!(saved.get(name).is_none(), "{name}: {saved}");
+        }
+        let back: Options = serde_json::from_value(saved).unwrap();
+        assert_eq!(back, Options::default());
+    }
+
+    /// One that is on is saved, and opens again as it was.
+    #[test]
+    fn an_option_that_is_on_is_saved_and_opens_again() {
+        let on = Options {
+            step_checks: true,
+            decide_skill: true,
+            ..Options::default()
+        };
+        let saved = serde_json::to_value(&on).unwrap();
+        assert_eq!(saved["step_checks"], true);
+        assert_eq!(saved["decide_skill"], true);
+        let back: Options = serde_json::from_value(saved).unwrap();
+        assert_eq!(back, on);
     }
 }

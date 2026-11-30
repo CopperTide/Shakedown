@@ -192,6 +192,7 @@ fn previewed(args: Value, shown: &Value) -> Needs {
             files: vec![],
         },
         input: agreed(args, shown),
+        sends: None,
     })
 }
 
@@ -207,6 +208,7 @@ fn yes(access: &'static str, diff: Option<String>, input: Value) -> Needs {
         diff,
         stakes: Stakes::default(),
         input,
+        sends: None,
     })
 }
 
@@ -219,6 +221,7 @@ async fn spending(ctx: &OpCtx<'_>, op: &'static Operation, input: Value) -> Need
             diff: None,
             stakes,
             input,
+            sends: None,
         }),
     }
 }

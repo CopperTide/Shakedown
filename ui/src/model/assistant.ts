@@ -35,8 +35,12 @@ export interface ToolItem {
   /** For `delegate`: a row per subagent, in the order of its tasks. It stays once they ended. Read it with `delegation.ts`. */
   subagents?: SubagentRow[];
   /** What the person decides before it runs. */
-  /** `facts`: what it would use and may spend, as shaked worked it out. A yes counts only while they stay true. */
-  approval?: { access: Access; facts?: string[]; diff?: string };
+  /**
+   * `facts`: what it would use and may spend, as shaked worked it out. A yes counts only while they stay true.
+   * `arguments`, `strict_arguments`: for a call to a tool server, all its arguments as shaked escapes them
+   * (`transcript.rs` `Approval`). Calls saved before them have only the facts. Read them with `external.ts`.
+   */
+  approval?: { access: Access; facts?: string[]; diff?: string; arguments?: string; strict_arguments?: string };
   /** What came of it; the error as a string when it failed, and a very large result as a string too. */
   result?: unknown;
   seconds?: number;

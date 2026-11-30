@@ -2,12 +2,16 @@
 //! a failed provider leaves for the backup, what a last call that can't pay to read a step's
 //! results still keeps, and what a router that times out costs.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use serde_json::{json, Value};
 use shaked::assistant::session::Session;
 
 use super::{call, calls, of, text, with_options, Fx, Via};
+use crate::support::fake_decisions::Reply;
 use crate::support::fake_llm::{fake_streaming_llm, fake_streaming_llm_with};
 use crate::support::fake_prices::{hosts, HostPrice};
 use crate::support::{records, run};
@@ -99,6 +103,25 @@ fn a_model_dearer_than_any_listed_ends_under_the_limit() {
     });
 }
 
+/// OpenAI's dearest model in the table, called directly ($30 in and $180 out a million, $60
+/// and $270 above 272K tokens, its cache read at the full input price): a question that keeps
+/// reading costs its list price, and still ends with its last answer under the limit.
+#[test]
+fn a_question_on_openais_dearest_model_stays_under_the_limit() {
+    run(async {
+        let llm = fake_streaming_llm_with(keeps_reading(60_000, (30.0, 180.0, 30.0))).await;
+        let fx = Fx::via("openaipro", llm, Via::OpenAiModel("gpt-5.5-pro")).await;
+        let fx = with_options(fx, json!({"routing": "off", "brief": false})).await;
+        fx.ask("Look around").await;
+        let view = fx.ended().await;
+        let end = of(&view, "end")[0].clone();
+        let charged = end["usage"]["cost_usd"].as_f64().unwrap();
+        assert!(charged > 1.0 && charged <= 3.0, "${charged}");
+        assert_eq!(end["usage"]["unpriced_calls"], 0, "it has a price: {end}");
+        assert_eq!(of(&view, "text").last().unwrap()["text"], "Done.", "{view}");
+    });
+}
+
 /// The list is asked for without a key, and once an hour, not for each question.
 #[test]
 fn the_price_list_is_asked_for_without_a_key() {
@@ -115,6 +138,63 @@ fn the_price_list_is_asked_for_without_a_key() {
         assert!(seen.iter().all(|s| s.authorization.is_none()), "{seen:?}");
         let kimi = seen.iter().filter(|s| s.model == KIMI).count();
         assert_eq!(kimi, 1, "{seen:?}");
+    });
+}
+
+/// A list that never comes in time: it answers after a minute.
+fn hanging(model: &str) -> Reply {
+    Reply::After(
+        Duration::from_secs(60),
+        Box::new(hosts(model, &[CHEAP, DEAR])),
+    )
+}
+
+/// The routers of an OpenRouter key have no price of their own. A question on Claude still
+/// never waits for their list: it is asked for in the background, and the first call (the
+/// router's) is made at once. Before that change it came after the 2 seconds a question waits.
+#[test]
+fn a_question_on_claude_never_waits_for_a_routers_price() {
+    run(async {
+        let plan = json!({"tier": "main", "read_first": [], "docs_query": "", "skill": ""});
+        let answers = vec![call("route", plan), text("Done.")];
+        let llm = fake_streaming_llm(answers).await;
+        for router in ["openai/gpt-oss-120b", "deepseek/deepseek-v4.1-flash-1017"] {
+            llm.prices.list(router, hanging(router));
+        }
+        let fx = Fx::via("routerprice", llm, Via::Claude).await;
+        let fx = with_options(fx, json!({"brief": false})).await;
+        let asked = Instant::now();
+        fx.ask("How many worlds?").await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "end")[0]["end"], "done", "{view}");
+        let first = fx.llm.seen.lock().unwrap()[0].at;
+        let waited = first.duration_since(asked);
+        assert!(waited < Duration::from_millis(1_500), "{waited:?}");
+        let seen = fx.llm.prices.seen();
+        assert!(
+            seen.iter().any(|s| s.model == "openai/gpt-oss-120b"),
+            "{seen:?}"
+        );
+    });
+}
+
+/// A model on OpenRouter that answers without a price of its own needs its list: the question
+/// waits for it, but 2 seconds at most, and then goes on, priced as before.
+#[test]
+fn a_question_waits_at_most_two_seconds_for_its_models_price() {
+    run(async {
+        let llm = fake_streaming_llm(vec![text("Done.")]).await;
+        llm.prices.list(KIMI, hanging(KIMI));
+        let fx = Fx::via("modelprice", llm, Via::OpenRouter(KIMI)).await;
+        let fx = with_options(fx, json!({"routing": "off", "brief": false})).await;
+        let asked = Instant::now();
+        fx.ask("Look around").await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "end")[0]["end"], "done", "{view}");
+        let first = fx.llm.seen.lock().unwrap()[0].at;
+        let waited = first.duration_since(asked);
+        let (least, most) = (Duration::from_millis(1_900), Duration::from_secs(10));
+        assert!(waited >= least && waited < most, "{waited:?}");
     });
 }
 

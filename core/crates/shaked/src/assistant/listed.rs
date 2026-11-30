@@ -11,10 +11,13 @@
 //! so it can't lapse in the middle of a question, and a failed fetch never takes it away. A
 //! failed fetch is tried again after [`RETRY`]. A host with an odd price (missing, zero,
 //! negative or above [`ABSURD`]) may hide a dearer one, so beside it each kind of price is the
-//! dearer of the other hosts' highest and the dearest model's of the table. A list that can't be
-//! had within [`PATIENCE`], or has no host that isn't odd, leaves the model priced as before:
-//! like the dearest model of the table. A model with a price of its own in the table, one on a
-//! server the person runs (`local:<name>`), and one of any other provider are never looked up.
+//! dearer of the other hosts' highest and the table's stand-in for an unknown price (Claude
+//! Fable's). A question waits for the lists of the models that may answer it, at most
+//! [`PATIENCE`], beside its other first work; a router's list is asked for in the background, so
+//! a question never waits for it. A list that isn't there by then, or has no host that isn't odd,
+//! leaves the model priced as before: at the stand-in. A model with a price of its own in the
+//! table, one on a server the person runs (`local:<name>`), and one of any other provider are
+//! never looked up.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -37,8 +40,8 @@ const FRESH: Duration = Duration::from_secs(60 * 60);
 const RETRY: Duration = Duration::from_secs(60);
 /// The longest a question waits for the lists, all of them together.
 pub const PATIENCE: Duration = Duration::from_secs(2);
-/// The most a million tokens of any kind may cost, in dollars. Twenty times the dearest output
-/// of the table; a higher price is taken for a wrong list.
+/// The most a million tokens of any kind may cost, in dollars: twenty times Claude Fable's
+/// output, nearly four times the dearest of the table; a higher price is taken for a wrong list.
 const ABSURD: f64 = 1_000.0;
 /// What a cache write and a cache read cost when a host lists none, times its input price.
 const CACHE_WRITE: f64 = 1.25;
@@ -69,6 +72,22 @@ static FOUND: LazyLock<Mutex<HashMap<String, Found>>> = LazyLock::new(Mutex::def
 pub fn price(model: &Model) -> Option<Arc<Price>> {
     let found = FOUND.lock().unwrap_or_else(|e| e.into_inner());
     found.get(&key(model)?)?.price.clone()
+}
+
+/// Finds the prices a question needs: those of the models that may answer it (`answering`),
+/// within [`PATIENCE`]; those of its `routers` in the background. A question never waits for a
+/// router's price, and a router without one is priced as before until it comes.
+pub async fn load_for(http: &reqwest::Client, answering: &[&Model], routers: &[Model]) {
+    let answers = |r: &Model| answering.iter().any(|m| key(m) == key(r));
+    let routers: Vec<Model> = (routers.iter())
+        .filter(|r| wants(r) && !answers(r))
+        .cloned()
+        .collect();
+    if !routers.is_empty() {
+        let http = http.clone();
+        tokio::spawn(async move { load(&http, &routers).await });
+    }
+    load(http, answering.iter().copied()).await;
 }
 
 /// Finds the price of each of `models` that has none of its own and none found in the hour,
@@ -128,7 +147,7 @@ async fn fetch(http: &reqwest::Client, model: &Model) -> Option<Price> {
     let Some(price) = highest(&body["data"]["endpoints"]) else {
         eprintln!(
             "shaked: OpenRouter's list of prices for {} looks wrong, so the assistant's limit \
-             keeps the last price it found for it, or prices it like the dearest model it knows",
+             keeps the last price it found for it, or prices it like Claude Fable",
             model.name
         );
         return None;
@@ -146,13 +165,13 @@ async fn fetch(http: &reqwest::Client, model: &Model) -> Option<Price> {
 type Rates = [f64; 4];
 
 /// The highest of the hosts' prices, each kind on its own; beside a host with an odd price, at
-/// least the table's dearest model's. `None` when no host lists good prices.
+/// least the stand-in's (Claude Fable's). `None` when no host lists good prices.
 fn highest(endpoints: &Value) -> Option<Price> {
     let hosts: Vec<Option<Rates>> = endpoints.as_array()?.iter().map(rates).collect();
     let good = hosts.iter().flatten().copied();
     let mut highest = good.reduce(dearer)?;
     if hosts.contains(&None) {
-        highest = dearer(highest, dearest()?);
+        highest = dearer(highest, stand_in()?);
     }
     let [input, output, cache_write, cache_read] = highest;
     Some(Price {
@@ -175,9 +194,10 @@ fn dearer(a: Rates, b: Rates) -> Rates {
     std::array::from_fn(|i| a[i].max(b[i]))
 }
 
-/// The prices of the table's dearest model, with its cache prices as [`rates`] reads a host's.
-fn dearest() -> Option<Rates> {
-    let p = crate::prices::table().dearest()?;
+/// The prices of the table's stand-in for an unknown price (Claude Fable's), with its cache
+/// prices as [`rates`] reads a host's.
+fn stand_in() -> Option<Rates> {
+    let p = crate::prices::table().stand_in()?;
     let cached = |listed: Option<f64>, times: f64| listed.unwrap_or(p.input_per_mtok * times);
     Some([
         p.input_per_mtok,

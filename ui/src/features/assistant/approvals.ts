@@ -12,8 +12,8 @@ import { controlTitle, toolTitle } from './toolTitles';
 export interface Ask {
   access: Access;
   title: string;
-  /** The button that agrees: the action itself. */
-  action: string;
+  /** The button that agrees: the action itself. Null when the person can't agree: a call to a tool server whose arguments can't be shown. */
+  action: string | null;
   /** What will happen, a line each. */
   facts: string[];
   /** The changes to agents, under a name when there is more than one set. */
@@ -136,14 +136,15 @@ export const NO_ARGUMENTS = 'The arguments it would send can’t be shown. Say n
 
 /**
  * A call to a tool server: shaked's facts name the tool, the server and its address; the arguments
- * are shown whole, however long, only as shaked's fact escapes them, and again with every
- * right-to-left letter escaped when shaked gives that too.
+ * are shown whole, however long, only as shaked escapes them, and again with every right-to-left
+ * letter escaped when shaked gives that too. Without them nothing can be agreed to: a yes would
+ * send what the person never saw.
  */
 function calling(t: ToolItem): Words {
   const { server } = callOf(t.input);
   const sends = argumentsOf(t);
-  const facts = sends === null ? [NO_ARGUMENTS, LEAVES] : [LEAVES];
-  return { action: server ? `Send to ${server}` : 'Send', facts, sends, strict: strictArgumentsOf(t), input: null };
+  if (sends === null) return { action: null, facts: [NO_ARGUMENTS, LEAVES], sends, strict: null, input: null };
+  return { action: server ? `Send to ${server}` : 'Send', facts: [LEAVES], sends, strict: strictArgumentsOf(t), input: null };
 }
 
 /** What the card says when the page holds work the person could lose. */
