@@ -118,3 +118,9 @@ among the 17 held-out cases. **So, decided before any model is asked:**
 **Correction, before any model was asked:** test B has **no** held-out case. Both cases away from a write
 (`variant-out-of-stock` and `request-left-out-of-handoff`) are on tasks 72 and 102, which are only
 reported. The note above said 1, which was wrong.
+
+**30 Nov, during the held-out run:** the run stopped early because its limit (`--max-usd 0.50`) counts the
+held-out stages of all three experiments ($0.46 was already used). I then ran the report, so **I saw
+numbers from an unfinished run: part of E1's seeds and all of E2 were missing.** The plan fixed the cases,
+questions, seeds and bar, and nothing is changed. I only finish the same run (`--max-usd 1.10`, within
+the $5 limit for everything). The final numbers count, even if they differ.
