@@ -25,6 +25,12 @@
 
 ### Added
 
+- **A fork can be given its own spend cap.** `POST /api/branches/{id}/fork` takes `max_cost_usd` (a positive
+  number; 400 otherwise), the fork's limit on its own spend from the fork point, and "Change and rerun" has a
+  **Spend cap (USD)** box that shows the run's cap while empty. Without one a fork keeps its parent's limit, as
+  before (a fork of a fork now keeps its parent's own, not the run's). `GET /api/branches/{id}`'s
+  `budget.max_cost_usd` is the branch's own limit, and the run page shows it as **Spend cap** with the spend of it.
+  The Python SDK's `Branch.fork` and `Rewind.fork` take `max_cost_usd`.
 - **HTTP agents on the stepped clock.** An `http` agent (`shakedown-agent/1`) can now be a member or the lead of
   a dispatch team, so a scenario on the stepped clock runs it. Each turn is one `run` POST, as before, with a
   token for that turn only and a new `turn` object: `{n, reason, lead, mail, clock}` (why it was woken, its mail
@@ -172,6 +178,9 @@
 
 ### Fixed
 
+- **An emptied model box in "Change and rerun" keeps the agent's model.** It sent an empty model, which reset the
+  agent to its provider's default (DeepSeek on OpenRouter) instead of the model the run used. The box now shows the
+  agent's model while empty; only a new mode or provider takes that one's default.
 - **An `http` agent's own model calls are held to the run's spend limit.** Its calls through the gateway were
   priced into the estimate but never refused, so it could spend past `max_cost_usd` (or
   `SHAKEDOWN_MAX_COST_USD`) until its run ended. Now the gateway refuses its next call (402, recorded once as

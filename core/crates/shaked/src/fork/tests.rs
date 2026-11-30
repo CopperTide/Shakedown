@@ -111,14 +111,11 @@ fn only_an_external_run_takes_another_team_and_not_with_changes() {
     let start = |runner: &str| vec![ev(1, None, EventKind::RunStart, json!({"runner": runner}))];
     let id = "single".to_string();
     let mut req = ForkRequest {
-        at_seq: 1,
-        changes: HashMap::new(),
-        restore: RestoreMode::Exact,
-        disruptions: Default::default(),
         team: Some(Team {
             id,
             ..team(AgentKind::Open)
         }),
+        ..ForkRequest::at(1, RestoreMode::Exact)
     };
     let parent = team(AgentKind::Open);
     let refused = new_team(&parent, &start("chain"), &req);

@@ -465,8 +465,8 @@ is counted as overhead (`pause`), so the estimate in production leaves it out. `
 ## Spend limits
 
 A run may have a model-spend limit, `max_cost_usd` (on `POST /api/runs`, `/api/suites` and `/api/experiments`, for
-each of their runs; else `SHAKEDOWN_MAX_COST_USD`, else none). It is recorded in `RunStart` and enforced while agents
-work, not after:
+each of their runs; else `SHAKEDOWN_MAX_COST_USD`, else none). It is recorded in `RunStart` and with the branch's rules,
+and enforced while agents work, not after:
 - Each model call is priced as shaked sees it, at the list prices of `docs/prices.toml` (with their cache and
   long-context rates): a Claude Code agent's calls from its stream-json `usage` (dispatch sessions), an API-mode
   agent's calls through the gateway (the provider's own cost when it reports one). The sum is the run's running
@@ -479,8 +479,14 @@ work, not after:
 - Agents whose usage shaked sees only at a turn's end (`claude -p` in a chain or concurrent run, Codex, the cost
   an `http` agent reports) are checked when that turn ends. An `http` agent's own model calls through the gateway
   are held to the limit as they are made: past it the gateway refuses the next call (402, recorded once as
-  `budget/limit_reached`) and shaked stops waiting for the agent, on every runner. A fork starts its own estimate
-  from zero under the same limit.
+  `budget/limit_reached`) and shaked stops waiting for the agent, on every runner.
+- A fork starts its own estimate from zero, so its limit holds only what it spends from the fork point. Its limit
+  is the one `POST /api/branches/{id}/fork` gives it (`max_cost_usd`, any positive number, above or below its
+  parent's; in the app, **Spend cap (USD)** in "Change and rerun", which shows the run's cap while it is empty),
+  else its parent's (a fork of a fork keeps its parent's own). `SHAKEDOWN_MAX_COST_USD` is only the limit of a run
+  that names none, not a ceiling: a fork that asks for more gets more, and one that asks for nothing keeps the limit
+  its parent was recorded with. Past its limit a fork ends `budget_exceeded`, as a run does. The run page shows a
+  branch's limit as **Spend cap**, with its spend of it (the live estimate while it runs, then its own steps' cost).
 - A run an external system drives (or a Code connection's driver) keeps its limit too: once the estimate is past
   it, the gateway answers each further model call 402 `{error}` without sending it upstream, and the first refusal
   is recorded as the world event `budget/limit_reached`. The run goes on (its driver decides to stop) and is scored

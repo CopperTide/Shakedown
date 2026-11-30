@@ -92,8 +92,9 @@ secondary metadata lines, few borders, plenty of whitespace.
   and Edit. After **Run** the same screen is the live run (`?run=&branch=`, `features/start/LiveView.tsx`):
   **Pause** / **Resume**, **Stop**, status and time, **Timeline | Digital Twin**; a step opens a slim
   drawer; at the end the result in one sentence, **Details** and the run's **⋯**.
-- **Run page** (`/runs/:run/:branch`): the task, its status and the run's **⋯**; time, cost, check,
-  safety and any refusal; the review line; for an optimisation run, **Best so far** (`features/run/BestSoFar.tsx`,
+- **Run page** (`/runs/:run/:branch`): the task, its status and the run's **⋯**; time, cost, the spend cap
+  when there is one (`features/run/budget.ts`: the spend of it, a fork's from its fork point), check, safety and
+  any refusal; the review line; for an optimisation run, **Best so far** (`features/run/BestSoFar.tsx`,
   `features/run/candidates.ts`: each candidate's objective by simulation number with its interval, ink for a new
   best, hollow for one that missed a limit, the best feasible as a step line, the target dashed, the
   verified value as a diamond; a dot selects its step); the timeline and event log with the step panel beside
@@ -283,7 +284,10 @@ Logic lives in pure modules with tests, and components only render. For example:
   under it.
 - **Inspector.** This is the step in full: the system it touched and its effect, the permit the write
   ran under (or the change it named that approvals never recorded), the arguments, reads and writes,
-  the world rows at that step, and the result or error. Change and rerun opens in the same panel. A step's
+  the world rows at that step, and the result or error. Change and rerun opens in the same panel (`features/run/ForkPanel.tsx`): each agent's mode, provider, model and
+  prompt (an emptied model box keeps the agent's model, which the box shows; only a new mode or provider takes
+  that one's default), the restore, and **Spend cap (USD)**, the fork's own cap from that step (empty: the run's,
+  shown in the box). A step's
   prose (messages, handoffs, reports, delegations, a finish's summary, a text result) renders as Markdown;
   data, and text that is JSON, shows as JSON. **Full width** in the panel's header gives the step the whole
   page (the timeline stays where it was, hidden); **Side panel** or Esc puts it back beside the timeline.

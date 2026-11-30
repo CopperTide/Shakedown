@@ -453,9 +453,17 @@ export interface Metrics {
 }
 
 /** GET /api/branches/{id}: the branch plus its events and metrics. */
+/** A branch's spend cap (null: none) and, while it runs, its estimate so far (its own spend: a fork's from its fork
+ * point). */
+export interface Budget {
+  max_cost_usd: number | null;
+  estimate_usd: number | null;
+}
+
 export interface BranchDetail extends Branch {
   events: Event[];
   metrics?: Metrics;
+  budget?: Budget;
   /** A queued cloud run's place in line, from 1. */
   queue_position?: number | null;
 }

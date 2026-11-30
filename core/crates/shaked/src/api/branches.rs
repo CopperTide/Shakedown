@@ -55,7 +55,7 @@ async fn get_branch(
     let now = chrono::Utc::now();
     let m = metrics::metrics(&branch, &events, prices::table(), now);
     let mut v = serde_json::to_value(branch)?;
-    v["budget"] = budget_of(&state, &id, &events);
+    v["budget"] = budget_of(&state, records, &id, &events).await?;
     v["events"] = serde_json::to_value(events)?;
     v["metrics"] = serde_json::to_value(m)?;
     v["paused"] = json!(flow::is_paused(&state, &id));
@@ -80,12 +80,21 @@ async fn get_event(
     Ok(Json(event))
 }
 
-/// A branch's spend limit (from its `RunStart`) and, while it runs, its live estimate.
-fn budget_of(state: &AppState, id: &str, events: &[Event]) -> Value {
-    let start = RunStartPayload::of(events);
-    let max = start.and_then(|s| s.max_cost_usd);
+/// A branch's spend limit and, while it runs, its live estimate (its own spend: a fork's counts
+/// from its fork point). The limit is the one on record with the branch's rules (a fork's own),
+/// else, for a branch from before rules were kept, its `RunStart`'s.
+async fn budget_of(
+    state: &AppState,
+    records: crate::store::Scoped<'_>,
+    id: &str,
+    events: &[Event],
+) -> Result<Value, ApiError> {
+    let max = match records.rules_on_record(id).await? {
+        Some(rules) => rules.max_cost_usd,
+        None => RunStartPayload::of(events).and_then(|s| s.max_cost_usd),
+    };
     let live = state.live.get(id).map(|c| c.budget.spent());
-    json!({"max_cost_usd": max, "estimate_usd": live})
+    Ok(json!({"max_cost_usd": max, "estimate_usd": live}))
 }
 
 fn exact() -> RestoreMode {
@@ -107,6 +116,9 @@ struct ForkReq {
     /// Disruptions to add or remove from the fork point on.
     #[serde(default)]
     disruptions: fork::DisruptionChange,
+    /// The fork's own spend limit in USD (a positive number); absent: its parent's.
+    #[serde(default)]
+    max_cost_usd: Option<f64>,
 }
 
 /// The branch to fork: 404 for an unknown branch and 409 for a running one; these come before
@@ -184,6 +196,7 @@ async fn fork_admitted(
     headers: HeaderMap,
     mut req: ForkReq,
 ) -> ApiResult<fork::ForkResponse> {
+    let max_cost_usd = super::max_cost(req.max_cost_usd)?;
     let parent = forkable(&state, &caller, &id).await?;
     guard_code_fork(&state, &caller, &headers, &id).await?;
     fork::settle_changes(&parent.team, &mut req.changes, &state.config.providers);
@@ -200,6 +213,7 @@ async fn fork_admitted(
         restore: req.restore,
         team: req.team,
         disruptions: req.disruptions,
+        max_cost_usd,
     };
     let resp = detached(async move {
         let _permit = permit;

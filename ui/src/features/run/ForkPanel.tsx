@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { fork } from '@/api/branches';
 import { ModelHint, ModelInput, ProviderSelect } from '@/components/ProviderFields';
 import { Button } from '@/components/ui/button';
-import { Field, NativeSelect, Textarea } from '@/components/ui/input';
+import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { Hint } from '@/components/ui/hint';
 import { ErrorState } from '@/components/ui/state';
 import { useAction } from '@/hooks/useAction';
@@ -11,6 +11,7 @@ import { cn } from '@/lib/cn';
 import { MODE_LABEL, modelProblem, providerId, providerOf } from '@/model/providers';
 import type { AgentKind, AgentSpec, BranchDetail, Change, ForkResponse, ProviderStatus, RestoreMode, Team } from '@/model/types';
 import { ARCHITECTURES, type ForkChoice, architectureOf, singleTeam, swapChanges, teamSwapProblem } from './architecture';
+import { capOf, forkCapProblem, inheritedCapText } from './budget';
 import { RestoreChoice, blockedReason, useRestorePlan } from './RestoreChoice';
 import { changedFields } from './timeline';
 
@@ -45,6 +46,13 @@ export function forkProblem(agents: AgentSpec[], changes: Record<string, Change>
   return null;
 }
 
+/** What an empty model box runs, when that is the agent's own model (its mode and provider unchanged): the box's
+ * placeholder says so, as `changedFields` sends no change for it. */
+function keptModel(a: AgentSpec, kind: AgentKind, provider: string | null): string | undefined {
+  const same = kind === a.kind && (kind !== 'open' || provider === providerId(a.provider));
+  return same && a.model ? `${a.model} (as before)` : undefined;
+}
+
 export function AgentEdit({ agent: a, edit: e, list, onEdit }: {
   agent: AgentSpec;
   edit: Change;
@@ -54,6 +62,7 @@ export function AgentEdit({ agent: a, edit: e, list, onEdit }: {
   const kind = e.kind ?? a.kind;
   const provider = kind === 'open' ? providerId(e.provider ?? a.provider) : null;
   const model = e.model ?? a.model ?? '';
+  const placeholder = keptModel(a, kind, provider);
   return (
     <div className="flex flex-col gap-2 border-t border-line px-3 py-2.5">
       <div className="flex flex-wrap items-end gap-2">
@@ -66,13 +75,24 @@ export function AgentEdit({ agent: a, edit: e, list, onEdit }: {
         {provider && (
           <ProviderSelect value={provider} list={list} onChange={(id) => onEdit({ provider: id, model: '' })} />
         )}
-        <ModelInput listId={`fork-models-${a.id}`} provider={provider} value={model} list={list} onChange={(m) => onEdit({ model: m })} />
+        <ModelInput listId={`fork-models-${a.id}`} provider={provider} value={model} list={list} placeholder={placeholder} onChange={(m) => onEdit({ model: m })} />
       </div>
       {provider && <ModelHint provider={provider} model={model} list={list} />}
       <Field label="Prompt">
         <Textarea rows={4} value={e.prompt ?? a.prompt} onChange={(ev) => onEdit({ prompt: ev.target.value })} />
       </Field>
     </div>
+  );
+}
+
+/** The fork's own spend cap, counted from the fork point; empty keeps the run's, which the empty box shows. */
+export function CapField({ text, branch, onText }: { text: string; branch: BranchDetail; onText: (t: string) => void }) {
+  const problem = forkCapProblem(text);
+  return (
+    <Field label="Spend cap (USD)" className="w-56"
+      hint="The most this rerun may spend on models, counted from this step. Past it the rerun stops, over budget. Empty keeps this run's cap.">
+      <Input inputMode="decimal" value={text} placeholder={inheritedCapText(branch.budget)} aria-invalid={!!problem} onChange={(e) => onText(e.target.value)} />
+    </Field>
   );
 }
 
@@ -134,7 +154,9 @@ function useFork(branch: BranchDetail, seq: number, onForked: (r: ForkResponse) 
   const architecture = useArchitecture();
   const [edits, setEdits] = useState<Record<string, Change>>({});
   const [restore, setRestore] = useState<RestoreMode>('exact');
-  const forking = useAction(async () => onForked(await fork(branch.id, seq, changes, restore, team)), { stayBusy: true });
+  const [cap, setCap] = useState('');
+  const ask = () => ({ at_seq: seq, changes, restore, team, max_cost_usd: capOf(cap) });
+  const forking = useAction(async () => onForked(await fork(branch.id, ask())), { stayBusy: true });
   const plan = useRestorePlan(branch.id, seq, restore);
   const { list } = useProviderList();
   const set = (id: string, patch: Change) => setEdits((e) => ({ ...e, [id]: { ...e[id], ...patch } }));
@@ -143,8 +165,8 @@ function useFork(branch: BranchDetail, seq: number, onForked: (r: ForkResponse) 
   const changes = team ? {} : swap ? swapChanges(branch.team, architecture.rules) : changedFields(branch.team.agents, edits);
   const go = async () => { await forking.run(); };
   const teamProblem = team ? teamSwapProblem(branch.events) : null;
-  const blocked = blockedReason(plan, branch.status === 'running') ?? teamProblem ?? forkProblem(branch.team.agents, changes, list);
-  return { choice, setChoice, architecture, edits, set, restore, setRestore, plan, list, changes, team, go, busy: forking.busy, err: forking.error, blocked };
+  const blocked = blockedReason(plan, branch.status === 'running') ?? teamProblem ?? forkCapProblem(cap) ?? forkProblem(branch.team.agents, changes, list);
+  return { choice, setChoice, architecture, edits, set, restore, setRestore, cap, setCap, plan, list, changes, team, go, busy: forking.busy, err: forking.error, blocked };
 }
 
 export default function ForkPanel({ branch, seq, onForked, onClose, choice = 'agents' }: {
@@ -171,6 +193,7 @@ export default function ForkPanel({ branch, seq, onForked, onClose, choice = 'ag
         : branch.team.agents.map((ag) => <AgentEdit key={ag.id} agent={ag} edit={f.edits[ag.id] ?? {}} list={f.list} onEdit={(p) => f.set(ag.id, p)} />)}
       <div className="flex flex-col gap-3 border-t border-line px-3 py-2.5">
         <RestoreChoice mode={f.restore} onMode={f.setRestore} plan={f.plan} />
+        <CapField text={f.cap} branch={branch} onText={f.setCap} />
         {f.err && <ErrorState error={f.err} hint="Nothing was started. Fix the cause and try again." />}
         <ForkActions blocked={f.blocked} busy={f.busy} changes={f.team ? 1 : Object.keys(f.changes).length} onGo={f.go} />
       </div>
