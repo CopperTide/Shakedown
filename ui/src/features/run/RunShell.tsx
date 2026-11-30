@@ -4,16 +4,10 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Panel, PanelHeader } from '@/components/ui/panel';
 import { ErrorState } from '@/components/ui/state';
-import type { BranchDetail } from '@/model/types';
 
-/** A failed reload of the run (with a retry), and the error the run itself stopped with. */
-export function RunErrorBanner({ error, onRetry, detail }: { error: string | null; onRetry: () => void; detail?: BranchDetail }) {
-  return (
-    <>
-      {error && <ErrorState error={error} onRetry={onRetry} />}
-      {detail?.error && <ErrorState error={detail.error} hint="The run stopped with this error. Its steps up to here are recorded." />}
-    </>
-  );
+/** A failed reload of the run, with a retry. The run's own error is its status's reason (in full on hover). */
+export function RunErrorBanner({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+  return error ? <ErrorState error={error} onRetry={onRetry} /> : null;
 }
 
 /** Whether the step panel has the page's whole width; Escape gives the width back. */

@@ -37,7 +37,7 @@ export default function HomePage() {
         {project.data?.open && !project.data.status.counts.worlds && <ExampleCard />}
         <Stats stats={weekStats(all, now)} />
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <NeedsAttention branches={attention(all)} />
+          <NeedsAttention items={attention(all)} />
           {project.data?.open && <ProjectCard status={project.data.status} />}
         </div>
       </PageBody>

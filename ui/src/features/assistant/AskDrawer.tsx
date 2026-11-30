@@ -6,7 +6,7 @@ import { chat } from '@/api/assistant';
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
 import { Textarea } from '@/components/ui/input';
-import { crumbsFor } from '@/features/shell/nav';
+import { sectionOf } from '@/features/shell/nav';
 import { ASK_EVENT } from '@/features/shell/TopBar';
 import { errorMessage } from '@/lib/errors';
 import Message, { type Turn } from './Message';
@@ -57,7 +57,7 @@ function useConversation(page: string) {
 export default function AskDrawer() {
   const [text, setText] = useState('');
   const [open, setOpen] = useOpen(setText);
-  const page = crumbsFor(useLocation().pathname).at(-1) ?? 'Home';
+  const page = sectionOf(useLocation().pathname)?.label ?? 'Home';
   const { turns, busy, send, settle } = useConversation(page);
   if (!open) return null;
   const go = () => { if (text.trim()) { void send(text.trim()); setText(''); } };

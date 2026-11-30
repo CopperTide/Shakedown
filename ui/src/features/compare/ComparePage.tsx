@@ -52,7 +52,7 @@ export function Side({ id, s, team, label = '' }: { id: string; s: CompareSide; 
   const row = (k: string, v: React.ReactNode) => <><dt className="text-2xs font-medium text-muted">{k}</dt><dd>{v}</dd></>;
   return (
     <Panel>
-      <PanelHeader title={label || 'Branch'} meta={<span className="font-mono">{id.slice(0, 8)}</span>}><StatusChip status={s.status} /><ApproximateMark of={s} /></PanelHeader>
+      <PanelHeader title={label || 'Branch'} meta={<span className="font-mono">{id.slice(0, 8)}</span>}><StatusChip of={s} /><ApproximateMark of={s} /></PanelHeader>
       <dl className="grid grid-cols-[max-content_1fr] items-baseline gap-x-4 gap-y-1.5 p-3 text-sm">
         {row('Seconds', <span className="font-mono">{s.seconds != null ? s.seconds.toFixed(1) : '–'}</span>)}
         {row('Tokens', <span className="font-mono">{s.tokens?.toLocaleString() ?? '–'}</span>)}

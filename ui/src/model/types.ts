@@ -474,6 +474,10 @@ export interface RunSummary {
   task_id: string;
   created_at: string;
   branches: Branch[];
+  /** The branch that says what the run came to: its first, or a fork that finished it. */
+  result_branch_id?: string;
+  /** The experiment it is a run of, and the project file that experiment came from. */
+  experiment?: { id: string; name: string; file?: string };
 }
 
 export interface ForkResponse {

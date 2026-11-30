@@ -4,6 +4,7 @@ import { tracked } from '@/lib/productAnalytics';
 import { del, get, path, post } from './client';
 
 export const runs = () => get<RunSummary[]>('/api/runs');
+export const run = (id: string) => get<RunSummary>(path`/api/runs/${id}`);
 
 /** How a run starts: its runner, scenario and Code connection, and the benchmark it runs on (the page's; absent, the current one). */
 export interface RunChoice {

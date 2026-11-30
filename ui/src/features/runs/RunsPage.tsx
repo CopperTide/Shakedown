@@ -68,7 +68,7 @@ function columns(nameOf: (r: BranchRow) => string, onDelete: (r: RunSummary) => 
   return [
     { id: 'name', header: 'Name', enableSorting: false, cell: ({ row }) => <NameCell row={row.original} name={nameOf(row.original)} />, meta: { className: 'w-full max-w-0' } },
     { id: 'team', header: 'Team', enableSorting: false, cell: ({ row }) => <span className="block max-w-48 truncate text-xs text-muted">{row.original.branch.team.name}</span>, meta: { className: 'hidden md:table-cell' } },
-    { id: 'result', header: 'Result', accessorFn: (r) => r.branch.status, cell: ({ row }) => <StatusChip status={row.original.branch.status} />, meta: { className: 'w-32' } },
+    { id: 'result', header: 'Result', accessorFn: (r) => r.branch.status, cell: ({ row }) => <StatusChip of={row.original.branch} />, meta: { className: 'w-32' } },
     {
       id: 'when', header: 'When', accessorFn: (r) => r.branch.created_at, meta: { className: 'w-28 text-right' },
       cell: ({ row }) => <span className="text-xs text-muted" title={formatTime(row.original.branch.created_at)}>{ago(row.original.branch.created_at)}</span>,

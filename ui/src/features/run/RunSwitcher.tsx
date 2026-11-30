@@ -1,5 +1,6 @@
 // On a run's page, its experiment's other runs and this run's reruns, folded to one line: go to
-// another run without the experiment page, or tick several and compare them.
+// another run without the experiment page, or tick several and compare them. Shown only when there
+// is another run or a rerun to go to.
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -9,13 +10,12 @@ import { Panel } from '@/components/ui/panel';
 import { compareHref } from '@/features/compare/many';
 import RunStrip from '@/features/experiments/RunStrip';
 import { branchTree } from '@/features/runs/tree';
-import { useQuery } from '@/hooks/useQuery';
 import { usePref } from '@/hooks/usePref';
 import { cn } from '@/lib/cn';
 import type { Experiment } from '@/model/experiment';
 import type { Branch, BranchDetail } from '@/model/types';
-import { experimentOfRun, switchOf } from './experimentOf';
-import { taskOf } from './runStats';
+import { switchOf } from './experimentOf';
+import { useRunPlace } from './runCrumbs';
 
 type Picks = { picked: ReadonlySet<string>; toggle: (branchId: string) => void } | null;
 
@@ -67,8 +67,8 @@ function Reruns({ runId, branchId, siblings, picks }: { runId: string; branchId:
         const ticked = !!picks?.picked.has(b.id);
         const look = cn('flex max-w-56 items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs', b.id === branchId ? 'border-fg' : 'border-line', ticked && 'border-accent bg-accent-soft');
         return picks
-          ? <button key={b.id} type="button" aria-pressed={ticked} onClick={() => picks.toggle(b.id)} className={look}><span className="truncate">{name}</span><StatusChip status={b.status} /></button>
-          : <Link key={b.id} to={`/runs/${runId}/${b.id}`} className={look}><span className="truncate">{name}</span><StatusChip status={b.status} /></Link>;
+          ? <button key={b.id} type="button" aria-pressed={ticked} onClick={() => picks.toggle(b.id)} className={look}><span className="truncate">{name}</span><StatusChip of={b} /></button>
+          : <Link key={b.id} to={`/runs/${runId}/${b.id}`} className={look}><span className="truncate">{name}</span><StatusChip of={b} /></Link>;
       })}
     </div>
   );
@@ -86,14 +86,14 @@ function PickBar({ p }: { p: ReturnType<typeof usePicks> }) {
   );
 }
 
-/** The folded line: open or fold, the experiment and the run's place in it, its results, and picking. */
+/** The folded line: open or fold, the run's place among the experiment's runs, and picking. The experiment is the breadcrumb. */
 function Head({ e, runId, open, setOpen, p }: { e: Experiment | null; runId: string; open: boolean; setOpen: (o: boolean) => void; p: ReturnType<typeof usePicks> }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1">
-      <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? <ChevronUp /> : <ChevronDown />}{e ? <>Experiment · <span className="font-semibold text-fg">{e.name}</span></> : 'Reruns'}
+      <Button variant="ghost" size="sm" aria-expanded={open} aria-label={open ? 'Fold' : 'Runs and reruns'} onClick={() => setOpen(!open)}>
+        {open ? <ChevronUp /> : <ChevronDown />}{e ? 'Runs' : 'Reruns'}
       </Button>
-      {e && <><Hop e={e} runId={runId} /><Link to={`/experiments/${e.id}`} className="text-xs text-accent hover:underline">Results</Link></>}
+      {e && <Hop e={e} runId={runId} />}
       <span className="ml-auto">{open && <PickBar p={p} />}</span>
     </div>
   );
@@ -103,9 +103,10 @@ function Head({ e, runId, open, setOpen, p }: { e: Experiment | null; runId: str
 export default function RunSwitcher({ runId, detail, siblings }: { runId: string; detail: BranchDetail; siblings: Branch[] }) {
   const [open, setOpen] = usePref('shakedown.run.switcher', false);
   const p = usePicks(detail.id);
-  const e = useQuery(`run-experiment:${runId}`, () => experimentOfRun(runId, taskOf(detail.events) || null, detail.created_at)).data ?? null;
+  const e = useRunPlace(runId)?.experiment ?? null;
   const reruns = siblings.length > 1;
-  if (!e && !reruns) return null;
+  const hops = !!e && switchOf(e, runId).started.length > 1;
+  if (!hops && !reruns) return null;
   const picks: Picks = p.picking ? { picked: p.picked, toggle: p.toggle } : null;
   return (
     <Panel className="mb-3">

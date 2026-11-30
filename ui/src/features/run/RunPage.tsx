@@ -37,6 +37,7 @@ import Inspector from './Inspector';
 import { capLine } from './budget';
 import MetricsPanel from './Metrics';
 import RunMenu from './RunMenu';
+import { useRunCrumbs } from './runCrumbs';
 import RunSwitcher from './RunSwitcher';
 import { RunErrorBanner, StepSidePanel, useExpanded } from './RunShell';
 import StepStepper from './StepStepper';
@@ -74,7 +75,7 @@ const Stats = memo(function Stats({ detail }: { detail: BranchDetail }) {
       {cap && <Stat label="Spend cap" value={cap} abnormal={detail.status === 'budget_exceeded'} title={sm.scope ? `Counted ${sm.scope}` : undefined} />}
       {st.check && <Stat className="col-span-2" label="Check" value={<StatusMark className="px-0 text-sm" mark={checkMark(st.check)} />} />}
       {st.safety && <Stat label="Safety" value={safetyLine(st.safety)} abnormal={st.safety.violated > 0} />}
-      {st.abnormal > 0 && <Stat label="Refused or failed actions" value={`⚠ ${st.abnormal}`} abnormal />}
+      {st.abnormal > 0 && <Stat label="Refused" title="Actions refused or failed" value={`⚠ ${st.abnormal}`} abnormal />}
     </div>
   );
 });
@@ -87,7 +88,7 @@ const More = memo(function More({ detail }: { detail: BranchDetail }) {
   const lines = [detail.fork_note, worldLine(detail.events), runnerLine(detail.events), drivenLine(detail.events), scenario && `▼ ${scenario}`, sm.scope].filter(Boolean);
   return (
     <details className="group rounded-lg bg-surface">
-      <summary className="cursor-pointer px-4 py-2.5 text-sm text-muted hover:text-fg">More about this run</summary>
+      <summary className="cursor-pointer px-4 py-2.5 text-sm text-muted hover:text-fg">More</summary>
       <div className="flex flex-col gap-3 px-4 pb-4">
         <ul className="flex flex-col gap-0.5 text-xs text-muted">{lines.map((l) => <li key={l as string}>{l}</li>)}</ul>
         <div className="flex flex-wrap gap-x-8 gap-y-2">
@@ -105,7 +106,7 @@ const More = memo(function More({ detail }: { detail: BranchDetail }) {
 function Header({ runId, detail, siblings, title, step }: { runId: string; detail: BranchDetail; siblings: Branch[]; title: string; step: number | null }) {
   return (
     <PageHeader title={title}
-      status={<><StatusChip status={detail.status} /><ApproximateMark of={detail} /></>}
+      status={<><StatusChip of={detail} /><ApproximateMark of={detail} /></>}
       actions={<RunMenu runId={runId} d={detail} page="details" step={step} siblings={siblings} />}>
       <Stats detail={detail} />
     </PageHeader>
@@ -192,14 +193,16 @@ export default function Run() {
   const timeline = useTimeline(detail, models);
   const v = useRunView(branchId, timeline, models);
   const [expanded, setExpanded] = useExpanded();
+  const title = detail ? nameOf(taskOf(detail.events)) || 'Run' : 'Run';
+  useRunCrumbs({ runId, branchId, siblings, title });
   if (!detail) return <PageGate title="Run" label="Loading the run's steps…" rows={5} error={error} onRetry={reload} />;
   const event = detail.events.find((e) => e.seq === v.selected) ?? null;
   return (
     <>
-      <Header runId={runId} detail={detail} siblings={siblings} title={nameOf(taskOf(detail.events)) || 'Run'} step={v.selected} />
+      <Header runId={runId} detail={detail} siblings={siblings} title={title} step={v.selected} />
       <PageBody>
         {v.notice && <Notice onDismiss={() => v.setNotice(null)}>{v.notice}</Notice>}
-        <RunErrorBanner error={error} onRetry={reload} detail={detail} />
+        <RunErrorBanner error={error} onRetry={reload} />
         <RunSwitcher runId={runId} detail={detail} siblings={siblings} />
         <RunReview d={detail} onStep={v.setSelected} />
         <Split storageKey="shakedown.run.side" expanded={expanded} main={<Main detail={detail} timeline={timeline} selected={v.selected} onSelect={v.setSelected} models={models} setModels={setModels} />}

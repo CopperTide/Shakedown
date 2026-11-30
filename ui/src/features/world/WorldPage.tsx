@@ -5,6 +5,7 @@ import { Panel } from '@/components/ui/panel';
 import { EmptyState } from '@/components/ui/state';
 import RunMenu from '@/features/run/RunMenu';
 import { taskOf } from '@/features/run/runStats';
+import { useRunCrumbs } from '@/features/run/runCrumbs';
 import { useBranch } from '@/features/run/useBranch';
 import { recordedLine } from '@/features/scenario/scenario';
 import { runStartOf } from '@/model/events';
@@ -21,7 +22,7 @@ function Header({ runId, d, title, step }: { runId: string; d: BranchDetail; tit
   const driven = drivenLine(d.events);
   const scenario = recordedLine(runStartOf(d.events)?.scenario);
   const tip = [`Digital twin · task ${taskOf(d.events)}`, driven, d.fork_note, scenario && `▼ ${scenario}`].filter(Boolean).join('\n');
-  return <PageHeader title={<span title={tip}>{title}</span>} status={<StatusChip status={d.status} />} actions={<RunMenu runId={runId} d={d} page="world" step={step} />} />;
+  return <PageHeader title={<span title={tip}>{title}</span>} status={<StatusChip of={d} />} actions={<RunMenu runId={runId} d={d} page="world" step={step} />} />;
 }
 
 function Body({ runId, d, views }: { runId: string; d: BranchDetail; views: BranchView[] }) {
@@ -40,7 +41,7 @@ function TwinWorld({ runId, branchId, detail }: { runId: string; branchId: strin
   const { views, error: viewError } = useViews(branchId, detail);
   if (!views.length) {
     return (
-      <><PageHeader title="World" status={<StatusChip status={detail.status} />} actions={<RunMenu runId={runId} d={detail} page="world" step={null} />} />
+      <><PageHeader title="World" status={<StatusChip of={detail} />} actions={<RunMenu runId={runId} d={detail} page="world" step={null} />} />
         <PageBody><Panel>
           <EmptyState title="No world view" hint={viewError ? `Couldn't load the views: ${viewError}` : undefined} />
         </Panel></PageBody></>
@@ -55,8 +56,9 @@ function TwinWorld({ runId, branchId, detail }: { runId: string; branchId: strin
  */
 export default function World() {
   const { runId = '', branchId = '' } = useParams();
-  const { detail, error, reload } = useBranch(branchId, runId, { lean: true });
+  const { detail, siblings, error, reload } = useBranch(branchId, runId, { lean: true });
   const worldViews = useWorldViews(branchId);
+  useRunCrumbs({ runId, branchId, siblings, title: 'Run', view: 'World' });
   if (!detail || !worldViews.settled) return <PageGate title="World" label="Loading the world…" rows={6} error={error} onRetry={reload} />;
   if (worldViews.defs?.views?.length) return <ViewsWorld runId={runId} d={detail} defs={worldViews.defs} />;
   return <TwinWorld runId={runId} branchId={branchId} detail={detail} />;

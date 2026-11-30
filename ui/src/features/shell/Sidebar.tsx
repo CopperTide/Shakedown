@@ -7,7 +7,15 @@ import { useMe } from '@/app/AccountMenu';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { cn } from '@/lib/cn';
 import { NavIcon } from './icons';
+import { useRunningCount } from './useRunning';
 import { FOOTER, NAV, type NavItem, isActive } from './nav';
+
+/** The count beside Experiments while some run; nothing otherwise. */
+function RunningBadge() {
+  const n = useRunningCount();
+  if (!n) return null;
+  return <span aria-label={`${n} running`} title={`${n} running`} className="ml-auto grid h-4 min-w-4 place-items-center rounded-full bg-copper px-1 text-2xs font-semibold text-surface tabular-nums">{n}</span>;
+}
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const on = isActive(item, pathname);
@@ -22,6 +30,7 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
     >
       <NavIcon name={item.icon} />
       <span>{item.label}</span>
+      {item.to === '/experiments' && <RunningBadge />}
     </Link>
   );
 }

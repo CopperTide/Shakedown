@@ -1,8 +1,9 @@
-// A file experiment's problems, shown first, and its configuration, folded under its runs: a line
-// when closed; open, its parent and the editor for its choices.
+// A file experiment's problems, shown first, and its configuration, folded under its runs: what it
+// comes to on hovering the title; open, its parent and the editor for its choices.
 import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
+import { Hint } from '@/components/ui/hint';
 import ExperimentSettings from '@/features/editors/experiment/ExperimentSettings';
 import { usd } from '@/lib/format';
 import { plural } from '@/lib/plural';
@@ -43,8 +44,7 @@ export default function FileConfig({ id, body, revision, labels, onSaved }: {
   return (
     <details className="rounded-lg border border-line bg-surface">
       <summary className="cursor-pointer px-4 py-3 text-sm">
-        <span className="font-semibold">Configuration</span>
-        <span className="ml-2 text-xs text-muted">{configLine(body)}</span>
+        <Hint hint={configLine(body)} className="font-semibold">Configuration</Hint>
       </summary>
       <div className="flex flex-col gap-3 border-t border-line p-4">
         {body.parent && <p className="text-sm text-muted">Branched from <Link className="text-accent" to={`/experiments/file/${body.parent}`}>{labels[body.parent] ?? body.parent}</Link></p>}

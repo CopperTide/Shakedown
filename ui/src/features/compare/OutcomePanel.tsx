@@ -26,7 +26,7 @@ function Row({ r }: { r: OutcomeRow }) {
 export function SideHead({ label, d }: { label: string; d: BranchDetail }) {
   return (
     <th scope="col" className="px-2 py-1.5 text-left align-bottom font-normal">
-      <span className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-semibold">{label}</span><StatusChip status={d.status} /></span>
+      <span className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-semibold">{label}</span><StatusChip of={d} /></span>
       <Link to={`/world/${d.run_id}/${d.id}`} className="block truncate text-2xs text-accent hover:underline" title={d.team.name}>{d.team.name}</Link>
     </th>
   );

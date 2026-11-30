@@ -105,7 +105,7 @@ export default function ViewsWorld({ runId, d, defs }: { runId: string; d: Branc
       <div className="flex flex-col md:h-[calc(100dvh-48px)] md:min-h-[560px]">
         <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-1 sm:px-5">
           <h1 className="truncate font-display text-[24px] leading-none" title={defs.world ?? undefined}>{view.label}</h1>
-          <StatusChip status={d.status} />
+          <StatusChip of={d} />
           <ViewPicker views={defs.views} view={view} onView={setView} />
           <ScreenTabs view={view} screen={screen} onScreen={setScreen} />
           <div className="ml-auto flex min-w-0 items-center gap-3">

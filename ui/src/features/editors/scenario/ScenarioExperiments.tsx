@@ -3,9 +3,8 @@
 import { CornerDownRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
-import { StatusMark } from '@/components/ui/status';
+import { SaidMark } from '@/components/marks';
 import { ordered, rowOf } from '@/features/experiments/list';
-import { RUN_STATUS_MARK, runStatusTitle } from '@/features/experiments/runStatus';
 import { useRunStatuses } from '@/features/experiments/useRunStatuses';
 import type { ItemSummary } from '@/model/project';
 
@@ -26,7 +25,7 @@ export default function ScenarioExperiments({ experiments }: { experiments: Item
                     {r.depth > 0 && <CornerDownRight className="mr-1.5 size-3.5 shrink-0 text-faint" aria-hidden="true" />}
                     <span className="truncate">{r.label}</span>
                   </span>
-                  {statuses[r.id] && <StatusMark mark={RUN_STATUS_MARK[statuses[r.id].status]} title={runStatusTitle(statuses[r.id])} />}
+                  {statuses[r.id] ? <SaidMark said={statuses[r.id]!} /> : statuses[r.id] === null && <span className="text-xs text-faint">Not run</span>}
                   <span className="w-16 text-right text-xs text-faint tabular-nums">{r.setups} setup{r.setups === 1 ? '' : 's'}</span>
                 </Link>
               </li>

@@ -7,6 +7,8 @@ import { runLine } from '@/model/summary';
 import { withRules } from '@/model/team';
 import type { Team } from '@/model/types';
 import { plural } from '@/lib/plural';
+import { STATUS_MARK } from '@/lib/status';
+import { rowSaid } from './summary';
 
 export type RunState = 'passed' | 'failed' | 'running' | 'queued' | 'pending' | 'unscored';
 
@@ -71,7 +73,6 @@ function stateOf(r: RunRow): RunState {
 }
 
 
-const STATE_WORD: Record<RunState, string> = { passed: 'Passed', failed: 'Failed', running: 'Running', queued: 'Queued for a cloud slot', pending: 'Not run yet', unscored: 'Not scored' };
 
 /** What a run came to, in counts worth naming: "1/2 checks", "2 denials", "$0.009". */
 function outcomeParts(o: RunRow['outcome']): string[] {
@@ -84,16 +85,19 @@ function outcomeParts(o: RunRow['outcome']): string[] {
   ];
 }
 
-function cellTitle(i: number, state: RunState, r: RunRow): string {
-  const line = [`Run ${i + 1}`, STATE_WORD[state], ...outcomeParts(r.outcome)].join(' · ');
+/** "Run 2 · Done · 8/9 checks · $0.04", in the one vocabulary, the full error under it. */
+function cellTitle(i: number, r: RunRow): string {
+  const said = rowSaid(r);
+  const line = [`Run ${i + 1}`, STATUS_MARK[said.status].word, ...(said.reason ? [said.reason] : []), ...outcomeParts(r.outcome)].join(' · ');
   const why = r.error ?? r.outcome?.error;
   return why ? `${line}\n${why}` : line;
 }
 
-/** The run's page and ids once it started (both ids set), else nulls. */
+/** The run's page (its result run's) and ids once it started, else nulls. */
 function placeOf(r: RunRow): Pick<RunCell, 'href' | 'runId' | 'branchId'> {
-  if (!r.run_id || !r.branch_id) return { href: null, runId: null, branchId: null };
-  return { href: `/runs/${r.run_id}/${r.branch_id}`, runId: r.run_id, branchId: r.branch_id };
+  const branch = r.result_branch_id ?? r.branch_id;
+  if (!r.run_id || !branch) return { href: null, runId: null, branchId: null };
+  return { href: `/runs/${r.run_id}/${branch}`, runId: r.run_id, branchId: branch };
 }
 
 function cell(r: RunRow, i: number): RunCell {
@@ -107,7 +111,7 @@ function cell(r: RunRow, i: number): RunCell {
     denials: o?.denials ?? 0,
     flags: o?.flags ?? 0,
     ...placeOf(r),
-    title: cellTitle(i, state, r),
+    title: cellTitle(i, r),
   };
 }
 
