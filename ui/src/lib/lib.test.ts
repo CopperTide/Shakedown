@@ -58,3 +58,12 @@ describe('chart options', () => {
     expect(y(null, [0, 950, 10000, 12500])).toEqual(['0', '950', '10k', '12.5k']);
   });
 });
+
+describe('cn', () => {
+  it('knows the theme text sizes: a size and a colour both stay, a later size wins', async () => {
+    const { cn } = await import('./cn');
+    expect(cn('text-label', 'text-muted')).toBe('text-label text-muted');
+    expect(cn('text-primary-fg text-xs', 'text-label')).toBe('text-primary-fg text-label');
+    expect(cn('text-display', 'text-alarm')).toBe('text-display text-alarm');
+  });
+});

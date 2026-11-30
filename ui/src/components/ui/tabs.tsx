@@ -30,11 +30,13 @@ export function TabLinks({ className, label, children }: { className?: string; l
   return <nav aria-label={label} className={cn('flex items-center gap-4 overflow-x-auto border-b border-line', className)}>{children}</nav>;
 }
 
-/** One view of `TabLinks`; `active` draws the copper underline. */
-export function TabLink({ active, className, ...props }: ComponentProps<typeof Link> & { active: boolean }) {
+/** One view of `TabLinks`; `active` draws the copper underline, `disabled` a faint tab that opens nothing. */
+export function TabLink({ active, disabled, className, ...props }: ComponentProps<typeof Link> & { active: boolean; disabled?: boolean }) {
+  const base = '-mb-px shrink-0 border-b-2 py-2 text-sm font-medium whitespace-nowrap max-sm:py-3';
+  if (disabled) return <span aria-disabled="true" className={cn(base, 'cursor-default border-transparent text-faint', className)}>{props.children as ReactNode}</span>;
   return (
     <Link aria-current={active ? 'page' : undefined}
-      className={cn('-mb-px shrink-0 border-b-2 py-2 text-sm font-medium whitespace-nowrap max-sm:py-3', active ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg', className)}
+      className={cn(base, active ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg', className)}
       {...props} />
   );
 }
