@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Hint } from '@/components/ui/hint';
 import { Checkbox, Field, Input, NativeSelect } from '@/components/ui/input';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { Tag } from '@/components/ui/status';
 import { useBenchmark } from '@/hooks/useBenchmark';
 import { cn } from '@/lib/cn';
@@ -63,7 +64,7 @@ function Preview({ s }: { s: ScenarioState }) {
     <div className="flex flex-col gap-1 rounded-md border border-line bg-sunken px-3 py-2">
       <span className="text-xs font-medium text-muted">What will happen</span>
       <p className={cn('text-sm', any ? 'font-medium' : 'text-muted')}>{any && <span className="mr-1 font-mono text-warn">▼</span>}{previewText(s.options, s.sel)}</p>
-      {s.problem && <p className="text-xs font-medium text-alarm" role="status">⚠ {s.problem}</p>}
+      {s.problem && <p className="flex items-center gap-1 text-xs font-medium text-alarm" role="status"><MarkIcon glyph="⚠" className="size-3" />{s.problem}</p>}
     </div>
   );
 }

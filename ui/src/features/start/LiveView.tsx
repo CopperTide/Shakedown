@@ -9,6 +9,7 @@ import { Panel } from '@/components/ui/panel';
 import { SidePanel } from '@/components/ui/side-panel';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusMark } from '@/components/ui/status';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RunReview } from '@/features/review/RunReview';
 import ActionTimeline from '@/features/run/ActionTimeline';
 import { type Flow, clockText, flowMark, flowOf, isLive, pausesOf } from '@/features/run/flow';
@@ -34,14 +35,15 @@ import { MarkIcon } from '@/components/ui/mark-icon';
 
 type Main = 'timeline' | 'twin';
 
-/** Timeline or Digital Twin: two quiet words, the one on screen in the foreground. */
+/** Timeline or Digital Twin: two views of the run, so tabs, the one on screen underlined. */
 function MainSwitch({ main, setMain }: { main: Main; setMain: (m: Main) => void }) {
-  const cls = (on: boolean) => cn('px-1 py-1 text-sm', on ? 'font-medium text-fg' : 'text-muted hover:text-fg');
   return (
-    <div className="ml-auto flex gap-3" role="group" aria-label="What to show">
-      <button type="button" className={cls(main === 'timeline')} aria-pressed={main === 'timeline'} onClick={() => setMain('timeline')}>Timeline</button>
-      <button type="button" className={cls(main === 'twin')} aria-pressed={main === 'twin'} onClick={() => setMain('twin')}>Digital Twin</button>
-    </div>
+    <Tabs value={main} onValueChange={(v) => setMain(v as Main)} className="ml-auto">
+      <TabsList aria-label="What to show" className="border-b-0">
+        <TabsTrigger value="timeline">Timeline</TabsTrigger>
+        <TabsTrigger value="twin">Digital Twin</TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 }
 

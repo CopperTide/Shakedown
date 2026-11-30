@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
 import { NativeSelect } from '@/components/ui/input';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { chosen, optionWords } from '@/features/scenario/scenario';
 import { type ScenarioState, ParamInput } from '@/features/scenario/ScenarioBuilder';
 
@@ -40,7 +41,7 @@ export default function DisruptionPicker({ s, busy }: { s: ScenarioState; busy: 
           {left.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
         </NativeSelect>
       )}
-      {s.problem && <p className="text-xs font-medium text-alarm" role="status">⚠ {s.problem}</p>}
+      {s.problem && <p className="flex items-center gap-1 text-xs font-medium text-alarm" role="status"><MarkIcon glyph="⚠" className="size-3" />{s.problem}</p>}
     </div>
   );
 }

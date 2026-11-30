@@ -1,14 +1,13 @@
 // Experiments: one row per experiment, what still runs on top. A row is its newest deployment's
 // status and figures, the whole row a link; repeats fold under it ("3 earlier"). Tick two or more
 // and Compare. Filters: a search box and the status chips.
-import { AlertTriangle, ChevronRight, GitCompareArrows, Plus } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, GitCompareArrows, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { experiments as listExperiments } from '@/api/experiments';
 import { listItems } from '@/api/project';
 import { Pieces, SaidMark } from '@/components/marks';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Hint } from '@/components/ui/hint';
 import { Checkbox, Input } from '@/components/ui/input';
 import { PageBody, PageHeader } from '@/components/ui/page';
@@ -68,7 +67,7 @@ function GroupRow({ row: { g, sm }, ticked, onTick }: { row: Row; ticked: boolea
         {live || !g.latest
           ? <span className="w-3.5 shrink-0" />
           : <Checkbox aria-label={`Tick ${g.label}`} checked={ticked} onChange={(e) => onTick(e.target.checked)} />}
-        <Link to={g.href} className="flex min-w-0 flex-1 flex-col gap-1 py-3 pr-3 sm:flex-row sm:items-center sm:gap-4">
+        <Link to={g.href} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1 py-3 pr-3 sm:flex-row sm:items-center sm:gap-4">
           <span className="flex min-w-0 items-center gap-2 sm:w-2/5 sm:shrink-0"><span className="truncate text-sm font-medium">{g.label}</span><Problems g={g} /></span>
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
             {sm ? <><SaidMark said={sm.said} /><Pieces pieces={piecesOf(sm, 'list')} /></> : <span className="text-xs text-faint">{g.latest ? '…' : 'Not run'}</span>}
@@ -77,8 +76,8 @@ function GroupRow({ row: { g, sm }, ticked, onTick }: { row: Row; ticked: boolea
         </Link>
       </div>
       {g.earlier.length > 0 && (
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="ml-10 pb-2 text-xs text-muted hover:text-fg">
-          {g.earlier.length} earlier {open ? '▾' : '▸'}
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="ml-10 flex items-center gap-1 pb-2 text-xs text-muted hover:text-fg">
+          {g.earlier.length} earlier{open ? <ChevronDown aria-hidden="true" className="size-3" /> : <ChevronRight aria-hidden="true" className="size-3" />}
         </button>
       )}
       {open && <EarlierRows list={g.earlier} />}
@@ -131,27 +130,29 @@ export default function ExperimentsListPage() {
   const running = shown.filter((r) => r.sm && goesOn(r.sm.said.status));
   const rest = shown.filter((r) => !running.includes(r));
   const compare = rows.filter((r) => ticked.has(r.g.key) && r.g.latest).map((r) => r.g.latest!.id);
-  const newButton = <Button variant="primary" asChild><Link to="/experiments/new"><Plus />New</Link></Button>;
+  const newButton = <Button variant="primary" asChild><Link to="/experiments/new"><Plus />New experiment</Link></Button>;
   return (
     <>
       <PageHeader title={<Hint hint="Each experiment runs one scenario against the agent setups you compare.">Experiments</Hint>} actions={<Actions compare={compare} newButton={newButton} />} width="default" />
       <PageBody width="default">
         {error && <ErrorState error={String(error)} onRetry={reload} />}
         {loaded && rows.length === 0 ? <EmptyState title="No experiments yet" action={newButton} /> : (
-          <Card>
-            <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+          <>
+            <div className="flex flex-wrap items-center gap-3">
               <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" className="max-w-56" aria-label="Search" />
               <Segmented label="Status" value={filter} options={FILTERS} onChange={setFilter} className="max-w-full overflow-x-auto" />
             </div>
-            {running.length > 0 && (
-              <section aria-label="Running" className="border-b border-line">
-                <h2 className="px-4 pt-3 text-xs font-medium text-faint">Running</h2>
-                <Rows rows={running} ticked={ticked} tick={tick} />
-              </section>
-            )}
-            <Rows rows={rest} ticked={ticked} tick={tick} />
-            {loaded && shown.length === 0 && <p className="px-4 py-6 text-center text-sm text-faint">None</p>}
-          </Card>
+            <div className="overflow-hidden rounded-lg border border-line bg-surface">
+              {running.length > 0 && (
+                <section aria-label="Running" className="border-b border-line">
+                  <h2 className="px-4 pt-3 text-label font-semibold text-muted">Running</h2>
+                  <Rows rows={running} ticked={ticked} tick={tick} />
+                </section>
+              )}
+              <Rows rows={rest} ticked={ticked} tick={tick} />
+              {loaded && shown.length === 0 && <p className="px-4 py-6 text-center text-sm text-muted">None</p>}
+            </div>
+          </>
         )}
       </PageBody>
     </>

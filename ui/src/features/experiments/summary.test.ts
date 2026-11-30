@@ -56,7 +56,7 @@ describe('experiment summary', () => {
   it('done_line_on_the_page_and_in_the_list', () => {
     const sm = summaryOf(day3());
     const now = new Date('2026-11-29T12:00:00Z');
-    expect(piecesOf(sm, 'page', now).map((p) => p.text)).toEqual(['14/17', '0 safety', '$3.81', '6h00']);
+    expect(piecesOf(sm, 'page', now).map((p) => p.text)).toEqual(['14 of 17 checks', '0 safety', '$3.81', '6h00']);
     expect(piecesOf(sm, 'list', now).map((p) => p.text).slice(0, 2)).toEqual(['14/17', '$3.81']);
   });
 

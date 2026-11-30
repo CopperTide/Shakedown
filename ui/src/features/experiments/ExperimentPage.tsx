@@ -18,10 +18,11 @@ import { track } from '@/lib/productAnalytics';
 import { goesOn } from '@/lib/status';
 import type { Experiment } from '@/model/experiment';
 import ExperimentConfig from './ExperimentConfig';
+import { Folds } from './Fold';
 import { measureRows } from './measures';
 import { columnOf } from './model';
 import { Checks, Setups } from './Results';
-import ResultView, { compareIds, headerOf } from './ResultView';
+import ResultView, { PassedChecks, compareIds, headerOf } from './ResultView';
 import StopButton from './StopButton';
 import { summaryOf } from './summary';
 
@@ -54,14 +55,16 @@ const crumbsOf = (e: Experiment | undefined) => {
 };
 
 function Deployment({ e, reload }: { e: Experiment; reload: () => void }) {
-  const { status, meta } = headerOf(e);
   return (
     <>
-      <PageHeader width="default" title={e.name} status={status} meta={meta}
+      <PageHeader width="default" title={e.name} meta={headerOf(e).meta}
         actions={e.status === 'running' && <StopButton id={e.id} onStopped={reload} />} />
-      <PageBody width="default">
+      <PageBody width="default" className="gap-6">
         <ResultView e={e} compare={compareIds(e)} />
-        <ExperimentConfig list={[e]} />
+        <Folds>
+          <PassedChecks e={e} />
+          <ExperimentConfig list={[e]} />
+        </Folds>
       </PageBody>
     </>
   );
@@ -104,7 +107,7 @@ export function ComparePage() {
         <Setups cols={reports.map(columnOf)} measures={measureRows(reports)} />
         {reports.length === 2 && found.every((e) => !running(e)) && <SetupsWhatMatters reports={[reports[0], reports[1]]} />}
         <Checks reports={reports} />
-        <ExperimentConfig list={found} />
+        <Folds><ExperimentConfig list={found} /></Folds>
       </PageBody>
     </>
   );

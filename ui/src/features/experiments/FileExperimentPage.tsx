@@ -1,6 +1,7 @@
 // An experiment file (`/experiments/file/:id`): its newest deployment's status and figures,
 // Watch, Timeline and Compare, the runs' fork trees and the checks; the earlier deployments folded;
-// any problems in its file first and its configuration folded last. Deploy and Delete in the header.
+// any problems in its file first and its configuration folded last. Deploy experiment and a ⋯ menu
+// holding Delete in the header.
 import { ChevronLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -10,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
 import { PageBody, PageHeader } from '@/components/ui/page';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state';
-import DeleteItemDialog from '@/features/editors/DeleteItemDialog';
 import { useCrumbs } from '@/features/shell/crumbs';
 import { pollWhile, useQuery } from '@/hooks/useQuery';
 import { goesOn } from '@/lib/status';
@@ -18,8 +18,10 @@ import type { Experiment } from '@/model/experiment';
 import type { ExperimentBody, Item, ItemKind } from '@/model/project';
 import DeployDialog from './DeployDialog';
 import Earlier from './Earlier';
+import ExperimentMenu from './ExperimentMenu';
 import FileConfig, { FileProblems } from './FileConfig';
-import ResultView, { compareIds, headerOf } from './ResultView';
+import { Folds } from './Fold';
+import ResultView, { PassedChecks, compareIds, headerOf } from './ResultView';
 import StopButton from './StopButton';
 import { summaryOf } from './summary';
 
@@ -51,7 +53,7 @@ function NotFound() {
   );
 }
 
-/** Stop while the newest runs, Delete, and Deploy. */
+/** Stop while the newest runs, Deploy experiment, and the ⋯ menu holding Delete. */
 function Actions({ id, label, latest, onStopped, onDeployed, body }: {
   id: string; label: string; latest: Experiment | undefined; onStopped: () => void; onDeployed: () => void; body: ExperimentBody;
 }) {
@@ -59,7 +61,7 @@ function Actions({ id, label, latest, onStopped, onDeployed, body }: {
   return (
     <>
       {latest?.status === 'running' && <StopButton id={latest.id} onStopped={onStopped} />}
-      <DeleteItemDialog compact kind="experiments" id={id} label={label} onDeleted={() => navigate('/experiments')} />
+      <ExperimentMenu id={id} label={label} onDeleted={() => navigate('/experiments')} />
       <DeployDialog id={id} body={body} onDeployed={onDeployed} />
     </>
   );
@@ -74,17 +76,19 @@ function Loaded({ id, item, labels, reload }: { id: string; item: Item<Experimen
   const [version, setVersion] = useState(0);
   const runs = useQuery(`experiment-runs:${id}:${version}`, () => experimentRuns(id), pollWhile(POLL_MS, live));
   const [latest, ...earlier] = runs.data?.deployments ?? [];
-  const head = latest ? headerOf(latest) : null;
   return (
     <>
-      <PageHeader width="default" title={<Hint hint={whereOf(item.body, labels)}>{item.label}</Hint>} status={head?.status} meta={head?.meta}
+      <PageHeader width="default" title={<Hint hint={whereOf(item.body, labels)}>{item.label}</Hint>} meta={latest && headerOf(latest).meta}
         actions={<Actions id={id} label={item.label} latest={latest} body={item.body} onStopped={runs.reload} onDeployed={() => setVersion((v) => v + 1)} />} />
-      <PageBody width="default">
+      <PageBody width="default" className="gap-6">
         <FileProblems problems={item.problems} />
         {runs.error && <ErrorState error={runs.error} onRetry={runs.reload} />}
         {latest ? <ResultView e={latest} compare={compareIds(latest, earlier[0]?.id)} /> : runs.data && <EmptyState title="Not run yet" />}
-        <Earlier list={earlier} />
-        <FileConfig id={id} body={item.body} revision={item.revision} labels={labels} onSaved={reload} />
+        <Folds>
+          {latest && <PassedChecks e={latest} />}
+          <Earlier list={earlier} />
+          <FileConfig id={id} body={item.body} revision={item.revision} labels={labels} onSaved={reload} />
+        </Folds>
       </PageBody>
     </>
   );

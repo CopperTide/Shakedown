@@ -45,7 +45,9 @@ describe('scenario builder', () => {
   });
   it('shows nothing when the benchmark offers no disruptions, and the problem that blocks starting', () => {
     expect(renderToStaticMarkup(<ScenarioBuilder s={state({ options: null })} busy={false} />)).toBe('');
-    expect(text(renderToStaticMarkup(<ScenarioBuilder s={state({ problem: 'nope' })} busy={false} />))).toContain('⚠ nope');
+    const problem = renderToStaticMarkup(<ScenarioBuilder s={state({ problem: 'nope' })} busy={false} />);
+    expect(text(problem)).toContain('nope');
+    expect(problem).toContain('lucide-triangle-alert');
   });
 });
 

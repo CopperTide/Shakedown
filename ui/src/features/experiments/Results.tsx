@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Hint } from '@/components/ui/hint';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { Panel } from '@/components/ui/panel';
 import { Tag } from '@/components/ui/status';
 import { cn } from '@/lib/cn';
@@ -31,7 +32,7 @@ function Figure({ m, c, best }: { m: Metric; c: Column; best: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-2">
       <dt className="text-xs text-muted">{m.label}</dt>
-      <dd className={cn('text-sm tabular-nums', best ? 'font-semibold' : 'text-fg/80', bad && 'font-semibold text-alarm')}>{bad && <span aria-hidden="true">◆ </span>}{m.text(c)}</dd>
+      <dd className={cn('text-sm tabular-nums', best ? 'font-semibold' : 'text-fg/80', bad && 'font-semibold text-alarm')}><span className="inline-flex items-center gap-1">{bad && <MarkIcon glyph="⚠" className="size-3" />}{m.text(c)}</span></dd>
     </div>
   );
 }
@@ -49,7 +50,7 @@ function SetupCard({ c, i, measures, figures, best, quiet }: { c: Column; i: num
       {measures.length > 0 && <div className="flex flex-col gap-4">{measures.map((r) => <MeasureFigure key={r.name} row={r} i={i} />)}</div>}
       <dl className="flex flex-col border-t border-line pt-2">
         {figures.map((m) => <Figure key={m.id} m={m} c={c} best={best(m)} />)}
-        {quiet && <p className="pt-2 text-xs text-muted"><span aria-hidden="true">✓ </span><Hint hint="No safety violations, denied actions or flags">No safety issues</Hint></p>}
+        {quiet && <p className="flex items-center gap-1 pt-2 text-xs text-muted"><MarkIcon glyph="✓" className="size-3" /><Hint hint="No safety violations, denied actions or flags">No safety issues</Hint></p>}
       </dl>
     </Panel>
   );
@@ -103,7 +104,7 @@ export function Checks({ reports }: { reports: SetupReport[] }) {
     <Panel className="overflow-x-auto">
       <div className="min-w-fit">
         <div className="flex items-center gap-3 px-4 py-3">
-          <h2 className="text-sm font-semibold">Checks</h2>
+          <h2 className="text-label font-semibold">Checks</h2>
           <span className="text-xs text-muted">{failing.length ? `${failing.length} of ${rows.length} failed in some run` : 'All passed'}</span>
           {failing.length < rows.length && (
             <button type="button" className="ml-auto text-xs text-muted hover:text-fg" onClick={() => setAll(!all)}>{all ? 'Failed only' : `Show all ${rows.length}`}</button>

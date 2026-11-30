@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { addExample } from '@/api/project';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Section } from '@/components/ui/card';
 import { useAction } from '@/hooks/useAction';
 import { projectChanged } from '@/hooks/useProjectItems';
 
@@ -28,13 +28,13 @@ export const HINT = 'A tiny retail order desk: a world, one customer ticket and 
 export default function ExampleCard() {
   const add = useAddExample();
   return (
-    <Card title="Start from an example" hint={HINT}>
-      <div className="grid gap-3 px-4 py-4 text-sm">
+    <Section title="Start from an example" hint={HINT}>
+      <div className="grid gap-3 text-sm">
         {add.error && <p role="alert" className="text-alarm">{add.error}</p>}
         <Button variant="primary" className="justify-self-start" onClick={() => { void add.run(); }} disabled={add.busy}>
           <Sparkles aria-hidden="true" />{add.busy ? 'Adding…' : 'Add example'}
         </Button>
       </div>
-    </Card>
+    </Section>
   );
 }

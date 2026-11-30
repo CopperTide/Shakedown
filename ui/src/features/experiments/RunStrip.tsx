@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import type { RunCell, RunState } from './model';
@@ -28,7 +29,7 @@ function Square({ c, pick }: { c: RunCell; pick: StripPick }) {
   const body = (
     <span className={cn('relative grid size-6 place-items-center rounded-sm border text-xs leading-none font-bold', CELL[c.state],
       c.runId != null && c.runId === pick.current && 'ring-2 ring-fg ring-offset-1 ring-offset-surface', ticked && 'ring-2 ring-accent ring-offset-1 ring-offset-surface')}>
-      {GLYPH[c.state]}
+      {GLYPH[c.state] && <MarkIcon glyph={GLYPH[c.state]!} className="size-3" />}
       {c.violations > 0 && <span aria-hidden="true" className="absolute -top-1 -right-1 size-2.5 rounded-full bg-alarm ring-2 ring-surface" />}
     </span>
   );

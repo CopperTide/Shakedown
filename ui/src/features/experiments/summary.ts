@@ -117,7 +117,9 @@ export interface Piece { text: string; hint: string }
 const money = (x: number | null) => fmt(x ?? 0, 'usd');
 const piece = (text: string | null, hint: string): Piece[] => (text ? [{ text, hint }] : []);
 
-const checksOf = (sm: Summary) => piece(sm.checks && `${sm.checks.passed}/${sm.checks.total}`, 'Checks passed');
+/** "14/17" in a list; "14 of 17 checks" on a page. */
+const checksOf = (sm: Summary, place: 'list' | 'page') =>
+  piece(sm.checks && (place === 'page' ? `${sm.checks.passed} of ${sm.checks.total} checks` : `${sm.checks.passed}/${sm.checks.total}`), 'Checks passed');
 const spendOf = (sm: Summary) => piece(sm.spend != null ? money(sm.spend) : null, 'Spent, every run and fork');
 const spendOfCap = (sm: Summary) => piece(sm.cap != null ? `${money(sm.spend)} / ${money(sm.cap)}` : sm.spend != null ? money(sm.spend) : null, 'Spent / spend cap per run');
 
@@ -140,8 +142,8 @@ export function piecesOf(sm: Summary, place: 'list' | 'page', now = new Date()):
   switch (said.status) {
     case 'running': return [...piece(sm.worldTime, 'World time'), ...spendOfCap(sm)];
     case 'queued': return [];
-    case 'done': return [...checksOf(sm), ...(place === 'list' ? spendOf(sm) : []), ...tailOf(sm, place, now)];
-    case 'stopped': return [...stoppedAt(sm), ...checksOf(sm), ...spendOf(sm)];
+    case 'done': return [...checksOf(sm, place), ...(place === 'list' ? spendOf(sm) : []), ...tailOf(sm, place, now)];
+    case 'stopped': return [...stoppedAt(sm), ...checksOf(sm, place), ...spendOf(sm)];
     case 'failed': return piece(said.reason ?? 'Error', said.error ?? 'Failed');
   }
 }

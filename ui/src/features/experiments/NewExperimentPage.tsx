@@ -3,6 +3,8 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createExperiment } from '@/api/experiments';
 import { Button } from '@/components/ui/button';
+import { Section } from '@/components/ui/card';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { PageBody } from '@/components/ui/page';
 import { Input } from '@/components/ui/input';
 import { ErrorState } from '@/components/ui/state';
@@ -26,13 +28,9 @@ import type { Health, Team } from '@/model/types';
 import { DEFAULT_RUNS, MAX_RUNS, MAX_SETUPS, type SetupDraft, newDraft, runsProblem, settleDrafts, setupTeam, setupsProblem } from './model';
 import SetupCard, { type TeamChoices } from './SetupCard';
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-xs font-medium text-muted">{title}</h2>
-      {children}
-    </section>
-  );
+/** A part of the form: its heading, then its fields one under another. */
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return <Section title={title}><div className="flex flex-col gap-3">{children}</div></Section>;
 }
 
 /** The page's own state, carried through Connect your agent and back. */
@@ -143,18 +141,18 @@ function useStart() {
 
 function Scenario({ f, world, busy }: { f: Form; world: string; busy: boolean }) {
   return (
-    <Section title={`Scenario · ${world}`}>
+    <Part title={`Scenario · ${world}`}>
       <CurrentWorldPicker busy={busy} />
       <TaskPicker tasks={f.tasks} task={f.task} onTask={f.setTaskId} busy={busy} />
       <DisruptionPicker s={f.scenario} busy={busy} />
-    </Section>
+    </Part>
   );
 }
 
 function Setups({ f, busy, onImport, onConnect }: { f: Form; busy: boolean; onImport: (i: number) => void; onConnect: (i: number) => void }) {
   const { drafts } = f.drafts;
   return (
-    <Section title="Agent setups">
+    <Part title="Agent setups">
       <div className="grid gap-4 sm:grid-cols-2">
         {drafts.map((x, i) => (
           <SetupCard key={x.key} d={x} teams={f.teams.choices} team={f.built[i]} busy={busy} onChange={(n) => f.drafts.set(i, n)}
@@ -162,12 +160,12 @@ function Setups({ f, busy, onImport, onConnect }: { f: Form; busy: boolean; onIm
         ))}
         {drafts.length > 0 && drafts.length < MAX_SETUPS && (
           <button type="button" onClick={f.drafts.add} disabled={busy}
-            className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong text-sm text-muted transition-colors hover:border-accent hover:text-fg">
+            className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong text-sm text-muted transition-colors hover:bg-hover hover:text-fg">
             <Plus className="size-4" />Add setup
           </button>
         )}
       </div>
-    </Section>
+    </Part>
   );
 }
 
@@ -176,9 +174,9 @@ function RunBar({ f, s }: { f: Form; s: ReturnType<typeof useStart> }) {
   const n = f.drafts.drafts.length;
   const why = s.error ?? f.problem;
   return (
-    <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-bg/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+    <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-bg px-4 py-3 sm:-mx-8 sm:px-8">
       <span className="text-sm text-muted">{n} setup{n === 1 ? '' : 's'} × {Number.isNaN(f.runs) ? '–' : f.runs} run{f.runs === 1 ? '' : 's'} = <span className="font-medium text-fg">{Number.isNaN(f.runs) ? '–' : n * f.runs} runs</span></span>
-      {why && <span role="status" className="min-w-0 text-sm font-medium text-alarm">⚠ {why}</span>}
+      {why && <span role="status" className="flex min-w-0 items-center gap-2 text-sm font-medium text-alarm"><MarkIcon glyph="⚠" />{why}</span>}
       <Button variant="primary" className="ml-auto h-9 px-6 text-sm" onClick={() => s.start(f.body())} disabled={!f.body() || !!f.problem || s.busy}>
         <Play />{s.busy ? 'Starting…' : 'Run experiment'}
       </Button>
@@ -203,10 +201,10 @@ export default function NewExperimentPage() {
       {f.tasksError && <ErrorState error={f.tasksError} />}
       <Scenario f={f} world={world} busy={s.busy} />
       <Setups f={f} busy={s.busy} onImport={setImportFor} onConnect={connect} />
-      <Section title="Runs per setup">
+      <Part title="Runs per setup">
         <Input type="number" className="w-28 tabular-nums" min={1} max={MAX_RUNS} step={1} aria-label="Runs per setup" title={`From 1 to ${MAX_RUNS}`}
           value={Number.isNaN(f.runs) ? '' : f.runs} disabled={s.busy} onChange={(e) => f.setRuns(e.target.value === '' ? NaN : Number(e.target.value))} />
-      </Section>
+      </Part>
       <RunBar f={f} s={s} />
       <ImportDialog open={importFor != null} onOpenChange={(o) => { if (!o) setImportFor(null); }}
         onImported={(t) => { if (importFor != null) f.drafts.set(importFor, { ...f.drafts.drafts[importFor], teamId: f.teams.add(t) }); setImportFor(null); }} />

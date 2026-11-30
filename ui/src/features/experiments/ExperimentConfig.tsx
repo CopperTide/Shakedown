@@ -5,13 +5,14 @@ import { RUNNER_WORDS } from '@/features/start/runners';
 import { usd } from '@/lib/format';
 import type { Experiment } from '@/model/experiment';
 import type { SetupReport } from '@/model/report';
+import { Fold } from './Fold';
 
 const when = (iso: string) => new Date(iso).toLocaleString();
 
 function SetupLine({ s }: { s: SetupReport }) {
   const agents = s.team.agents.map((a) => `${a.name} (${a.model ?? a.kind})`).join(', ');
   return (
-    <li className="flex flex-col px-3 py-2">
+    <li className="flex flex-col py-2">
       <span className="text-sm font-medium">{s.name}</span>
       <span className="text-xs text-muted">{RUNNER_WORDS[s.runner] ?? s.runner} · {agents}</span>
     </li>
@@ -21,7 +22,7 @@ function SetupLine({ s }: { s: SetupReport }) {
 function One({ e, titled }: { e: Experiment; titled: boolean }) {
   return (
     <section className="flex flex-col gap-3">
-      {titled && <h3 className="text-xs font-semibold">{e.name}</h3>}
+      {titled && <h3 className="text-label font-semibold">{e.name}</h3>}
       <div className="flex flex-wrap gap-x-8 gap-y-2">
         <Stat label="Benchmark" value={e.benchmark} />
         <Stat label="Runs per setup" value={e.runs} />
@@ -31,20 +32,17 @@ function One({ e, titled }: { e: Experiment; titled: boolean }) {
         <Stat label="Started" value={when(e.created_at)} />
         {e.ended_at && <Stat label="Ended" value={when(e.ended_at)} />}
       </div>
-      <ul className="divide-y divide-line rounded-md border border-line">{e.setups.map((s) => <SetupLine key={s.id} s={s} />)}</ul>
+      <ul className="divide-y divide-line border-y border-line">{e.setups.map((s) => <SetupLine key={s.id} s={s} />)}</ul>
     </section>
   );
 }
 
 export default function ExperimentConfig({ list }: { list: Experiment[] }) {
   return (
-    <details className="rounded-lg border border-line bg-surface">
-      <summary className="cursor-pointer px-4 py-3 text-sm">
-        <span className="font-semibold">Configuration</span>
-      </summary>
-      <div className="flex flex-col gap-6 border-t border-line p-4">
+    <Fold title="Configuration">
+      <div className="flex flex-col gap-6">
         {list.map((e) => <One key={e.id} e={e} titled={list.length > 1} />)}
       </div>
-    </details>
+    </Fold>
   );
 }

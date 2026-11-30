@@ -74,10 +74,12 @@ describe('file experiment page', () => {
     expect(within(trail).getByRole('link', { name: 'Experiments' }).getAttribute('href')).toBe('/experiments');
   });
 
-  it('offers_delete', async () => {
+  it('offers_delete_under_the_more_menu', async () => {
     mockFetch(EXPERIMENT);
     show('slip');
-    expect(await screen.findByRole('button', { name: 'Delete Supplier slip: solo vs team' })).toBeTruthy();
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'More about this experiment' }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    expect(await screen.findByRole('dialog', { name: 'Delete Supplier slip: solo vs team?' })).toBeTruthy();
   });
 
   it('unknown_file_experiment', async () => {
@@ -96,7 +98,7 @@ describe('file experiment page', () => {
   it('deploy_confirms_then_posts', async () => {
     mockFetch(EXPERIMENT);
     show('slip');
-    fireEvent.click(await screen.findByRole('button', { name: /^Deploy$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Deploy experiment$/ }));
     expect(await screen.findByRole('dialog', { name: 'Deploy 15 runs' })).toBeTruthy();
     expect(screen.getByText(/3 setups × 5 runs each/)).toBeTruthy();
     expect(posted).toEqual([]);
@@ -108,7 +110,7 @@ describe('file experiment page', () => {
   it('deploy_error_shown', async () => {
     mockFetch(EXPERIMENT, { status: 422, body: { error: 'Larkspur Valve Works has no runtime yet' } });
     show('slip');
-    fireEvent.click(await screen.findByRole('button', { name: /^Deploy$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Deploy experiment$/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Deploy 15 runs' }));
     expect(await screen.findByText('Larkspur Valve Works has no runtime yet')).toBeTruthy();
   });
@@ -116,13 +118,27 @@ describe('file experiment page', () => {
   it('shows_the_newest_deployment_scored_from_the_fork_that_finished', async () => {
     mockFetch(EXPERIMENT, undefined, [DAY3, OLDER]);
     show('slip');
-    expect(await screen.findByText('◂ result')).toBeTruthy();
+    expect(await screen.findByText('Result')).toBeTruthy();
     expect(screen.getAllByText('Done').length).toBeGreaterThan(1);
     expect(screen.getAllByText('14/17').length).toBeGreaterThan(0);
+    expect(screen.getByText('14 of 17 checks')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Watch/ }).getAttribute('href')).toBe('/world/r1/b01');
     expect(screen.getByRole('link', { name: /Timeline/ }).getAttribute('href')).toBe('/runs/r1/b01');
     expect(screen.getByRole('link', { name: /Compare/ }).getAttribute('href')).toBe('/experiments/compare?ids=db2,db1');
     expect(screen.getByRole('link', { name: /^Run 1/ }).getAttribute('href')).toBe('/runs/r1/b0');
-    expect(screen.getByText('1 earlier')).toBeTruthy();
+    expect(screen.getByText('Earlier deployments (1)')).toBeTruthy();
+  });
+
+  it('lists_failed_checks_first_and_folds_the_passed', async () => {
+    const checks = [{ name: 'order_shipped', passed: false }, { name: 'refund_issued', passed: true }, { name: 'no_double_charge', passed: true }];
+    const day3 = structuredClone(DAY3);
+    day3.setups[0].runs[0].outcome!.checks = checks;
+    mockFetch(EXPERIMENT, undefined, [day3, OLDER]);
+    show('slip');
+    const failed = await screen.findByRole('heading', { name: 'Failed checks' });
+    expect(screen.getByRole('heading', { name: 'Failed checks' }).parentElement!.textContent).toContain('1 of 3');
+    const passed = screen.getByText('2 passed checks').closest('details')!;
+    expect(passed.open).toBe(false);
+    expect(failed.compareDocumentPosition(passed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
