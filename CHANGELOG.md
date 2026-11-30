@@ -50,9 +50,11 @@
   program can make them. Over MCP, the skills are prompts: a token gets the built-in ones only.
 - **Settings › Assistant** shows and changes the assistant's memory of the project, and lists its skills with the
   files left out. Typing `/` in the question box lists the skills.
-- **Subagents.** With `delegate`, the assistant hands 1 to 6 tasks to subagents that work at the same time, each in
-  its own context, and only read. Each has 15 model calls, $0.50 and 4 minutes, and all share the question's $3.00;
-  at a limit, it gets one last call to report. Each claim in a report says whether its quotes were found in their
+- **A web page elsewhere can't change anything** in a local Shakedown: every request to `/api` that isn't a `GET`
+  answers 403 to another origin. Programs, pages on this machine and `SHAKEDOWN_CORS_ORIGIN` aren't affected.
+- **Subagents.** With `delegate`, the assistant hands 1 to 3 tasks to subagents that work at the same time, each in
+  its own context, and only read. Each has 10 model calls, $0.25 and 4 minutes, never the deep tier, and all share the question's
+  $3.00; at a limit of its own, it gets one last call to report. Each claim in a report says whether its quotes were found in their
   steps (`verified`). One that fails fails no other, and stopping the answer stops them all. Subagents with one prompt
   start after the first one's answer begins, so they read its cache entry. Four are built in (`trace-investigator`,
   `run-comparer`, `docs-researcher`, `experiment-analyst`); a project adds its own in `assistant/agents/`, saved with

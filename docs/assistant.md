@@ -180,7 +180,7 @@ needs a project folder, and agents with tokens get the built-in skills only.
 
 ## Subagents
 
-With `delegate {tasks: [{agent, task}]}` the assistant hands 1 to 6 tasks to subagents. They work at the same time,
+With `delegate {tasks: [{agent, task}]}` the assistant hands 1 to 3 tasks to subagents. They work at the same time,
 each in a context of its own, and it gets back their reports, in the order of the tasks. It never gets their
 context. It uses them for questions that split into independent parts, such as the same facts about several runs.
 
@@ -188,7 +188,9 @@ context. It uses them for questions that split into independent parts, such as t
   that read, and `read_run`. It never gets the app tools, `delegate`, the kit's tools or anything that asks. Each
   call is checked again when it runs, not only in the list the model is offered: a call of any other tool is
   refused and nothing runs. A project's agent that names another tool is listed as a problem and isn't loaded.
-- **Each has limits:** 15 model calls, $0.50 and 4 minutes (`subagent.rs`). The question's own limit of $3.00
+- **Each has limits:** 10 model calls, $0.25 and 4 minutes (`subagent.rs`). It never uses the deep tier, runs at most
+  4 calls of one reply, and reads at most 10,000 bytes of each result. Limits are checked between model calls, so
+  the call that reaches one can still go somewhat over it. The question's own limit of $3.00
   holds for all of them together with the assistant: every model call adds to one running total as it ends, and
   each subagent checks it before each call. When a limit is reached, the subagent gets one last call (of at most
   a minute) to report with what it has. If it doesn't report then, its result says why, with its own words so far.

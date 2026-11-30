@@ -479,6 +479,7 @@ impl Turn {
 
     /// One model call, its words shown as they come.
     async fn call(&self, model: &Model, specs: &[Value]) -> Result<Reply, Failure> {
+        self.session.use_model(&model.label());
         let messages = self.session.messages();
         let call = Call {
             model,

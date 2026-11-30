@@ -756,6 +756,74 @@ fn a_conversation_is_kept_listed_and_deleted() {
     });
 }
 
+/// A POST as a page may send it: its body is JSON whatever its headers say.
+async fn post_as(fx: &Fx, path: &str, headers: &[(&str, &str)], body: &Value) -> (u16, String) {
+    let url = format!("{}{path}", fx.app.base);
+    let req = fx.app.http.post(url).body(body.to_string());
+    let req = (headers.iter()).fold(req, |req, (name, value)| req.header(*name, *value));
+    let answer = req.send().await.unwrap();
+    (answer.status().as_u16(), answer.text().await.unwrap())
+}
+
+const SIMPLE: [(&str, &str); 2] = [
+    ("origin", "http://evil.test"),
+    ("content-type", "text/plain"),
+];
+
+/// A web page elsewhere can send text that reads as JSON without asking shaked first. It changes
+/// nothing, whatever the route.
+#[test]
+fn a_web_page_elsewhere_changes_nothing() {
+    run(async {
+        let fx = Fx::new("elsewhere", vec![]).await;
+        let import = json!({"url": "/nowhere", "confirm": true});
+        for (path, body) in [
+            ("/api/assistant/sessions", json!({})),
+            ("/api/assistant/sessions/x/messages", json!({"text": "Hi"})),
+            ("/api/runs/start", json!({"like": "x"})),
+            ("/api/experiments/start", json!({"like": "x"})),
+            ("/api/branches/x/rerun", json!({"at_step": 1})),
+            ("/api/branches/x/control", json!({"action": "stop"})),
+            ("/api/project/import-git", import),
+            ("/api/runs", json!({"task_id": "27"})),
+            ("/api/models/keys", json!({"name": "x"})),
+            ("/api/tokens", json!({"name": "x"})),
+            ("/api/gc", json!({})),
+        ] {
+            let (status, why) = post_as(&fx, path, &SIMPLE, &body).await;
+            assert_eq!(status, 403, "{path}: {why}");
+            assert!(why.contains("http://evil.test can't change"), "{why}");
+        }
+        let hidden = [("origin", "null")];
+        let (status, _) = post_as(&fx, "/api/assistant/sessions", &hidden, &json!({})).await;
+        assert_eq!(status, 403, "a page that hides its origin");
+        let ping = json!({"jsonrpc": "2.0", "id": 1, "method": "ping"});
+        let (status, _) = post_as(&fx, "/mcp", &SIMPLE, &ping).await;
+        assert_eq!(status, 415, "MCP takes JSON only");
+    });
+}
+
+/// Programs send no `Origin`. Shaked's own pages are on this machine or, behind a proxy, of the
+/// same origin. All are served as before.
+#[test]
+fn programs_and_shakeds_own_pages_still_make_changes() {
+    run(async {
+        let fx = Fx::new("ownpages", vec![]).await;
+        let proxied = ("origin", "https://box.example");
+        for headers in [
+            vec![],
+            vec![("origin", "http://localhost:4520")],
+            vec![proxied, ("sec-fetch-site", "same-origin")],
+        ] {
+            let made = post_as(&fx, "/api/assistant/sessions", &headers, &json!({})).await;
+            assert_eq!(made.0, 200, "{headers:?}: {}", made.1);
+        }
+        let ping = json!({"jsonrpc": "2.0", "id": 1, "method": "ping"});
+        let json = [("content-type", "application/json")];
+        assert_eq!(post_as(&fx, "/mcp", &json, &ping).await.0, 200);
+    });
+}
+
 impl Fx {
     /// The list of conversations once it has `n`: the last save follows the end.
     async fn until_listed(&self, n: usize) -> Value {

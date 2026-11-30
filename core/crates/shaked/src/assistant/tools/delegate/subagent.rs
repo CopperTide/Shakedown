@@ -21,14 +21,18 @@ use crate::assistant::{
 use crate::text::{cut, one_line};
 
 /// The most model calls one subagent makes, its last one included.
-pub const MAX_CALLS: u32 = 15;
+pub const MAX_CALLS: u32 = 10;
 /// The most one subagent's model calls, and those of its tools, may cost, in dollars.
-pub const MAX_COST_USD: f64 = 0.50;
+pub const MAX_COST_USD: f64 = 0.25;
+/// The most calls of one reply that run, and the most of each result it reads, in bytes. With
+/// `MAX_CALLS`, this bounds its context, and so what one model call can cost.
+const MAX_AT_ONCE: usize = 4;
+const MAX_READ: usize = 10_000;
 /// How long one subagent may work before its last call.
 pub const MAX_TIME: Duration = Duration::from_secs(4 * 60);
 /// How long that last call may take.
 pub const LAST_CALL_TIME: Duration = Duration::from_secs(60);
-const MAX_TOKENS: u64 = 8_000;
+const MAX_TOKENS: u64 = 4_000;
 /// The most of its own words a subagent without a report passes on, in bytes.
 const MAX_FOUND: usize = 4_000;
 
@@ -124,8 +128,14 @@ impl Subagent<'_> {
         let mut w = Work::new(&self.task);
         let deadline = tokio::time::Instant::from_std(w.started + MAX_TIME);
         loop {
-            if let Some(limit) = self.limit(&w) {
-                return self.last_call(&mut w, &mut warm, limit).await;
+            match self.limit(&w) {
+                // The others share this limit: one more call of each would go far over it.
+                Some(Limit::Question) => {
+                    let why = Limit::Question.why();
+                    return w.ended(Some(Limit::Question), Some(why));
+                }
+                Some(limit) => return self.last_call(&mut w, &mut warm, limit).await,
+                None => {}
             }
             match tokio::time::timeout_at(deadline, self.step(&mut w, &mut warm)).await {
                 Ok(None) => {}
@@ -174,9 +184,8 @@ impl Subagent<'_> {
             w.tell(NO_REPORT);
             return None;
         }
-        let running = calls
-            .iter()
-            .map(|(_, name, input)| self.one(name, input.clone()));
+        let running = (calls.iter().enumerate())
+            .map(|(at, (_, name, input))| self.nth(at, name, input.clone()));
         let (mut results, mut report) = (vec![], None);
         for ((id, ..), answer) in calls.iter().zip(join_all(running).await) {
             match answer {
@@ -193,6 +202,15 @@ impl Subagent<'_> {
         }
         w.messages.push(json!({"role": "user", "content": results}));
         None
+    }
+
+    /// Call number `at` of one reply. Only the first few run, besides a report.
+    async fn nth(&self, at: usize, name: &str, input: Value) -> Answer {
+        if at >= MAX_AT_ONCE && name != REPORT {
+            let why = format!("Error: only {MAX_AT_ONCE} calls run at once. Make this one again.");
+            return Answer::Told(false, why, Usage::default());
+        }
+        self.one(name, input).await
     }
 
     /// One call it made. A report is checked; any other call must be one it may make.
@@ -215,7 +233,7 @@ impl Subagent<'_> {
         };
         let outcome = self.tools.run(name, input, &told).await;
         self.tools.spending.add(&outcome.usage, true);
-        Answer::Told(outcome.ok, outcome.text, outcome.usage)
+        Answer::Told(outcome.ok, cut(&outcome.text, MAX_READ), outcome.usage)
     }
 
     /// Why it may not make this call, if it may not. This is checked when the call runs, not

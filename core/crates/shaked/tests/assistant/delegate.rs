@@ -242,7 +242,7 @@ fn ended_by(result: &Value) -> (&str, &str, u64) {
 fn a_subagent_reports_at_its_limit_or_says_why_not() {
     run(async {
         let sub = |task: &str, turn: usize| match (task.contains("count"), turn) {
-            (true, 14) => now(report("Counted.", json!([]))),
+            (true, 9) => now(report("Counted.", json!([]))),
             (true, _) => now(call("docs_search", json!({"query": format!("q{turn}")}))),
             (false, _) => now(costing(text("Still looking."), 0.3)),
         };
@@ -252,24 +252,25 @@ fn a_subagent_reports_at_its_limit_or_says_why_not() {
         fx.ask("Count and spend").await;
         let (item, results) = delegated(&fx).await;
         let (counted, spent) = (&results[0], &results[1]);
-        assert_eq!(ended_by(counted), ("reported", "calls", 15));
-        let last = &requests_of(&fx, Some("count"))[14].1;
+        assert_eq!(ended_by(counted), ("reported", "calls", 10));
+        let last = &requests_of(&fx, Some("count"))[9].1;
         assert!(last["messages"]
             .to_string()
             .contains("This is your last call"));
-        assert_eq!(ended_by(spent), ("failed", "cost", 3));
+        assert_eq!(ended_by(spent), ("failed", "cost", 2));
         assert!(
             spent["error"].as_str().unwrap().contains("didn't report"),
             "{spent}"
         );
         assert!(spent["found"].as_str().unwrap().contains("Still looking."));
         let cost = item["subagents"][1]["cost_usd"].as_f64().unwrap();
-        assert!((cost - 0.9).abs() < 1e-9, "{item}");
+        assert!((cost - 0.6).abs() < 1e-9, "{item}");
     });
 }
 
 /// Subagents share the question's limit: the parent's spending counts against theirs, theirs
-/// against the parent's, and the answer ends at its own limit with everything counted.
+/// against the parent's. At it a subagent makes no further call, not even to report, so several
+/// at once can't go far over it. The answer ends at its own limit with everything counted.
 #[test]
 fn subagents_and_the_parent_share_one_limit() {
     run(async {
@@ -283,7 +284,8 @@ fn subagents_and_the_parent_share_one_limit() {
         fx.ask("Look").await;
         let (_, results) = delegated(&fx).await;
         assert_eq!(results[0]["limit"], "question", "{results:?}");
-        assert_eq!(results[0]["state"], "reported");
+        assert_eq!(ended_by(&results[0]), ("failed", "question", 1));
+        assert!(results[0]["found"].as_str().unwrap().contains("Looking."));
         let view = fx.view().await;
         let end = of(&view, "end")[0];
         assert_eq!(end["end"], "limit", "the parent's next call was its last");

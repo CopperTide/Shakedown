@@ -288,6 +288,12 @@ fn changes_this_machine(c: &RouteCase) -> bool {
     )
 }
 
+/// The routes that refuse a web page elsewhere before anything else is asked: all that may
+/// change something.
+fn guards_changes(c: &RouteCase) -> bool {
+    c.method != "GET"
+}
+
 /// The refusal of `c` where packages run only in sandboxes: building a world is a 409 saying
 /// hosted Shakedown ships prebuilt worlds, the rest a 403.
 fn not_here(c: &RouteCase) -> ApiError {
@@ -318,6 +324,11 @@ pub async fn authorize_route(
     };
     if changes_this_machine(c) && !state.store.layer().policy().runs_packages_here {
         return not_here(c).into_response();
+    }
+    if guards_changes(c) {
+        if let Err(e) = super::connections::guard_change(&state, req.headers()) {
+            return e.into_response();
+        }
     }
     let id = param(c.path, req.uri().path()).to_string();
     match ask(&state, &caller, c, &id).await {

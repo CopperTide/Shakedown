@@ -69,15 +69,41 @@ pub(super) fn guard_launch(state: &AppState, headers: &HeaderMap) -> Result<(), 
             "a request that starts a driver must be JSON (content-type: application/json)",
         ));
     }
-    let origin = headers
-        .get(header::ORIGIN)
-        .map(|v| v.to_str().unwrap_or("null"));
-    let allowed = |o: &str| loopback_origin(o) || state.config.cors_origins.iter().any(|a| a == o);
-    match origin {
-        Some(o) if !allowed(o) => Err(ApiError::forbidden(format!(
+    match foreign_origin(state, headers) {
+        Some(o) => Err(ApiError::forbidden(format!(
             "a request from {o} can't start a driver on this machine"
         ))),
-        _ => Ok(()),
+        None => Ok(()),
+    }
+}
+
+/// The `Origin` of a request from a web page that is neither on this machine nor in
+/// `SHAKEDOWN_CORS_ORIGIN`. Browsers name it on every request that isn't a read; other programs
+/// send none.
+fn foreign_origin<'a>(state: &AppState, headers: &'a HeaderMap) -> Option<&'a str> {
+    let origin = headers.get(header::ORIGIN)?.to_str().unwrap_or("null");
+    let allowed = loopback_origin(origin) || state.config.cors_origins.iter().any(|a| a == origin);
+    (!allowed).then_some(origin)
+}
+
+/// 403 for a change that a web page elsewhere asks for. Without a token the caller is the person
+/// at this machine, and a body is read as JSON whatever its type, so a page could send one
+/// without a preflight. A page of shaked's own behind a proxy, at another name, says that it is
+/// the same origin (`Sec-Fetch-Site`, which no page can set). Where shaked serves others, the
+/// layer says who calls.
+pub(super) fn guard_change(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
+    let own = headers
+        .get("sec-fetch-site")
+        .is_some_and(|v| v == "same-origin");
+    if own || state.store.layer().policy().serves_others {
+        return Ok(());
+    }
+    match foreign_origin(state, headers) {
+        Some(o) => Err(ApiError::forbidden(format!(
+            "a web page at {o} can't change anything in this Shakedown. Do it in Shakedown \
+             itself, or add {o} to SHAKEDOWN_CORS_ORIGIN if the page is your own."
+        ))),
+        None => Ok(()),
     }
 }
 

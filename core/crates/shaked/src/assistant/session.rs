@@ -42,6 +42,9 @@ struct Saved {
     /// A fingerprint of the instructions and tools `messages` were made under.
     #[serde(default)]
     frame: String,
+    /// The model that answered last.
+    #[serde(default)]
+    model: String,
     /// The last look at a page the model was given; forgotten when the conversation starts over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     look: Option<Given>,
@@ -54,6 +57,14 @@ struct Saved {
     /// The imports from git whose plan was shown.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     imports: Vec<Planned>,
+}
+
+impl Saved {
+    /// Leaves out the models' thinking. The words, calls and results stay.
+    fn forget_thinking(&mut self) {
+        self.messages.iter_mut().for_each(without_thinking);
+        self.messages.retain(|m| m["content"] != json!([]));
+    }
 }
 
 /// The person's decision on a call that waits.
@@ -322,10 +333,19 @@ impl Session {
             return;
         }
         if !s.saved.frame.is_empty() {
-            s.saved.messages.iter_mut().for_each(without_thinking);
-            s.saved.messages.retain(|m| m["content"] != json!([]));
+            s.saved.forget_thinking();
         }
         s.saved.frame = frame.to_string();
+    }
+
+    /// Says which model answers next. Thinking only goes back to the model that made it, so
+    /// after a switch (another tier or provider) the old thinking is left out.
+    pub fn use_model(&self, model: &str) {
+        let mut s = self.state();
+        if s.saved.model != model {
+            s.saved.forget_thinking();
+            s.saved.model = model.to_string();
+        }
     }
 
     /// Starts over from `messages`: the only time what the model is sent isn't just added to.
@@ -584,6 +604,25 @@ mod tests {
         blocks
             .map(|b| b["content"].as_str().unwrap().into())
             .collect()
+    }
+
+    /// Thinking goes back only to the model that made it; the words stay for any other.
+    #[test]
+    fn thinking_goes_only_to_the_model_that_made_it() {
+        let s = session();
+        let reply = || {
+            vec![
+                json!({"type": "thinking", "thinking": "hm", "signature": "x"}),
+                json!({"type": "text", "text": "Hi"}),
+            ]
+        };
+        s.use_model("anthropic:haiku");
+        s.push("assistant", reply());
+        s.use_model("anthropic:haiku");
+        assert_eq!(s.messages()[0]["content"], json!(reply()), "the same model");
+        s.use_model("anthropic:sonnet");
+        let text = json!([{"type": "text", "text": "Hi"}]);
+        assert_eq!(s.messages()[0]["content"], text);
     }
 
     /// After a restart, only a call that still waited (or got a no) is said never to have run.

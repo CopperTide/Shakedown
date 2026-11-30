@@ -320,7 +320,10 @@ Environment variables, read once at startup by shaked:
 - `SHAKEDOWN_CORS_ORIGIN`: web origins, comma-separated (`http://127.0.0.1:5173,https://ui.example`), whose pages
   may call `/api` from a browser, for a UI served from elsewhere. Exact matches only; `*` and anything that isn't
   `http(s)://host[:port]` is skipped with a warning (a wildcard would let any web page drive this machine's Shakedown).
-  Unset: same origin only. The `/api` routes still answer only a loopback `Host`.
+  Unset: same origin only. The `/api` routes still answer only a loopback `Host`. On a local shaked, every
+  request to `/api` that isn't a `GET` answers 403 to a web page on any other origin, whatever its content type;
+  origins on this machine and these are allowed, and so is a page whose browser sends `Sec-Fetch-Site: same-origin`.
+  Programs, which send no `Origin`, aren't affected.
 - `SHAKEDOWN_AGENT_BASE`: the base URL an `http` agent is told to reach its MCP endpoint at (`mcp_url`), for an agent
   on another machine reaching shaked through a tunnel. Unset: shaked's own address ([agents.md](agents.md)).
 

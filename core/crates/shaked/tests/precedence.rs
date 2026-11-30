@@ -149,7 +149,8 @@ fn external_run_cases() -> Vec<Case> {
     )
 }
 
-/// `POST /api/runs` with a Code connection: the spend limit before the launch guard (403, 415),
+/// `POST /api/runs` with a Code connection: a web page elsewhere is refused before anything is
+/// read (403). Then the spend limit before the launch guard (415),
 /// then the runner, then the connection.
 fn code_run_cases() -> Vec<Case> {
     let run = |extra: Value| {
@@ -162,11 +163,14 @@ fn code_run_cases() -> Vec<Case> {
         run(json!({"max_cost_usd": -1})),
         run(json!({"runner": "dispatch"})),
     );
-    let evil = "a request from http://evil.test can't start a driver on this machine";
+    let evil = "a web page at http://evil.test can't change anything in this Shakedown. Do it in \
+                Shakedown itself, or add http://evil.test to SHAKEDOWN_CORS_ORIGIN if the page is \
+                your own.";
     let plain = "a request that starts a driver must be JSON (content-type: application/json)";
     let driven = "a run with a Code connection is driven by its driver";
     vec![
-        case("/api/runs", costly, 400, BAD_COST).header("origin", "http://evil.test"),
+        case("/api/runs", costly.clone(), 403, evil).header("origin", "http://evil.test"),
+        case("/api/runs", costly, 400, BAD_COST).plain(),
         case("/api/runs", dispatch.clone(), 403, evil).header("origin", "http://evil.test"),
         case("/api/runs", dispatch.clone(), 415, plain).plain(),
         case("/api/runs", dispatch, 400, driven),
@@ -193,14 +197,12 @@ fn run_body(extra: Value) -> Value {
     body
 }
 
-/// One `POST /api/runs` case per row, `run_body(extra)` sent from an origin a Code run refuses.
+/// One `POST /api/runs` case per row, `run_body(extra)` sent as a type a Code run refuses.
 fn runs(rows: Vec<(Value, u16, &str)>) -> Vec<Case> {
     let cases = rows
         .into_iter()
         .map(|(x, s, e)| case("/api/runs", run_body(x), s, e));
-    cases
-        .map(|c| c.header("origin", "http://evil.test"))
-        .collect()
+    cases.map(|c| c.plain()).collect()
 }
 
 /// `POST /api/runs`: the benchmark comes before the scenario, the seed and every limit; a

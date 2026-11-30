@@ -23,6 +23,7 @@ use super::{spec as tool, Outcome, Toolbox, MAX_RESULT};
 use crate::assistant::{
     kit::{agent_tools, Agent, Kit, Source},
     llm::Usage,
+    options::Tier,
     transcript::{Subagent as Row, SubagentState},
 };
 use crate::text::cut;
@@ -33,7 +34,7 @@ use warm::Start;
 
 pub const DELEGATE: &str = "delegate";
 /// The most tasks of one call.
-pub const MAX_TASKS: usize = 6;
+pub const MAX_TASKS: usize = 3;
 
 pub(super) fn spec() -> Value {
     let about = format!(
@@ -200,7 +201,11 @@ fn made<'a>(
     specs.push(report::spec());
     Subagent {
         tools,
-        model: tools.model(agent.tier),
+        // Never the dearest one: several work at once, also in a project's own agents.
+        model: tools.model(match agent.tier {
+            Tier::Deep => Tier::Main,
+            tier => tier,
+        }),
         system: instructions(agent),
         specs,
         allowed,
@@ -273,8 +278,11 @@ fn outcome(tasks: &[(&Agent, String)], ended: Vec<Ended>) -> Outcome {
         .collect();
     let ok = done.iter().any(|d| d.report.is_some());
     let shown = json!({ "results": done });
+    // Each report gets its share, so cutting a long one never loses another.
+    let share = MAX_RESULT / done.len().max(1);
+    let told = done.iter().map(|d| cut(&json!(d).to_string(), share));
     Outcome {
-        text: cut(&shown.to_string(), MAX_RESULT),
+        text: told.collect::<Vec<_>>().join("\n"),
         shown,
         ok,
         usage: Usage::default(),
@@ -338,16 +346,16 @@ mod tests {
     /// Every limit is a named constant, and the tool says what they are.
     #[test]
     fn the_limits_are_named_and_told() {
-        assert_eq!((MAX_TASKS, MAX_CALLS, MAX_COST_USD), (6, 15, 0.5));
+        assert_eq!((MAX_TASKS, MAX_CALLS, MAX_COST_USD), (3, 10, 0.25));
         assert_eq!(MAX_TIME.as_secs(), 240);
         let spec = spec();
         let about = spec["description"].as_str().unwrap();
         assert!(
-            about.contains("1 to 6 tasks")
-                && about.contains("$0.50")
+            about.contains("1 to 3 tasks")
+                && about.contains("$0.25")
                 && about.contains("4 minutes")
         );
-        assert_eq!(spec["input_schema"]["properties"]["tasks"]["maxItems"], 6);
+        assert_eq!(spec["input_schema"]["properties"]["tasks"]["maxItems"], 3);
     }
 
     /// A call names only subagents there are, each with a task.
@@ -364,10 +372,10 @@ mod tests {
         assert!(none.contains("no subagent \"spy\"") && none.contains("trace-investigator"));
         let empty = asked(json!({"tasks": [task("run-comparer", " ")]}), kit).unwrap_err();
         assert!(empty.contains("empty"), "{empty}");
-        let seven = vec![task("run-comparer", "x"); 7];
-        assert!(asked(json!({ "tasks": seven }), kit)
+        let many = vec![task("run-comparer", "x"); MAX_TASKS + 1];
+        assert!(asked(json!({ "tasks": many }), kit)
             .unwrap_err()
-            .contains("1 to 6"));
+            .contains("1 to 3"));
     }
 
     /// A project's role says what it is; a built-in one doesn't need to.
