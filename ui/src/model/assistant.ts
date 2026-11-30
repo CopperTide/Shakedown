@@ -40,6 +40,11 @@ export interface ToolItem {
   /** What came of it; the error as a string when it failed, and a very large result as a string too. */
   result?: unknown;
   seconds?: number;
+  /**
+   * `unknown`: it may have done something, in full or in part, though no answer says so (a lost
+   * call to a tool server, a restart or the end of the answer while it ran). Calls saved before it have none.
+   */
+  outcome?: 'unknown';
 }
 /** `waiting`: for another with the same prompt to fill the cache. `stopped`: the answer, or shaked, stopped before it ended. */
 export type SubagentState = 'waiting' | 'working' | 'reported' | 'failed' | 'stopped';
@@ -131,12 +136,14 @@ export interface ToolServer {
 
 /**
  * What adding or changing a server sends. A left-out `secret` or `env` keeps the saved one; an
- * empty one removes it. `version`: for a change, the version it is based on.
+ * empty one removes it. In `env`, `null` keeps that variable's saved value (only in a change, and
+ * never with a new command line), and a saved name left out is removed. `version`: for a change,
+ * the version it is based on.
  */
 export interface ServerSettings {
   name: string; transport: Transport;
   url?: string; header?: string; secret?: string;
-  command?: string; args?: string[]; env?: Record<string, string>;
+  command?: string; args?: string[]; env?: Record<string, string | null>;
   version?: number;
 }
 

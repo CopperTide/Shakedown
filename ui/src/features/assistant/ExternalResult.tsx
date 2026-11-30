@@ -1,10 +1,9 @@
-// What came of a call to a tool server, as plain text: the tools found, a tool's answer, its own
-// error, or that whether it was done is unknown. A server's words are data: never HTML, Markdown
-// or an image.
+// A call to a tool server as plain text: what it sends, and what came of it (the tools found, a
+// tool's answer or its own error). A server's words are data: never HTML, Markdown or an image.
 import type { ReactNode } from 'react';
 import type { ToolItem } from '@/model/assistant';
 import { Part } from './disclosure';
-import { CALL, FIND, type Found, answerOf, callOf, foundOf, outcomeUnknown } from './external';
+import { CALL, FIND, type Found, answerOf, argumentsOf, callOf, foundOf } from './external';
 import { TextBox } from './Readable';
 
 function FoundTools({ found }: { found: Found }) {
@@ -28,13 +27,25 @@ function FoundTools({ found }: { found: Found }) {
   );
 }
 
-/** That a call may have been done: not a plain failure, and nothing here sends it again. */
-function Unknown({ tool }: { tool: ToolItem }) {
-  const { server } = callOf(tool.input);
+/**
+ * What a call to a tool server sends: the server, the tool, and the arguments only as shaked's fact
+ * shows them, escaped. The raw arguments are never drawn: they could show other than what is sent.
+ */
+export function CallInput({ tool }: { tool: ToolItem }) {
+  const { server, tool: name } = callOf(tool.input);
+  const sends = argumentsOf(tool);
   return (
-    <Part label="Outcome unknown">
-      <p role="status" className="rounded-md bg-warn-soft px-2 py-1.5 text-xs break-words whitespace-pre-wrap text-warn">{String(tool.result)}</p>
-      <p className="text-xs text-muted">It may have been done. Check on {server || 'the server'} before you ask for it again.</p>
+    <Part label="Input">
+      <dl dir="ltr" className="grid gap-1.5 text-xs">
+        <div className="grid gap-0.5"><dt className="text-2xs text-faint">Server</dt><dd className="font-mono break-all">{server}</dd></div>
+        <div className="grid gap-0.5"><dt className="text-2xs text-faint">Tool</dt><dd className="font-mono break-all">{name}</dd></div>
+        <div className="grid min-w-0 gap-0.5">
+          <dt className="text-2xs text-faint">Arguments</dt>
+          <dd className="min-w-0">
+            {sends === null ? <span className="text-faint">Not shown: shaked gave no checked copy of them for this call.</span> : <TextBox text={sends} label="The arguments it sends" />}
+          </dd>
+        </div>
+      </dl>
     </Part>
   );
 }
@@ -48,9 +59,8 @@ export function externalResult(tool: ToolItem): ReactNode {
   return tool.name === CALL ? callResult(tool) : null;
 }
 
-/** A tool's answer, its own error, or that its outcome is unknown; null for an error shaked gave. */
+/** A tool's answer or its own error; null for an error shaked gave. */
 function callResult(tool: ToolItem): ReactNode {
-  if (outcomeUnknown(tool)) return <Unknown tool={tool} />;
   const answer = answerOf(tool.result);
   if (!answer || (tool.state !== 'done' && tool.state !== 'failed')) return null;
   const failed = tool.state === 'failed';

@@ -8,7 +8,7 @@ import { Hint } from '@/components/ui/hint';
 import { Field, Input } from '@/components/ui/input';
 import { Tag } from '@/components/ui/status';
 import type { ToolServer } from '@/model/assistant';
-import { DEFAULT_HEADER, type EnvEdit, type EnvRow, type SecretEdit, addressOf, splitPair } from './servers';
+import { DEFAULT_HEADER, type EnvRow, type SecretEdit, addressOf, envRow, splitPair } from './servers';
 
 const secretInput = { type: 'password', autoComplete: 'off', spellCheck: false } as const;
 
@@ -56,67 +56,46 @@ export function SecretField({ value, saved, header, onChange }: { value: SecretE
   );
 }
 
-let rowKey = 0;
-const row = (name = '', value = ''): EnvRow => ({ key: ++rowKey, name, value });
-
-/** One variable: its name and its value apart. `NAME=value` typed or pasted into the name is split. */
-function VariableRow({ r, onChange, onRemove }: { r: EnvRow; onChange: (r: EnvRow) => void; onRemove: () => void }) {
+/**
+ * One variable: its name and its value apart. `NAME=value` typed or pasted into the name is split.
+ * A saved one keeps its name and its value unless a new value is typed. `moved`: a new command
+ * line, which keeps no saved value.
+ */
+function VariableRow({ r, moved, onChange, onRemove }: { r: EnvRow; moved: boolean; onChange: (r: EnvRow) => void; onRemove: () => void }) {
   const label = r.name.trim() || 'this variable';
   const setName = (text: string) => {
     const pair = splitPair(text);
     onChange(pair ? { ...r, name: pair.name, value: pair.value || r.value } : { ...r, name: text });
   };
+  const keeps = moved ? 'Type it again, or it is removed' : 'Saved: kept unless you type a new value';
   return (
     <li className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-1.5">
-      <Input aria-label="Variable name" autoComplete="off" spellCheck={false} className="font-mono text-xs" value={r.name} placeholder="NAME" onChange={(e) => setName(e.target.value)} />
-      <Input {...secretInput} aria-label={`Value of ${label}`} value={r.value} placeholder="value" onChange={(e) => onChange({ ...r, value: e.target.value })} />
+      {r.saved
+        ? <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-mono text-xs" title={r.name}>{r.name}</span><Tag>saved</Tag></span>
+        : <Input aria-label="Variable name" autoComplete="off" spellCheck={false} className="font-mono text-xs" value={r.name} placeholder="NAME" onChange={(e) => setName(e.target.value)} />}
+      <Input {...secretInput} aria-label={`Value of ${label}`} value={r.value} placeholder={r.saved ? keeps : 'value'} onChange={(e) => onChange({ ...r, value: e.target.value })} />
       <Button size="icon" variant="ghost" aria-label={`Remove ${label}`} onClick={onRemove}><X aria-hidden="true" /></Button>
     </li>
   );
 }
 
 const ENV_HINT = 'The program gets only these, with PATH and HOME: never shaked’s own keys. Their values are kept like a password and never shown again.';
+const SAVED_HINT = 'A saved value is never shown again. It is kept unless you type a new one. Remove a variable to delete it when you save.';
 
-interface EnvProps { value: EnvEdit; saved: string[]; onChange: (e: EnvEdit) => void }
-
-/** The saved variables by name, kept or to be removed. */
-function SavedEnv({ value, saved, onChange }: EnvProps) {
-  const list = saved.join(', ') || 'the variables';
-  if (value.mode === 'keep') {
-    return (
-      <Saved label="Variables" hint={ENV_HINT} actions={<>
-        <Button size="sm" variant="ghost" onClick={() => onChange({ mode: 'set', rows: saved.map((n) => row(n)) })}>Replace</Button>
-        <Button size="sm" variant="ghost" onClick={() => onChange({ mode: 'remove' })}>Remove</Button>
-      </>}>
-        <span className="font-mono text-xs break-all">{list}</span> <Tag>saved</Tag>
-      </Saved>
-    );
-  }
-  return (
-    <Saved label="Variables" actions={<Button size="sm" variant="ghost" onClick={() => onChange({ mode: 'keep' })}>Keep them</Button>}>
-      <span className="text-warn">The saved variables ({list}) are removed when you save.</span>
-    </Saved>
-  );
-}
-
-/** A program's variables: rows of name and value, or the saved names with Replace and Remove. */
-export function EnvField({ value, saved, onChange }: EnvProps) {
-  if (value.mode !== 'set') return <SavedEnv value={value} saved={saved} onChange={onChange} />;
-  const { rows } = value;
-  const set = (next: EnvRow[]) => onChange({ mode: 'set', rows: next });
+/** A program's variables, a row each: the saved ones by name, each kept, replaced or removed on its own. */
+export function EnvField({ rows, moved, onChange }: { rows: EnvRow[]; moved: boolean; onChange: (rows: EnvRow[]) => void }) {
   return (
     <fieldset className="grid min-w-0 gap-1.5">
       <legend className="mb-1 text-2xs font-medium text-muted">Variables</legend>
-      <p className="text-2xs text-faint">{saved.length ? 'The values are saved together: type again the value of each one you keep, and remove the others.' : ENV_HINT}</p>
+      <p className="text-2xs text-faint">{rows.some((r) => r.saved) ? SAVED_HINT : ENV_HINT}</p>
       {rows.length > 0 && (
         <ul className="grid gap-1.5">
-          {rows.map((r, i) => <VariableRow key={r.key} r={r} onChange={(n) => set(rows.map((x, j) => (j === i ? n : x)))} onRemove={() => set(rows.filter((x) => x.key !== r.key))} />)}
+          {rows.map((r, i) => (
+            <VariableRow key={r.key} r={r} moved={moved} onChange={(n) => onChange(rows.map((x, j) => (j === i ? n : x)))} onRemove={() => onChange(rows.filter((x) => x.key !== r.key))} />
+          ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-1">
-        <Button size="sm" variant="ghost" onClick={() => set([...rows, row()])}><Plus aria-hidden="true" />Add a variable</Button>
-        {saved.length > 0 && <Button size="sm" variant="ghost" onClick={() => onChange({ mode: 'keep' })}>Keep the saved ones</Button>}
-      </div>
+      <Button size="sm" variant="ghost" className="justify-self-start" onClick={() => onChange([...rows, envRow()])}><Plus aria-hidden="true" />Add a variable</Button>
     </fieldset>
   );
 }

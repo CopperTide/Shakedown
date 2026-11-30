@@ -13,8 +13,8 @@ import { errorMessage } from '@/lib/errors';
 import type { ToolServer, Transport } from '@/model/assistant';
 import { EnvField, SecretField, ServerSummary } from './ServerFields';
 import {
-  type ServerDraft, type ServerEdit, asNew, bodyOf, clearedBySave, commandLine, editing, isDirty, keepMine, parseArgs,
-  problemOf, refusedFor, takeNewer,
+  type ServerDraft, type ServerEdit, asNew, bodyOf, clearedBySave, commandLine, editing, isDirty, keepMine, movesAway,
+  parseArgs, problemOf, refusedFor, takeNewer,
 } from './servers';
 
 const KINDS: readonly { id: Transport; label: string }[] = [{ id: 'http', label: 'URL (HTTP)' }, { id: 'stdio', label: 'Program (stdio)' }];
@@ -93,7 +93,7 @@ function StdioFields({ edit, set }: { edit: ServerEdit; set: SetDraft }) {
       </Field>
       <Field label="Arguments" hint="One argument a line, exactly as the program gets it: spaces inside a line stay in that argument. Spaces at either end and empty lines are dropped.">
         <Textarea rows={Math.min(8, Math.max(3, args.length + 1))} autoComplete="off" spellCheck={false} value={draft.args}
-          placeholder={'-y\n@modelcontextprotocol/server-filesystem\n/home/me/notes'} onChange={(e) => set({ args: e.target.value })} />
+          placeholder={'-y\n@scope/server-files\n/home/me/notes'} onChange={(e) => set({ args: e.target.value })} />
       </Field>
       {draft.command.trim() && (
         <p className="grid gap-0.5 text-2xs text-faint">
@@ -101,7 +101,7 @@ function StdioFields({ edit, set }: { edit: ServerEdit; set: SetDraft }) {
           <code aria-label="Command line" className="font-mono text-xs break-all text-fg">{commandLine(draft.command, args)}</code>
         </p>
       )}
-      <EnvField value={draft.env} saved={base?.transport === 'stdio' && base.has_secret ? base.env : []} onChange={(env) => set({ env })} />
+      <EnvField rows={draft.env} moved={movesAway(base, draft)} onChange={(env) => set({ env })} />
     </>
   );
 }

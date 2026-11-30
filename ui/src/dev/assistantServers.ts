@@ -1,5 +1,6 @@
 // Dev only: /api/assistant/servers as shaked answers it. A secret goes in and never comes out, a
-// new address or command line drops it, and a change on an older version is refused. The first
+// new address or command line drops it, a variable sent as null keeps its saved value only on the
+// same command line, and a change on an older version is refused. The first
 // change of `linear` finds it changed meanwhile, to show the newer settings beside yours.
 import type { ServerSettings, ServerTest, ToolServer } from '@/model/assistant';
 
@@ -12,7 +13,7 @@ let servers: ToolServer[] = [
   row({ id: 'srv-linear', name: 'linear', transport: 'http', url: 'https://mcp.linear.app/mcp', header: 'Authorization' }),
   row({
     id: 'srv-files', name: 'files', transport: 'stdio', command: 'npx',
-    args: ['-y', '@modelcontextprotocol/server-filesystem', '/Users/you/Shop notes'], env: ['NOTES_TOKEN', 'LOG_LEVEL'], has_secret: true, version: 2,
+    args: ['-y', '@scope/server-files', '/Users/you/Shop notes'], env: ['NOTES_TOKEN', 'LOG_LEVEL'], has_secret: true, version: 2,
   }),
 ];
 let changedMeanwhile = false;
@@ -27,7 +28,7 @@ const TESTS: Record<string, ServerTest> = {
     ],
     left_out: ['a tool named "Delete Repo!" was left out: a name is 1 to 64 letters, digits, "_" and "-"'],
   },
-  'srv-files': { ok: false, error: 'files ended before it answered (exit status 1). What it wrote last:\nnpm ERR! 404 Not Found - GET https://registry.npmjs.org/@modelcontextprotocol%2fserver-filesystm' },
+  'srv-files': { ok: false, error: 'files ended before it answered (exit status 1). What it wrote last:\nnpm ERR! 404 Not Found - GET https://registry.example.com/@scope%2fserver-fils' },
 };
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -44,11 +45,26 @@ const reach = (s: ServerSettings): Pick<ToolServer, 'url' | 'header' | 'command'
   ? { url: s.url ?? null, header: s.header || 'Authorization', command: null, args: [] }
   : { url: null, header: null, command: s.command ?? null, args: s.args ?? [] });
 
-/** The secret `s` leaves: a new one, none, or the saved one while the address stays. */
+/** The secret `s` leaves: a new one, none, or the saved one while the address stays. A `null` variable keeps its saved value. */
 function secretOf(s: ServerSettings, old: ToolServer | undefined, moved: boolean): Pick<ToolServer, 'has_secret' | 'env'> {
   const given = s.transport === 'http' ? s.secret : s.env && Object.keys(s.env).join('\n');
   if (old && given === undefined && !moved) return { has_secret: old.has_secret, env: old.env };
-  return { has_secret: !!given, env: Object.keys(s.env ?? {}) };
+  const env = Object.keys(s.env ?? {});
+  return { has_secret: s.transport === 'http' ? !!given : env.length > 0, env };
+}
+
+/** shaked's refusal of a `null` variable (`store/assistant_servers.rs`): only a change on the same command line has a value to keep. */
+function keptRefusal(s: ServerSettings, old: ToolServer | undefined): string | null {
+  const kept = Object.entries(s.env ?? {}).filter(([, v]) => v === null).map(([k]) => k);
+  if (!kept.length) return null;
+  const notKept = (why: string) => `the saved value of ${kept.join(', ')} can't be kept: ${why}. Give its value again`;
+  if (!old) return notKept('nothing is saved for this server yet');
+  const where = reach(s);
+  if (JSON.stringify([old.command, old.args]) !== JSON.stringify([where.command, where.args])) {
+    return notKept('the command or its arguments change, and a saved value never goes to another program');
+  }
+  const unsaved = kept.find((k) => !old.env.includes(k));
+  return unsaved ? `${unsaved} has no saved value to keep. Give its value` : null;
 }
 
 /** The row `s` makes of `old`: the secret goes with a new address or command line, unless a new one comes. */
@@ -73,13 +89,15 @@ function change(id: string, s: ServerSettings): [number, unknown] {
   if (s.version !== now.version) return [409, { error: 'this server was changed meanwhile: load it again and make your change on that' }];
   const why = refusal(s, id);
   if (why) return [why.startsWith('there is already') ? 409 : 400, { error: why }];
+  const kept = keptRefusal(s, now);
+  if (kept) return [400, { error: kept }];
   const next = rowOf(s, now);
   servers = servers.map((x) => (x.id === id ? next : x));
   return [200, next];
 }
 
 function add(s: ServerSettings): [number, unknown] {
-  const why = refusal(s, null);
+  const why = refusal(s, null) ?? keptRefusal(s, undefined);
   if (why) return [why.startsWith('there is already') ? 409 : 400, { error: why }];
   const next = rowOf(s);
   servers = [...servers, next].sort((a, b) => a.name.localeCompare(b.name));

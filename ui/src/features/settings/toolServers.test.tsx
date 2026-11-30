@@ -11,7 +11,9 @@ import { onScreen } from '@/hooks/useOnScreen';
 import type { ToolServer } from '@/model/assistant';
 import AssistantSettingsPage from './AssistantSettingsPage';
 import { MAY_DO } from './ServerEditor';
-import { bodyOf, clearedBySave, commandLine, editing, keepMine, parseArgs, refusedFor, splitPair, takeNewer } from './servers';
+import {
+  type EnvRow, asNew, bodyOf, clearedBySave, commandLine, editing, keepMine, parseArgs, refusedFor, splitPair, takeNewer,
+} from './servers';
 
 const L = '/api/assistant/servers';
 const at = '2026-11-29T10:00:00Z';
@@ -196,16 +198,37 @@ describe('secrets', () => {
     await waitFor(() => expect(sent(calls, 'PUT', `${L}/g1`)[0]).not.toHaveProperty('secret'));
   });
 
-  it('new arguments say, before saving, that they remove the saved variables; variables are replaced together', async () => {
+  it('each saved variable is kept, replaced or removed on its own, its value never shown', async () => {
     const calls = show([FILES], { [`PUT ${L}/f1`]: FILES });
     await changeOf(FILES);
-    expect(form().getByText('TOKEN, LEVEL')).toBeTruthy();
-    type('Arguments', '-y\nserver-fs\n/home/me/Other');
-    expect(form().getByRole('status').textContent).toMatch(/remove the saved variables \(TOKEN, LEVEL\)/);
-    fireEvent.click(form().getByRole('button', { name: 'Replace' }));
+    expect(form().getByText('TOKEN')).toBeTruthy();
+    expect(form().queryAllByLabelText('Variable name')).toEqual([]);
     expect(field('Value of TOKEN').value).toBe('');
+    expect(field('Value of TOKEN').placeholder).toBe('Saved: kept unless you type a new value');
+    fireEvent.change(field('Value of LEVEL'), { target: { value: 'debug' } });
+    fireEvent.click(form().getByRole('button', { name: 'Add a variable' }));
+    type('Variable name', 'MORE=1');
+    saveChanges();
+    await waitFor(() => expect(sent(calls, 'PUT', `${L}/f1`)[0]).toMatchObject({ env: { TOKEN: null, LEVEL: 'debug', MORE: '1' }, version: 2 }));
+    await changeOf(FILES);
     fireEvent.click(form().getByRole('button', { name: 'Remove LEVEL' }));
+    saveChanges();
+    await waitFor(() => expect(sent(calls, 'PUT', `${L}/f1`)[1]).toMatchObject({ env: { TOKEN: null } }));
+    await changeOf(FILES);
+    fireEvent.click(form().getByRole('button', { name: 'Remove LEVEL' }));
+    fireEvent.click(form().getByRole('button', { name: 'Remove TOKEN' }));
+    saveChanges();
+    await waitFor(() => expect(sent(calls, 'PUT', `${L}/f1`)[2]).toMatchObject({ env: {} }));
+  });
+
+  it('new arguments say, before saving, that they remove the saved values, and never send null', async () => {
+    const calls = show([FILES], { [`PUT ${L}/f1`]: FILES });
+    await changeOf(FILES);
+    type('Arguments', '-y\nserver-fs\n/home/me/Other');
+    expect(form().getByRole('status').textContent).toMatch(/remove all saved values \(TOKEN, LEVEL\)/);
+    expect(field('Value of TOKEN').placeholder).toBe('Type it again, or it is removed');
     fireEvent.change(field('Value of TOKEN'), { target: { value: 't2' } });
+    expect(form().getByRole('status').textContent).toMatch(/remove all saved values \(LEVEL\)/);
     saveChanges();
     await waitFor(() => expect(sent(calls, 'PUT', `${L}/f1`)[0]).toEqual({
       name: 'files', transport: 'stdio', command: 'npx', args: ['-y', 'server-fs', '/home/me/Other'], env: { TOKEN: 't2' }, version: 2,
@@ -297,11 +320,19 @@ describe('the draft', () => {
     expect(commandLine('npx', ['-y', "it's", 'a b'])).toBe(`npx -y 'it'\\''s' 'a b'`);
   });
 
-  it('sends only its transport’s fields, and keeps, replaces or removes the variables', () => {
+  it('sends only its transport’s fields, and keeps, replaces or removes each variable', () => {
     const e = editing(FILES);
+    const [token, level] = e.draft.env;
+    const withEnv = (env: EnvRow[], args = FILES.args.join('\n')) => bodyOf({ ...e, draft: { ...e.draft, env, args } });
     expect(bodyOf(e)).toEqual({ name: 'files', transport: 'stdio', command: 'npx', args: FILES.args, version: 2 });
-    expect(bodyOf({ ...e, draft: { ...e.draft, env: { mode: 'remove' } } }).env).toEqual({});
-    expect(bodyOf({ ...e, draft: { ...e.draft, env: { mode: 'set', rows: [] } } }).env).toEqual({});
+    expect(withEnv([]).env).toEqual({});
+    expect(withEnv([token]).env).toEqual({ TOKEN: null });
+    expect(withEnv([token, { ...level, value: 'v' }]).env).toEqual({ TOKEN: null, LEVEL: 'v' });
+    // Another program keeps no saved value: those without a new one are left out, never null.
+    expect(withEnv([token, { ...level, value: 'v' }], '-y').env).toEqual({ LEVEL: 'v' });
+    expect(withEnv([token, level], '-y').env).toEqual({});
+    // A new server has nothing saved to keep.
+    expect(bodyOf(asNew(e)).env).toBeUndefined();
     const http = { ...e, draft: { ...e.draft, transport: 'http' as const, url: 'https://x.example' } };
     expect(bodyOf(http)).toEqual({ name: 'files', transport: 'http', url: 'https://x.example', version: 2 });
     expect(clearedBySave(http)).toMatch(/removes the saved variables \(TOKEN, LEVEL\)/);

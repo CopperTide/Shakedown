@@ -5,7 +5,7 @@ import { plural } from '@/lib/plural';
 import { asRecord } from '@/lib/record';
 import type { Access, ToolItem } from '@/model/assistant';
 import { type ChangeLine, changeLines } from './changes';
-import { CALL, callOf } from './external';
+import { CALL, SENDS, argumentsOf, callOf } from './external';
 import { calledOperation, operationReads } from './operations';
 import { controlTitle, toolTitle } from './toolTitles';
 
@@ -23,7 +23,7 @@ export interface Ask {
   input: Record<string, unknown> | null;
   /** That it may lose the person's work. */
   warning: string | null;
-  /** For a call to a tool server: all its arguments, as JSON, exactly as they are sent. */
+  /** For a call to a tool server: all its arguments, as shaked's fact shows them (JSON, unreadable characters escaped). */
   sends: string | null;
 }
 
@@ -129,17 +129,17 @@ const BY_ACCESS: Record<Access, (input: Input, id: string, name: string, hasDiff
 
 /** What every call to a tool server is told: what it sends is out of Shakedown's hands. */
 export const LEAVES = 'What it sends leaves Shakedown: the server gets all of it, and its answer goes to the model.';
-/** How shaked's fact with the arguments begins: the card shows them in full instead (`external.rs` `card`). */
-const SENDS = 'Sends these arguments: ';
+/** Said when shaked's fact with the arguments is missing: the raw input is never shown in its place. */
+export const NO_ARGUMENTS = 'The arguments it would send can’t be shown. Say no, and ask for the call again.';
 
 /**
  * A call to a tool server: shaked's facts name the tool, the server and its address; the arguments
- * are shown whole, as the JSON that is sent, however long.
+ * are shown whole, however long, only as shaked's fact escapes them.
  */
 function calling(t: ToolItem): Words {
-  const call = callOf(t.input);
-  const sends = call.arguments === undefined ? null : JSON.stringify(call.arguments, null, 2);
-  return { action: call.server ? `Send to ${call.server}` : 'Send', facts: [LEAVES], sends, input: null };
+  const { server } = callOf(t.input);
+  const sends = argumentsOf(t);
+  return { action: server ? `Send to ${server}` : 'Send', facts: sends === null ? [NO_ARGUMENTS, LEAVES] : [LEAVES], sends, input: null };
 }
 
 /** What the card says when the page holds work the person could lose. */
