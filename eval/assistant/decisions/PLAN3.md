@@ -114,3 +114,7 @@ among the 17 held-out cases. **So, decided before any model is asked:**
   is on task 102, which is only reported). It is "too few cases", but is reported.
 - The unit test about splits now checks each experiment's split. It had always failed with
   `EXPERIMENT=2` and `3`, and I hadn't run it that way before.
+
+**Correction, before any model was asked:** test B has **no** held-out case. Both cases away from a write
+(`variant-out-of-stock` and `request-left-out-of-handoff`) are on tasks 72 and 102, which are only
+reported. The note above said 1, which was wrong.
