@@ -105,6 +105,27 @@ pub const ROUTES: &[RouteCase] = &[
     r("GET", "/api/assistant/kit", Read, Instance),
     r("GET", "/api/assistant/memory", Read, Instance),
     r("PUT", "/api/assistant/memory", Read, Instance),
+    // Adding a server may start a program or send data to an address: never for a token.
+    r("GET", "/api/assistant/servers", Read, Instance),
+    r("POST", "/api/assistant/servers", InstanceAdmin, Instance),
+    r(
+        "PUT",
+        "/api/assistant/servers/{id}",
+        InstanceAdmin,
+        Instance,
+    ),
+    r(
+        "DELETE",
+        "/api/assistant/servers/{id}",
+        InstanceAdmin,
+        Instance,
+    ),
+    r(
+        "POST",
+        "/api/assistant/servers/{id}/test",
+        InstanceAdmin,
+        Instance,
+    ),
     r("GET", "/api/tasks", Read, Instance),
     r("GET", "/api/team/default", Read, Instance),
     r("GET", "/api/teams", Read, Instance),

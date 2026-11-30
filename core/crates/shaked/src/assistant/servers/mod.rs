@@ -1,0 +1,176 @@
+//! Other tools: the MCP servers a person connected in Settings › Assistant, as a client speaks
+//! to them (MCP 2025-06-18). They are kept in the database, never in a project file: a project
+//! from git must not be able to start programs or send data away.
+//!
+//! - [`client`]: the protocol, the same over any transport: initialize, list tools page by page,
+//!   call one, answer the server's `ping`, and what may be tried again.
+//! - [`http`]: streamable HTTP, with JSON or an event stream for an answer.
+//! - [`stdio`]: a program shaked starts, one message per line.
+//! - [`pool`]: the servers in use, started when first used and stopped when idle.
+//! - [`settings`]: what a person sends to add or change a server, checked.
+//! - [`tool`]: a server's tool, its name, description and schema checked and bounded.
+//!
+//! Names, descriptions and results come from the server, so they are data for the model, never
+//! instructions.
+
+pub mod client;
+mod http;
+pub mod pool;
+pub mod settings;
+mod stdio;
+mod tool;
+
+use std::{sync::Arc, time::Duration};
+
+use crate::{app::AppState, auth::Caller, store::ServerRow, vault::Zeroed};
+
+pub use client::Failure;
+pub use pool::Pool;
+pub use tool::{valid_name, Listed, Tool};
+
+/// The MCP version this client speaks.
+pub const PROTOCOL: &str = "2025-06-18";
+/// The versions a server may answer with: this one, and the one before, which differs only in
+/// what this client doesn't use.
+const SPOKEN: [&str; 2] = [PROTOCOL, "2025-03-26"];
+/// The longest a request may take, a tool's call included.
+pub const MAX_CALL: Duration = Duration::from_secs(60);
+/// The most a server may send in answer to one request, in bytes; also the longest line of a
+/// program's output.
+pub const MAX_RESPONSE: usize = 5 * 1024 * 1024;
+/// How long a server's list of tools is kept.
+pub const TOOLS_KEPT: Duration = Duration::from_secs(10 * 60);
+/// How long a server may go unused before it is stopped.
+pub const IDLE: Duration = Duration::from_secs(5 * 60);
+/// The most of a program's error output kept for an error message, in bytes.
+pub const MAX_STDERR: usize = 2_000;
+
+/// Where a person adds a server; said when none is connected.
+pub const WHERE_TO_ADD: &str = "No tool server is connected. The person can add one under \
+Settings › Assistant › Tool servers (/settings/assistant).";
+
+/// How to reach a server.
+pub enum Reach {
+    /// Streamable HTTP at `url`, with the secret sent as `header`.
+    Http { url: String, header: Option<String> },
+    /// A program, started without a shell, with these variables besides `PATH` and `HOME`.
+    Stdio {
+        command: String,
+        args: Vec<String>,
+        env: Vec<(String, String)>,
+    },
+}
+
+/// A server as it is to be reached now: its settings with the secret opened.
+pub struct Spec {
+    pub id: uuid::Uuid,
+    pub name: String,
+    /// Its settings' version: a client of another version is stopped.
+    pub version: i64,
+    pub reach: Reach,
+    /// An HTTP server's secret: its header's value.
+    pub secret: Option<Arc<Zeroed>>,
+}
+
+impl Spec {
+    /// The spec of `row` with its opened `secret`: a header's value, or a program's variables
+    /// as a JSON object.
+    pub fn of(row: &ServerRow, secret: Option<Zeroed>) -> Result<Spec, String> {
+        let reach = match (&row.url, &row.command) {
+            (Some(url), _) => Reach::Http {
+                url: url.clone(),
+                header: row.header.clone(),
+            },
+            (None, Some(command)) => Reach::Stdio {
+                command: command.clone(),
+                args: row.args.clone(),
+                env: env_of(secret.as_deref())?,
+            },
+            (None, None) => return Err(format!("{} has no URL and no command", row.name)),
+        };
+        let secret = match reach {
+            Reach::Http { .. } => secret.map(Arc::new),
+            Reach::Stdio { .. } => None,
+        };
+        Ok(Spec {
+            id: row.id,
+            name: row.name.clone(),
+            version: row.version,
+            reach,
+            secret,
+        })
+    }
+
+    /// Where it is, for a person deciding on a call: the URL without its query, or the command
+    /// line. Never the secret.
+    pub fn address(&self) -> String {
+        match &self.reach {
+            Reach::Http { url, .. } => url.split(['?', '#']).next().unwrap_or(url).to_string(),
+            Reach::Stdio { command, args, .. } => {
+                let mut line = vec![command.as_str()];
+                line.extend(args.iter().map(String::as_str));
+                line.join(" ")
+            }
+        }
+    }
+}
+
+/// A program's variables from their sealed JSON object.
+fn env_of(secret: Option<&[u8]>) -> Result<Vec<(String, String)>, String> {
+    let Some(plain) = secret else {
+        return Ok(vec![]);
+    };
+    let map: std::collections::BTreeMap<String, String> = serde_json::from_slice(plain)
+        .map_err(|_| "the server's saved variables can't be read: set them again".to_string())?;
+    Ok(map.into_iter().collect())
+}
+
+/// The server named `name`, ready to reach; `Ok(None)` when there is none.
+pub async fn spec(state: &AppState, caller: &Caller, name: &str) -> Result<Option<Spec>, String> {
+    let vault = state.vault()?;
+    let records = state.store.at(caller);
+    let found = records.open_assistant_server(&vault, name).await;
+    let found = found.map_err(|e| format!("{e:#}"))?;
+    found
+        .map(|(row, secret)| Spec::of(&row, secret))
+        .transpose()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(url: Option<&str>, command: Option<&str>) -> ServerRow {
+        ServerRow {
+            id: uuid::Uuid::nil(),
+            name: "s".into(),
+            transport: "http".into(),
+            url: url.map(Into::into),
+            header: None,
+            command: command.map(Into::into),
+            args: vec!["-m".into(), "srv".into()],
+            env: vec![],
+            has_secret: false,
+            version: 1,
+            created_at: chrono::Utc::now(),
+            updated_at: chrono::Utc::now(),
+        }
+    }
+
+    /// A person deciding on a call sees where it goes, never a token in the URL's query.
+    #[test]
+    fn an_address_shows_where_a_call_goes_without_its_query() {
+        let http = Spec::of(&row(Some("https://h.example/mcp?key=s3cret"), None), None);
+        assert_eq!(http.unwrap().address(), "https://h.example/mcp");
+        let stdio = Spec::of(&row(None, Some("python3")), None).unwrap();
+        assert_eq!(stdio.address(), "python3 -m srv");
+    }
+
+    #[test]
+    fn variables_that_cant_be_read_say_what_to_do() {
+        let why = env_of(Some(b"not json")).unwrap_err();
+        assert!(why.contains("set them again"), "{why}");
+        let env = env_of(Some(br#"{"B": "2", "A": "1"}"#)).unwrap();
+        assert_eq!(env, [("A".into(), "1".into()), ("B".into(), "2".into())]);
+    }
+}

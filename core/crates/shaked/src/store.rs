@@ -21,6 +21,7 @@ use crate::{
 mod analytics;
 mod api_tokens;
 mod assistant;
+mod assistant_servers;
 mod call_usage;
 mod connections;
 mod control;
@@ -49,6 +50,7 @@ pub use analytics::{
 };
 pub use api_tokens::ApiTokenRow;
 pub use assistant::SessionRow;
+pub use assistant_servers::{PutServer, SecretChange, ServerNameTaken, ServerRow};
 pub use connections::{is_secret, Connection, NewConnection, REDACTED};
 pub use control::Controlled;
 pub(crate) use events::with_overhead;

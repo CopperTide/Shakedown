@@ -23,6 +23,7 @@ use crate::{
 pub use crate::app::on_path;
 
 mod assistant;
+mod assistant_servers;
 pub(crate) mod branches;
 mod compare;
 mod connect;
@@ -77,6 +78,7 @@ fn modules() -> Router<Arc<AppState>> {
         .merge(runs::router())
         .merge(branches::router())
         .merge(assistant::router())
+        .merge(assistant_servers::router())
         .merge(external::router())
         .merge(connect::router())
         .merge(connections::router())

@@ -12,6 +12,8 @@ mod delegate;
 mod escalate;
 #[path = "assistant/kit.rs"]
 mod kit;
+#[path = "assistant/servers.rs"]
+mod servers;
 
 use std::time::Duration;
 
