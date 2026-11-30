@@ -483,7 +483,7 @@ def ask(page, task, options):
 
     def decide(item):
         cards.append({"item": item["id"], "tool": item["name"], **(item.get("approval") or {})})
-        return {"allow": task.agrees}
+        return {"allow": task.agrees(item) if callable(task.agrees) else task.agrees}
 
     try:
         page.add_init_script(
