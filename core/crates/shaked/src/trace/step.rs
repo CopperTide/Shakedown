@@ -38,6 +38,28 @@ pub fn render(e: &Event, detail: Detail) -> String {
     format!("#{} [{who}] {}", e.seq, what(e, detail))
 }
 
+/// The whole step as [`render`] shows it, without its number and who did it.
+pub fn shown(e: &Event) -> String {
+    what(e, Detail::Whole)
+}
+
+/// The words the steps' text adds to what was recorded. Each is one that [`what`] writes.
+pub const LABELS: [&str; 13] = [
+    "called",
+    "->",
+    "ERROR:",
+    "model",
+    "thought:",
+    "said:",
+    "asks for",
+    "handed off to",
+    "message to",
+    "delegated to",
+    "reported to",
+    "finished the run:",
+    "run of task",
+];
+
 fn what(e: &Event, detail: Detail) -> String {
     let (value, text) = detail.caps();
     let long = |key: &str| cut(e.payload[key].as_str().unwrap_or_default(), text);
@@ -119,6 +141,41 @@ mod tests {
             render(&e, Detail::Brief),
             "#17 [resolver] called ship({\"id\":1}) -> ERROR: not allowed"
         );
+    }
+
+    /// Each label is written by the kind of step it belongs to, and no other fixed words are.
+    #[test]
+    fn the_labels_are_what_the_text_adds() {
+        let message = json!({"reasoning": "R", "content": "C",
+            "tool_calls": [{"function": {"name": "N", "arguments": "A"}}]});
+        let reply = json!({"request": {"model": "M"},
+            "response": {"choices": [{"message": message}], "error": "E"}});
+        let to = |key: &str| json!({"to": "T", key: "X"});
+        let all = [
+            (
+                EventKind::ToolCall,
+                json!({"name": "N", "args": "A", "error": "E"}),
+            ),
+            (EventKind::ModelCall, reply),
+            (EventKind::Reasoning, json!({"text": "X"})),
+            (EventKind::Handoff, to("note")),
+            (EventKind::Message, to("text")),
+            (EventKind::Delegation, to("task")),
+            (EventKind::Report, to("text")),
+            (EventKind::Finish, json!({"summary": "X"})),
+            (EventKind::RunStart, json!({"task_id": "X"})),
+        ];
+        let texts = all.map(|(kind, payload)| shown(&event(1, Some("a"), kind, payload)));
+        for label in LABELS {
+            assert!(texts.iter().any(|t| t.contains(label)), "{label}");
+        }
+        // Without the labels, only the recorded one-letter values are left (and `run_start`'s
+        // own names for its parts).
+        for text in &texts[..8] {
+            let rest = LABELS.iter().fold(text.clone(), |t, l| t.replace(l, ""));
+            let words = rest.split(|c: char| !c.is_alphanumeric());
+            assert!(words.into_iter().all(|w| w.len() < 2), "{rest:?}");
+        }
     }
 
     /// A cut value says how much is missing; the whole step has it all.

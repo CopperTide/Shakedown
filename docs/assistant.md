@@ -291,6 +291,10 @@ context. It uses them for questions that split into independent parts, such as t
   results: [{experiment, quote}]}], open_questions}`. Each quote is looked up where it says: in its step (with the
   code that checks diagnoses), in at most 60 lines of Shakedown's own docs, or in the experiment's
   `experiments_results`. A report's check after its last call has 30 seconds.
+  - A quote holds when it is in what its step recorded, or in the step's text as the steps show it (`called
+    ship_order({"id":"#W2"}) -> ERROR: not allowed`), if it still says something without the words that only the text
+    adds (`called`, `->`, `ERROR:`, `thought:`, `asks for` and the like). A step's number and agent, and a model
+    call's request, never count.
   - A quote must say something: at least 8 characters and two words. In Chinese, Japanese, Thai, Lao, Khmer,
     Myanmar and Tibetan, written without spaces, each character counts twice toward the length and every two
     characters make a word, so `已经发货` says something and `发货` doesn't.
