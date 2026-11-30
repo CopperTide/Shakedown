@@ -1,5 +1,4 @@
 // The command palette's model: what it lists in each mode and what picking an item does.
-import { SUBAGENTS } from '@/features/assistant/kit';
 import { branchTree } from '@/features/runs/tree';
 import { path } from '@/lib/url';
 import type { ListedExperiment } from '@/model/experiment';
@@ -30,7 +29,7 @@ function pages(): Item[] {
     { id: 'go-runs', group: 'Go to', label: 'Runs', keywords: ['history', 'list'], action: { go: '/runs' } },
     { id: 'go-team', group: 'Go to', label: 'Team editor', keywords: ['agents', 'edit'], action: { go: '/team' } },
     { id: 'go-models', group: 'Go to', label: 'Settings: Models', keywords: ['keys', 'providers', 'vllm', 'server'], action: { go: '/settings/models' } },
-    { id: 'go-assistant', group: 'Go to', label: 'Settings: Assistant', keywords: ['memory', 'skills', ...(SUBAGENTS ? ['subagents'] : []), 'preferences'], action: { go: '/settings/assistant' } },
+    { id: 'go-assistant', group: 'Go to', label: 'Settings: Assistant', keywords: ['memory', 'skills', 'subagents', 'preferences'], action: { go: '/settings/assistant' } },
     { id: 'go-tokens', group: 'Go to', label: 'Settings: API tokens', keywords: ['sdk', 'token', 'scripts'], action: { go: '/settings/tokens' } },
   ];
 }

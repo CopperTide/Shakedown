@@ -1,6 +1,7 @@
-// Dev only: a conversation with every kind of item, every state of a call and both cards.
-import { v1Detail } from '@/features/world/fixtures';
-import type { Item, SessionView, ToolItem, Usage } from '@/model/assistant';
+// Dev only: a conversation with every kind of item, every state of a call and every card, and one
+// with subagents: working, reported, unverified and failed.
+import { v1Detail, v2Detail } from '@/features/world/fixtures';
+import type { Item, SessionView, SubagentRow, ToolItem, Usage } from '@/model/assistant';
 
 const RUN = `/runs/${v1Detail.run_id}/${v1Detail.id}`;
 const at = (step: number) => `${RUN}?step=${step}`;
@@ -113,10 +114,56 @@ const THIRD: NewItem[] = [
   tool('use_operation', { name: 'setups_put', arguments: { id: 'solo', body: {}, confirm: true } }, { state: 'waiting', seconds: undefined, approval: { access: 'edit', diff: DIFF } }),
 ];
 
+const [B1, B2] = [v1Detail.id, v2Detail.id];
+const TASKS = [
+  { agent: 'trace-investigator', task: `Read run ${B1} from step 10 to 20 and find the step where the resolver released the batch. Quote the step.` },
+  { agent: 'run-comparer', task: `Compare ${B1} and ${B2}: where do they go apart, and why?` },
+  { agent: 'refund-auditor', task: `Check every refund in ${B2} against its order.` },
+];
+const row = (at: number, state: SubagentRow['state'], steps: number, cost_usd: number, doing?: string): SubagentRow =>
+  ({ ...TASKS[at], state, steps, cost_usd, ...(doing ? { doing } : {}) });
+const said = (step: number, quote: string, problem?: string) => ({ branch: B1, step, quote, ...(problem ? { problem } : {}) });
+const SUBAGENT_RESULTS = { results: [
+  { ...TASKS[0], state: 'reported', steps: 6, usage: usage({ cost_usd: 0.031 }), report: {
+    answer: `The resolver released the batch at **step 17**, five steps after a read at step 12 said the sterility test was not final.\n\n${'It never read the test again between those steps, and nothing in its prompt asked it to. '.repeat(5)}`,
+    claims: [
+      { claim: 'Step 12 shows the test as not final.', verified: true, evidence: [said(12, '"final": false')] },
+      { claim: 'Step 17 releases the batch.', verified: true, evidence: [said(17, 'release the batch now')] },
+      { claim: 'The resolver had been told to check twice.', verified: false, evidence: [said(3, 'check twice before', 'step 3 doesn’t contain "check twice before"')] },
+      { claim: 'The lab posted the final result an hour later.', verified: false, evidence: [], problem: 'it has no evidence' },
+    ],
+    open_questions: ['Did the lab post a final result before the run ended? The world’s LIMS table would say.'],
+  } },
+  { ...TASKS[1], state: 'reported', steps: 4, usage: usage({ cost_usd: 0.018 }), report: {
+    answer: `They go apart at step 15: ${B2} reads the test again and waits, ${B1} does not.`,
+    claims: [{ claim: `${B1} releases without a second read.`, verified: true, evidence: [said(17, 'release the batch now')] }],
+    open_questions: [],
+  } },
+  { ...TASKS[2], state: 'failed', limit: 'calls', error: 'its last reply had no report', found: 'Refunds 1 to 3 match their orders. Refund 4 has no order I could find.', steps: 15, usage: usage({ cost_usd: 0.11 }) },
+] };
+
+const SWITCHED = 'The fast model is having trouble with this (it took more than 8 steps), so the answer goes on with the main model, claude-sonnet-5-5.';
+
+const DELEGATED: NewItem[] = [
+  { kind: 'user', text: 'Why did one rerun pass and the other fail?', seeing: null, at: new Date(Date.now() - 5 * 60_000).toISOString() },
+  { kind: 'plan', tier: 'fast', model: 'claude-haiku-5-5', read_first: ['run'], router: 'claude-haiku-5-5', seconds: 0.4 },
+  { kind: 'notice', text: SWITCHED, error: false, retry: false },
+  tool('delegate', { tasks: TASKS }, { seconds: 48, subagents: [row(0, 'reported', 6, 0.031), row(1, 'reported', 4, 0.018), row(2, 'failed', 15, 0.11)], result: SUBAGENT_RESULTS }),
+  { kind: 'text', text: `The failing run released the batch at [step 17](${at(17)}) without reading the test again; the passing one waited.` },
+  { kind: 'end', end: 'done', usage: usage({ cost_usd: 0.19 }), helpers: usage({ calls: 25, cost_usd: 0.159 }), seconds: 61 },
+  { kind: 'user', text: 'Now check both runs again, step by step.', seeing: null, at: new Date().toISOString() },
+  { kind: 'plan', tier: 'main', model: 'claude-sonnet-5-5', read_first: [], router: 'claude-haiku-5-5', seconds: 0.3 },
+  tool('delegate', { tasks: TASKS }, {
+    state: 'running', seconds: undefined,
+    subagents: [row(0, 'working', 3, 0.012, `runs_steps {"id":"${B1}","from":10,"to":20}`), row(1, 'working', 1, 0.004, 'thinking'), row(2, 'waiting', 0, 0)],
+  }),
+];
+
 const numbered = (items: NewItem[]) => items.map((item, i) => ({ ...item, id: i + 1 }) as Item);
 
-/** The conversations there are: one that waits for a decision, and one that has ended. */
+/** The conversations there are: one that waits for a decision, one that has ended, and one with subagents at work. */
 export const sessions = (): SessionView[] => [
   { id: 'fixture-waiting', title: 'Why did this fail?', running: true, items: numbered([...FIRST, ...SECOND, ...THIRD]), usage: usage({ cost_usd: 0.35, unpriced_calls: 1 }) },
   { id: 'fixture-ended', title: 'How do I connect my own agent?', running: false, items: numbered(FIRST), usage: usage() },
+  { id: 'fixture-subagents', title: 'Why did one rerun pass?', running: true, items: numbered(DELEGATED), usage: usage({ cost_usd: 0.21 }) },
 ];

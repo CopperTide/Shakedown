@@ -483,6 +483,103 @@ describe('what is drawn', () => {
   });
 });
 
+describe('subagents', () => {
+  const TASKS = { tasks: [{ agent: 'trace-investigator', task: 'Why did b1 fail?' }, { agent: 'run-comparer', task: 'Compare b1 and b2.' }] };
+  const row = (agent: string, state: string, more = {}) => ({ agent, task: 'x', state, steps: 3, cost_usd: 0.012, ...more });
+  const said = () => screen.getAllByRole('status').map((s) => s.textContent).join(' | ');
+
+  it('while they work, a row each says what it does, its steps and its cost; a screen reader hears only starts and ends', async () => {
+    mockApi(BASE);
+    const call = (subagents: unknown[]) => tool(2, 'delegate', TASKS, { state: 'running', subagents: subagents as ToolItem['subagents'] });
+    await openChat([user(1), call([row('trace-investigator', 'working', { doing: 'runs_steps {"id":"b1","from":12,"to":20}' }), row('run-comparer', 'waiting', { steps: 0, cost_usd: 0 })])], { running: true });
+    const card = within(screen.getByRole('article', { name: 'Asking 2 subagents' }));
+    expect(card.getByText('Reading steps 12 to 20')).toBeTruthy();
+    expect(card.getByText('Waiting to start')).toBeTruthy();
+    expect(card.getByText('3 steps')).toBeTruthy();
+    expect(card.getByText('$0.012')).toBeTruthy();
+    expect(card.getByText('0 of 2 done')).toBeTruthy();
+    expect(card.queryAllByRole('button')).toEqual([]);
+    stream(() => FakeStream.last.send({ type: 'item', item: call([row('trace-investigator', 'working', { doing: 'thinking' }), row('run-comparer', 'working')]) }));
+    expect(said()).toContain('run-comparer started.');
+    stream(() => FakeStream.last.send({ type: 'item', item: call([row('trace-investigator', 'working', { steps: 4, doing: 'read_run: part 2 of 9' }), row('run-comparer', 'working', { steps: 2 })]) }));
+    expect(said()).toContain('run-comparer started.');
+    expect(said()).not.toMatch(/step|Reading/);
+    stream(() => FakeStream.last.send({ type: 'item', item: call([row('trace-investigator', 'failed'), row('run-comparer', 'working')]) }));
+    expect(said()).toContain('trace-investigator failed.');
+  });
+
+  const LONG = `It ran early. ${'More detail. '.repeat(60)} ![leak](https://evil.test/x.png?d=secret) [bad](javascript:alert(1))`;
+  const result = { results: [
+    { agent: 'trace-investigator', task: 'Why did b1 fail?', state: 'reported', steps: 4, usage: { cost_usd: 0.02 }, report: {
+      answer: LONG, open_questions: ['Who approved the release?'],
+      claims: [
+        { claim: 'Step 17 released the batch.', verified: true, evidence: [{ branch: 'b1', step: 17, quote: 'release the batch now' }] },
+        { claim: 'The test was still open.', verified: false, evidence: [], problem: 'it has no evidence' },
+        { claim: 'Nobody checked twice.', verified: false, evidence: [{ branch: 'b1', step: 4, quote: 'checked twice', problem: 'step 4 doesn’t contain "checked twice"' }] },
+      ] } },
+    { agent: 'run-comparer', task: 'Compare b1 and b2.', state: 'failed', limit: 'calls', error: 'it never wrote its report', found: 'b2 waited for the result.', steps: 15, usage: { cost_usd: 0.4 } },
+  ] };
+  const ended = { subagents: [row('trace-investigator', 'reported', { steps: 4, cost_usd: 0.02 }), row('run-comparer', 'failed', { steps: 15, cost_usd: 0.4 })] as ToolItem['subagents'], seconds: 30, result };
+
+  it('once ended, a row opens to its answer, claims that link their steps, and open questions; what failed stays in view', async () => {
+    mockApi({ ...BASE, 'GET /api/runs': [{ id: 'r1', branches: [{ id: 'b1' }] }] });
+    await openChat([user(1), tool(2, 'delegate', TASKS, ended)]);
+    const card = within(screen.getByRole('article', { name: 'Asked 2 subagents' }));
+    expect(card.getByText('1 failed · 30 s · $0.42')).toBeTruthy();
+    expect(card.getByText('Reported · 3 claims, 2 unverified')).toBeTruthy();
+    expect(card.getByText('Used all its model calls · It never wrote its report')).toBeTruthy();
+    fireEvent.click(card.getByRole('button', { name: /^trace-investigator/ }));
+    expect((await card.findByRole('link', { name: 'Step 17' })).getAttribute('href')).toBe('/runs/r1/b1?step=17');
+    expect(card.getAllByText('Unverified')).toHaveLength(2);
+    expect(card.getByRole('img', { name: 'Verified' })).toBeTruthy();
+    expect(card.getByText('No proof in the record: no evidence was given.')).toBeTruthy();
+    expect(card.getByText('No proof in the record: its quote was not found in the step named.')).toBeTruthy();
+    expect(card.getByText('Step 4 doesn’t contain "checked twice"')).toBeTruthy();
+    expect(card.getByText('Who approved the release?')).toBeTruthy();
+    // Text from a model: images are named, never loaded, and only safe links work.
+    expect(document.querySelector('img')).toBeNull();
+    expect(card.getByText('[image: leak]')).toBeTruthy();
+    expect([...document.querySelectorAll('a')].some((a) => a.getAttribute('href')?.startsWith('javascript'))).toBe(false);
+    const more = card.getByRole('button', { name: 'Show all' });
+    fireEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(card.getByRole('button', { name: /^run-comparer/ }));
+    expect(card.getByText('b2 waited for the result.')).toBeTruthy();
+    expect(card.getByText('it never wrote its report')).toBeTruthy();
+  });
+
+  it('a result cut to text, an unknown state and a call refused before any started still draw', async () => {
+    mockApi(BASE);
+    const cut = tool(2, 'delegate', TASKS, { ...ended, result: '{"results": [{"agent": "tra', subagents: [row('trace-investigator', 'reported'), row('run-comparer', 'paused')] as never });
+    const refused = tool(4, 'delegate', { tasks: [{ agent: 'spy', task: 'x' }] }, { state: 'failed', result: 'there is no subagent "spy", so nothing ran.' });
+    await openChat([user(1), cut, user(3), refused]);
+    expect(screen.getByText('Their reports were too long to show here.')).toBeTruthy();
+    expect(screen.getByText('Paused')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Ask spy.*Failed/ }));
+    expect(screen.getByText('there is no subagent "spy", so nothing ran.')).toBeTruthy();
+  });
+
+  it('after the fast model hands over, the plan says what the answer went on with', async () => {
+    mockApi(BASE);
+    const plan: Item = { id: 2, kind: 'plan', tier: 'fast', model: 'haiku', read_first: ['run'], router: null, seconds: 0.2 };
+    const text = 'The fast model is having trouble with this (it took more than 8 steps), so the answer goes on with the main model, sonnet.';
+    await openChat([user(1), plan, { id: 3, kind: 'notice', text, error: false, retry: false }]);
+    expect(screen.getByText('Fast · haiku, then Standard · sonnet · read first: the run')).toBeTruthy();
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it('the fixture shows them working, reported, unverified and failed', async () => {
+    mockApi(BASE);
+    const chat = sessions().find((s) => s.id === 'fixture-subagents')!;
+    await openChat(chat.items, chat);
+    const states = screen.getAllByRole('article').flatMap((a) => within(a).queryAllByRole('listitem').map((li) => li.textContent ?? ''));
+    expect(states.some((s) => /Reading|Thinking/.test(s))).toBe(true);
+    expect(states.some((s) => s.includes('unverified'))).toBe(true);
+    expect(states.some((s) => s.includes('Used all its model calls'))).toBe(true);
+    expect(screen.getByText(/then Standard/)).toBeTruthy();
+  });
+});
+
 describe('history', () => {
   const list = [{ id: 's1', title: 'Refund', updated_at: new Date(Date.now() - 120_000).toISOString() }];
 

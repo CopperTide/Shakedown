@@ -1,8 +1,10 @@
 // The conversation, scrolling. Only rows whose items changed are drawn again.
 import { ArrowDown } from 'lucide-react';
-import { type MouseEvent, memo, useMemo, useRef } from 'react';
+import { type MouseEvent, memo, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/ui/state';
+import type { Item, ToolItem } from '@/model/assistant';
+import { DELEGATE, delegationOf, news } from './delegation';
 import { Opened } from './disclosure';
 import { waitingIn } from './events';
 import ItemView, { Question } from './ItemView';
@@ -47,6 +49,32 @@ function Announcer() {
   return <p role="status" className="sr-only">{said}</p>;
 }
 
+const isDelegation = (i: Item): i is ToolItem => i.kind === 'tool' && i.name === DELEGATE;
+
+/** What a screen reader was told: each call's subagent states, by the call's id in one conversation. */
+interface Told { chat: string | null; states: Map<number, string[]>; said: string }
+
+/**
+ * Tells a screen reader when a subagent starts or ends, never each of its steps. Subagents that
+ * ended before the page saw them, as in a conversation opened later, are not told.
+ */
+function SubagentNews() {
+  const chat = useAssistant((s) => s.id);
+  const calls = useAssistant((s) => s.items).filter(isDelegation);
+  const [told, setTold] = useState<Told>({ chat, states: new Map(), said: '' });
+  const now = calls.map((c) => ({ call: c, subagents: delegationOf(c).subagents }));
+  const known = told.chat === chat ? told.states : new Map<number, string[]>();
+  const changed = told.chat !== chat || now.some(({ call, subagents }) => subagents.map((s) => s.state).join() !== known.get(call.id)?.join());
+  if (changed) {
+    const said = now.map(({ call, subagents }) => {
+      const before = known.get(call.id) ?? (call.state === 'running' ? [] : null);
+      return before ? news(before, subagents) : '';
+    }).filter(Boolean).join(' ');
+    setTold({ chat, states: new Map(now.map(({ call, subagents }) => [call.id, subagents.map((s) => s.state)])), said: said || (told.chat === chat ? told.said : '') });
+  }
+  return <p role="status" className="sr-only">{told.said}</p>;
+}
+
 function Rows() {
   const items = useAssistant((s) => s.items);
   const running = useAssistant((s) => s.running);
@@ -82,6 +110,7 @@ export default function MessageLog() {
         </Button>
       )}
       <Announcer />
+      <SubagentNews />
     </div>
   );
 }

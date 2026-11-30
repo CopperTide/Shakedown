@@ -32,6 +32,8 @@ export interface ToolItem {
   state: ToolState;
   /** What it is doing now. */
   progress?: string;
+  /** For `delegate`: a row per subagent, in the order of its tasks. It stays once they ended. Read it with `delegation.ts`. */
+  subagents?: SubagentRow[];
   /** What the person decides before it runs. */
   /** `facts`: what it would use and may spend, as shaked worked it out. A yes counts only while they stay true. */
   approval?: { access: Access; facts?: string[]; diff?: string };
@@ -39,6 +41,10 @@ export interface ToolItem {
   result?: unknown;
   seconds?: number;
 }
+/** `waiting`: for another with the same prompt to fill the cache. `stopped`: the answer, or shaked, stopped before it ended. */
+export type SubagentState = 'waiting' | 'working' | 'reported' | 'failed' | 'stopped';
+/** One subagent of a `delegate` call (`transcript.rs` `Subagent`). `doing`: a tool call, or `thinking`, while it works. */
+export interface SubagentRow { agent: string; task: string; state: SubagentState; steps: number; cost_usd: number; doing?: string }
 export interface NoticeItem { id: number; kind: 'notice'; text: string; error: boolean; retry: boolean }
 export interface EndItem { id: number; kind: 'end'; end: 'done' | 'stopped' | 'failed' | 'limit'; usage: Usage; helpers: Usage; seconds: number }
 

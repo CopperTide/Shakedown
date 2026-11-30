@@ -207,22 +207,26 @@ describe('skills', () => {
     expect(screen.getByText('a name is 1 to 40 lowercase letters, digits and dashes')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Delete|Edit/ })).toBeNull();
   });
-  it('says nothing about subagents, also when shaked sends some', async () => {
+  it('lists subagents with their file, tier and tools, and says what they are', async () => {
     mockApi({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': KIT });
     show();
-    expect(await screen.findByText('/diagnose-run')).toBeTruthy();
+    expect(await screen.findByText('tracer')).toBeTruthy();
+    expect(screen.getByText('assistant/agents/tracer.md · fast tier · tools: runs_steps, read_run')).toBeTruthy();
     // A tap on the card's title shows its explanation.
-    fireEvent.pointerUp(within(screen.getByRole('heading', { name: 'Skills', level: 3 })).getByText('Skills'));
+    const title = 'Skills and subagents';
+    fireEvent.pointerUp(within(screen.getByRole('heading', { name: title, level: 3 })).getByText(title));
     expect(document.body.textContent).toContain('start a question with /name');
-    expect(document.body.innerHTML).not.toMatch(/subagent|tracer/i);
+    expect(document.body.textContent).toContain('Subagents look into one thing and report back. They can only read.');
   });
   it('without a project, only the built-in ones; and loading, empty and failed say so', async () => {
     let answer: (v: unknown) => void = () => {};
     mockApi({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': () => new Promise((r) => { answer = r; }) });
     show();
-    expect(await screen.findByText('Loading skills…')).toBeTruthy();
+    expect(await screen.findByText('Loading skills and subagents…')).toBeTruthy();
+    // A kit from an older shaked has no subagents at all.
     await act(async () => answer({ folder: null, skills: [KIT.skills[0]], problems: [] }));
     expect(screen.getByText('Built in only: no project folder is open')).toBeTruthy();
+    expect(screen.getByText('No subagents.')).toBeTruthy();
     expect(screen.queryByText('Left out')).toBeNull();
     cleanup();
     mockApi({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': [500, { error: 'The disk is full' }] });

@@ -88,6 +88,24 @@ export function lastQuestion(c: Conversation): UserItem | null {
   return item?.kind === 'user' ? item : null;
 }
 
+/** shaked's notice that the fast model handed the answer over: "… goes on with the main model, NAME." */
+const HANDED_OVER = /\bmain model\b(?:, (\S+?)\.?$)?/;
+
+/**
+ * The model the answer planned by `planId` went on with, when the fast one handed it over: its
+ * name, or '' when the notice doesn't give one. Null when the plan held to the end.
+ */
+export function switchedTo(items: Item[], planId: number): string | null {
+  const from = items.findIndex((i) => i.id === planId);
+  for (let at = from + 1; from >= 0 && at < items.length; at++) {
+    const item = items[at];
+    if (item.kind === 'user' || item.kind === 'plan') break;
+    const handed = item.kind === 'notice' && !item.error ? HANDED_OVER.exec(item.text) : null;
+    if (handed) return handed[1] ?? '';
+  }
+  return null;
+}
+
 /** Whether a call that may have changed something (`changes`) ended between two states of one conversation. */
 export function changedSomething(before: Conversation, after: Conversation, changes: (t: ToolItem) => boolean): boolean {
   if (before.items === after.items) return false;

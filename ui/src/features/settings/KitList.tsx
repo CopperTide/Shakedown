@@ -1,19 +1,18 @@
-// Settings › Assistant › Skills (and subagents, once the app shows them): what the assistant can
-// use, read only, each with where it is, and the files that were left out with their problem.
+// Settings › Assistant › Skills and subagents: what the assistant can use, read only, each with
+// where it is, and the files that were left out with their problem.
 import type { ReactNode } from 'react';
 import { Card } from '@/components/ui/card';
 import { Tag } from '@/components/ui/status';
 import { ErrorState, LoadingState } from '@/components/ui/state';
-import { SUBAGENTS, kitFile, readKit } from '@/features/assistant/kit';
+import { kitFile, readKit } from '@/features/assistant/kit';
 import { useQuery } from '@/hooks/useQuery';
 import { errorMessage } from '@/lib/errors';
 import type { Kit, KitAgent, KitProblem, KitSkill } from '@/model/assistant';
 
-const WHAT = SUBAGENTS ? 'skills and subagents' : 'skills';
 const HINT = 'Skills say how to do one kind of work; start a question with /name to use one. '
-  + (SUBAGENTS ? 'Subagents look into one thing and report back. ' : '')
+  + 'Subagents look into one thing and report back. They can only read. '
   + 'Ask the assistant to write one, or add files under assistant/ in the project. '
-  + `A project’s ${WHAT} are guidance from its files: they can never approve anything for you.`;
+  + 'A project’s skills and subagents are guidance from its files: they can never approve anything for you.';
 
 function Section({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
   return (
@@ -54,9 +53,7 @@ export function KitView({ kit }: { kit: Kit }) {
   return (
     <div className="grid gap-5 py-4">
       <Section title="Skills" empty="No skills.">{kit.skills.map((s) => <Entry key={s.name} kind="skill" item={s} />)}</Section>
-      {SUBAGENTS && (
-        <Section title="Subagents" empty="No subagents yet.">{kit.agents.map((a) => <Entry key={a.name} kind="agent" item={a} extra={agentExtra(a)} />)}</Section>
-      )}
+      <Section title="Subagents" empty="No subagents.">{kit.agents.map((a) => <Entry key={a.name} kind="agent" item={a} extra={agentExtra(a)} />)}</Section>
       {kit.problems.length > 0 && (
         <Section title="Left out" empty="">{kit.problems.map((p, i) => <Problem key={i} p={p} />)}</Section>
       )}
@@ -69,9 +66,9 @@ export default function KitList() {
   const folder = kit.data?.folder;
   const where = kit.data && (folder ? `Project files in ${folder.replace(/\/+$/, '')}/assistant` : 'Built in only: no project folder is open');
   return (
-    <Card title={SUBAGENTS ? 'Skills and subagents' : 'Skills'} hint={HINT} description={where || undefined}>
+    <Card title="Skills and subagents" hint={HINT} description={where || undefined}>
       {kit.error && !kit.data ? <ErrorState error={errorMessage(kit.error)} onRetry={kit.retry} className="m-4" />
-        : !kit.data ? <LoadingState label={`Loading ${WHAT}…`} className="px-[18px] py-4" />
+        : !kit.data ? <LoadingState label="Loading skills and subagents…" className="px-[18px] py-4" />
         : <KitView kit={kit.data} />}
     </Card>
   );

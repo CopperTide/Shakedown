@@ -13,7 +13,7 @@ const FORMS = {
   Read: ['Reading', 'Read'], List: ['Listing', 'Listed'], Search: ['Searching', 'Searched'], Compare: ['Comparing', 'Compared'],
   Check: ['Checking', 'Checked'], Query: ['Querying', 'Queried'], Wait: ['Waiting', 'Waited'], Open: ['Opening', 'Opened'],
   Show: ['Showing', 'Showed'], Load: ['Loading', 'Loaded'], 'Look up': ['Looking up', 'Looked up'],
-  'Look at': ['Looking at', 'Looked at'], 'Look into': ['Looking into', 'Looked into'],
+  'Look at': ['Looking at', 'Looked at'], 'Look into': ['Looking into', 'Looked into'], Ask: ['Asking', 'Asked'],
 } as const;
 type Verb = keyof typeof FORMS;
 /** A verb that says how far the call is, and the rest; one text when it is always the same. */
@@ -70,6 +70,12 @@ function kitPart(i: Input): string {
   return [i.kind === 'agent' ? 'subagent' : 'skill', name].filter(Boolean).join(' ');
 }
 
+/** Who a `delegate` call asks: the subagent by name when there is one, else how many. */
+function asked(i: Input): string {
+  const tasks = Array.isArray(i.tasks) ? i.tasks.map((t) => str(asRecord(t).agent)) : [];
+  return tasks.length === 1 && tasks[0] ? tasks[0] : tasks.length ? plural(tasks.length, 'subagent') : 'subagents';
+}
+
 const CONTROLS: Record<string, string> = { pause: 'Pause', resume: 'Resume', stop: 'Stop' };
 /** "Pause the run": what `runs_control` does to a live run. */
 export const controlTitle = (i: Input) => `${Object.hasOwn(CONTROLS, str(i.action)) ? CONTROLS[str(i.action)] : 'Steer'} the run`;
@@ -100,6 +106,7 @@ const TITLES: Record<string, (i: Input) => Title> = {
   kit_save: (i) => `Change ${kitPart(i)}`,
   kit_delete: (i) => `Delete ${kitPart(i)}`,
   runs_control: controlTitle,
+  delegate: (i) => going(asked(i), 'Ask'),
   // Without `confirm` it only reads the repository's plan.
   project_import_git: (i) => (i.confirm === true ? 'Import from git' : going('a git repository', 'Check')),
 };

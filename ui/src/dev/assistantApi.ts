@@ -1,6 +1,5 @@
 // Dev only: answers /api/assistant with the conversations of assistantData.ts. A question gets a
 // short streamed answer, a decision settles its call, and Stop ends the answer.
-import { SUBAGENTS } from '@/features/assistant/kit';
 import type { AssistantEvent, EndItem, Item, SessionView } from '@/model/assistant';
 import { NOTHING_USED, sessions, usage } from './assistantData';
 
@@ -116,7 +115,11 @@ const KIT = {
     { name: 'walk-through', description: 'Lead a person through the app.', from: 'built in' },
     { name: 'check-refunds', description: 'Check that every refund matches its order.', from: 'project' },
   ],
-  ...(SUBAGENTS ? { agents: [{ name: 'trace-investigator', description: 'Follows one trace and reports what happened.', from: 'built in', tier: 'fast', tools: ['runs_steps', 'read_run'] }] } : {}),
+  agents: [
+    { name: 'trace-investigator', description: 'Follows one run step by step and reports what happened, with quotes.', from: 'built in', tier: 'fast', tools: ['runs_overview', 'runs_steps', 'read_run'] },
+    { name: 'run-comparer', description: 'Finds where two runs went apart, and why.', from: 'built in', tier: 'fast', tools: ['runs_overview', 'runs_compare', 'runs_steps'] },
+    { name: 'refund-auditor', description: 'Checks each refund in a run against its order.', from: 'project', tier: 'main', tools: ['runs_steps'] },
+  ],
   problems: [{ path: 'assistant/skills/Refunds/SKILL.md', problem: 'a name is 1 to 40 lowercase letters, digits and dashes' }],
 };
 

@@ -15,6 +15,9 @@ describe('rows', () => {
     expect(shape([tool(1, 'runs_list'), tool(2, 'runs_list', {}, { state: 'running' })])).toEqual([1, 2]);
     expect(shape([tool(1, 'runs_fork'), tool(2, 'report_diagnosis'), tool(3, 'wait_for_runs')])).toEqual([1, 2, 3]);
   });
+  it('never folds subagents, so one that failed stays in view', () => {
+    expect(shape([tool(1, 'runs_list'), tool(2, 'delegate', {}, { state: 'failed' }), tool(3, 'runs_list'), tool(4, 'delegate')])).toEqual([1, 2, 3, 4]);
+  });
   it('folds operations that read, never one that may change something', () => {
     const op = (id: number, name: string) => tool(id, 'use_operation', { name, arguments: {} });
     expect(shape([op(1, 'setups_get'), op(2, 'setups.list'), op(3, 'setups_put')])).toEqual([[1, 2], 3]);

@@ -4,9 +4,6 @@ import { getKit } from '@/api/assistant';
 import { asRecord } from '@/lib/record';
 import type { Kit, KitAgent, KitProblem, KitSkill } from '@/model/assistant';
 
-/** Whether the app shows subagents. shaked has the same switch; both go on together. */
-export const SUBAGENTS: boolean = false;
-
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
