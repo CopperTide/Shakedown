@@ -467,6 +467,10 @@ fn a_brief_names_the_newest_runs() {
         let (first, last) = (brief.find(&pages[5]), brief.find(&pages[1]));
         assert!(first.unwrap() < last.unwrap(), "newest first: {brief}");
         assert!(brief.contains("task task-5 by"), "{brief}");
+        // The Runs page has each run's first branch on top: a fork isn't "the newest run".
+        let label = brief.lines().find(|l| l.starts_with("newest")).unwrap();
+        assert!(label.contains("runs and forks"), "{label}");
+        assert!(label.contains("isn't a fork"), "{label}");
     });
 }
 
