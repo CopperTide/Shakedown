@@ -1,17 +1,16 @@
 ---
 name: write-a-skill
-description: Use when someone wants the assistant to remember how they do a kind of work, save a checklist or a procedure for later, write or fix a skill or a subagent of the project, or keep a preference. Writes a skill file that triggers at the right time and passes the loader's checks.
+description: Use when someone wants the assistant to remember how they do a kind of work, save a checklist or a procedure for later, write or fix a skill of the project, or keep a preference. Writes a skill file that triggers at the right time and passes the loader's checks.
 ---
 # Write a skill
 
 A skill is the steps for one kind of work, kept in the project so every later conversation can
-use it. It lives in `assistant/skills/NAME/SKILL.md`. A subagent lives in
-`assistant/agents/NAME.md`. Both are in git with the project, so the team shares them.
+use it. It lives in `assistant/skills/NAME/SKILL.md`, in git with the project, so the team
+shares it.
 
-## Skill, subagent or memory?
+## Skill or memory?
 
 - A **skill** is a procedure: "how we check a refund run". Anyone working on the project benefits.
-- A **subagent** is a helper that only reads, for one part of an investigation.
 - The **memory** is the person's own preferences for this project: "answer in German", "our
   runs are slow on Mondays". It is not a file, so keep preferences there, with `kit_save` and
   `kind: memory`, and keep skills free of them.
@@ -46,18 +45,6 @@ description: Use when a refund run failed or someone asks whether refunds went o
 3. Report the refunds whose row didn't change, with their step numbers.
 
 Done: every refund call is matched to its row, or named as lost.
-```
-
-A subagent that only reads, with its tier (`fast`, `main` or `deep`) and its tools:
-
-```markdown
----
-name: refund-reader
-description: Reads one run and lists every refund call with its step and its result.
-tier: fast
-tools: [runs_overview, runs_find, runs_steps, read_run]
----
-List every refund call in the branch you are given: its step, the order id and what it answered.
 ```
 
 ## Done

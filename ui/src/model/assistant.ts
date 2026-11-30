@@ -82,7 +82,8 @@ export type UiDo =
 export interface UiTake { do: UiDo; agreed: boolean; warned: boolean }
 
 /** `done`: how many steps were done. `error`: a short sentence for the model. */
-export interface UiResult { look?: Look; done?: number; error?: string }
+/** `done`: steps surely done. `tried`: whether the step that broke had begun; left out when that isn't known. */
+export interface UiResult { look?: Look; done?: number; tried?: boolean; error?: string }
 
 export interface SessionSummary { id: string; title: string; updated_at: string }
 

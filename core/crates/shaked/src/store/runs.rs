@@ -16,6 +16,13 @@ pub(super) const BRANCH_COLS: &str =
     "b.id, b.run_id, b.parent_id, b.start_seq, b.team, b.changes, b.fork_note, \
      b.status, b.error, b.created_at, b.ended_at, b.restore_mode, b.restored";
 
+/// A branch among the newest, with its run's task.
+#[derive(Debug, Clone)]
+pub struct NewBranch {
+    pub branch: Branch,
+    pub task_id: String,
+}
+
 impl Scoped<'_> {
     pub async fn create_run(&self, task_id: &str, team: &Team) -> Result<RunId> {
         let id = new_id();
@@ -158,6 +165,21 @@ impl Scoped<'_> {
         let rows = self.query(&sql, &[&id]).await?;
         let branches = rows.iter().map(branch_from).collect::<Result<_>>()?;
         Ok(Some(summary_from(&r, branches)))
+    }
+
+    /// The `limit` newest branches, newest first, each with its run's task. Only these come
+    /// back, however many runs there are: Postgres keeps just the top `limit` while it sorts.
+    pub async fn newest_branches(&self, limit: i64) -> Result<Vec<NewBranch>> {
+        let sql = format!(
+            "SELECT {BRANCH_COLS}, r.task_id FROM {BRANCHES_OF_RUNS} \
+             ORDER BY b.created_at DESC, b.id DESC LIMIT $1"
+        );
+        let rows = self.query(&sql, &[&limit]).await?;
+        let one = |r: &tokio_postgres::Row| {
+            let task_id = r.get("task_id");
+            branch_from(r).map(|branch| NewBranch { branch, task_id })
+        };
+        rows.iter().map(one).collect()
     }
 
     /// Every branch, grouped by its run, oldest first.

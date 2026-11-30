@@ -132,7 +132,7 @@ fn role(
 ) -> Result<Option<(Tier, Vec<String>)>, String> {
     match (shape, tier, tools) {
         (Shape::Skill, None, None) => Ok(None),
-        (Shape::Skill, ..) => Err("a skill has no tier or tools; those are a subagent's".into()),
+        (Shape::Skill, ..) => Err("a skill has no tier or tools; take them out".into()),
         (Shape::Agent, Some(tier), Some(tools)) => {
             let allowed = agent_tools();
             match tools.iter().find(|t| !allowed.contains(t)) {
@@ -176,7 +176,10 @@ mod tests {
             ("name: fix-it", "description"),
             ("name: other\ndescription: d", "make them the same"),
             ("name: fix-it\ndescription: d\nmodel: x", "unknown field"),
-            ("name: fix-it\ndescription: d\ntier: fast", "a subagent's"),
+            (
+                "name: fix-it\ndescription: d\ntier: fast",
+                "has no tier or tools",
+            ),
         ] {
             let why = skill(front).unwrap_err();
             assert!(why.contains(says), "{front}: {why}");

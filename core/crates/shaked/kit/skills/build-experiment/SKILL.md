@@ -1,6 +1,6 @@
 ---
 name: build-experiment
-description: Use when someone wants to set up or change an experiment, an agent setup or a scenario in the project's files, compare setups on a scenario, or deploy an experiment. Builds valid files from what the project already has.
+description: Use when someone wants to set up or change an experiment, an agent setup or a scenario in the project's files, compare setups on a scenario, or deploy an experiment. Builds valid files from what the project already has. Not for opening, showing or reading one, or for one small change to one.
 ---
 # Build and deploy an experiment
 

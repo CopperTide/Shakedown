@@ -1,6 +1,6 @@
 ---
 name: walk-through
-description: Use when someone asks to be shown around, asks where something is or how to do something in the app, or is new to Shakedown and wants to learn by doing. Leads them through the real pages with look, open and point, one step at a time, and lets them do the clicking.
+description: Use when someone wants to learn the app - a tour, or to be taught how to do something in it step by step. Points at each control and lets them do the clicking. Not for opening or showing a page, a tab, a step or an item, where you do it for them, nor for a question one answer or one point settles.
 ---
 # Walk someone through the app
 

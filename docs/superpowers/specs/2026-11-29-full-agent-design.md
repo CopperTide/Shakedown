@@ -1,6 +1,9 @@
 # The assistant as a full agent: design
 
-Status: approved in outline by Linus on 29 November 2026 ("don't pause to ask"). Every choice below that Linus
+Status: sections 5 (subagents) and 6 (MCP servers), and the escalation of section 7, aren't built yet, so
+neither is what other sections say about them.
+
+Approved in outline by Linus on 29 November 2026 ("don't pause to ask"). Every choice below that Linus
 did not name is the builder's, and is marked *(our call)* where another choice was close.
 
 ## Why
@@ -129,7 +132,8 @@ dropped. If the answer is stopped or ends in any way, the request is withdrawn (
 `{"point": {"path"?, "control"?: Control, "note", "wait"}}`. `path` is the path and query of the look
 that the controls come from. On any other page, nothing is done. Beside it, `take` answers `agreed` and `warned`:
 `{"do": ..., "agreed": bool, "warned": bool}`.
-The result is `{"look"?: Look, "done"?: n, "error"?: string}`; `error` is a short sentence for the model.
+The result is `{"look"?: Look, "done"?: n, "tried"?: bool, "error"?: string}`. `tried` says whether the step that
+broke had begun, and is left out when that isn't known; `error` is a short sentence for the model.
 
 ### Saying only what changed
 

@@ -77,6 +77,21 @@ mod tests {
         assert_eq!(on_disk, listed);
     }
 
+    /// A skill that could be taken for any request says when it doesn't apply, and no skill
+    /// names subagents while there are none.
+    #[test]
+    fn skills_say_when_they_do_not_apply() {
+        let kit = Kit::built_in();
+        for name in ["walk-through", "import-world", "build-experiment"] {
+            let skill = kit.skill(name).unwrap();
+            assert!(skill.description.contains("Not for"), "{name}");
+        }
+        for skill in &kit.skills {
+            let text = format!("{} {}", skill.description, skill.body).to_lowercase();
+            assert!(!text.contains("subagent"), "{}", skill.name);
+        }
+    }
+
     /// The built-in kit has no problems, and every skill the spec names.
     #[test]
     fn every_built_in_file_is_read() {

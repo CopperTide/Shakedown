@@ -5,10 +5,10 @@
 use std::time::Duration;
 
 use serde_json::{json, Value};
-use shaked::assistant::{hands::Limits, options::Options};
+use shaked::assistant::{hands::Limits, options::Options, session::Session};
 
 use super::{call, calls, of, text, Fx};
-use crate::support::run;
+use crate::support::{records, run};
 
 const TAB: &str = "tab-1";
 
@@ -440,6 +440,36 @@ fn a_page_that_reconnects_sees_what_waits() {
         assert_eq!(first["ui"], json!([{"call": call, "page": TAB}]));
         fx.serve(looked(runs(false))).await;
         assert_eq!(events.next_ui().await, json!([]));
+        fx.ended().await;
+    });
+}
+
+/// That a call runs is saved before it does: if shaked stops meanwhile, nobody is told that it
+/// still waited and never ran.
+#[test]
+fn a_call_that_runs_after_a_yes_is_saved_as_running() {
+    run(async {
+        let answers = vec![call("app_look", json!({})), click("e2"), text("Done.")];
+        let fx = Fx::new("appsaved", answers).await;
+        fx.ask_here("Press it").await;
+        fx.serve(looked(runs(false))).await;
+        let item = fx.waiting().await;
+        let restarted = async || {
+            let store = records(&fx.app.state.store);
+            let saved = store.assistant_session(&fx.id).await.unwrap();
+            let (title, doc) = saved.unwrap();
+            let back = Session::open(&fx.id, &title, &doc).unwrap();
+            let told = back.messages().pop().unwrap()["content"][0]["content"].clone();
+            told.as_str().unwrap().to_string()
+        };
+        let waited = restarted().await;
+        assert!(waited.contains("never ran"), "{waited}");
+        fx.decide(&item, true, None).await;
+        let call = fx.request().await;
+        let running = restarted().await;
+        assert!(running.contains("may have happened"), "{running}");
+        assert_eq!(fx.take(&call, TAB).await.0, 200);
+        fx.report(&call, TAB, looked(runs(false))).await;
         fx.ended().await;
     });
 }

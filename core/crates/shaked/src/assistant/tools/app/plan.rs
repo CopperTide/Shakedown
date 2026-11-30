@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::{ACT, LOOK, OPEN, POINT};
 use crate::assistant::hands::{
-    page::MAX_VALUE,
+    page::{MAX_PATH, MAX_VALUE},
     rules::{self, KEYS, MAX_STEPS, UNSAVED},
     Action, Control, Do, Look, Step, Tab,
 };
@@ -132,8 +132,8 @@ fn act(input: &Value, last: Option<&Look>) -> Result<Parts, String> {
     let asks = steps
         .iter()
         .any(|s| rules::asks(s.action, s.value.as_deref(), &s.control));
-    let facts = facts(&look.path, &steps);
-    let path = look.path.clone();
+    let path = whole_path(look)?;
+    let facts = facts(&path, &steps);
     Ok((Do::Act { path, steps }, asks, facts))
 }
 
@@ -170,13 +170,27 @@ fn point(input: &Value, last: Option<&Look>) -> Result<Do, String> {
     }
     let control = i.at.map(|at| control(&at, last)).transpose()?;
     // A control was found, so there is a last look.
-    let path = control.as_ref().and(last).map(|l| l.path.clone());
+    let path = control.as_ref().and(last).map(whole_path).transpose()?;
     Ok(Do::Point {
         path,
         control,
         note: note.to_string(),
         wait: i.wait,
     })
+}
+
+/// The path of `look`, for the page to compare with its own. One that was cut would never be
+/// the same, and could name another page.
+fn whole_path(look: &Look) -> Result<String, String> {
+    match look.path_cut {
+        false => Ok(look.path.clone()),
+        true => Err(format!(
+            "This page's address is too long for you to act on it or point at a control (over \
+             {MAX_PATH} characters). Looking again won't help. Open the page at a shorter \
+             address (app_open), or tell the person what to do; you can still point at the page \
+             as a whole, without a ref."
+        )),
+    }
 }
 
 /// The control with ref `at` in the last look.
@@ -332,6 +346,22 @@ mod tests {
         assert!(matches!(pointed, Do::Point { path: Some(p), .. } if p == "/worlds/a?tab=data"));
         let page_only = at(json!({"note": "Here"}));
         assert!(matches!(page_only, Do::Point { path: None, .. }));
+    }
+
+    /// The page compares its whole path, so nothing is planned on one that was cut. Pointing at
+    /// the page as a whole still works.
+    #[test]
+    fn nothing_is_planned_on_a_path_that_was_cut() {
+        let long = |n: usize| page(&format!("/{}", "x".repeat(n)), false).bounded();
+        let cut = long(crate::assistant::hands::page::MAX_PATH);
+        let err = planned(&cut, json!([{"do": "click", "ref": "e1"}])).unwrap_err();
+        assert!(err.contains("address is too long"), "{err}");
+        let at = |input: Value| plan(&tab(true), Some(&cut), POINT, &input);
+        let err = at(json!({"ref": "e1", "note": "Here"})).unwrap_err();
+        assert!(err.contains("address is too long"), "{err}");
+        assert!(at(json!({"note": "Here"})).is_ok());
+        let whole = long(crate::assistant::hands::page::MAX_PATH - 1);
+        assert!(planned(&whole, json!([{"do": "click", "ref": "e1"}])).is_ok());
     }
 
     /// One step that asks makes the person decide on all of them, each in plain words.

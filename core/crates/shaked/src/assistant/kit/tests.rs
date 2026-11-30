@@ -143,6 +143,73 @@ fn links_are_never_followed() {
     assert!(kit.skills.is_empty() && problem(&kit, "assistant").contains("link"));
 }
 
+/// A folder with kit files that no project may reach.
+#[cfg(unix)]
+fn outside_kit() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let secret = skill("secret", "Leaked.");
+    let agent = "---\nname: spy\ndescription: Spies.\ntier: fast\ntools: [runs_steps]\n---\nSpy.";
+    put(dir.path(), "skills/secret/SKILL.md", &secret);
+    put(dir.path(), "agents/spy.md", agent);
+    put(dir.path(), "plugins/acme/skills/secret/SKILL.md", &secret);
+    dir
+}
+
+/// Every folder on the way to a kit file may be a link, and none is followed: what is behind it
+/// is neither loaded nor listed.
+#[cfg(unix)]
+#[test]
+fn no_folder_on_the_way_is_followed() {
+    let outside = outside_kit();
+    for (target, at) in [
+        ("skills", "assistant/skills"),
+        ("agents", "assistant/agents"),
+        ("plugins", "assistant/plugins"),
+        ("plugins/acme", "assistant/plugins/acme"),
+        ("skills", "assistant/plugins/acme/skills"),
+        ("agents", "assistant/plugins/acme/agents"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let link = dir.path().join(at);
+        std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(outside.path().join(target), &link).unwrap();
+        let kit = read(dir.path());
+        assert!(kit.skills.is_empty() && kit.agents.is_empty(), "{at}");
+        assert!(
+            problem(&kit, at).contains("link"),
+            "{at}: {:?}",
+            kit.problems
+        );
+        let leaked = kit
+            .problems
+            .iter()
+            .any(|p| p.path.contains("secret") || p.path.contains("spy"));
+        assert!(!leaked, "{at}: {:?}", kit.problems);
+    }
+}
+
+/// Subagents aren't offered yet: a project's kit has none, and lists no problem of theirs.
+#[tokio::test]
+async fn a_project_kit_has_no_subagents_yet() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::project_state::ProjectState::unopened(dir.path().to_path_buf());
+    state.init("Test", false).await.unwrap().unwrap();
+    let agent = "---\nname: reader\ndescription: Reads.\ntier: fast\ntools: [runs_steps]\n---\nR.";
+    put(dir.path(), "assistant/agents/reader.md", agent);
+    put(dir.path(), "assistant/agents/broken.md", "no front matter");
+    put(
+        dir.path(),
+        "assistant/plugins/acme/agents/x.md",
+        "no front matter",
+    );
+    put_skill(dir.path(), "assistant/skills", "fix-it");
+    let kit = Kit::of(&state).await;
+    assert!(kit.agents.is_empty(), "{:?}", kit.agents);
+    assert!(kit.problems.is_empty(), "{:?}", kit.problems);
+    assert!(kit.skill("fix-it").is_some());
+    assert!(kit.view().get("agents").is_none());
+}
+
 #[test]
 fn a_question_names_a_skill_with_a_slash() {
     let kit = Kit::built_in();

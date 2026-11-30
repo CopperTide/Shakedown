@@ -48,6 +48,8 @@ const sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms)
 const keyOf = (session: string, call: string) => `${session}/${call}`;
 /** It broke with `error`, after the steps that are surely done. */
 const broke = (w: Working, error: string): UiResult => ({ error, ...(w.done === undefined ? {} : { done: w.done }) });
+/** It was refused with `error` before it began. */
+const refusal = (w: Working, error: string): UiResult => ({ ...broke(w, error), ...(w.done === undefined ? {} : { tried: false }) });
 const isDo = (v: unknown): v is UiDo => ['look', 'open', 'act', 'point'].some((k) => k in asRecord(v));
 
 export class Hands {
@@ -138,7 +140,7 @@ export class Hands {
   private refuseAll() {
     for (let w = this.claim(); w; w = this.claim()) {
       const refused = w;
-      void this.take(refused).then((taken) => (taken ? this.deliver(refused, broke(refused, BUSY)) : undefined));
+      void this.take(refused).then((taken) => (taken ? this.deliver(refused, refusal(refused, BUSY)) : undefined));
     }
   }
 
@@ -171,7 +173,7 @@ export class Hands {
     try {
       if (moved) await settle(signal);
       // Withdrawn, or the page unloads: it never begins, and nobody waits for this answer.
-      if (signal.aborted) return broke(w, STOPPED);
+      if (signal.aborted) return refusal(w, STOPPED);
       if (!isDo(taken.do)) return { error: UNKNOWN };
       return await perform(taken.do, {
         agreed: taken.agreed === true, warned: taken.warned === true, signal, shared: this.shared(),

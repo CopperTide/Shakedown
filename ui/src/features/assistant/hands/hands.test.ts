@@ -168,7 +168,7 @@ describe('another conversation, while a note waits for Next', () => {
     // One that comes while the note already waits, too; of an act, surely nothing was done.
     h.update([...source([mine('c1')]), { session: 's2', running: true, ui: [mine('d2')] }]);
     await later(10);
-    expect(calls.find((c) => c.path === `${T}/d2`)?.body).toEqual({ page: ME, result: { error: BUSY, done: 0 } });
+    expect(calls.find((c) => c.path === `${T}/d2`)?.body).toEqual({ page: ME, result: { error: BUSY, done: 0, tried: false } });
     expect(getMarks().pointing?.note).toBe('Press Deploy');
     expect(posted(calls)).not.toContain(`${S}/c1`);
     answerNote(true);
@@ -190,7 +190,7 @@ describe('a request planned on another page', () => {
     let clicks = 0;
     document.querySelector('button')!.addEventListener('click', () => { clicks++; });
     const act = await result({ act: { steps: [{ do: 'click', control }], path: '/worlds?x=1' } });
-    expect(act).toMatchObject({ done: 0, error: expect.stringContaining('/runs'), look: { path: '/runs' } });
+    expect(act).toMatchObject({ done: 0, tried: false, error: expect.stringContaining('/runs'), look: { path: '/runs' } });
     expect(act.error).toContain('/worlds?x=1');
     const point = await result({ point: { control, note: 'Here', wait: false, path: '/worlds' } });
     expect(point.error).toContain('/runs');
@@ -199,7 +199,7 @@ describe('a request planned on another page', () => {
   });
   it('does nothing when it doesn’t say which page it was planned on', async () => {
     const control = tab();
-    expect(await result({ act: { steps: [{ do: 'click', control }] } })).toMatchObject({ done: 0, error: NO_PATH });
+    expect(await result({ act: { steps: [{ do: 'click', control }] } })).toMatchObject({ done: 0, tried: false, error: NO_PATH });
     expect(await result({ point: { control, note: 'Here', wait: false } })).toMatchObject({ error: NO_PATH });
   });
 });
@@ -310,7 +310,7 @@ describe('what it does', () => {
     shared = false;
     const refused = (todo: unknown) => result({ do: todo, agreed: true, warned: false });
     expect(await refused({ look: {} })).toEqual({ error: NOT_SHARED });
-    expect(await refused({ act: { steps: [], path: '/runs' } })).toEqual({ error: NOT_SHARED, done: 0 });
+    expect(await refused({ act: { steps: [], path: '/runs' } })).toEqual({ error: NOT_SHARED, done: 0, tried: false });
     expect(await refused({ point: { note: 'Here', wait: false } })).toEqual({ error: NOT_SHARED });
   });
   it.each(['//evil.example', '/api/runs', '/runs\\x', 'https://x.example/', '/a\u0007b', 'runs'])('never opens %j', async (path) => {

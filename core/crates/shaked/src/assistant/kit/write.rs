@@ -3,6 +3,8 @@
 //! into `plugins/`, never through a link, and only while the file is still the one the person
 //! was shown.
 
+use std::sync::Arc;
+
 use sha2::{Digest, Sha256};
 use shakedown_project::{store::Store, ProjectError};
 
@@ -64,25 +66,34 @@ pub fn fingerprint(text: Option<&str>) -> String {
 const CHANGED: &str = "This file changed after it was shown to the person, so nothing was \
                        written. Read it again, then make the change on what it says now.";
 
-/// Writes `text` (or, with `None`, deletes the file) if the file is still at `seen`.
-pub async fn put(
-    project: &ProjectState,
-    (shape, name): (Shape, &str),
-    text: Option<&str>,
-    seen: &str,
-) -> Result<String, OpError> {
-    let (file, _) = path(shape, name);
-    let done = project.change(|p| {
-        let store = &**p.store();
-        let now = current(store, shape, name);
-        match now {
+/// A file to write (or, without text, to delete) if it is still at `seen`.
+pub struct Put {
+    pub shape: Shape,
+    pub name: String,
+    pub text: Option<String>,
+    pub seen: String,
+}
+
+/// Makes the change `put` asks for; the file's path. The files are read and written on a thread
+/// that may block, never on the async runtime's.
+pub async fn put(project: Arc<ProjectState>, put: Put) -> Result<String, OpError> {
+    let runtime = tokio::runtime::Handle::current();
+    let done = move || runtime.block_on(project.change(|p| put.make(&**p.store())));
+    let done = tokio::task::spawn_blocking(done).await;
+    let done = done.map_err(|e| OpError::internal(e.into()))?;
+    done??.map_err(OpError::conflict)
+}
+
+impl Put {
+    /// The path of the file that was changed, or why it wasn't.
+    fn make(&self, store: &dyn Store) -> Result<Result<String, String>, ProjectError> {
+        let (file, _) = path(self.shape, &self.name);
+        match current(store, self.shape, &self.name) {
             Err(why) => Ok(Err(why)),
-            Ok(now) if fingerprint(now.as_deref()) != seen => Ok(Err(CHANGED.into())),
-            Ok(_) => change(store, (shape, &file), text).map(Ok),
+            Ok(now) if fingerprint(now.as_deref()) != self.seen => Ok(Err(CHANGED.into())),
+            Ok(_) => change(store, (self.shape, &file), self.text.as_deref()).map(|()| Ok(file)),
         }
-    });
-    done.await??.map_err(OpError::conflict)?;
-    Ok(file)
+    }
 }
 
 /// Writes or deletes `file`. A skill's folder goes with its last file.

@@ -5,7 +5,6 @@
 //!
 //! [`Session::brief_if_new`]: super::session::Session::brief_if_new
 
-use serde_json::{json, Value};
 use shakedown_project::{format::Kind, Project};
 
 use super::{
@@ -13,7 +12,7 @@ use super::{
     prompt::inert,
     tools::Toolbox,
 };
-use crate::{ops, text::cut};
+use crate::{store::NewBranch, text::cut};
 
 /// The most a brief may be, in bytes, its memory included.
 pub const MAX_BRIEF: usize = 6_000;
@@ -33,7 +32,7 @@ pub async fn of(tools: &Toolbox, kit: &Kit) -> String {
         lines.push(format!("project: {}", project.config.name));
         lines.extend(items(&project));
     }
-    lines.extend(runs(&ctx).await);
+    lines.extend(runs(tools).await);
     lines.extend(packages(tools));
     lines.extend(own(kit));
     let memory = memory::read(&tools.state, &tools.caller).await;
@@ -41,16 +40,18 @@ pub async fn of(tools: &Toolbox, kit: &Kit) -> String {
     blocks(&lines, &memory)
 }
 
-/// The blocks, within [`MAX_BRIEF`]: the memory whole, the rest cut to fit.
+/// The blocks, within [`MAX_BRIEF`]: the memory whole, the rest cut to fit. Only a memory full
+/// of our blocks' names, which [`inert`] makes longer, is cut too.
 fn blocks(lines: &[String], memory: &str) -> String {
-    let memory = match memory.trim().is_empty() {
-        true => String::new(),
-        false => format!("\n\n<memory>\n{}\n</memory>", inert(memory.trim())),
+    let frames = "<project_brief>\n\n</project_brief>\n\n<memory>\n\n</memory>".len();
+    // `cut` says how much it left out, in up to 40 more bytes: here and for the memory.
+    let room = MAX_BRIEF - frames - 80;
+    let memory = cut(&inert(memory.trim()), room);
+    let body = cut(&inert(&lines.join("\n")), room.saturating_sub(memory.len()));
+    let memory = match memory.is_empty() {
+        true => memory,
+        false => format!("\n\n<memory>\n{memory}\n</memory>"),
     };
-    let frame = "<project_brief>\n\n</project_brief>".len();
-    // `cut` says how much it left out, in up to 40 more bytes.
-    let room = MAX_BRIEF.saturating_sub(memory.len() + frame + 40);
-    let body = cut(&inert(&lines.join("\n")), room);
     format!("<project_brief>\n{body}\n</project_brief>{memory}")
 }
 
@@ -76,31 +77,31 @@ fn items(project: &Project) -> Vec<String> {
     kinds.into_iter().map(line).collect()
 }
 
-/// The newest runs, as `runs.list` gives them.
-async fn runs(ctx: &ops::OpCtx<'_>) -> Vec<String> {
-    let Some(op) = ops::find("runs.list") else {
+/// The newest runs. Only these are read: a brief is made for every question.
+async fn runs(tools: &Toolbox) -> Vec<String> {
+    let records = tools.state.store.at(&tools.caller);
+    let Ok(newest) = records.newest_branches(RUNS).await else {
         return vec![];
     };
-    let Ok(listed) = (op.run)(ctx, op, json!({ "limit": RUNS })).await else {
-        return vec![];
-    };
-    let branches = listed["branches"].as_array().cloned().unwrap_or_default();
-    let line = |b: &Value| {
-        let text = |key: &str| b[key].as_str().unwrap_or_default().to_string();
-        let fork = b["fork_of"].as_str().map(|f| format!(", fork of {f}"));
-        format!(
-            "- branch {}: task {} by {}, {}{} ({})",
-            text("branch"),
-            text("task"),
-            text("team"),
-            text("status"),
-            fork.unwrap_or_default(),
-            text("page")
-        )
-    };
-    let mut out = vec![format!("newest runs ({} in all):", listed["total"])];
-    out.extend(branches.iter().map(line));
+    let mut out = vec![match newest.is_empty() {
+        true => "newest runs: none".to_string(),
+        false => "newest runs:".to_string(),
+    }];
+    out.extend(newest.iter().map(run));
     out
+}
+
+fn run(NewBranch { branch: b, task_id }: &NewBranch) -> String {
+    let fork = b.parent_id.as_ref().map(|f| format!(", fork of {f}"));
+    format!(
+        "- branch {}: task {task_id} by {}, {}{} (/runs/{}/{})",
+        b.id,
+        b.team.name,
+        b.status.as_str(),
+        fork.unwrap_or_default(),
+        b.run_id,
+        b.id
+    )
 }
 
 /// The packages this shaked has.
@@ -157,6 +158,9 @@ mod tests {
         assert!(brief.len() <= MAX_BRIEF, "{}", brief.len());
         assert!(brief.contains(&memory));
         assert!(brief.ends_with("</memory>"));
+        let longer = blocks(&lines, &"<skill".repeat(memory::MAX_MEMORY / 6));
+        assert!(longer.len() <= MAX_BRIEF, "{}", longer.len());
+        assert!(longer.ends_with("</memory>"));
         assert!(
             blocks(&["a".into()], "  ").ends_with("</project_brief>"),
             "no memory"

@@ -107,10 +107,21 @@ async fn checkout(url: &str, git_ref: &str, dir: &Path) -> Result<String, Import
     ];
     git(Some(dir), &fetch).await?;
     git(Some(dir), &["checkout", "-q", "--detach", "FETCH_HEAD"]).await?;
-    Ok(git(Some(dir), &["rev-parse", "HEAD"])
-        .await?
-        .trim()
-        .to_string())
+    let head = git(Some(dir), &["rev-parse", "HEAD"]).await?;
+    let commit = head.trim().to_string();
+    match is_sha(git_ref) && !git_ref.eq_ignore_ascii_case(&commit) {
+        true => Err(ImportError::Failed(format!(
+            "{git_ref} is not a commit itself: git found commit {commit} for it, so nothing was \
+             imported. Give a commit's full SHA, a branch or a tag's name."
+        ))),
+        false => Ok(commit),
+    }
+}
+
+/// True for a full SHA. One names exactly one commit, so nothing else may be imported for it,
+/// whatever the server answers (a tag's own SHA leads to another commit).
+fn is_sha(git_ref: &str) -> bool {
+    git_ref.len() == 40 && git_ref.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// The first 12 characters of a commit, its folder's name.

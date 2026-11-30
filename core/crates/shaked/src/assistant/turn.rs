@@ -216,7 +216,8 @@ impl Turn {
     /// Adds the question's turn to what the model is sent, after everything that is cached:
     /// the brief if the model doesn't have it as it is now, and the skill the plan loads.
     async fn put(&self, tools: &Toolbox, prepared: &Prepared<'_>, question: &str) {
-        let brief = match self.options.brief {
+        // A blind evaluation hides what the project's items say about the run.
+        let brief = match self.options.brief && !self.options.blind {
             true => Some(brief::of(tools, prepared.kit).await),
             false => None,
         };
@@ -558,7 +559,12 @@ impl Turn {
     }
 
     /// Runs a call that may change something: apart from the answer, unless it ends with it.
+    /// That it runs is saved first. After a restart, a call that may have changed something is
+    /// then never taken for one that still waited, or forgotten.
     async fn run_changing(&self, tools: &Toolbox, made: Made, input: Value) -> Outcome {
+        self.session
+            .update(made.item, |t| t.state = ToolState::Running);
+        super::save(&self.state, &self.caller, &self.session).await;
         match tools.runs_apart(&made.name) {
             true => self.run_apart(tools, made, input).await,
             false => self.run_call(tools, made.item, &made.name, input).await,

@@ -8,6 +8,7 @@
 pub(super) mod app;
 mod catalog;
 mod diagnosis;
+mod import;
 mod kit;
 mod stakes;
 mod test_fix;
@@ -298,6 +299,9 @@ impl Toolbox {
         if let Err(why) = mcp::allowed(&ctx, &asker, op, &args).await {
             return Needs::Refused(why);
         }
+        if let Some(why) = import::refused(&self.session, op, &args) {
+            return Needs::Refused(why);
+        }
         let mut needs = catalog::needs(&ctx, op, args).await;
         // What is agreed to is the call as the model makes it, not the operation's input alone.
         if let (USE, Needs::Yes(p)) = (name, &mut needs) {
@@ -327,7 +331,10 @@ impl Toolbox {
     async fn run_operation(&self, name: &str, input: Value) -> Outcome {
         match self.operation(name, &input) {
             Some((op, args)) => {
-                let done = (op.run)(&self.ctx(), op, args).await;
+                let done = (op.run)(&self.ctx(), op, args.clone()).await;
+                if let Ok(answer) = &done {
+                    import::keep_plan(&self.session, op, &args, answer);
+                }
                 Outcome::of(done.map_err(|e| e.message().to_string()))
             }
             None => Outcome::error(catalog::unknown(name, &input)),

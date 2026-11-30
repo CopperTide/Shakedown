@@ -241,6 +241,23 @@ fn one_run_reads_as_the_list_has_it() {
     })
 }
 
+/// The newest branches come from a bounded query, newest first, each with its run's task.
+#[test]
+fn the_newest_branches_are_read_alone() {
+    run(async {
+        let (admin, name, store, _clean) = fresh("newest").await;
+        let mut made = vec![];
+        for _ in 0..3 {
+            made.push(root_branch(&store).await.1);
+        }
+        let newest = records(&store).newest_branches(2).await.unwrap();
+        let ids: Vec<&str> = newest.iter().map(|n| n.branch.id.as_str()).collect();
+        assert_eq!(ids, [made[2].as_str(), made[1].as_str()]);
+        assert_eq!(newest[0].task_id, "task");
+        done(admin, name, store).await;
+    })
+}
+
 /// A transaction dropped before its commit takes its connection with it, so the layer's session
 /// settings and the open transaction never reach the next caller; a committed one goes back.
 /// Ported from the first attempt's `rls.rs` (I8).

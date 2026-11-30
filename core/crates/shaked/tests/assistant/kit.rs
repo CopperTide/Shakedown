@@ -7,10 +7,12 @@ use shaked::assistant::{self, hands::Look};
 use shaked::auth::Caller;
 
 use super::{call, calls, card, of, text, Fx};
-use crate::support::{app::send, run};
+use crate::support::{app::send, records, repo::fixture_repo, run, team_of};
 
 const SKILL: &str = "---\nname: check-refunds\ndescription: Use when a refund run failed.\n---\n\
 # Check refunds\n1. Read the refund calls.\n";
+const AGENT: &str =
+    "---\nname: reader\ndescription: Reads.\ntier: fast\ntools: [runs_steps]\n---\nRead it.\n";
 
 /// The text of the last turn of the `n`th request: the question as the model got it.
 fn asked(fx: &Fx, n: usize) -> String {
@@ -251,40 +253,46 @@ fn the_memory_is_saved_only_after_a_yes() {
     });
 }
 
+/// Calls that can't be saved, and what each one is told.
+fn refused() -> [(&'static str, Value, &'static str); 6] {
+    let skill = |name: &str, text: &str| json!({"kind": "skill", "name": name, "text": text});
+    let agent = json!({"kind": "agent", "name": "reader", "text": AGENT});
+    let no_file = "no assistant/skills/check-refunds/SKILL.md";
+    let no_text = json!({"kind": "skill", "name": "check-refunds"});
+    [
+        ("kit_save", skill("diagnose-run", SKILL), "built-in"),
+        ("kit_save", skill("acme:triage", SKILL), "plugin"),
+        ("kit_save", skill("check-refunds", "x"), "front matter"),
+        ("kit_delete", skill("check-refunds", SKILL), no_file),
+        ("kit_save", no_text, "needs `text`"),
+        ("kit_save", agent, "Subagents aren't available"),
+    ]
+}
+
 /// Built-in and plugin skills, broken files and deletes of nothing are refused without asking.
 /// A save without text never deletes, and a delete with text never writes.
 #[test]
 fn what_can_not_be_saved_is_refused_without_asking() {
     run(async {
-        let skill = |name: &str, text: &str| json!({"kind": "skill", "name": name, "text": text});
-        let all = calls(&[
-            ("a", "kit_save", skill("diagnose-run", SKILL)),
-            ("b", "kit_save", skill("acme:triage", SKILL)),
-            ("c", "kit_save", skill("check-refunds", "no front matter")),
-            ("d", "kit_delete", skill("check-refunds", SKILL)),
-            (
-                "e",
-                "kit_save",
-                json!({"kind": "skill", "name": "check-refunds"}),
-            ),
-        ]);
-        let fx = Fx::new("refused", vec![all, text("Ok.")]).await;
+        let refused = refused();
+        let ids = ["a", "b", "c", "d", "e", "f"];
+        let all = ids.iter().zip(&refused);
+        let all: Vec<_> = all
+            .map(|(id, (tool, input, _))| (*id, *tool, input.clone()))
+            .collect();
+        let fx = Fx::new("refused", vec![calls(&all), text("Ok.")]).await;
         fx.ask("Save them").await;
         let view = fx.ended().await;
+        assert_eq!(of(&view, "tool").len(), refused.len());
         for tool in of(&view, "tool") {
             assert_eq!(tool["state"], "failed", "{tool}");
             assert!(tool["approval"].is_null(), "nobody was asked: {tool}");
         }
         let told = fx.told(1);
-        assert!(told[0].contains("built-in"), "{}", told[0]);
-        assert!(told[1].contains("plugin"), "{}", told[1]);
-        assert!(told[2].contains("front matter"), "{}", told[2]);
-        assert!(
-            told[3].contains("no assistant/skills/check-refunds/SKILL.md"),
-            "{}",
-            told[3]
-        );
-        assert!(told[4].contains("needs `text`"), "{}", told[4]);
+        assert_eq!(told.len(), refused.len());
+        for (told, (_, _, why)) in told.iter().zip(&refused) {
+            assert!(told.contains(why), "{why}: {told}");
+        }
         assert!(!fx.dir.path().join("assistant").exists());
     });
 }
@@ -341,5 +349,182 @@ fn the_example_card_lists_what_it_adds() {
         fx.decide(&item, false, None).await;
         fx.ended().await;
         assert!(!fx.dir.path().join("worlds/order-desk").exists());
+    });
+}
+
+/// A blind evaluation hides what the project's items say, so it gets no brief.
+#[test]
+fn a_blind_conversation_gets_no_brief() {
+    run(async {
+        let fx = Fx::new("blindbrief", vec![text("Ok.")]).await;
+        let fx = with_options(fx, json!({"blind": true})).await;
+        fx.ask("Why?").await;
+        fx.ended().await;
+        assert!(
+            !asked(&fx, 0).contains("<project_brief>"),
+            "{}",
+            asked(&fx, 0)
+        );
+    });
+}
+
+/// The memory belongs to the folder itself, however its path was written.
+#[test]
+fn the_memory_is_kept_for_the_canonical_folder() {
+    run(async {
+        let fx = Fx::new("canonical", vec![]).await;
+        let (_, memory) = fx.app.get("/api/assistant/memory").await;
+        let real = std::fs::canonicalize(fx.dir.path()).unwrap();
+        assert_eq!(memory["folder"], real.display().to_string(), "{memory}");
+    });
+}
+
+/// A confirmed import whose plan nobody saw is refused without asking, directly and through
+/// `use_operation`, also when it names a full commit.
+#[test]
+fn an_import_without_a_plan_is_not_asked_about() {
+    run(async {
+        let url = "https://example.com/acme/world.git";
+        let commit = "0123456789abcdef0123456789abcdef01234567";
+        let of_main = json!({"url": url, "ref": "main", "confirm": true});
+        let of_commit = json!({"url": url, "ref": commit, "confirm": true});
+        let through = json!({"name": "project.import_git", "arguments": of_main});
+        let all = calls(&[
+            ("a", "project_import_git", of_main),
+            ("b", "project_import_git", of_commit),
+            ("c", "use_operation", through),
+        ]);
+        let fx = Fx::new("unplanned", vec![all, text("Ok.")]).await;
+        fx.let_edits_through();
+        fx.ask("Import it").await;
+        let view = fx.ended().await;
+        for tool in of(&view, "tool") {
+            assert!(tool["approval"].is_null(), "nobody was asked: {tool}");
+        }
+        let told = fx.told(1);
+        assert_eq!(told.len(), 3);
+        for told in told {
+            let says = ["without `confirm`", "full commit", "`ref`"];
+            assert!(says.iter().all(|s| told.contains(s)), "{told}");
+        }
+    });
+}
+
+/// What a model answers that plans an import, confirms it at anything but the planned commit,
+/// then at that commit (`named`).
+fn import_answers(url: &str, named: &Value) -> Vec<(u16, Value)> {
+    let of_head = json!({"url": url, "id": "toy", "confirm": true});
+    let other = json!({"url": url, "id": "toy", "ref": "0".repeat(40), "confirm": true});
+    let use_it = |args: &Value| json!({"name": "project_import_git", "arguments": args});
+    vec![
+        call("project_import_git", json!({"url": url, "id": "toy"})),
+        calls(&[
+            ("a", "project_import_git", of_head),
+            ("b", "use_operation", use_it(&other)),
+        ]),
+        call("use_operation", use_it(named)),
+        text("Ok."),
+    ]
+}
+
+/// After its plan, an import is asked about only at the commit the plan named. Any other ref is
+/// refused, with the very call to make.
+#[test]
+fn an_import_is_confirmed_only_at_the_commit_its_plan_named() {
+    run(async {
+        let (repo, commit) = fixture_repo("pin");
+        let url = repo.path().display().to_string();
+        let named = json!({"url": url, "id": "toy", "ref": commit, "confirm": true});
+        let answers = import_answers(&url, &named);
+        let fx = Fx::new("pinned", answers).await;
+        fx.ask("Import it").await;
+        let plan = fx.waiting().await;
+        fx.decide(&plan, true, None).await;
+        fx.until("made all four calls", |v| of(v, "tool").len() == 4)
+            .await;
+        let item = fx.waiting().await;
+        assert_eq!(item["input"]["arguments"], named, "{item}");
+        fx.decide(&item, false, None).await;
+        let view = fx.ended().await;
+        let asked = of(&view, "tool").into_iter();
+        let asked: Vec<bool> = asked.map(|t| !t["approval"].is_null()).collect();
+        assert_eq!(asked, [true, false, false, true]);
+        let told = fx.told(2);
+        assert!(told[0].contains(&format!("\"commit\":\"{commit}\"")));
+        for told in &told[1..] {
+            assert!(told.contains(&named.to_string()), "{told}");
+        }
+    });
+}
+
+/// The brief names the five newest runs, each with its task, team and page.
+#[test]
+fn a_brief_names_the_newest_runs() {
+    run(async {
+        let fx = Fx::new("newruns", vec![text("Ok.")]).await;
+        let store = records(&fx.app.state.store);
+        let team = team_of(vec![]);
+        let (changes, mut pages) = (json!({}), vec![]);
+        for n in 0..6 {
+            let run = store.create_run(&format!("task-{n}"), &team).await.unwrap();
+            let made = store.create_branch(&run, None, &team, &changes, None);
+            pages.push(format!("(/runs/{run}/{})", made.await.unwrap()));
+        }
+        fx.ask("Hi").await;
+        fx.ended().await;
+        let brief = asked(&fx, 0);
+        assert_eq!(brief.matches("- branch ").count(), 5, "{brief}");
+        assert!(!brief.contains(&pages[0]), "{brief}");
+        let (first, last) = (brief.find(&pages[5]), brief.find(&pages[1]));
+        assert!(first.unwrap() < last.unwrap(), "newest first: {brief}");
+        assert!(brief.contains("task task-5 by"), "{brief}");
+    });
+}
+
+/// A folder that already holds as many skills as are read takes no new one: it would never load.
+#[test]
+fn a_full_skills_folder_takes_no_new_skill() {
+    run(async {
+        let save = json!({"kind": "skill", "name": "check-refunds", "text": SKILL});
+        let fx = Fx::new("full", vec![call("kit_save", save), text("Ok.")]).await;
+        for i in 0..50 {
+            let broken = fx.dir.path().join(format!("assistant/skills/b{i:02}"));
+            std::fs::create_dir_all(&broken).unwrap();
+        }
+        fx.ask("Remember how we check refunds").await;
+        let view = fx.ended().await;
+        assert!(of(&view, "tool")[0]["approval"].is_null());
+        assert!(fx.told(1)[0].contains("50"), "{:?}", fx.told(1));
+        assert!(!skill_file(&fx).exists());
+    });
+}
+
+/// Subagents aren't offered yet: the model's tools, the brief and the kit the person sees have
+/// none, also when the project has subagent files.
+#[test]
+fn subagents_are_hidden_on_both_sides() {
+    run(async {
+        let fx = Fx::new("noagents", vec![text("Ok.")]).await;
+        let agents = fx.dir.path().join("assistant/agents");
+        std::fs::create_dir_all(&agents).unwrap();
+        std::fs::write(agents.join("reader.md"), AGENT).unwrap();
+        std::fs::write(agents.join("broken.md"), "no front matter").unwrap();
+        let (_, kit) = fx.app.get("/api/assistant/kit").await;
+        assert!(kit.get("agents").is_none(), "{kit}");
+        assert!(!kit["problems"].to_string().contains("agents"), "{kit}");
+        fx.ask("Hi").await;
+        fx.ended().await;
+        assert!(!asked(&fx, 0).contains("reader"), "{}", asked(&fx, 0));
+        let tools = fx.sent(0)["tools"].clone();
+        let tools = tools.as_array().unwrap().iter().map(|t| &t["function"]);
+        let kit: Vec<&Value> = tools
+            .filter(|t| t["name"].as_str().unwrap().starts_with("kit_"))
+            .collect();
+        assert_eq!(kit.len(), 2);
+        for tool in kit {
+            let kinds = &tool["parameters"]["properties"]["kind"]["enum"];
+            assert!(!kinds.to_string().contains("agent"), "{tool}");
+            assert!(!tool.to_string().to_lowercase().contains("subagent"));
+        }
     });
 }

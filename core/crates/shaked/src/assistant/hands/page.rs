@@ -66,6 +66,8 @@ pub struct Look {
     pub dirty: bool,
     /// There was more than fits.
     pub cut: bool,
+    /// The path was longer than is kept, so it doesn't say which page this is. Set on arrival.
+    pub path_cut: bool,
 }
 
 /// How a request went, as the page says.
@@ -75,6 +77,9 @@ pub struct Report {
     pub look: Option<Look>,
     /// How many steps were done.
     pub done: Option<usize>,
+    /// With an error: whether the step after those had begun, so it may have done something.
+    /// Pages that don't say leave it open.
+    pub tried: Option<bool>,
     /// A short sentence for the model.
     pub error: Option<String>,
 }
@@ -138,6 +143,7 @@ impl Report {
         Report {
             look: self.look.map(Look::bounded),
             done: self.done,
+            tried: self.tried,
             error: self.error.map(|e| one_line(&e, MAX_ERROR)),
         }
     }
@@ -147,7 +153,7 @@ impl Look {
     /// The look cut to its limits. A control whose ref isn't in the kept lines is left out: the
     /// model never saw it.
     pub fn bounded(mut self) -> Look {
-        clip(&mut self.path, MAX_PATH);
+        self.path_cut = clip(&mut self.path, MAX_PATH);
         clip(&mut self.title, MAX_TITLE);
         let (lines, cut) = within(std::mem::take(&mut self.lines));
         self.lines = lines;
@@ -194,11 +200,13 @@ fn within(lines: Vec<String>) -> (Vec<String>, bool) {
     (kept, false)
 }
 
-/// Cuts `text` to `max` characters.
-fn clip(text: &mut String, max: usize) {
-    if let Some((at, _)) = text.char_indices().nth(max) {
+/// Cuts `text` to `max` characters; true when it was longer.
+fn clip(text: &mut String, max: usize) -> bool {
+    let end = text.char_indices().nth(max).map(|(at, _)| at);
+    if let Some(at) = end {
         text.truncate(at);
     }
+    end.is_some()
 }
 
 #[cfg(test)]
@@ -305,7 +313,7 @@ mod tests {
         assert!(look.control("e999999").is_none(), "its line was cut");
         let near = look.control("e1").unwrap();
         assert_eq!((near.near.len(), near.name.len()), (MAX_NEAR, MAX_NAME));
-        assert_eq!(look.path.len(), MAX_PATH);
+        assert_eq!((look.path.len(), look.path_cut), (MAX_PATH, true));
     }
 
     #[test]

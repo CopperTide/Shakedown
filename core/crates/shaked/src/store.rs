@@ -73,6 +73,7 @@ pub use project_items::{
 pub use provider_keys::{KeyKind, KeyRow, NameTaken, NewKey, OpenKey};
 pub use reviews::{ReviewDone, StoredReview};
 pub(crate) use run_tokens::REVOKE;
+pub use runs::NewBranch;
 pub(crate) use saves::{repoint_saves, saves_on};
 pub use saves::{NewSave, SaveRow, SAVE_RETENTION};
 pub use search::{FacetCount, SearchHit, SearchResults};

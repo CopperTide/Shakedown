@@ -25,6 +25,7 @@ use super::options::Tier;
 use crate::project_state::ProjectState;
 
 pub use file::{agent_tools, parse, valid_name, Shape};
+pub use folder::taken;
 
 /// The largest kit file that is read, in bytes.
 pub const MAX_FILE: u64 = 32 * 1024;
@@ -36,6 +37,11 @@ pub const MAX_NAME: usize = 40;
 pub const MAX_DESCRIPTION: usize = 400;
 /// The project's folder for the kit.
 pub const FOLDER: &str = "assistant";
+
+/// Whether subagents are offered. Off until the assistant can delegate to them: until then a
+/// project's subagent files are neither listed nor written, and nothing names them. The loader
+/// still reads and checks them.
+pub const SUBAGENTS: bool = false;
 
 /// Where a skill or a subagent comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,22 +108,28 @@ impl Kit {
         BUILT_IN.get_or_init(builtin::load)
     }
 
-    /// The built-in kit and the project's. Without a project, only the built-in one.
+    /// The built-in kit and the project's. Without a project, only the built-in one. The files
+    /// are read on a thread that may block, never on the async runtime's.
     pub async fn of(project: &ProjectState) -> Kit {
-        match project.current().await {
-            Ok(project) => Kit::of_project(&project),
-            Err(_) => Kit::built_in().clone(),
-        }
+        let Ok(project) = project.current().await else {
+            return Kit::built_in().clone();
+        };
+        let read = tokio::task::spawn_blocking(move || Kit::of_project(&project));
+        read.await.unwrap_or_else(|_| Kit::built_in().clone())
     }
 
-    /// The built-in kit and the one in `project`'s files.
+    /// The built-in kit and the one in `project`'s files. It reads files: call it where
+    /// blocking is allowed.
     pub fn of_project(project: &shakedown_project::Project) -> Kit {
         let mut kit = Kit::built_in().clone();
         let own = folder::read_project(&**project.store(), Kit::built_in());
         kit.skills.extend(own.skills);
-        kit.agents.extend(own.agents);
-        kit.problems.extend(own.problems);
-        kit.folder = project.root().map(|r| r.display().to_string());
+        let shown = |p: &Problem| SUBAGENTS || !of_agents(&p.path);
+        kit.problems.extend(own.problems.into_iter().filter(shown));
+        if SUBAGENTS {
+            kit.agents.extend(own.agents);
+        }
+        kit.folder = project.root().map(canonical);
         kit
     }
 
@@ -156,13 +168,37 @@ impl Kit {
             out["tools"] = json!(a.tools);
             out
         };
-        json!({
+        let mut out = json!({
             "folder": self.folder,
             "skills": self.skills.iter().map(skill).collect::<Vec<_>>(),
-            "agents": self.agents.iter().map(agent).collect::<Vec<_>>(),
             "problems": self.problems,
-        })
+        });
+        if SUBAGENTS {
+            out["agents"] = self.agents.iter().map(agent).collect();
+        }
+        out
     }
+}
+
+/// True for a path in a subagents folder: `assistant/agents/…` or
+/// `assistant/plugins/<plugin>/agents/…`.
+fn of_agents(path: &str) -> bool {
+    let parts: Vec<&str> = path.split('/').collect();
+    matches!(
+        parts.as_slice(),
+        [FOLDER, "agents", ..] | [FOLDER, "plugins", _, "agents", ..]
+    )
+}
+
+/// A project folder as one path, whatever way it was written: links resolved, and `.`, `..`
+/// and a trailing `/` gone. A folder that can't be resolved is made absolute. It reads the
+/// file system: call it where blocking is allowed.
+pub fn canonical(root: &std::path::Path) -> String {
+    let resolved = std::fs::canonicalize(root).or_else(|_| std::path::absolute(root));
+    resolved
+        .unwrap_or_else(|_| root.to_path_buf())
+        .display()
+        .to_string()
 }
 
 impl Doc {

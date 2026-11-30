@@ -88,6 +88,7 @@ describe('the app’s own components', () => {
     const refused = await run([step('click', 'Delete all')]);
     expect(refused.done).toBe(0);
     expect(refused.error).toMatch(/needs the person’s yes/);
+    expect(refused.tried).toBe(false);
     expect(screen.getByText('Deleted:').textContent).toBe('Deleted: ');
     expect(await run([step('click', 'Delete all')], { agreed: true })).toMatchObject({ done: 1 });
     expect(screen.getByText('Deleted: yes')).toBeTruthy();
@@ -142,14 +143,14 @@ describe('a step that isn’t safe any more stops the call', () => {
     render(<Page />);
     const stop = new AbortController();
     stop.abort();
-    expect(await run([step('click', 'Log')], { stop })).toMatchObject({ done: 0, error: STOPPED });
+    expect(await run([step('click', 'Log')], { stop })).toMatchObject({ done: 0, error: STOPPED, tried: false });
   });
   it('on pages that hold keys or its own permissions, even after a yes', async () => {
     render(<Page />);
     const steps = [step('click', 'Log')];
     for (const path of ['/settings/project', '/get-started', '/connect']) {
       setPlace(path, '');
-      expect(await run(steps, { agreed: true, warned: true })).toMatchObject({ done: 0, error: LOCKED });
+      expect(await run(steps, { agreed: true, warned: true })).toMatchObject({ done: 0, error: LOCKED, tried: false });
     }
   });
   it('keys other than the few it may press, and too many steps', async () => {
@@ -178,7 +179,10 @@ describe('what the person saw is what is done', () => {
   });
   it('an option is chosen by the words it shows, and only when they name one', async () => {
     render(<><Page /><select aria-label="Twice"><option value="1">Same</option><option value="2">Same</option></select></>);
-    expect((await run([step('choose', 'Model', 'b')], { agreed: true })).error).toMatch(/no option "b"/);
+    // It broke while it was done, so it isn't said that nothing happened.
+    const broke = await run([step('choose', 'Model', 'b')], { agreed: true });
+    expect(broke.error).toMatch(/no option "b"/);
+    expect(broke).toMatchObject({ done: 0, tried: true });
     expect((await run([step('choose', 'Twice', 'Same')], { agreed: true })).error).toMatch(/2 options read "Same"/);
     expect(screen.getByText('Model is a')).toBeTruthy();
   });
@@ -224,7 +228,7 @@ describe('unsaved work', () => {
     render(<Page />);
     act(() => reportOnScreen('draft', 'Unsaved changes: yes'));
     const tab = [step('click', 'Log')];
-    expect(await run(tab, { agreed: true })).toMatchObject({ done: 0, error: UNWARNED });
+    expect(await run(tab, { agreed: true })).toMatchObject({ done: 0, error: UNWARNED, tried: false });
     expect((await run(tab, { warned: true })).error).toMatch(/needs the person’s yes/);
     expect(await run(tab, { agreed: true, warned: true })).toMatchObject({ done: 1 });
   });

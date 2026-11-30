@@ -20,15 +20,17 @@ pub struct Memory {
     pub version: i64,
 }
 
-/// The folder of the caller's project, which the memory is kept for.
-fn folder(state: &AppState, caller: &Caller) -> Option<String> {
-    let project = state.project_for(caller);
-    project.root().map(|r| r.display().to_string())
+/// The folder of the caller's project, which the memory is kept for: the folder itself,
+/// however its path was written. A new project at the same path has the same memory.
+async fn folder(state: &AppState, caller: &Caller) -> Option<String> {
+    let root = state.project_for(caller).root()?.to_path_buf();
+    let resolved = tokio::task::spawn_blocking(move || super::canonical(&root));
+    resolved.await.ok()
 }
 
 /// The memory of the caller's project folder.
 pub async fn read(state: &AppState, caller: &Caller) -> Result<Memory, OpError> {
-    let Some(folder) = folder(state, caller) else {
+    let Some(folder) = folder(state, caller).await else {
         return Ok(Memory {
             folder: None,
             text: String::new(),
@@ -65,7 +67,7 @@ pub async fn write(
     if let Some(why) = refused(text) {
         return Err(OpError::bad_request(why));
     }
-    let Some(folder) = folder(state, caller) else {
+    let Some(folder) = folder(state, caller).await else {
         let why = "The memory is kept for a project folder, and none is open. Start shaked with \
                    SHAKEDOWN_PROJECT set to one.";
         return Err(OpError::conflict(why));

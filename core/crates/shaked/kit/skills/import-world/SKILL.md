@@ -1,6 +1,6 @@
 ---
 name: import-world
-description: Use when someone wants to bring their own systems or an existing repo into Shakedown, install a runtime, start a new world, or try Shakedown with a ready-made example. Picks the right way in and shows each plan before anything is installed.
+description: Use when someone wants to bring something new into the project - their own systems, a git repo, a runtime, a new world, or the ready-made example. Picks the right way in and shows each plan before anything is installed. Not for opening, showing, reading or changing a world that is already in the project.
 ---
 # Bring a world into the project
 
@@ -22,8 +22,10 @@ installed package with parts (the systems), tasks and scoring. A world file name
    an item: an id that is taken stops it.
 3. For a repo, call `project_import_git` with `url` (and `ref` if they named a branch or tag)
    without `confirm`. That only fetches and answers the plan: packages to install, items to copy,
-   ids it would keep or replace. Tell them what you found in a few lines. Then call it again with
-   `confirm: true`; the person is asked before anything is installed.
+   ids it would keep or replace, and the full `commit`. Tell them what you found in a few lines.
+   Then call it again with `confirm: true` and that commit as `ref`: no other ref is accepted.
+   The person is asked before anything is installed. Of a local folder, only what is committed
+   is imported; one without a commit must be committed first.
 4. For a runtime alone, find the operation with `find_operations` ("install a runtime"), then call
    `runtimes_install` through `use_operation`, first without `confirm` for the plan. Afterwards
    the conformance check is on the Runtimes page, `/runtimes`.

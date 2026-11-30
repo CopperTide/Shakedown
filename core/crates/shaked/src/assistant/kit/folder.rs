@@ -1,6 +1,7 @@
 //! Reading a kit's folder through a project store: `skills/<name>/SKILL.md`, `agents/<name>.md`,
-//! and the same inside `plugins/<plugin>/`. A link is never followed: an entry that is one is a
-//! problem, and reading checks once more that the file is inside its folder.
+//! and the same inside `plugins/<plugin>/`. A link is never followed: a folder on the way to a
+//! file, or the file, that is one is a problem, and reading checks once more that the file is
+//! inside its folder. It reads files: run it where blocking is allowed.
 
 use std::io::ErrorKind;
 
@@ -25,6 +26,18 @@ pub(super) fn read_project(store: &dyn Store, built_in: &Kit) -> Kit {
         _ => {}
     }
     reader.out
+}
+
+/// How many entries of folder `dir` the reader counts against [`MAX_EACH`]: every one but the
+/// hidden ones, broken or not.
+pub fn taken(store: &dyn Store, dir: &str) -> usize {
+    let found = store.list(dir).unwrap_or_default();
+    found.iter().filter(|e| counted(&e.name)).count()
+}
+
+/// True for an entry that is read: hidden ones (temporary files, `.DS_Store`) never are.
+fn counted(name: &str) -> bool {
+    !name.starts_with('.')
 }
 
 /// A built-in kit, laid out at the top of `store`.
@@ -68,8 +81,25 @@ impl<'a> Reader<'a> {
         });
     }
 
-    /// The entries of folder `dir`, by name, without hidden ones.
+    /// The first folder or file on the way to `path` that is a link, if one is.
+    fn linked(&self, path: &str) -> Option<String> {
+        let mut at = String::new();
+        for part in path.split('/') {
+            at = join(&at, part);
+            if self.store.stat(&at).is_some_and(|e| e.link) {
+                return Some(at);
+            }
+        }
+        None
+    }
+
+    /// The entries of folder `dir`, by name, without hidden ones. None when a folder on the way
+    /// is a link: a store lists what a link points at.
     fn entries(&mut self, dir: &str) -> Vec<Entry> {
+        if let Some(at) = self.linked(dir) {
+            self.problem(&at, LINK);
+            return vec![];
+        }
         let mut found = match self.store.list(dir) {
             Ok(found) => found,
             Err(e) if e.kind() == ErrorKind::NotFound => return vec![],
@@ -78,7 +108,7 @@ impl<'a> Reader<'a> {
                 return vec![];
             }
         };
-        found.retain(|e| !e.name.starts_with('.'));
+        found.retain(|e| counted(&e.name));
         found.sort_by(|a, b| a.name.cmp(&b.name));
         found
     }
@@ -182,9 +212,11 @@ impl<'a> Reader<'a> {
     /// reading checks once more that it is inside the folder.
     fn file(&self, dir: &str, file: &str) -> Result<String, String> {
         let at = join(dir, file);
+        if self.linked(&at).is_some() {
+            return Err(LINK.into());
+        }
         match self.store.stat(&at) {
             None => return Err(format!("it has no {file}")),
-            Some(e) if e.link => return Err(LINK.into()),
             Some(e) if e.dir => return Err(format!("{file} is a folder")),
             Some(e) if e.size > MAX_FILE => return Err(TOO_LARGE.into()),
             Some(_) => {}

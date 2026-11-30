@@ -48,7 +48,8 @@ schema.";
     let call = "Calls an operation that find_operations gave. Whatever changes files, starts runs, spends \
 money or deletes is shown to the person first, and runs only if they agree. For a change, send the whole \
 new item (read it first) and don't set `confirm`. To import or install something, first call without \
-`confirm` to get the plan, then again with `confirm: true`.";
+`confirm` to get the plan, then again with `confirm: true`. An import from git is then confirmed only with \
+the plan's full `commit` as `ref`.";
     vec![
         spec(
             FIND,

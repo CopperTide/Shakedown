@@ -16,6 +16,7 @@ use sha2::{Digest, Sha256};
 use super::{
     llm::{self, Call, Model, Usage},
     options::NotesMode,
+    prompt::inert,
 };
 use crate::{
     app::AppState,
@@ -166,8 +167,8 @@ impl Reader<'_> {
     async fn ask(&self, ticket: &str, chunk: &Chunk) -> (Option<Notes>, Usage) {
         let text = format!(
             "<task>\n{}\n</task>\n<steps>\n{}\n</steps>",
-            cut(ticket, 4_000),
-            chunk.text
+            inert(&cut(ticket, 4_000)),
+            inert(&chunk.text)
         );
         let messages = [json!({"role": "user", "content": [{"type": "text", "text": text}]})];
         let schema = schema();
@@ -252,7 +253,8 @@ struct Read {
 /// The hash notes are kept under: everything they were made from.
 fn key(model: &Model, ticket: &str, chunk: &Chunk) -> String {
     let mut hash = Sha256::new();
-    for part in [VERSION, SYSTEM, &model.label(), ticket, &chunk.text] {
+    let (ticket, steps) = (inert(ticket), inert(&chunk.text));
+    for part in [VERSION, SYSTEM, &model.label(), &ticket, &steps] {
         // Each part's length first, so no two lists of parts read the same.
         hash.update((part.len() as u64).to_le_bytes());
         hash.update(part.as_bytes());

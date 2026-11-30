@@ -38,7 +38,8 @@ struct ImportGitInput {
     /// The import's id; default the repo's name.
     #[serde(default)]
     id: Option<String>,
-    /// Install, register and write now; without it, only the plan is answered.
+    /// Install, register and write now; without it, only the plan is answered. Send the plan's
+    /// full `commit` as `ref` to import exactly what the plan showed.
     #[serde(default)]
     confirm: bool,
 }

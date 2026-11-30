@@ -52,7 +52,7 @@ async function open(rawPath: string, run: Run): Promise<UiResult> {
 
 async function act(d: Extract<UiDo, { act: unknown }>, run: Run): Promise<UiResult> {
   const away = elsewhere(d.act.path);
-  if (away) return { done: 0, error: away, ...(await settledLook(run.signal)) };
+  if (away) return { done: 0, tried: false, error: away, ...(await settledLook(run.signal)) };
   const done = await asAssistant(() => runSteps(d.act.steps, run));
   return { ...done, ...(await settledLook(run.signal)) };
 }
@@ -98,7 +98,7 @@ async function point(p: Extract<UiDo, { point: unknown }>['point'], run: Run): P
 export async function perform(d: UiDo, run: Run): Promise<UiResult> {
   if (getMarks().pointing) answerNote(false);
   if ('open' in d) return open(d.open.path, run);
-  if (!run.shared) return { error: NOT_SHARED, ...('act' in d ? { done: 0 } : {}) };
+  if (!run.shared) return { error: NOT_SHARED, ...('act' in d ? { done: 0, tried: false } : {}) };
   if ('look' in d) return settledLook(run.signal);
   if ('act' in d) return act(d, run);
   if ('point' in d) return point(d.point, run);

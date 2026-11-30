@@ -25,11 +25,12 @@
 
 ### Added
 
-- **The assistant can use the app.** With your screen shared, it reads the page you have open, opens pages,
-  acts on them and points at controls while you watch (`app_look`, `app_open`, `app_act`, `app_point`). The page
-  that asked does the work, with your access. A step that may save, start or delete asks first, and so does every
-  step while the page has unsaved work. It never acts under Settings or on Connect, never reads password fields,
-  and does each request at most once. See [docs/assistant.md](docs/assistant.md#using-the-app).
+- **The assistant can use the app.** With your screen shared, it reads the page you have open, opens pages, acts on
+  them and points at controls while you watch (`app_look`, `app_open`, `app_act`, `app_point`). The page that asked
+  does the work, with your access. A step that may save, start or delete asks first, and so does every step while the
+  page has unsaved work. It never acts under Settings, on Get started or on Connect, never reads password fields, acts
+  only on the page it planned for, and does each request at most once. See
+  [docs/assistant.md](docs/assistant.md#using-the-app).
 - **Core tools.** The 25 operations most work needs are the assistant's own tools, set-up work included
   (`project_status`, `worlds_get`, `worlds_put`, `scenarios_get`, `scenarios_put`, `setups_get`, `setups_put`,
   `experiments_get`, `experiments_put`, `experiments_deploy`, `project_example`, `project_import_git`); the rest
@@ -38,14 +39,19 @@
   resume and stop routes, for the assistant and agents over MCP. The assistant always asks, naming the run, its
   status and its spending limit.
 - **A project brief.** With a question, the assistant gets the project's items, its newest runs, the packages
-  installed and the project's own skills, at most 6,000 bytes, only when that changed since it last got it.
-- **Skills, subagents and memory.** Seven built-in skills (`diagnose-run`, `improve-team`, `build-experiment`,
-  `import-world`, `connect-agent`, `walk-through`, `write-a-skill`) and a project's own in `assistant/skills/`,
-  `assistant/agents/` and `assistant/plugins/`, read by one loader that never follows a link and lists a bad file
+  installed, the project's own skills, the kit files left out, and your memory of the project, at most 6,000 bytes
+  in all, only when that changed since it last got it.
+- **Skills and memory.** Seven built-in skills (`diagnose-run`, `improve-team`, `build-experiment`,
+  `import-world`, `connect-agent`, `walk-through`, `write-a-skill`) and a project's own in `assistant/skills/`
+  and `assistant/plugins/`, read by one loader that never follows a link and lists a bad file
   as a problem (`GET /api/assistant/kit`). A question starting with `/name` loads a skill, and the router can pick
-  one. The assistant saves skills, subagents and its memory of a project folder (`GET`, `PUT
+  one. The assistant saves skills and its memory of a project folder (`GET`, `PUT
   /api/assistant/memory`; migration 12) only after you see the diff; these saves are never operations, so no other
   program can make them. Over MCP, the skills are prompts: a token gets the built-in ones only.
+- **Settings › Assistant** shows and changes the assistant's memory of the project, and lists its skills with the
+  files left out. Typing `/` in the question box lists the skills.
+- **An import from git is tied to its plan.** The assistant can confirm one only with the full commit that its plan
+  named. For everyone, a full SHA as `ref` imports exactly that commit or nothing.
 - **The assistant is an agent.** It sees what you see, reads runs step by step, tests fixes against a control,
   starts experiments, edits project files and cites the docs. It asks inside the answer before it changes files
   (as the project's settings say), starts runs or deletes, then goes on with the result. Answers are worked on

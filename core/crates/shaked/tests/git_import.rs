@@ -134,6 +134,78 @@ async fn import_alone(project: &Path, url: &str) -> Value {
     import_with(project, json!({"url": url, "id": "toy", "confirm": true})).await
 }
 
+/// The plan names the full commit, and an import of that commit takes exactly it, even once the
+/// branch has moved on: what the person agreed to is what is installed.
+#[test]
+fn an_import_of_the_planned_commit_takes_that_commit() {
+    if !uv_found() {
+        return;
+    }
+    run(async {
+        let (repo, first) = fixture_repo("gic");
+        let project = tempfile::tempdir().unwrap();
+        let url = repo.path().display().to_string();
+        let plan = import_with(project.path(), json!({"url": url, "id": "toy"})).await;
+        assert_eq!(plan["commit"], first.as_str(), "{plan}");
+        assert_eq!(first.len(), 40);
+        let later = commit_change(repo.path(), "worlds/box/data/seed.json", "{\"n\": 2}\n");
+        assert_ne!(later, first);
+        let pinned = json!({"url": url, "id": "toy", "ref": first, "confirm": true});
+        let done = import_with(project.path(), pinned).await;
+        assert_eq!(done["commit"], first.as_str(), "{done}");
+    });
+}
+
+/// A full SHA takes exactly that commit or nothing: an annotated tag's own SHA leads to another
+/// one. The tag's name still works.
+#[test]
+fn a_full_sha_that_is_no_commit_imports_nothing() {
+    run(async {
+        let (repo, commit) = fixture_repo("gix");
+        git(repo.path(), &["tag", "-a", "v1", "-m", "v1"]);
+        let tag = git(repo.path(), &["rev-parse", "v1"]);
+        assert_ne!(tag, commit);
+        let project = tempfile::tempdir().unwrap();
+        let url = repo.path().display().to_string();
+        let state = Arc::new(ProjectState::new(Some(project.path().to_path_buf())));
+        let ctx = OpCtx::project_only(state);
+        let op = find("project.import_git").unwrap();
+        let of_tag = json!({"url": url, "id": "toy", "ref": tag});
+        let refused = (op.run)(&ctx, op, of_tag).await.unwrap_err();
+        assert!(
+            refused.message.contains("not a commit"),
+            "{}",
+            refused.message
+        );
+        assert!(refused.message.contains(&commit), "{}", refused.message);
+        let named = json!({"url": url, "id": "toy", "ref": "v1"});
+        assert_eq!(
+            import_with(project.path(), named).await["commit"],
+            commit.as_str()
+        );
+    });
+}
+
+/// A local folder is imported as it was committed: what isn't committed stays out of the plan,
+/// and a folder with no commit has no plan to agree to.
+#[test]
+fn a_local_folder_is_imported_at_its_commit() {
+    run(async {
+        let (repo, commit) = fixture_repo("gil");
+        write(repo.path(), "scenarios/extra.yaml", "not committed\n");
+        let project = tempfile::tempdir().unwrap();
+        let import = |url: &Path| json!({"url": url.display().to_string(), "id": "toy"});
+        let plan = import_with(project.path(), import(repo.path())).await;
+        assert_eq!(plan["commit"], commit.as_str());
+        assert!(!plan["items"].to_string().contains("extra"), "{plan}");
+        let empty = tempfile::tempdir().unwrap();
+        git(empty.path(), &["init", "-q"]);
+        let ctx = OpCtx::project_only(Arc::new(ProjectState::new(Some(project.path().into()))));
+        let op = find("project.import_git").unwrap();
+        assert!((op.run)(&ctx, op, import(empty.path())).await.is_err());
+    });
+}
+
 fn empty_hub(saves: &Path) -> parts::Hub {
     let saves = saves.to_path_buf();
     parts::Hub::new(parts::Registry::default(), saves.clone(), saves)

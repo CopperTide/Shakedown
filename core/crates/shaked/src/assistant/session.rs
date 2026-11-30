@@ -13,7 +13,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::sync::{broadcast, oneshot, watch};
 
+mod imports;
 mod ui;
+
+pub use imports::Planned;
 
 use super::{
     hands::{Given, Requests},
@@ -48,6 +51,9 @@ struct Saved {
     /// The last project brief the model was given; forgotten when the conversation starts over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brief: Option<String>,
+    /// The imports from git whose plan was shown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    imports: Vec<Planned>,
 }
 
 /// The person's decision on a call that waits.
@@ -105,11 +111,12 @@ impl Session {
     }
 
     /// A saved conversation. Calls that were open when shaked stopped are marked as stopped,
-    /// for the person and for the model, and the person reads why an answer has no end.
+    /// for the person and for the model, and both are told whether each may have happened. The
+    /// person also reads why an answer has no end.
     pub fn open(id: &str, title: &str, doc: &str) -> anyhow::Result<Session> {
         let saved = serde_json::from_str(doc)?;
         let session = Session::with(title.into(), id.into(), saved);
-        session.close_open_calls("Shakedown was restarted before this finished.");
+        session.close_open_calls(after_restart);
         session.tell_cut_off();
         Ok(session)
     }
@@ -215,10 +222,7 @@ impl Session {
 
     /// Ends the answer; nothing of it stays open.
     pub fn finish(&self, usage: &Usage) {
-        self.close_open_calls(
-            "The answer ended before this finished. A call that was waiting for the person never \
-             ran. One that was running may still finish, so check before you make it again.",
-        );
+        self.close_open_calls(after_end);
         let mut s = self.state();
         s.working = None;
         s.unsent_look = None;
@@ -360,23 +364,53 @@ impl Session {
     }
 
     /// Marks every open call as stopped, and answers those the model still waits for: a
-    /// conversation with a call and no result is refused by every provider.
-    fn close_open_calls(&self, why: &str) {
+    /// conversation with a call and no result is refused by every provider. `why` says what
+    /// became of a call from the state it was in, for the person and for the model.
+    fn close_open_calls(&self, why: impl Fn(Option<ToolState>) -> &'static str) {
+        let unanswered = unanswered(&self.state().saved);
         let open: Vec<u64> = (self.state().saved.items.iter())
             .filter(|i| matches!(&i.body, Body::Tool(t) if t.state.is_open()))
             .map(|i| i.id)
             .collect();
         for id in open {
             self.update(id, |t| {
+                t.result = Some(why(Some(t.state)).into());
                 t.state = ToolState::Stopped;
                 t.progress = None;
             });
         }
-        let unanswered = unanswered(&self.state().saved.messages);
-        let results = unanswered.iter().map(|id| {
-            json!({"type": "tool_result", "tool_use_id": id, "content": why, "is_error": true})
+        let results = unanswered.into_iter().map(|(id, state)| {
+            json!({"type": "tool_result", "tool_use_id": id, "content": why(state), "is_error": true})
         });
         self.push("user", results.collect());
+    }
+}
+
+/// What became of a call that was in `state` when its answer ended.
+fn after_end(state: Option<ToolState>) -> &'static str {
+    match state {
+        Some(ToolState::Waiting) => {
+            "The answer ended while this call waited for the person. It never ran."
+        }
+        _ => {
+            "The answer ended before this call did. If it was running, it may still finish, so \
+             check before you make it again."
+        }
+    }
+}
+
+/// What became of a call that was in `state` when shaked stopped. Only one that still waited
+/// for the person, or was refused by them, surely never ran. Of any other the result is lost.
+fn after_restart(state: Option<ToolState>) -> &'static str {
+    match state {
+        Some(ToolState::Waiting) => {
+            "Shakedown was restarted while this call waited for the person. It never ran."
+        }
+        Some(ToolState::Denied) => "The person said no to this call. It never ran.",
+        _ => {
+            "Shakedown was restarted before the result of this call was kept. The call may have \
+             happened, in full or in part. Check what it did before you make it again."
+        }
     }
 }
 
@@ -391,14 +425,26 @@ fn body_mut(s: &mut State, id: u64) -> Option<&mut Body> {
     items.find(|i| i.id == id).map(|i| &mut i.body)
 }
 
-/// The ids of the last turn's tool calls, when it is the model's: nothing has answered them.
-fn unanswered(messages: &[Value]) -> Vec<Value> {
-    let last = messages.last().filter(|m| m["role"] == "assistant");
+/// The last turn's tool calls, when it is the model's, so nothing has answered them: each one's
+/// id and the state its item is in. A turn's calls are shown in order and nothing is shown after
+/// them while it waits for results, so they are the last items. A call that isn't shown yet has
+/// no state.
+fn unanswered(saved: &Saved) -> Vec<(Value, Option<ToolState>)> {
+    let last = saved.messages.last().filter(|m| m["role"] == "assistant");
     let blocks = last.and_then(|m| m["content"].as_array());
-    (blocks.into_iter().flatten())
-        .filter(|b| b["type"] == "tool_use")
-        .map(|b| b["id"].clone())
-        .collect()
+    let calls = (blocks.into_iter().flatten()).filter(|b| b["type"] == "tool_use");
+    let mut shown = (saved.items.iter().rev()).filter_map(|i| match &i.body {
+        Body::Tool(tool) => Some(tool),
+        _ => None,
+    });
+    let mut out: Vec<_> = (calls.rev())
+        .map(|call| {
+            let item = shown.next().filter(|t| call["name"] == t.name.as_str());
+            (call["id"].clone(), item.map(|t| t.state))
+        })
+        .collect();
+    out.reverse();
+    out
 }
 
 fn title_of(question: &str) -> String {
@@ -498,6 +544,82 @@ mod tests {
         let told = again.view();
         assert_eq!(told["items"].as_array().unwrap().len(), 2, "told once");
         assert_eq!(told["items"][1]["retry"], true);
+    }
+
+    /// The model's turn of one call per state, each shown in it.
+    fn called(s: &Session, states: &[ToolState]) {
+        let used = |i: usize| json!({"type": "tool_use", "id": i, "name": "runs_fork"});
+        s.push("assistant", (0..states.len()).map(used).collect());
+        for state in states {
+            s.show(call(*state));
+        }
+    }
+
+    /// `s` as it opens after a restart, and what the model is then told of its calls.
+    fn reopened(s: &Session) -> (Session, Vec<String>) {
+        let (title, doc) = s.document();
+        let back = Session::open("s", &title, &doc).unwrap();
+        let told = told(&back);
+        (back, told)
+    }
+
+    /// What the last turn says of each call.
+    fn told(s: &Session) -> Vec<String> {
+        let turn = s.messages().pop().unwrap();
+        let blocks = turn["content"].as_array().unwrap().iter();
+        blocks
+            .map(|b| b["content"].as_str().unwrap().into())
+            .collect()
+    }
+
+    /// After a restart, only a call that still waited (or got a no) is said never to have run.
+    /// Of one that was running, and of one whose result was lost, the outcome is unknown. The
+    /// person is shown the same.
+    #[test]
+    fn a_restart_says_which_calls_may_have_happened() {
+        let s = session();
+        s.show(call(ToolState::Waiting)); // a call before this turn
+        let (done, running) = (ToolState::Done, ToolState::Running);
+        called(&s, &[done, running, ToolState::Denied, ToolState::Waiting]);
+        let (back, told) = reopened(&s);
+        let says = ["may have", "may have", "said no", "never ran"];
+        for (text, says) in told.iter().zip(says) {
+            assert!(text.contains(says), "{says}: {text}");
+            assert_eq!(text.contains("Check what it did"), says == "may have");
+        }
+        let shown = back.view()["items"].clone();
+        assert_eq!(
+            (&shown[2]["state"], &shown[4]["state"]),
+            (&json!("stopped"), &json!("stopped"))
+        );
+        assert_eq!(
+            (&shown[2]["result"], &shown[4]["result"]),
+            (&json!(told[1]), &json!(told[3]))
+        );
+    }
+
+    /// A call that was never shown, or whose item is another call's, isn't said to be safe.
+    #[test]
+    fn a_call_without_its_item_may_have_happened() {
+        let s = session();
+        s.show(call(ToolState::Waiting));
+        let used = |name: &str| json!({"type": "tool_use", "id": name, "name": name});
+        s.push("assistant", vec![used("runs_fork"), used("worlds_put")]);
+        let (_, told) = reopened(&s);
+        assert_eq!(told.len(), 2);
+        assert!(told.iter().all(|t| t.contains("may have")), "{told:?}");
+    }
+
+    /// When the answer ends first, the same difference is told.
+    #[test]
+    fn an_end_says_which_calls_may_still_finish() {
+        let s = session();
+        s.begin("Go").unwrap();
+        called(&s, &[ToolState::Running, ToolState::Waiting]);
+        s.finish(&Usage::default());
+        let told = told(&s);
+        assert!(told[0].contains("may still finish"), "{}", told[0]);
+        assert!(told[1].contains("never ran"), "{}", told[1]);
     }
 
     #[test]

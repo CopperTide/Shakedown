@@ -28,7 +28,10 @@ export const STOPPED = 'Stopped before the next step: the answer ended.';
  */
 export interface Job { agreed: boolean; warned: boolean; signal: AbortSignal; onStep?: (done: number) => void }
 
-export interface Done { done: number; error?: string }
+/** Why a step wasn't done. `tried`: it had begun, so it may have had an effect. */
+interface Failed { error: string; tried: boolean }
+
+export interface Done extends Partial<Failed> { done: number }
 
 const said = (c: Pick<Control, 'role' | 'name'>) => `${c.role} ${JSON.stringify(c.name)}`;
 
@@ -69,31 +72,31 @@ function checked(s: Step, job: Job, dirty: boolean, values: Map<string, string>)
 }
 
 /** One step, checked right before it. Returns its element when done, else why it wasn't. */
-function step(s: Step, job: Job, dirty: boolean, values: Map<string, string>): Element | string {
+function step(s: Step, job: Job, dirty: boolean, values: Map<string, string>): Element | Failed {
   const el = checked(s, job, dirty, values);
-  if (typeof el === 'string') return el;
+  if (typeof el === 'string') return { error: el, tried: false };
   flash(el);
   try {
     perform(el, s);
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
-    return `${s.control.ref} (${said(s.control)}): ${why.replace(/\.?$/, '.')}`;
+    return { error: `${s.control.ref} (${said(s.control)}): ${why.replace(/\.?$/, '.')}`, tried: true };
   }
   return el;
 }
 
 /** Does `steps` in order: how many were done, and why the next one wasn't. */
 export async function runSteps(steps: Step[], job: Job): Promise<Done> {
-  if (steps.length > MAX_STEPS) return { done: 0, error: `At most ${MAX_STEPS} steps at once.` };
+  if (steps.length > MAX_STEPS) return { done: 0, error: `At most ${MAX_STEPS} steps at once.`, tried: false };
   const dirty = unsaved();
-  if (dirty && !job.warned) return { done: 0, error: UNWARNED };
+  if (dirty && !job.warned) return { done: 0, error: UNWARNED, tried: false };
   // What each control holds after a step of this call: what was typed, chosen, or turned on or off.
   const values = new Map<string, string>();
   const until = Date.now() + STEPS_SETTLE_MS;
   for (const [done, s] of steps.entries()) {
-    if (job.signal.aborted) return { done, error: STOPPED };
+    if (job.signal.aborted) return { done, error: STOPPED, tried: false };
     const el = step(s, job, dirty, values);
-    if (typeof el === 'string') return { done, error: el };
+    if (!(el instanceof Element)) return { done, ...el };
     job.onStep?.(done + 1);
     await settle(job.signal, undefined, Math.min(SETTLE_MAX_MS, Math.max(0, until - Date.now())));
     const after = el.isConnected ? controlOf(el) : null;

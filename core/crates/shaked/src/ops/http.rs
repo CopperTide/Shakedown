@@ -89,10 +89,15 @@ pub(super) fn row(op: &Operation) -> RouteCase {
         Target::Kind(k) => On::Kind(k),
         _ => On::Resource(ResourceKind::ProjectFile),
     };
+    // Pausing, resuming or stopping a run asks what its own routes ask.
+    let action = match op.name {
+        "runs.control" => Action::Stop,
+        _ => action_of(op.access),
+    };
     RouteCase {
         method: op.method,
         path: op.path,
-        action: action_of(op.access),
+        action,
         on,
         public: false,
     }

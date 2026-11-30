@@ -6,14 +6,15 @@
 
 use serde::Deserialize;
 use serde_json::{json, Value};
+use shakedown_project::store::Store;
 
 use super::{spec, Needs, Outcome, Proposal, Stakes, Toolbox};
 use crate::assistant::kit::{
-    memory, parse, valid_name,
-    write::{self, fingerprint},
-    Kit, Shape, MAX_EACH,
+    memory, parse, taken, valid_name,
+    write::{self, fingerprint, Put},
+    Kit, Shape, MAX_EACH, SUBAGENTS,
 };
-use crate::ops::unified_diff;
+use crate::ops::{unified_diff, OpError};
 
 #[cfg(test)]
 mod tests;
@@ -25,32 +26,49 @@ pub const DELETE: &str = "kit_delete";
 const LOAD_ABOUT: &str =
     "Gives the steps of a skill: how to do one kind of work well. Load one when a \
 question matches its description, before you start that work.";
-const SAVE_ABOUT: &str = "Saves one of the project's own skills (assistant/skills/NAME/SKILL.md) or \
-subagents (assistant/agents/NAME.md), or the assistant's memory of this project. For a skill or a \
-subagent, `text` is the whole file: front matter with name and description (a subagent also has tier and \
-tools), then Markdown. For the memory, `text` is all of it, at most 4 KB: read the memory in the project \
-brief and change only what the person asked. The person always sees the change first.";
+const SAVE_ABOUT: &str = "Saves one of the project's own skills (assistant/skills/NAME/SKILL.md), or \
+the assistant's memory of this project. For a skill, `text` is the whole file: front matter with name and \
+description, then Markdown. For the memory, `text` is all of it, at most 4 KB: read the memory in the \
+project brief and change only what the person asked. The person always sees the change first.";
+/// What the tools add about subagents, once there are some ([`SUBAGENTS`]).
+const SAVE_AGENTS: &str =
+    " A subagent (assistant/agents/NAME.md, kind `agent`) is saved the same way; \
+its front matter also has tier and tools.";
 const DELETE_ABOUT: &str =
-    "Deletes one of the project's own skills or subagents. The person always sees \
-it first. Built-in ones and those of plugins can't be deleted.";
+    "Deletes one of the project's own skills. The person always sees it first. \
+Built-in ones and those of plugins can't be deleted.";
+const DELETE_AGENTS: &str = " Subagents are deleted the same way, with kind `agent`.";
+/// What a model that asks for a subagent anyway is told.
+const NO_AGENTS: &str =
+    "Subagents aren't available yet, so nothing was saved. Save the steps as a skill instead.";
 
 pub(super) fn specs() -> (Value, [Value; 2]) {
-    let load = spec(
-        LOAD,
-        LOAD_ABOUT,
-        json!({"name": {"type": "string"}}),
-        &["name"],
-    );
+    let name = json!({"type": "string"});
+    let load = spec(LOAD, LOAD_ABOUT, json!({ "name": name }), &["name"]);
+    let (saved, deleted): (&[&str], &[&str]) = match SUBAGENTS {
+        true => (&["skill", "agent", "memory"], &["skill", "agent"]),
+        false => (&["skill", "memory"], &["skill"]),
+    };
     let kind = |kinds: &[&str]| json!({"type": "string", "enum": kinds});
-    let save = json!({"kind": kind(&["skill", "agent", "memory"]),
-        "name": {"type": "string", "description": "For a skill or a subagent: its name, such as `check-refunds`."},
+    let save = json!({"kind": kind(saved),
+        "name": {"type": "string", "description": "For a skill: its name, such as `check-refunds`."},
         "text": {"type": "string"}});
-    let delete = json!({"kind": kind(&["skill", "agent"]), "name": {"type": "string"}});
-    let save = spec(SAVE, SAVE_ABOUT, save, &["kind", "text"]);
-    (
-        load,
-        [save, spec(DELETE, DELETE_ABOUT, delete, &["kind", "name"])],
-    )
+    let delete = json!({"kind": kind(deleted), "name": name});
+    let (save_about, delete_about) = (
+        about(SAVE_ABOUT, SAVE_AGENTS),
+        about(DELETE_ABOUT, DELETE_AGENTS),
+    );
+    let save = spec(SAVE, &save_about, save, &["kind", "text"]);
+    let delete = spec(DELETE, &delete_about, delete, &["kind", "name"]);
+    (load, [save, delete])
+}
+
+/// What a tool does, with what it does for subagents once there are some.
+fn about(skills: &str, agents: &str) -> String {
+    match SUBAGENTS {
+        true => format!("{skills}{agents}"),
+        false => skills.to_string(),
+    }
 }
 
 /// What a save or a delete is of.
@@ -119,6 +137,7 @@ pub(super) async fn needs(tools: &Toolbox, tool: &str, input: &Value) -> Needs {
         (SAVE, What::Memory) => memory_change(tools, &asked).await,
         (_, What::Memory) => Err("The memory can't be deleted; save it empty instead.".into()),
         (_, What::Skill) => file_change(tools, Shape::Skill, &asked).await,
+        (_, What::Agent) if !SUBAGENTS => Err(NO_AGENTS.into()),
         (_, What::Agent) => file_change(tools, Shape::Agent, &asked).await,
     };
     match found {
@@ -155,17 +174,32 @@ fn facts(fact: String) -> Stakes {
     }
 }
 
-/// The change to a skill's or subagent's file: the whole new file, or (without text) none.
+/// The change to a skill's or subagent's file: the whole new file, or (without text) none. The
+/// files are read on a thread that may block, never on the async runtime's.
 async fn file_change(tools: &Toolbox, shape: Shape, asked: &Asked) -> Result<Proposal, String> {
-    let name = asked.name.as_deref().unwrap_or_default();
-    named(shape, name)?;
+    let name = asked.name.clone().unwrap_or_default();
+    named(shape, &name)?;
     let project = tools.ctx().project.current().await;
     let project = project.map_err(|e| e.to_string())?;
-    let now = write::current(&**project.store(), shape, name)?;
+    let new = asked.text.clone();
+    let found =
+        tokio::task::spawn_blocking(move || change_of(&project, shape, &name, new.as_deref()));
+    let failed = |_| Err("The project's files could not be read. Try again.".to_string());
+    found.await.unwrap_or_else(failed)
+}
+
+/// What a save of `new` (or, with `None`, a delete) would change in `project`.
+fn change_of(
+    project: &shakedown_project::Project,
+    shape: Shape,
+    name: &str,
+    new: Option<&str>,
+) -> Result<Proposal, String> {
+    let store = &**project.store();
+    let now = write::current(store, shape, name)?;
     let (file, _) = write::path(shape, name);
-    let new = asked.text.as_deref();
     match new {
-        Some(text) => checked(&project, shape, name, text, now.is_none())?,
+        Some(text) => checked(store, shape, name, text, now.is_none())?,
         None if now.is_none() => return Err(format!("There is no {file} to delete.")),
         None => {}
     }
@@ -233,9 +267,10 @@ fn named(shape: Shape, name: &str) -> Result<(), String> {
 }
 
 /// Why `text` can't be saved, if it can't: it must pass the rules a loaded file must pass, and
-/// a new file must leave the project within the number that is read.
+/// a new file must fit in the number the reader reads, which counts every entry of the folder,
+/// broken ones too.
 fn checked(
-    project: &shakedown_project::Project,
+    store: &dyn Store,
     shape: Shape,
     name: &str,
     text: &str,
@@ -243,17 +278,31 @@ fn checked(
 ) -> Result<(), String> {
     let parsed = parse(text, shape, name);
     parsed.map_err(|why| format!("Nothing was saved: {why}."))?;
-    let kit = Kit::of_project(project);
-    let count = match shape {
-        Shape::Skill => kit.own_skills().count(),
-        Shape::Agent => kit.own_agents().count(),
-    };
-    match new && count >= MAX_EACH {
+    let (_, folders) = write::path(shape, name);
+    let folder = &folders[1];
+    match new && taken(store, folder) >= MAX_EACH {
         true => Err(format!(
-            "The project has {MAX_EACH} already, the most that are read."
+            "{folder} holds {MAX_EACH} entries already, the most that are read, so a new one \
+             would never load. Remove one first."
         )),
         false => Ok(()),
     }
+}
+
+/// Saves or deletes the file of `shape` that `asked` names.
+async fn put(tools: &Toolbox, shape: Shape, asked: Asked) -> Result<Value, OpError> {
+    let what = match asked.text {
+        Some(_) => "saved",
+        None => "deleted",
+    };
+    let put = Put {
+        shape,
+        name: asked.name.unwrap_or_default(),
+        text: asked.text,
+        seen: asked.seen.unwrap_or_default(),
+    };
+    let file = write::put(tools.ctx().project, put).await?;
+    Ok(json!({ what: file }))
 }
 
 /// Saves or deletes exactly what the person agreed to.
@@ -262,26 +311,14 @@ pub(super) async fn run(tools: &Toolbox, tool: &str, input: Value) -> Outcome {
         Ok(asked) => asked,
         Err(e) => return Outcome::error(format!("the input doesn't fit {tool}: {e}")),
     };
-    let text = asked.text.as_deref();
     let done = match (asked.kind, asked.seen.as_deref(), asked.version) {
         (What::Memory, _, Some(version)) => {
-            let text = text.unwrap_or_default();
-            let kept = memory::write(&tools.state, &tools.caller, text, version).await;
+            let text = asked.text.unwrap_or_default();
+            let kept = memory::write(&tools.state, &tools.caller, &text, version).await;
             kept.map(|m| json!({"remembered": m.text, "version": m.version}))
         }
-        (What::Skill | What::Agent, Some(seen), _) => {
-            let shape = match asked.kind {
-                What::Agent => Shape::Agent,
-                _ => Shape::Skill,
-            };
-            let name = asked.name.as_deref().unwrap_or_default();
-            let ctx = tools.ctx();
-            let file = write::put(&ctx.project, (shape, name), text, seen).await;
-            file.map(|file| match text {
-                Some(_) => json!({"saved": file}),
-                None => json!({"deleted": file}),
-            })
-        }
+        (What::Skill, Some(_), _) => put(tools, Shape::Skill, asked).await,
+        (What::Agent, Some(_), _) => put(tools, Shape::Agent, asked).await,
         _ => return Outcome::error("Nothing was saved: the person must see this first."),
     };
     Outcome::of(done.map_err(|e| e.message().to_string()))

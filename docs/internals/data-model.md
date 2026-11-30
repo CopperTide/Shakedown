@@ -37,6 +37,7 @@ migrations on top (`tests/no_orgs.rs` keeps the engine free of them).
 | 6 | `0006_observability.sql` | Tables `observability_targets` (headers sealed, `header_names` listed) and `observability_exports` (one row per target and branch: state, attempts, next try). See [observability](observability.md). |
 | 10 | `0010_project_state.sql` | A project's state in tables: `projects`, `project_scenarios`, `project_setups`, `project_setup_files`, `project_experiments`, `project_changes`, `project_change_items`, `project_imports`; `experiments.project_experiment_id`. See [project state tables](#project-state-tables). |
 | 11 | `0011_assistant.sql` | The assistant: `assistant_sessions` (conversations) and `assistant_notes` (a small model's notes on a run's steps, under a hash of what it read). Personal use only. |
+| 12 | `0012_assistant_memory.sql` | `assistant_memory`: what the assistant keeps for a project folder (its path with links resolved), at most 4 KB of text, with a version. Personal use only. |
 
 How they are applied (`core/crates/shakedown-schema/src/lib.rs`, `migrator.rs`):
 

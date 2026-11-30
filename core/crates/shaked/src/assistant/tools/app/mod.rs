@@ -152,19 +152,28 @@ fn said(tools: &Toolbox, name: &str, input: &Value, report: Report) -> Outcome {
     }
 }
 
-/// What is sure of an act of `all` steps that broke with `error`: without `done`, nothing; with
-/// it, that many steps were done, and the one that broke may have been done too.
-fn broke(all: &str, done: Option<usize>, error: &str) -> String {
+/// What is sure of an act of `steps` steps (`all` in words) that broke with `error`. Without
+/// `done`, nothing is. With it, that many were done. The next one may have been done too, unless
+/// the page says that it hadn't begun: in `tried`, or (a page that doesn't send it) in `error`.
+fn broke((steps, all): (usize, &str), report: &Report, error: &str) -> String {
     let error = error.trim_end_matches('.');
-    match done {
-        None => format!(
+    let Some(done) = report.done else {
+        return format!(
             "It is unknown how many of the {all} were done: {error}. Look at the page \
              (app_look) before you do anything else."
+        );
+    };
+    let next = done.saturating_add(1);
+    match report.tried {
+        _ if done >= steps => format!("Did {all}, but then: {error}."),
+        Some(false) => format!("Did {done} of {all}. Step {next} was not started: {error}."),
+        Some(true) => format!(
+            "Did {done} of {all} for sure. Step {next} didn't work: {error}. It may have been \
+             done anyway, so look before you do it again."
         ),
-        Some(done) => format!(
-            "Did {done} of {all} for sure; step {} didn't work: {error}. It may have been done \
-             anyway, so look before you do it again.",
-            done + 1
+        None => format!(
+            "Did {done} of {all} for sure; step {next} didn't work: {error}. Unless this says \
+             that nothing was done, the step may have been done, so look before you do it again."
         ),
     }
 }
@@ -172,14 +181,13 @@ fn broke(all: &str, done: Option<usize>, error: &str) -> String {
 /// How it went, in a sentence; Err when it didn't work.
 fn headline(name: &str, input: &Value, report: &Report, sees: bool) -> Result<String, String> {
     let steps = input["steps"].as_array().map_or(0, Vec::len);
-    let done = report.done.unwrap_or(0).min(steps);
     let all = match steps {
         1 => "1 step".to_string(),
         n => format!("{n} steps"),
     };
     let path = input["path"].as_str().unwrap_or_default();
     match (report.error.as_deref(), name) {
-        (Some(e), ACT) => Err(broke(&all, report.done.map(|_| done), e)),
+        (Some(e), ACT) => Err(broke((steps, &all), report, e)),
         (Some(e), _) => Err(e.to_string()),
         (None, ACT) => Ok(format!("Did {all}.")),
         (None, OPEN) if !sees => Ok(format!(
@@ -190,5 +198,51 @@ fn headline(name: &str, input: &Value, report: &Report, sees: bool) -> Result<St
         (None, POINT) => Ok("Pointed it out to the person.".into()),
         (None, _) if report.look.is_none() => Err("The page sent nothing back. Look again.".into()),
         (None, _) => Ok(String::new()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the model is told of an act of `steps` steps that ended with `result`.
+    fn told(steps: usize, result: Value) -> String {
+        let report: Report = serde_json::from_value(result).unwrap();
+        let input = json!({"steps": vec![json!({"do": "click", "ref": "e1"}); steps]});
+        headline(ACT, &input, &report, true).unwrap_err()
+    }
+
+    /// A page that says how far it came, but not whether the step that broke had begun, is
+    /// neither contradicted nor taken to have done nothing.
+    #[test]
+    fn a_page_that_says_nothing_was_done_is_not_contradicted() {
+        let busy = "This tab is busy. Nothing was done.";
+        let text = told(2, json!({"done": 0, "error": busy}));
+        assert!(text.contains("Nothing was done"), "{text}");
+        assert!(!text.contains("It may have been done anyway"), "{text}");
+        assert!(text.contains("Unless") && text.contains("look"), "{text}");
+    }
+
+    /// With `tried`, the page says whether the step that broke had begun.
+    #[test]
+    fn whether_the_step_had_begun_is_told_as_the_page_says() {
+        let text = told(
+            3,
+            json!({"done": 1, "tried": false, "error": "e2 is disabled."}),
+        );
+        assert_eq!(
+            text,
+            "Did 1 of 3 steps. Step 2 was not started: e2 is disabled."
+        );
+        let text = told(3, json!({"done": 1, "tried": true, "error": "No option."}));
+        assert!(text.contains("Step 2 didn't work: No option."), "{text}");
+        assert!(text.contains("may have been done"), "{text}");
+    }
+
+    /// A page that broke after its last step has no next one.
+    #[test]
+    fn an_act_that_broke_after_its_last_step_did_all_of_them() {
+        let text = told(1, json!({"done": 1, "error": "The page was closed."}));
+        assert_eq!(text, "Did 1 step, but then: The page was closed.");
     }
 }

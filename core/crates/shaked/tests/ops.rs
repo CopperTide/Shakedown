@@ -22,6 +22,20 @@ fn scenario_body(label: &str) -> Value {
     })
 }
 
+/// Pausing, resuming or stopping a run asks for the same action as its own routes do.
+#[test]
+fn runs_control_asks_what_the_stop_routes_ask() {
+    let rows = ops::http::route_rows();
+    let control = rows
+        .iter()
+        .find(|r| r.path == "/api/branches/{id}/control")
+        .unwrap();
+    let mut stop = shaked::api::routes::ROUTES.iter();
+    let stop = stop.find(|r| r.path == "/api/branches/{id}/stop").unwrap();
+    assert_eq!(control.action, stop.action);
+    assert_eq!(control.action, shaked::auth::Action::Stop);
+}
+
 #[test]
 fn names_unique_and_dotted() {
     let mut seen = std::collections::HashSet::new();
