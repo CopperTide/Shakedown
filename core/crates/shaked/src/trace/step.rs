@@ -114,7 +114,9 @@ fn tool_call(e: &Event, max: usize, rec: Recorded) -> String {
 fn model_call(e: &Event, value: usize, text: usize, rec: Recorded) -> String {
     let (request, response) = (&e.payload["request"], &e.payload["response"]);
     let message = &response["choices"][0]["message"];
-    let mut out = format!("model {}", request["model"].as_str().unwrap_or("?"));
+    // Ours, though it comes from the request: without marks, which could begin a recorded part.
+    let model = request["model"].as_str().unwrap_or("?");
+    let mut out = format!("model {}", model.replace([START, END], ""));
     let thought = message["reasoning"]
         .as_str()
         .or(message["reasoning_content"].as_str());
@@ -209,6 +211,9 @@ mod tests {
             assert!(recorded.contains(said) && !ours.contains(said), "{said}");
         }
         assert!(ours.contains("MMM") && !recorded.contains("MMM"));
+        // Nor can a mark in the model's name, which comes from the request.
+        let call = json!({"request": {"model": "M\u{1}MM"}});
+        assert_eq!(parts(EventKind::ModelCall, call).1, "model MMM");
         // A mark in a recorded text can't end its part, or start one in ours.
         let (recorded, ours) = parts(EventKind::Reasoning, json!({"text": "a\u{2}b\u{1}c"}));
         assert!(recorded.ends_with("abc") && ours.ends_with("|||"));
