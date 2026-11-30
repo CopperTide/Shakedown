@@ -10,7 +10,7 @@ import DelegateCard from './DelegateCard';
 import { DELEGATE, hasSubagents } from './delegation';
 import DiagnosisCard from './DiagnosisCard';
 import EndLine from './EndLine';
-import { switchedTo } from './events';
+import { switchesAfter } from './events';
 import { unknownSinceAsked } from './external';
 import FixResultCard from './FixResultCard';
 import { asDiagnosis, asFixResult } from './results';
@@ -33,9 +33,9 @@ const READ_FIRST: Record<string, string> = { run: 'the run', notes: 'notes on th
 
 function Plan({ item }: { item: PlanItem }) {
   const read = item.read_first.map((r) => READ_FIRST[r] ?? r).join(', ');
-  // The plan stays as it was chosen; after a hand-over it also says what the answer went on with.
-  const switched = useAssistant((s) => switchedTo(s.items, item.id));
-  const model = switched === null ? item.model : `${item.model}, then ${[TIERS.main, switched].filter(Boolean).join(' · ')}`;
+  // The plan stays as it was chosen; after a switch it also says what the answer went on with.
+  const switched = useAssistant((s) => switchesAfter(s.items, item.id).map((to) => `${TIERS[to.tier] ?? to.tier} · ${to.model}`).join(', then '));
+  const model = switched ? `${item.model}, then ${switched}` : item.model;
   return (
     <p className="text-2xs text-faint" title={item.router ? `Chosen by ${item.router} in ${item.seconds.toFixed(1)} s` : undefined}>
       {[TIERS[item.tier] ?? item.tier, model, item.skill && `Skill: ${item.skill}`, read && `read first: ${read}`].filter(Boolean).join(' · ')}

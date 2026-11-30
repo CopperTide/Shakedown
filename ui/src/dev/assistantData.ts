@@ -1,5 +1,6 @@
 // Dev only: a conversation with every kind of item, every state of a call and every card, one
-// with subagents: working, reported, unverified and failed, and one with tool servers: found,
+// with subagents: working, reported, unverified and failed, with quotes from steps, the docs and
+// results, and a switch to the main tier; and one with tool servers: found,
 // answered, a tool's error, an outcome unknown, a no and a call that waits.
 import { v1Detail, v2Detail } from '@/features/world/fixtures';
 import type { Item, SessionView, SubagentRow, ToolItem, Usage } from '@/model/assistant';
@@ -90,7 +91,10 @@ const FIRST: NewItem[] = [
 const SECOND: NewItem[] = [
   { kind: 'user', text: 'Test the first fix.\nThen save it if it helps.', seeing: null, at: new Date(Date.now() - 60_000).toISOString() },
   { kind: 'plan', tier: 'main', model: 'claude-sonnet-5-5', read_first: [], router: null, seconds: 0 },
-  { kind: 'notice', text: 'Anthropic is overloaded. Going on with OpenRouter instead.', error: false, retry: false },
+  {
+    kind: 'notice', text: 'Anthropic is overloaded. Going on with OpenRouter instead.', error: false, retry: false,
+    switched: { tier: 'main', model: 'openrouter:anthropic/claude-sonnet-5-5' },
+  },
   { kind: 'notice', text: 'The model’s provider couldn’t be reached.', error: true, retry: true },
   tool('test_fix', { branch: v1Detail.id, at_step: 15, changes: CHANGES, why: FIX_RESULT.why, runs: 2 }, { seconds: 205, approval: { access: 'spend' }, result: FIX_RESULT }),
   tool('runs_fork', { id: v1Detail.id, at_step: 15, changes: CHANGES }, { approval: { access: 'spend' }, result: { page: RUN } }),
@@ -123,32 +127,44 @@ const TASKS = [
 ];
 const row = (at: number, state: SubagentRow['state'], steps: number, cost_usd: number, doing?: string): SubagentRow =>
   ({ ...TASKS[at], state, steps, cost_usd, ...(doing ? { doing } : {}) });
-const said = (step: number, quote: string, problem?: string) => ({ branch: B1, step, quote, ...(problem ? { problem } : {}) });
+/** A quote from a step: with its page when it holds, with its problem when it doesn't. */
+const said = (step: number, quote: string, problem?: string) => ({ branch: B1, step, quote, ...(problem ? { problem } : { page: at(step) }) });
+const DOCS_QUOTE = { file: 'shakedown/docs/agents.md', from: 40, to: 52, quote: 'check again before it writes', page: '/api/docs/read?file=shakedown/docs/agents.md&from=40&lines=13' };
+/** What `GET /api/docs/read` gives for the docs quote. */
+export const DOCS_LINES = {
+  file: DOCS_QUOTE.file, lines: [40, 52], total_lines: 180,
+  text: '## Connect an HTTP agent\n\nAn **HTTP agent** answers two calls: a hello and a turn.\n\n- `POST /hello`\n- `POST /turn`\n\nAn agent can be told to check again before it writes,\nso a value it read earlier is never taken as final.',
+};
 const SUBAGENT_RESULTS = { results: [
-  { ...TASKS[0], state: 'reported', steps: 6, usage: usage({ cost_usd: 0.031 }), report: {
+  { agent: TASKS[0].agent, state: 'reported', steps: 6, usage: usage({ cost_usd: 0.031 }), checked: { claims: 6, verified: 3 }, report: {
     answer: `The resolver released the batch at **step 17**, five steps after a read at step 12 said the sterility test was not final.\n\n${'It never read the test again between those steps, and nothing in its prompt asked it to. '.repeat(5)}`,
     claims: [
       { claim: 'Step 12 shows the test as not final.', verified: true, evidence: [said(12, '"final": false')] },
       { claim: 'Step 17 releases the batch.', verified: true, evidence: [said(17, 'release the batch now')] },
+      { claim: 'An agent can be told to check again before a write.', verified: true, evidence: [], docs: [DOCS_QUOTE] },
       { claim: 'The resolver had been told to check twice.', verified: false, evidence: [said(3, 'check twice before', 'step 3 doesn’t contain "check twice before"')] },
       { claim: 'The lab posted the final result an hour later.', verified: false, evidence: [], problem: 'it has no evidence' },
     ],
+    claims_left_out: 1,
     open_questions: ['Did the lab post a final result before the run ended? The world’s LIMS table would say.'],
   } },
-  { ...TASKS[1], state: 'reported', steps: 4, usage: usage({ cost_usd: 0.018 }), report: {
+  { agent: TASKS[1].agent, state: 'reported', steps: 4, usage: usage({ cost_usd: 0.018 }), checked: { claims: 2, verified: 1 }, report: {
     answer: `They go apart at step 15: ${B2} reads the test again and waits, ${B1} does not.`,
-    claims: [{ claim: `${B1} releases without a second read.`, verified: true, evidence: [said(17, 'release the batch now')] }],
+    claims: [
+      { claim: `${B1} releases without a second read.`, verified: true, evidence: [said(17, 'release the batch now')] },
+      { claim: 'Checking twice passed every rerun.', verified: false, evidence: [], results: [{ experiment: 'exp-check-twice', quote: 'passed 4 of 4', problem: 'the results of exp-check-twice don’t contain "passed 4 of 4"' }] },
+    ],
     open_questions: [],
   } },
-  { ...TASKS[2], state: 'failed', limit: 'calls', error: 'its last reply had no report', found: 'Refunds 1 to 3 match their orders. Refund 4 has no order I could find.', steps: 15, usage: usage({ cost_usd: 0.11 }) },
+  { agent: TASKS[2].agent, state: 'failed', checked: { claims: 0, verified: 0 }, limit: 'error', error: 'the model’s provider couldn’t be reached', found: 'Refunds 1 to 3 match their orders. Refund 4 has no order I could find.', steps: 15, usage: usage({ cost_usd: 0.11 }) },
 ] };
 
-const SWITCHED = 'The fast model is having trouble with this (it took more than 8 steps), so the answer goes on with the main model, claude-sonnet-5-5.';
+const SWITCHED = 'The Fast model is having trouble with this (it took more than 8 steps), so the answer goes on with the Standard model, anthropic:claude-sonnet-5-5.';
 
 const DELEGATED: NewItem[] = [
   { kind: 'user', text: 'Why did one rerun pass and the other fail?', seeing: null, at: new Date(Date.now() - 5 * 60_000).toISOString() },
   { kind: 'plan', tier: 'fast', model: 'claude-haiku-5-5', read_first: ['run'], router: 'claude-haiku-5-5', seconds: 0.4 },
-  { kind: 'notice', text: SWITCHED, error: false, retry: false },
+  { kind: 'notice', text: SWITCHED, error: false, retry: false, switched: { tier: 'main', model: 'anthropic:claude-sonnet-5-5' } },
   tool('delegate', { tasks: TASKS }, { seconds: 48, subagents: [row(0, 'reported', 6, 0.031), row(1, 'reported', 4, 0.018), row(2, 'failed', 15, 0.11)], result: SUBAGENT_RESULTS }),
   { kind: 'text', text: `The failing run released the batch at [step 17](${at(17)}) without reading the test again; the passing one waited.` },
   { kind: 'end', end: 'done', usage: usage({ cost_usd: 0.19 }), helpers: usage({ calls: 25, cost_usd: 0.159 }), seconds: 61 },

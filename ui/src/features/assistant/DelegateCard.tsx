@@ -4,22 +4,25 @@
 import {
   Ban, Check, ChevronRight, CircleDashed, Clock, LoaderCircle, Network, ShieldAlert, ShieldCheck, Square, X,
 } from 'lucide-react';
-import { memo, useMemo, useState } from 'react';
+import { memo, useState } from 'react';
 import Markdown from '@/components/Markdown';
 import { Tag } from '@/components/ui/status';
-import { runs as fetchRuns } from '@/api/runs';
+import { readDocs } from '@/api/assistant';
 import { useQuery } from '@/hooks/useQuery';
 import { cn } from '@/lib/cn';
 import { usd } from '@/lib/format';
 import { plural } from '@/lib/plural';
 import type { ToolItem } from '@/model/assistant';
 import {
-  type Claim, type Quote, type Report, type Subagent, type Tone, delegationOf, isOpen, quoteProblem, quotedBranches, runOfBranch,
-  shortTask, stateLine, stepPage, unverifiedWhy,
+  type Checked, type Claim, type Quote, type Report, type Subagent, type Tone, checkedText, delegationOf, isOpen, leftOutText,
+  quoteProblem, shortTask, stateLine, unverifiedWhy,
 } from './delegation';
 import { PageLink } from './PageLink';
 import { toolTitle } from './toolTitles';
 import { seconds } from './usageText';
+
+/** Said once per card: what a checked claim proves, and what it doesn't. */
+const CHECKED_MEANS = 'A checked quote is written in the record where it says. That doesn’t prove the claim.';
 
 const TONES: Record<Tone, string> = { quiet: 'text-faint', warn: 'text-warn', alarm: 'text-alarm' };
 const ICON = 'size-3.5 shrink-0';
@@ -45,12 +48,6 @@ function CallIcon({ state }: { state: ToolItem['state'] }) {
   }
 }
 
-/** Each branch the quotes name, with its run: a step's page needs both. Read only once there are quotes. */
-function useRunsOf(branches: string[]): Map<string, string> {
-  const runs = useQuery(branches.length ? `assistant-runs:${branches.join(',')}` : null, fetchRuns, { shared: true });
-  return useMemo(() => runOfBranch(runs.data ?? []), [runs.data]);
-}
-
 function Part({ label, children }: { label: string; children: React.ReactNode }) {
   return <section className="grid min-w-0 gap-1"><h5 className="text-2xs font-medium text-faint">{label}</h5>{children}</section>;
 }
@@ -72,21 +69,52 @@ function Folded({ text }: { text: string }) {
   );
 }
 
-function Evidence({ q, runs }: { q: Quote; runs: Map<string, string> }) {
-  const where = q.step !== null ? `Step ${q.step}` : 'A step';
+const TEXT = 'max-h-32 overflow-auto font-mono text-2xs break-words whitespace-pre-wrap';
+
+/** The lines a docs quote was found in, read when the person opens them: the docs have no page in the app. */
+function DocsLines({ address }: { address: string }) {
+  const read = useQuery(`assistant-docs:${address}`, () => readDocs(address), { shared: true });
+  if (read.error) return <p className="text-2xs break-words text-alarm">These lines couldn’t be read: {read.error}</p>;
+  if (!read.data) return <p className="text-2xs text-faint">Reading the lines…</p>;
+  const { lines: [from, to], note, text } = read.data;
+  return (
+    <div className="grid min-w-0 gap-0.5 border-l border-line pl-2">
+      <pre tabIndex={0} aria-label={`Lines ${from} to ${to}`} className={TEXT}>{text}</pre>
+      {note && <p className="text-2xs text-faint">{note}</p>}
+    </div>
+  );
+}
+
+/** Where a quote is from, as a link once shaked found it there; for the docs, a button that shows the lines. */
+function Where({ q, open, setOpen }: { q: Quote; open: boolean; setOpen: (open: boolean) => void }) {
+  const s = q.source;
+  if (s.kind === 'step') {
+    return <><PageLink to={q.page} className="font-medium">{s.step !== null ? `Step ${s.step}` : 'A step'}</PageLink>{s.branch && <span className="font-mono break-all">{s.branch}</span>}</>;
+  }
+  if (s.kind === 'results') return <><PageLink to={q.page} className="font-medium">Results</PageLink>{s.experiment && <span className="font-mono break-all">{s.experiment}</span>}</>;
+  const lines = s.from !== null && s.to !== null ? (s.from === s.to ? `line ${s.from}` : `lines ${s.from}–${s.to}`) : '';
+  const name = [s.file || 'The docs', lines].filter(Boolean).join(', ');
+  if (!q.page) return <span className="font-mono break-all">{name}</span>;
+  return (
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="font-mono break-all text-accent underline-offset-2 hover:underline">
+      {name}
+    </button>
+  );
+}
+
+function Evidence({ q }: { q: Quote }) {
+  const [open, setOpen] = useState(false);
   return (
     <li className="grid min-w-0 gap-0.5">
-      {q.quote && <blockquote tabIndex={0} className="max-h-32 overflow-auto font-mono text-2xs break-words whitespace-pre-wrap">“{q.quote}”</blockquote>}
-      <p className="flex min-w-0 flex-wrap gap-x-1.5 text-2xs text-faint">
-        <PageLink to={stepPage(q, runs)} className="font-medium">{where}</PageLink>
-        {q.branch && <span className="font-mono break-all">{q.branch}</span>}
-      </p>
+      {q.quote && <blockquote tabIndex={0} className={TEXT}>“{q.quote}”</blockquote>}
+      <p className="flex min-w-0 flex-wrap gap-x-1.5 text-2xs text-faint"><Where q={q} open={open} setOpen={setOpen} /></p>
+      {open && q.source.kind === 'docs' && q.page && <DocsLines address={q.page} />}
       {q.problem && <p className="text-2xs break-words text-warn">{quoteProblem(q)}</p>}
     </li>
   );
 }
 
-function ClaimView({ c, runs }: { c: Claim; runs: Map<string, string> }) {
+function ClaimView({ c }: { c: Claim }) {
   return (
     <li className={cn('grid min-w-0 gap-1.5 border-l-2 pl-3', c.verified ? 'border-line-strong' : 'border-warn')}>
       <p className="text-xs break-words">
@@ -96,18 +124,21 @@ function ClaimView({ c, runs }: { c: Claim; runs: Map<string, string> }) {
         {c.claim}
       </p>
       {!c.verified && <p className="text-2xs break-words text-warn">{unverifiedWhy(c)}</p>}
-      {c.evidence.length > 0 && <ul className="grid gap-2">{c.evidence.map((q, i) => <Evidence key={i} q={q} runs={runs} />)}</ul>}
+      {c.quotes.length > 0 && <ul className="grid gap-2">{c.quotes.map((q, i) => <Evidence key={i} q={q} />)}</ul>}
     </li>
   );
 }
 
-function ReportView({ report, runs }: { report: Report; runs: Map<string, string> }) {
+function ReportView({ report, checked }: { report: Report; checked: Checked | null }) {
+  const leftOut = leftOutText(report);
   return (
     <>
       {report.answer && <Part label="Answer"><Folded text={report.answer} /></Part>}
+      {checked && <p className={cn('text-xs', checked.verified < checked.claims ? 'text-warn' : 'text-muted')}>{checkedText(checked)}</p>}
       {report.claims.length > 0 && (
-        <Part label="Claims, each checked against the record"><ul className="grid gap-3">{report.claims.map((c, i) => <ClaimView key={i} c={c} runs={runs} />)}</ul></Part>
+        <Part label="Claims"><ul className="grid gap-3">{report.claims.map((c, i) => <ClaimView key={i} c={c} />)}</ul></Part>
       )}
+      {leftOut && <p className="text-2xs text-faint">{leftOut}</p>}
       {report.openQuestions.length > 0 && (
         <Part label="Open questions"><ul className="grid list-disc gap-1 pl-4 text-xs break-words">{report.openQuestions.map((q, i) => <li key={i}>{q}</li>)}</ul></Part>
       )}
@@ -116,12 +147,12 @@ function ReportView({ report, runs }: { report: Report; runs: Map<string, string
 }
 
 /** What one subagent came to: its report, or why it has none and what it found. */
-function Details({ s, runs }: { s: Subagent; runs: Map<string, string> }) {
+function Details({ s }: { s: Subagent }) {
   return (
     <div className="grid min-w-0 gap-3 pt-1 pr-3 pb-3 pl-8.5">
       <Part label="Task"><p className="text-xs break-words whitespace-pre-wrap text-muted">{s.task || 'No task was given.'}</p></Part>
       {s.error && <Part label="Why it has no report"><p className="text-xs break-words text-alarm">{s.error}</p></Part>}
-      {s.report && <ReportView report={s.report} runs={runs} />}
+      {s.report && <ReportView report={s.report} checked={s.checked} />}
       {s.found && <Part label="What it found"><Folded text={s.found} /></Part>}
       {!s.report && !s.found && !s.error && <p className="text-xs text-faint">It left nothing to show.</p>}
     </div>
@@ -138,7 +169,7 @@ function Numbers({ s }: { s: Subagent }) {
   );
 }
 
-function Row({ s, runs }: { s: Subagent; runs: Map<string, string> }) {
+function Row({ s }: { s: Subagent }) {
   const [open, setOpen] = useState(false);
   const line = stateLine(s);
   const ended = !isOpen(s.state);
@@ -162,7 +193,7 @@ function Row({ s, runs }: { s: Subagent; runs: Map<string, string> }) {
       {ended
         ? <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(box, 'hover:bg-hover')}>{head}</button>
         : <div className={box}>{head}</div>}
-      {ended && open && <Details s={s} runs={runs} />}
+      {ended && open && <Details s={s} />}
     </li>
   );
 }
@@ -177,7 +208,6 @@ function meta(tool: ToolItem, subagents: Subagent[]): string {
 
 export default memo(function DelegateCard({ tool }: { tool: ToolItem }) {
   const { subagents, cut } = delegationOf(tool);
-  const runs = useRunsOf(quotedBranches(subagents));
   const title = toolTitle(tool);
   return (
     <article aria-label={title} className="min-w-0 overflow-hidden rounded-lg border border-line bg-surface">
@@ -187,9 +217,10 @@ export default memo(function DelegateCard({ tool }: { tool: ToolItem }) {
         <span className="shrink-0 text-2xs text-faint tabular-nums">{meta(tool, subagents)}</span>
       </header>
       <ol aria-label="Subagents" className="divide-y divide-line border-t border-line">
-        {subagents.map((s, at) => <Row key={at} s={s} runs={runs} />)}
+        {subagents.map((s, at) => <Row key={at} s={s} />)}
       </ol>
       {cut && <p className="border-t border-line px-3 py-2 text-2xs text-faint">Their reports were too long to show here.</p>}
+      {subagents.some((s) => s.checked?.claims) && <p className="border-t border-line px-3 py-2 text-2xs text-faint">{CHECKED_MEANS}</p>}
     </article>
   );
 });
