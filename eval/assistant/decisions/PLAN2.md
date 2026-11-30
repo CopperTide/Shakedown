@@ -90,3 +90,25 @@ That pattern was found after the fact, so it's only a guess. This experiment tes
 - **Costs:** the $12 limit for runs was nearly used up by the first two batches. The new runs may
   cost about $10 more, so the limit for all runs is now $22. Linus allowed $50 to $100 for the
   Anthropic key on 29 Nov.
+
+**30 Nov, after the runs and the new traces, and before any decision model was asked in experiment 2:**
+
+- **The new team failed in 2 of 50 runs, and both were kept** (`cases_e5.json`: `stale-order-status` on
+  task 72 for development, and on task 91 for held-out). All 20 of its passed runs passed. All runs
+  since the copy was made cost $16.38. By the rule above, the team doesn't change again, and **test 1
+  has one held-out case: "too few cases"**. It is still run and reported.
+- **Test 2 is wider than planned.** Thanks to the new passed runs, 13 of experiment 1's 15 held-out
+  cases now have an independent passed run by the same team on the same task. The two others
+  (Claude Code) only have forks, so they stay out. Together with the new case, test 2 has **14
+  held-out cases** (tasks 88, 91, 93 and 94). Experiment 1's states and labels are unchanged:
+  the hashes were compared.
+- **The weak point:** I have seen C1's results on those 13 old cases (recall@1 0.73 and recall@3
+  0.91, over all 15 cases). No model has ever been given their passed runs, and C1 can't change
+  after that. To pair fairly, C1 runs again with the same seeds. C1 already gets most of them right,
+  so a gain of +0.20 in recall@1 would leave it almost no errors. The test can hardly show one.
+  Recall@3 is reported too, but doesn't decide.
+- **How the wording is chosen:** E1 and E2 run on all development cases with an independent passed
+  run, with Jev and 3 seeds. The one with the higher recall@1 goes into `second_comparison.json`.
+  If they tie, recall@3 decides, then E1 (the smaller change). It is written down and committed
+  before any held-out call.
+- **For description only:** B1 with Jev, and C1, E1 and E2 with Perplexity and d1.2-ultra (seed 0).

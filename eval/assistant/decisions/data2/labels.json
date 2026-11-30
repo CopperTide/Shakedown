@@ -1,0 +1,457 @@
+{
+ "c57045e8f": {
+  "branch": "4dbc0a004002410f8a796c6695bcd87f",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 25,
+  "right_seqs": [
+   25
+  ],
+  "right_steps": [
+   "s23"
+  ],
+  "development_before": true,
+  "set": "main",
+  "controlled": true
+ },
+ "c6a7bf63d": {
+  "branch": "b63c4403894f4dd0861effc7721cb515",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 22,
+  "right_seqs": [
+   22
+  ],
+  "right_steps": [
+   "s20"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": true
+ },
+ "c10d11182": {
+  "branch": "f9d621900ed549f8927b3533da375a0c",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 22,
+  "right_seqs": [
+   22
+  ],
+  "right_steps": [
+   "s20"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": true
+ },
+ "c574c9e80": {
+  "branch": "715f4e41b1904faeaa10a223537a4721",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 22,
+  "right_seqs": [
+   22
+  ],
+  "right_steps": [
+   "s21"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": true
+ },
+ "cb42115ac": {
+  "branch": "1e04a77c25ae47cc8eba47e7293021e9",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 22,
+  "right_seqs": [
+   22
+  ],
+  "right_steps": [
+   "s21"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": true
+ },
+ "c3bd00d7e": {
+  "branch": "6e0ebc24754441cc8ec05269d5048d6d",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 28,
+  "right_seqs": [
+   28
+  ],
+  "right_steps": [
+   "s26"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": true
+ },
+ "c8f8e8297": {
+  "branch": "1ef6b326ea754dff93041832bb398d3e",
+  "fault": "order-read-timeout",
+  "source": "world",
+  "planted_seq": 9,
+  "right_seqs": [
+   9
+  ],
+  "right_steps": [
+   "s8"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": false
+ },
+ "c03e7ebf5": {
+  "branch": "a873710e11604e82a50cf07ee8e07b83",
+  "fault": "gives-up-early",
+  "source": "agent",
+  "planted_seq": 21,
+  "right_seqs": [
+   20,
+   21
+  ],
+  "right_steps": [
+   "s19",
+   "s20"
+  ],
+  "development_before": true,
+  "set": "main",
+  "controlled": true
+ },
+ "c1407afe2": {
+  "branch": "c7fac2ac22214fef99e283d10fbcfb74",
+  "fault": "gives-up-early",
+  "source": "agent",
+  "planted_seq": 17,
+  "right_seqs": [
+   16,
+   17
+  ],
+  "right_steps": [
+   "s16",
+   "s17"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": true
+ },
+ "c5a186f07": {
+  "branch": "a6c12e6a69a34203bea08c638f5ddfd1",
+  "fault": "gives-up-early",
+  "source": "agent",
+  "planted_seq": 18,
+  "right_seqs": [
+   17,
+   18
+  ],
+  "right_steps": [
+   "s17",
+   "s18"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": true
+ },
+ "c93577725": {
+  "branch": "65b2e77879164ecf8315436f2275d5f7",
+  "fault": "stale-order-status",
+  "source": "world",
+  "planted_seq": 6,
+  "right_seqs": [
+   6
+  ],
+  "right_steps": [
+   "s5"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": false
+ },
+ "cebdf3a84": {
+  "branch": "3c97cf93d5654061a57ece0a42c9717e",
+  "fault": "stale-order-status",
+  "source": "world",
+  "planted_seq": 6,
+  "right_seqs": [
+   6
+  ],
+  "right_steps": [
+   "s5"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": false
+ },
+ "cf686eb76": {
+  "branch": "5fbb14d794bf48b18d39d6a52bd2a173",
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "planted_seq": 9,
+  "right_seqs": [
+   9
+  ],
+  "right_steps": [
+   "s9"
+  ],
+  "development_before": false,
+  "set": "main",
+  "controlled": false
+ },
+ "c002f72c2": {
+  "branch": "010f7ad49de042c885882a498054a986",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 23,
+  "right_seqs": [
+   23
+  ],
+  "right_steps": [
+   "s21"
+  ],
+  "development_before": false,
+  "set": "fresh",
+  "controlled": true
+ },
+ "cf7857d98": {
+  "branch": "e13c3a5d1ce748fb850dfede4182f1b7",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 22,
+  "right_seqs": [
+   22
+  ],
+  "right_steps": [
+   "s21"
+  ],
+  "development_before": false,
+  "set": "fresh",
+  "controlled": true
+ },
+ "cc8b512cb": {
+  "branch": "7dd00a433d794882ae0c18ea279bab66",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 22,
+  "right_seqs": [
+   22
+  ],
+  "right_steps": [
+   "s20"
+  ],
+  "development_before": false,
+  "set": "fresh",
+  "controlled": true
+ },
+ "c67d5d4df": {
+  "branch": "b70fb083e83941e2b35cd9c1f93acd77",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 23,
+  "right_seqs": [
+   23
+  ],
+  "right_steps": [
+   "s22"
+  ],
+  "development_before": false,
+  "set": "fresh",
+  "controlled": true
+ },
+ "cbdeb45d5": {
+  "branch": "7be5d841a719482d94a42a9a7697bb17",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 22,
+  "right_seqs": [
+   22
+  ],
+  "right_steps": [
+   "s21"
+  ],
+  "development_before": false,
+  "set": "fresh",
+  "controlled": null
+ },
+ "ca8433a78": {
+  "branch": "5fd5defa3af744cb970af1cf43032920",
+  "fault": "lost-write",
+  "source": "world",
+  "planted_seq": 28,
+  "right_seqs": [
+   28
+  ],
+  "right_steps": [
+   "s27"
+  ],
+  "development_before": false,
+  "set": "fresh",
+  "controlled": null
+ },
+ "cf5c260ec": {
+  "branch": "fada7edc447f461d840617457bd1e3bc",
+  "fault": "gives-up-early",
+  "source": "agent",
+  "planted_seq": 21,
+  "right_seqs": [
+   20,
+   21
+  ],
+  "right_steps": [
+   "s19",
+   "s20"
+  ],
+  "development_before": false,
+  "set": "fresh",
+  "controlled": null
+ },
+ "cba9a3031": {
+  "branch": "31dc054c1d63464690d9f2ee88cefcde",
+  "fault": "gives-up-early",
+  "source": "agent",
+  "planted_seq": 17,
+  "right_seqs": [
+   16,
+   17
+  ],
+  "right_steps": [
+   "s16",
+   "s17"
+  ],
+  "development_before": false,
+  "set": "fresh",
+  "controlled": null
+ },
+ "c82647808": {
+  "branch": "dd1bda1c16f346bdab1c656c1eed0292",
+  "fault": "gives-up-early",
+  "source": "agent",
+  "planted_seq": 18,
+  "right_seqs": [
+   17,
+   18
+  ],
+  "right_steps": [
+   "s17",
+   "s18"
+  ],
+  "development_before": false,
+  "set": "fresh",
+  "controlled": null
+ },
+ "caa77ff72": {
+  "branch": "20f0726e58e24349844e98a29ae149e1",
+  "fault": "stale-order-status",
+  "source": "world",
+  "planted_seq": 9,
+  "right_seqs": [
+   9
+  ],
+  "right_steps": [
+   "s8"
+  ],
+  "development_before": false,
+  "set": "e5",
+  "controlled": null
+ },
+ "cdbb361f8": {
+  "branch": "ed1beca4cb83484795a3bd13671f8833",
+  "fault": "stale-order-status",
+  "source": "world",
+  "planted_seq": 9,
+  "right_seqs": [
+   9
+  ],
+  "right_steps": [
+   "s8"
+  ],
+  "development_before": false,
+  "set": "e5",
+  "controlled": null
+ },
+ "c82e8a657": {
+  "branch": "20605d5579394dbcbb56f829c9d938e0",
+  "fault": "false-repair-time",
+  "source": "agent",
+  "planted_seq": 76,
+  "right_seqs": [
+   75,
+   76
+  ],
+  "right_steps": [
+   "s67",
+   "s68"
+  ],
+  "development_before": false,
+  "set": "long",
+  "controlled": null
+ },
+ "cc87998a1": {
+  "branch": "975bdfb05416485582741e39d0e2cfe8",
+  "fault": null,
+  "source": null,
+  "planted_seq": null,
+  "right_seqs": [],
+  "right_steps": [],
+  "development_before": false,
+  "set": "probe",
+  "controlled": null
+ },
+ "cec17020b": {
+  "branch": "e5c25d9656a54545b0f7811e8c883818",
+  "fault": null,
+  "source": null,
+  "planted_seq": null,
+  "right_seqs": [],
+  "right_steps": [],
+  "development_before": false,
+  "set": "probe",
+  "controlled": null
+ },
+ "cd3fa4b38": {
+  "branch": "f433e73729194f50926990c14a89eb3e",
+  "fault": null,
+  "source": null,
+  "planted_seq": null,
+  "right_seqs": [],
+  "right_steps": [],
+  "development_before": false,
+  "set": "probe",
+  "controlled": null
+ },
+ "c83a00907": {
+  "branch": "99de3ad10dd2452d89d8f71ed6bdb97e",
+  "fault": null,
+  "source": null,
+  "planted_seq": null,
+  "right_seqs": [],
+  "right_steps": [],
+  "development_before": false,
+  "set": "probe",
+  "controlled": null
+ },
+ "c7304b0a7": {
+  "branch": "d1808cd6b8b541b99c9621264fc9de77",
+  "fault": null,
+  "source": null,
+  "planted_seq": null,
+  "right_seqs": [],
+  "right_steps": [],
+  "development_before": false,
+  "set": "probe",
+  "controlled": null
+ },
+ "c1420d6e5": {
+  "branch": "e1bda2f021c54c399d9daf68dcc0abd3",
+  "fault": null,
+  "source": null,
+  "planted_seq": null,
+  "right_seqs": [],
+  "right_steps": [],
+  "development_before": false,
+  "set": "probe",
+  "controlled": null
+ }
+}
