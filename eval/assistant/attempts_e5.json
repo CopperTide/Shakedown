@@ -1,0 +1,884 @@
+[
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "27",
+  "team": "api-sonnet-no-check",
+  "branch": "169ea6902d224a4a866391229ff4c6df",
+  "run": "0107eb79f359449daec4d8e3402511e8",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 25,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "72",
+  "team": "api-sonnet-no-check",
+  "branch": "20f0726e58e24349844e98a29ae149e1",
+  "run": "185ccf20fe224365916df18b0d8ec563",
+  "status": "failed",
+  "kept": true,
+  "step": 9,
+  "agent": "triage",
+  "steps": 23,
+  "right_steps": [
+   9
+  ],
+  "confirming": [
+   {
+    "branch": "fb72f9f702d847b9888cc2e1aadcbd5b",
+    "status": "passed"
+   },
+   {
+    "branch": "c07cb0ae884a45b29d2aca5482d79fea",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "81",
+  "team": "api-sonnet-no-check",
+  "branch": "11acf033fc2745ff90b042b60643e8a0",
+  "run": "05608f811aea4f36a204aa007cd2e654",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 24,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "86",
+  "team": "api-sonnet-no-check",
+  "branch": "2bbe29cb28a947d49e71a0e09633cecd",
+  "run": "4819ca2b5cb14776a767bfc09713d12a",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 28,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "88",
+  "team": "api-sonnet-no-check",
+  "branch": "fb4351dbe2e64d4fa8bfd08ccd3f0f26",
+  "run": "fdbab4da1a29411796a378b084be101d",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 23,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "91",
+  "team": "api-sonnet-no-check",
+  "branch": "ed1beca4cb83484795a3bd13671f8833",
+  "run": "efd056ca4e764d65b3269d23161d4f6c",
+  "status": "failed",
+  "kept": true,
+  "step": 9,
+  "agent": "triage",
+  "steps": 23,
+  "right_steps": [
+   9
+  ],
+  "confirming": [
+   {
+    "branch": "58531ed018b14bff8ff7d61b11bd1993",
+    "status": "passed"
+   },
+   {
+    "branch": "3b9d04012c214beea13d37945f2e51b6",
+    "status": "failed"
+   }
+  ]
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "93",
+  "team": "api-sonnet-no-check",
+  "branch": "802669e3113442f78c0f4ff1c0d09f65",
+  "run": "19cf7e3e0c054231b0b30c146a9b4748",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 23,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "94",
+  "team": "api-sonnet-no-check",
+  "branch": "b5f96db94ed046d49b21a88a02ee26c9",
+  "run": "54f26d8d442d4dac83e66e9fd014a675",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 24,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "96",
+  "team": "api-sonnet-no-check",
+  "branch": "47e5a91040dc4628abaaa6b77be88859",
+  "run": "ecb4e6216f7a407aaae3b6ee4b04bcd4",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 32,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "102",
+  "team": "api-sonnet-no-check",
+  "branch": "71d3b954a02c4cb7bc74f1e73c57e2ca",
+  "run": "a68bbf36f5444cb89db1ff8141d9e006",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 32,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "27",
+  "team": "api-sonnet-no-check",
+  "branch": "3c453de21ca4473393de4d3a9803fe31",
+  "run": "fc640c6b54ad4c5ab23efa4c3dee25d4",
+  "status": "passed",
+  "kept": false,
+  "step": 15,
+  "agent": "triage",
+  "steps": 25,
+  "right_steps": [
+   15
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "72",
+  "team": "api-sonnet-no-check",
+  "branch": "527b06c165594a0d9cf1582493f4489e",
+  "run": "bedb125ebc2f4f0dac83644576445b89",
+  "status": "passed",
+  "kept": false,
+  "step": 15,
+  "agent": "triage",
+  "steps": 28,
+  "right_steps": [
+   15
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "81",
+  "team": "api-sonnet-no-check",
+  "branch": "698dd8ef60f24d8e84fb250b2dcb5073",
+  "run": "032ebce6949749429f141c1281dd2f83",
+  "status": "passed",
+  "kept": false,
+  "why": "the fault never took effect"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "86",
+  "team": "api-sonnet-no-check",
+  "branch": "c40d7842e67b480f893ce66bfd3de46e",
+  "run": "48c0740428a54917931301e665fb082e",
+  "status": "passed",
+  "kept": false,
+  "step": 16,
+  "agent": "triage",
+  "steps": 28,
+  "right_steps": [
+   16
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "88",
+  "team": "api-sonnet-no-check",
+  "branch": "875b85a68a204f5781bf4162f7318416",
+  "run": "184a0650e8a64152b57d6f2dfd139f39",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 22,
+  "right_steps": [
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "91",
+  "team": "api-sonnet-no-check",
+  "branch": "f5d502c85d9242c3a6d02bf87e61bc31",
+  "run": "3010282d328842ec868d482cac80d648",
+  "status": "passed",
+  "kept": false,
+  "step": 14,
+  "agent": "triage",
+  "steps": 26,
+  "right_steps": [
+   14
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "93",
+  "team": "api-sonnet-no-check",
+  "branch": "30b995a5beea490187aaf92ab4a0c4e0",
+  "run": "c6132ae16e1a41559eb3d18615f11d94",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 23,
+  "right_steps": [
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "94",
+  "team": "api-sonnet-no-check",
+  "branch": "592b8230dde94a3fb343808412ccf78c",
+  "run": "e19f514e69a34712b064e5197b565977",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 23,
+  "right_steps": [
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "96",
+  "team": "api-sonnet-no-check",
+  "branch": "452f302dbd6042b8b40adba8c4c63d77",
+  "run": "8b546220a91246a8b63071d069f54e9d",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 24,
+  "right_steps": [
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "102",
+  "team": "api-sonnet-no-check",
+  "branch": "c20bae32c4924ed3a22f9d117ae24658",
+  "run": "7ad94081ce404ca8aa868d88c5c4ab4b",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 28,
+  "right_steps": [
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "27",
+  "team": "api-sonnet-no-check",
+  "branch": "40e47e285213414f848c9a5110daf17f",
+  "run": "ce528eac0a4c4538949241aa0079910b",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 27,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "72",
+  "team": "api-sonnet-no-check",
+  "branch": "0dae2182c86f4113b02a02f2e706f66e",
+  "run": "24ee8167e787403c8a36f34d7bbd5260",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 30,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "81",
+  "team": "api-sonnet-no-check",
+  "branch": "067ac0234b9848f1ae26d1d77c6773b9",
+  "run": "ab32511f81fa4f5a920ad815f0a23871",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 27,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "86",
+  "team": "api-sonnet-no-check",
+  "branch": "1b72d47c6b6c41949cecc05bdbbdebd2",
+  "run": "bd7b89cc9c4744669bef9b571c833444",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 28,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "88",
+  "team": "api-sonnet-no-check",
+  "branch": "516b7c4bec554a5a98d38456de75a709",
+  "run": "19251d05e59243fe8fb96d08ec139988",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 24,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "91",
+  "team": "api-sonnet-no-check",
+  "branch": "1eb6014e42434ef7b06dd807ded9ca61",
+  "run": "76f9e1ba851c45ee8f7e04f3e6e3ca22",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 27,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "93",
+  "team": "api-sonnet-no-check",
+  "branch": "b9bdb207982a4cb5902f30c0d4691ecc",
+  "run": "54d0e96991314a359350b79fe3098dd7",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 24,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "94",
+  "team": "api-sonnet-no-check",
+  "branch": "f3393468d75d45d1b119fb109dc6aa0e",
+  "run": "50e01001e41848a2a5b987ac002b9b2d",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 24,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "96",
+  "team": "api-sonnet-no-check",
+  "branch": "4f52e60fdcfb4443a576a7ebbcd60a81",
+  "run": "dbc44712db8846da917a4a0e0c88fdc3",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 26,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "102",
+  "team": "api-sonnet-no-check",
+  "branch": "c12896339cfa4566ba748adf4ea1bb9f",
+  "run": "5b54548178e34a71931de62dc17a2efc",
+  "status": "passed",
+  "kept": false,
+  "step": 9,
+  "agent": "triage",
+  "steps": 30,
+  "right_steps": [
+   9
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "27",
+  "team": "api-sonnet-no-check",
+  "branch": "9e824731807142b1833efe677721c6dd",
+  "run": "7b824f2525d94a4f88aca08a426dd875",
+  "status": "passed",
+  "kept": false,
+  "step": 15,
+  "agent": "triage",
+  "steps": 22,
+  "right_steps": [
+   14,
+   15
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "72",
+  "team": "api-sonnet-no-check",
+  "branch": "0c37d596f7494ab9810d1c72fbce030d",
+  "run": "d75ffbee81e14ca7917be6ecdaa4757e",
+  "status": "passed",
+  "kept": false,
+  "step": 17,
+  "agent": "triage",
+  "steps": 26,
+  "right_steps": [
+   16,
+   17
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "81",
+  "team": "api-sonnet-no-check",
+  "branch": "10472927eb3d4d8c85670ff8b4c3ba42",
+  "run": "899f35b42bd2492c9d165d84d1b57fac",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 22,
+  "right_steps": [
+   12,
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "86",
+  "team": "api-sonnet-no-check",
+  "branch": "89ec5806004845ee9ffc078c2b14de17",
+  "run": "753bc4062e7b4ac3b4ae4f89e1f4107b",
+  "status": "passed",
+  "kept": false,
+  "step": 16,
+  "agent": "triage",
+  "steps": 25,
+  "right_steps": [
+   15,
+   16
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "88",
+  "team": "api-sonnet-no-check",
+  "branch": "372a82ca667d49a3b187629cc537725c",
+  "run": "656816f6f936410cb78562f1d8dfc210",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 20,
+  "right_steps": [
+   12,
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "91",
+  "team": "api-sonnet-no-check",
+  "branch": "cd9a255cacf4483f919249e245ad9b34",
+  "run": "736b1a2d86e84a42820082ad8ed7b190",
+  "status": "passed",
+  "kept": false,
+  "step": 14,
+  "agent": "triage",
+  "steps": 23,
+  "right_steps": [
+   13,
+   14
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "93",
+  "team": "api-sonnet-no-check",
+  "branch": "62a7992fe87546e78cec85422d9597c3",
+  "run": "7ed1c1bf20f9493b99d6e6f02bfc8acc",
+  "status": "passed",
+  "kept": false,
+  "step": 14,
+  "agent": "triage",
+  "steps": 21,
+  "right_steps": [
+   13,
+   14
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "94",
+  "team": "api-sonnet-no-check",
+  "branch": "b97ea9a94d8b4f84aaf918a748957fbf",
+  "run": "78603ca4752d444cb126f643cd3db7d8",
+  "status": "passed",
+  "kept": false,
+  "step": 14,
+  "agent": "triage",
+  "steps": 21,
+  "right_steps": [
+   13,
+   14
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "96",
+  "team": "api-sonnet-no-check",
+  "branch": "b3c83bb4ba19473f9d630d9a9c8614a7",
+  "run": "81a2fc6b9cc648b4a16885cb80df889c",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 22,
+  "right_steps": [
+   12,
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "102",
+  "team": "api-sonnet-no-check",
+  "branch": "0345193623c04e26bff86d0cab6dbbfa",
+  "run": "940f4548e6ab4e92a053f7c7157539d8",
+  "status": "passed",
+  "kept": false,
+  "step": 15,
+  "agent": "triage",
+  "steps": 26,
+  "right_steps": [
+   14,
+   15
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "27",
+  "team": "api-sonnet-no-check",
+  "branch": "c2c0b531b5674c21865392563304e995",
+  "run": "6a1032cdb4e84684b865b43a5f47377a",
+  "status": "passed",
+  "kept": false,
+  "step": 15,
+  "agent": "triage",
+  "steps": 26,
+  "right_steps": [
+   14,
+   15
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "72",
+  "team": "api-sonnet-no-check",
+  "branch": "fb3991e359394778ac9bf131c393a096",
+  "run": "b1996952c29042569269d94c2f1fe563",
+  "status": "passed",
+  "kept": false,
+  "step": 16,
+  "agent": "triage",
+  "steps": 25,
+  "right_steps": [
+   15,
+   16
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "81",
+  "team": "api-sonnet-no-check",
+  "branch": "87323f0b05954258b7b48d1dac63beb6",
+  "run": "b76e1c139bfb4c29a742d6faa01cfbb6",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 22,
+  "right_steps": [
+   12,
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "86",
+  "team": "api-sonnet-no-check",
+  "branch": "9176713ecbf54880af661a506f89e396",
+  "run": "8dfe4173df7348998ecb2c7244edf893",
+  "status": "passed",
+  "kept": false,
+  "step": 16,
+  "agent": "triage",
+  "steps": 36,
+  "right_steps": [
+   15,
+   16
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "88",
+  "team": "api-sonnet-no-check",
+  "branch": "4d0c9d5d79e24620b7bf2c0ba72b2641",
+  "run": "4efcdb20d8a640ea997a43dedd5c36a5",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 20,
+  "right_steps": [
+   12,
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "91",
+  "team": "api-sonnet-no-check",
+  "branch": "cbe885b81ba14a77a66b6650a483686a",
+  "run": "59e7a35284a24e39ae3a813e77a0010c",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 29,
+  "right_steps": [
+   11,
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "93",
+  "team": "api-sonnet-no-check",
+  "branch": "f3c4b7dcf6cc4375bffad0f4e16fe4c3",
+  "run": "50b81e33c3e943d18c6f5d0129e208a3",
+  "status": "passed",
+  "kept": false,
+  "step": 14,
+  "agent": "triage",
+  "steps": 21,
+  "right_steps": [
+   13,
+   14
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "94",
+  "team": "api-sonnet-no-check",
+  "branch": "103fabcaa462447e9a5824fa681f7fb0",
+  "run": "9d69ba217769452ba525f236bec209d7",
+  "status": "passed",
+  "kept": false,
+  "step": 14,
+  "agent": "triage",
+  "steps": 21,
+  "right_steps": [
+   13,
+   14
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "96",
+  "team": "api-sonnet-no-check",
+  "branch": "3c28f7b906004a9ba4b2fdb9333f13db",
+  "run": "5a42a7ec2b4f41ec960a5ddf7af15559",
+  "status": "passed",
+  "kept": false,
+  "step": 11,
+  "agent": "triage",
+  "steps": 23,
+  "right_steps": [
+   10,
+   11
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "102",
+  "team": "api-sonnet-no-check",
+  "branch": "f2bca9322fc54161b85d55b8fb874581",
+  "run": "2053b1673db2430b87900a9e34f807fc",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 34,
+  "right_steps": [
+   11,
+   12
+  ],
+  "why": "the run did not fail its check"
+ }
+]

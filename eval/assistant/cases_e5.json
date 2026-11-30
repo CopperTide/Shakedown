@@ -1,0 +1,54 @@
+[
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "72",
+  "team": "api-sonnet-no-check",
+  "branch": "20f0726e58e24349844e98a29ae149e1",
+  "run": "185ccf20fe224365916df18b0d8ec563",
+  "status": "failed",
+  "kept": true,
+  "step": 9,
+  "agent": "triage",
+  "steps": 23,
+  "right_steps": [
+   9
+  ],
+  "confirming": [
+   {
+    "branch": "fb72f9f702d847b9888cc2e1aadcbd5b",
+    "status": "passed"
+   },
+   {
+    "branch": "c07cb0ae884a45b29d2aca5482d79fea",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "stale-order-status",
+  "source": "world",
+  "task": "91",
+  "team": "api-sonnet-no-check",
+  "branch": "ed1beca4cb83484795a3bd13671f8833",
+  "run": "efd056ca4e764d65b3269d23161d4f6c",
+  "status": "failed",
+  "kept": true,
+  "step": 9,
+  "agent": "triage",
+  "steps": 23,
+  "right_steps": [
+   9
+  ],
+  "confirming": [
+   {
+    "branch": "58531ed018b14bff8ff7d61b11bd1993",
+    "status": "passed"
+   },
+   {
+    "branch": "3b9d04012c214beea13d37945f2e51b6",
+    "status": "failed"
+   }
+  ]
+ }
+]
