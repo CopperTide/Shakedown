@@ -130,10 +130,11 @@ async fn requests(tag: &str, options: Value) -> Vec<String> {
 /// What the router, the model and the model after a read were sent by commit 673e57e1, before
 /// decision models (with no brief, which names the packages installed here), with the
 /// instructions on using the app as they were changed since (doing it on the page, the
-/// addresses' parameters, and `<call_result>` named as data). Put new hashes here only for a
+/// addresses' parameters, `<call_result>` named as data, no offer to save what isn't to be saved,
+/// the process view's address, and pointing on the page the person is on). Put new hashes here only for a
 /// change to a prompt or a tool that is made on purpose: it ends every prompt cache and makes
 /// older measurements differ.
-const BEFORE: [&str; 3] = ["fcb7911944eae9ae", "1ba8f30a2c78dca1", "7b4e994a5f98f7cc"];
+const BEFORE: [&str; 3] = ["fcb7911944eae9ae", "a8431704e76fd8d8", "8aca8a645db3aaa3"];
 
 #[test]
 fn with_both_off_every_request_is_what_it_was_before() {
