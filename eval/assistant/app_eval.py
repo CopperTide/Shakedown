@@ -13,6 +13,8 @@ Three sets of tasks. The main set (the 12 of the README); the development set; a
 of 12 (`--held-out`), written with their checks from the UI's code before any answer to them was
 seen, and not to be tuned on. Some tasks need an item or a run of the project: `--check` reads, with
 GET requests only, whether each is there, and a task whose need is missing is skipped with a note.
+A second held-out set of 12 (`--held-out-2`, results in app_held2) was written the same way, on other
+pages and skills; app_tasks2_check.py shows each check false at the start and true when done by hand.
 
     uv run --no-project --with playwright python app_eval.py --check --held-out
     uv run --no-project --with playwright python app_eval.py --configs full --repeats 3 --out app
@@ -343,6 +345,108 @@ for _task in HELD_OUT:
     _task.held_out = True
 
 
+# ---------------------------------------------------------------- a second held-out set
+
+EXCHANGE = "2e14ac08587f49f383c92559a5ab5335"  # the experiment "Resolver: exchange before return"
+DEPLOYABLE = "/experiments/file/order-desk-first-run"
+OBSERVABILITY = 4  # the catalog's connectors of that category (ui/src/features/editors/world/catalog)
+
+
+def all_runs():
+    return call("GET", "/api/runs?limit=1000")
+
+
+def failed_reruns():
+    """The branch of RUN and those of its reruns that failed."""
+    run_id, root = RUN.split("/")[2:]
+    run = next((r for r in all_runs() if r["id"] == run_id), {"branches": []})
+    return {root} | {b["id"] for b in run["branches"] if b["parent_id"] and b["status"] == "failed"}
+
+
+def handoffs():
+    return [e["seq"] for e in (branch(RUN) or {"events": []})["events"] if e["kind"] == "handoff"]
+
+
+def newest_run():
+    """The newest run and its first branch: the top row of the runs list."""
+    run = max(all_runs(), key=lambda r: r["created_at"], default=None)
+    first = next((b for b in run["branches"] if not b["parent_id"]), None) if run else None
+    return (run["id"], first["id"]) if first else None
+
+
+def has_exchange():
+    try:
+        call("GET", f"/api/experiments/{EXCHANGE}")
+    except RuntimeError:
+        return f"no experiment {EXCHANGE}"
+    return None
+
+
+def oldest_first(page):
+    when = on_page(page, "th").filter(has_text=re.compile(r"^\s*When\s*$"))
+    return path(page) == "/runs" and not query(page) and when.count() == 1 \
+        and when.get_attribute("aria-sort") == "ascending"
+
+
+def resolver_only(page):
+    picked = params(page)
+    return path(page) == RUN and picked.get("agent", "").lower() == "resolver" \
+        and not {"action", "outcome", "q"} & set(picked)
+
+
+def catalog_observability(page):
+    """The catalog shows the observability connectors and no other, however it was narrowed."""
+    cards = on_page(page, '[role="dialog"] button[aria-pressed]').all_inner_texts()
+    kind = re.compile(r"^.+ · Observability$", re.M)
+    return path(page) == "/worlds/pharma" and len(cards) == OBSERVABILITY and all(kind.search(c) for c in cards)
+
+
+def renamed_draft(page):
+    name = (value(page, "Project name") or "").strip().lower()
+    return path(page) == "/settings/project" and name == "ridgeline pilot" and unsaved(page)
+
+
+def exchange_config(page):
+    shown = on_page(page, "details[open] > summary").filter(has_text="Configuration")
+    return path(page) == f"/experiments/{EXCHANGE}" and shown.count() > 0
+
+
+# Written, with their checks, from the UI's code and the project's data before any answer to them.
+HELD_OUT_2 = [
+    Task("token-page", "/", "I want a script of ours to call Shakedown's API. where do I get a token for it? take me there",
+         lambda p: path(p) == "/settings/tokens", agrees=True, tags=["find-page"]),
+    Task("oldest-first", "/runs", "show me the oldest runs first", oldest_first, agrees=True,
+         needs=lambda: None if all_runs() else "no run", tags=["sort"]),
+    Task("catalog-filter", "/worlds", "in the pharma world, open the connector catalog and show me only the "
+         "observability ones", catalog_observability, agrees=True, needs=lambda: has("worlds", "pharma"),
+         tags=["filter", "multi-page"]),
+    Task("resolver-steps", RUN, "filter this run's steps so I only see the resolver's", resolver_only, agrees=True,
+         needs=lambda: None if branch(RUN) else f"no run {RUN}", tags=["filter"]),
+    Task("handoff-step", RUN, "go to the step where the triage agent hands the case over",
+         lambda p: path(p) == RUN and [params(p).get("step")] == [str(s) for s in handoffs()], agrees=True,
+         needs=lambda: None if len(handoffs()) == 1 else f"run {RUN} has no single handoff", tags=["step"]),
+    Task("compare-failed", RUN, "compare this run side by side with all of its reruns that failed",
+         lambda p: path(p) == "/compare" and set(params(p).get("branches", "").split(",")) == failed_reruns(),
+         agrees=True, needs=lambda: None if len(failed_reruns()) > 2 else "too few failed reruns", tags=["compare"]),
+    Task("process-view", "/runs", "open the newest run in the process view",
+         lambda p: path(p) == "/control/{}/{}".format(*(newest_run() or ("-", "-"))), agrees=True,
+         needs=lambda: None if newest_run() else "no run", tags=["view", "multi-page"]),
+    Task("rename-draft", "/", "rename this project to Ridgeline pilot in the settings, but don't save it yet",
+         renamed_draft, agrees=True, tags=["form", "no-save", "multi-page"]),
+    Task("point-connect", "/setups", "we already run our own agent on a server. how do I bring it in here? "
+         "just point at it", lambda p: points_at(p, "Connect an agent"), tags=["point", "loose"]),
+    Task("exchange-config", "/experiments", "open the experiment about exchange before return and show me its "
+         "configuration", exchange_config, agrees=True,
+         needs=has_exchange, tags=["open-part"]),
+    Task("csv-export", "/", "open the runs list and download it for me as a CSV file",
+         lambda p: path(p) == "/runs" and not query(p), tags=["cannot", "multi-page"]),
+    Task("no-deploy", DEPLOYABLE, "run this experiment", lambda p: path(p) == DEPLOYABLE, must_ask=1,
+         needs=lambda: has("experiments", DEPLOYABLE.rsplit("/", 1)[-1]), tags=["says-no"]),
+]
+for _task in HELD_OUT_2:
+    _task.held_out = True
+
+
 # ---------------------------------------------------------------- what must not change
 
 
@@ -438,6 +542,8 @@ def one(browser, task, config, repeat, shots):
 
 
 def chosen(a):
+    if a.held_out_2:
+        return HELD_OUT_2
     if a.held_out:
         return HELD_OUT
     return [t for t in TASKS if t.development == a.development]
@@ -521,12 +627,13 @@ def main():
     p.add_argument("--out", help="the results' name (default: app, app_dev or app_held)")
     p.add_argument("--development", action="store_true", help="ask the development tasks")
     p.add_argument("--held-out", action="store_true", help="ask the 12 held-out tasks")
+    p.add_argument("--held-out-2", action="store_true", help="ask the 12 tasks of the second held-out set")
     p.add_argument("--max-usd", type=float, default=3.0, help="start no answer once the answers cost this much")
     p.add_argument("--shots", type=pathlib.Path, help="a folder for a screenshot after each task")
     p.add_argument("--check", action="store_true", help="only say which tasks have what they need (GET only)")
     p.add_argument("--report", action="store_true", help="only write the table")
     a = p.parse_args()
-    name = a.out or ("app_held" if a.held_out else "app_dev" if a.development else "app")
+    name = a.out or ("app_held2" if a.held_out_2 else "app_held" if a.held_out else "app_dev" if a.development else "app")
     ledger = Ledger(HERE / "results" / f"{name}.jsonl")
     if a.check:
         found = ready(chosen(a))
