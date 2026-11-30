@@ -10,20 +10,27 @@
 //! last call.
 //!
 //! An estimate prices the tokens the provider's cache served or was given in the last call of
-//! the same conversation, to the same model and within [`WARM`], at the cache-read rate, less a
-//! margin ([`CACHED_SHARE`]); every other prompt token as a cache write, the dearest way to send
-//! it; and the whole answer. A model without a known price is priced like the dearest one in
-//! `docs/prices.toml`, before and after its call, so the limit holds for it too. A server on the
-//! person's own machine (`local:<name>`) costs its declared rate, or nothing.
+//! the same conversation, to the same model and within [`WARM`] of when that call started, at
+//! the cache-read rate, less a margin ([`CACHED_SHARE`]); every other prompt token as a cache
+//! write, the dearest way to send it; and the whole answer. A model on OpenRouter that
+//! `docs/prices.toml` doesn't list is priced from OpenRouter's own list ([`listed`]). Any
+//! other model without a known price is priced like the dearest one in `docs/prices.toml`,
+//! before and after its call, so the limit holds for it too. A server on the person's own
+//! machine (`local:<name>`) costs its declared rate, or nothing.
+//!
+//! The answer's calls ask for [`MAX_TOKENS`], and each keeps back what a last call after it
+//! may cost; the last asks for [`LAST_TOKENS`].
 
 use std::{
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Arc, LazyLock, Mutex, MutexGuard},
     time::{Duration, Instant},
 };
 
 use super::{
+    listed,
     llm::{Failure, Model, Usage},
     models::list_price,
+    tools::MAX_RESULT,
 };
 use crate::{
     prices::{self, CallTokens, Price},
@@ -33,6 +40,15 @@ use crate::{
 /// The most the assistant's own model calls for one question may cost, in dollars, subagents
 /// included. What the runs it starts cost is agreed to call by call.
 pub const MAX_COST_USD: f64 = 3.0;
+/// The most tokens one of the answer's calls asks for.
+pub const MAX_TOKENS: u64 = 16_000;
+/// The most its last call asks for. That call only writes the answer from what was found. In
+/// the 741 questions of our evaluations (`eval/assistant/results`), all the calls of a question
+/// together wrote fewer than 8,000 tokens, Claude's thinking included, which counts toward it.
+pub const LAST_TOKENS: u64 = 8_000;
+/// The most bytes a whole answer adds to what is sent: [`MAX_TOKENS`] at six bytes a token,
+/// for JSON's escapes and a thinking block's signature.
+const REPLY_BYTES: usize = MAX_TOKENS as usize * 6;
 /// How many bytes of a prompt are taken as one token when nobody counted them. Text and JSON in
 /// English take about four; three leaves room.
 const BYTES_PER_TOKEN: usize = 3;
@@ -156,11 +172,7 @@ impl Spending {
 
     /// The same for a decision model's call, which costs at most `most`.
     pub fn hold_decision(&self, most: f64) -> Option<Hold> {
-        let estimate = Estimate {
-            most,
-            unpriced: None,
-        };
-        self.hold_for(estimate, By::Decision)
+        self.hold_for(Estimate::of_reading(most), By::Decision)
     }
 
     fn hold_for(&self, estimate: Estimate, by: By) -> Option<Hold> {
@@ -183,7 +195,8 @@ impl Spending {
     }
 
     /// True when a call of the answer's own that may cost `cost` fits now.
-    pub fn fits(&self, cost: f64) -> bool {
+    #[cfg(test)]
+    fn fits(&self, cost: f64) -> bool {
         self.spent().fits(cost)
     }
 
@@ -219,16 +232,34 @@ pub struct Hold {
 }
 
 impl Hold {
+    /// The most the call can cost, as it was held.
+    pub fn most(&self) -> f64 {
+        self.estimate.most
+    }
+
     /// The call ended with `usage`: its real cost takes the estimate's place. A model without a
     /// price is counted at the dearest one's for the tokens it used.
     pub fn settle(mut self, usage: &Usage) {
         self.open = false;
-        let assumed = match (self.estimate.unpriced, usage.unpriced_calls > 0) {
+        let assumed = match (&self.estimate.unpriced, usage.unpriced_calls > 0) {
             (Some(price), true) => price.call_cost(&tokens_of(usage)),
             _ => 0.0,
         };
         let held = (self.estimate.most, assumed);
         self.spending.book(usage, self.by, held);
+    }
+
+    /// The call was given up before anything of its answer came: it may have been billed for
+    /// its prompt, but for no answer.
+    pub fn unanswered(mut self) {
+        self.open = false;
+        let usage = Usage {
+            calls: 1,
+            cost_usd: self.estimate.prompt,
+            ..Usage::default()
+        };
+        let held = (self.estimate.most, 0.0);
+        self.spending.book(&usage, self.by, held);
     }
 
     /// The call ended as `ended` says: with a reply's usage, or failed. A failure the provider
@@ -266,11 +297,24 @@ fn tokens_of(usage: &Usage) -> CallTokens {
     }
 }
 
-/// The most a call can cost, and for a model without a known price, the price it is counted at.
-#[derive(Debug, Clone, Copy, Default)]
+/// The most a call can cost, the most its prompt alone can, and the price a call is counted at
+/// when its cost isn't reported.
+#[derive(Debug, Clone, Default)]
 pub struct Estimate {
     pub most: f64,
-    unpriced: Option<&'static Price>,
+    prompt: f64,
+    unpriced: Option<Arc<Price>>,
+}
+
+impl Estimate {
+    /// A call of a known price that costs at most `most`, all for what it reads.
+    pub fn of_reading(most: f64) -> Estimate {
+        Estimate {
+            most,
+            prompt: most,
+            unpriced: None,
+        }
+    }
 }
 
 /// A prompt as a call will send it: its tokens, and how many of them the provider's cache holds.
@@ -283,10 +327,13 @@ pub struct Prompt {
 /// How a model's calls are priced for the limit.
 enum Rates {
     Listed(&'static Price),
+    /// A model on OpenRouter the table doesn't list: OpenRouter's own list, at its dearest host.
+    /// A call that reports no cost counts at it too.
+    OpenRouter(Arc<Price>),
     /// A server the person runs (`local:<name>`): its declared rate, or free.
     Local(Option<Rate>),
     /// No known price: the dearest listed model's.
-    Unknown(&'static Price),
+    Unknown(Arc<Price>),
 }
 
 impl Rates {
@@ -294,15 +341,17 @@ impl Rates {
         if model.provider.kind == ProviderKind::Local {
             return Rates::Local(model.provider.rate);
         }
-        match list_price(model) {
-            Some(price) => Rates::Listed(price),
-            None => Rates::Unknown(dearest()),
+        match (list_price(model), listed::price(model)) {
+            (Some(price), _) => Rates::Listed(price),
+            (None, Some(price)) => Rates::OpenRouter(price),
+            (None, None) => Rates::Unknown(DEAREST.clone()),
         }
     }
 
     fn cost(&self, t: &CallTokens) -> f64 {
         match self {
-            Rates::Listed(p) | Rates::Unknown(p) => p.call_cost(t),
+            Rates::Listed(p) => p.call_cost(t),
+            Rates::OpenRouter(p) | Rates::Unknown(p) => p.call_cost(t),
             Rates::Local(None) => 0.0,
             Rates::Local(Some(r)) => {
                 let per = |n: i64, p: f64| n as f64 * p / 1_000_000.0;
@@ -310,14 +359,25 @@ impl Rates {
             }
         }
     }
+
+    /// The price a call that reports no cost is counted at, when it isn't the table's.
+    fn unreported(self) -> Option<Arc<Price>> {
+        match self {
+            Rates::OpenRouter(price) | Rates::Unknown(price) => Some(price),
+            Rates::Listed(_) | Rates::Local(_) => None,
+        }
+    }
 }
 
 /// The dearest model of the built-in table: the price of a model whose price isn't known.
-fn dearest() -> &'static Price {
-    prices::table()
-        .dearest()
-        .expect("docs/prices.toml lists models: a test parses it")
-}
+static DEAREST: LazyLock<Arc<Price>> = LazyLock::new(|| {
+    let dearest = prices::table().dearest();
+    Arc::new(
+        dearest
+            .expect("docs/prices.toml lists models: a test parses it")
+            .clone(),
+    )
+});
 
 /// The most a call to `model` with `prompt` and at most `max_tokens` of answer can cost: the
 /// tokens the cache holds at the cache-read rate, every other prompt token as a cache write,
@@ -331,18 +391,46 @@ pub fn estimate(model: &Model, prompt: Prompt, max_tokens: u64) -> Estimate {
         ..CallTokens::default()
     };
     let rates = Rates::of(model);
+    let read = CallTokens {
+        output: 0,
+        ..tokens
+    };
     Estimate {
         most: rates.cost(&tokens),
-        unpriced: match rates {
-            Rates::Unknown(price) => Some(price),
-            _ => None,
-        },
+        prompt: rates.cost(&read),
+        unpriced: rates.unreported(),
+    }
+}
+
+/// What the answer's next call may cost: as one that leaves room for a last call after it, and
+/// as the last; and what a last call after it may cost.
+#[derive(Debug, Clone)]
+pub struct Next {
+    pub now: Estimate,
+    pub last: Estimate,
+    pub then: f64,
+}
+
+/// What the answer's next call, to `model` with a prompt of `bytes` as `measured` counts it,
+/// may cost; and what a last call after it may cost, after a whole answer and a whole result
+/// more, at the dearest of the models it may use by then (`later`).
+pub fn next(measured: &Measured, (model, bytes): (&Model, usize), later: &[&Model]) -> Next {
+    let cost = |model: &Model, bytes, max| estimate(model, measured.prompt(model, bytes), max);
+    let after = bytes + REPLY_BYTES + MAX_RESULT;
+    let then = (later.iter())
+        .map(|model| cost(model, after, LAST_TOKENS).most)
+        .fold(0.0, f64::max);
+    Next {
+        now: cost(model, bytes, MAX_TOKENS),
+        last: cost(model, bytes, LAST_TOKENS),
+        then,
     }
 }
 
 /// A conversation's prompt as the provider last counted it: its tokens, its size in bytes then,
-/// what its cache held after that call, which model made it, and when. A later prompt is that,
-/// and the bytes added since at [`BYTES_PER_TOKEN`].
+/// what its cache held after that call, which model made it, and when that call started (the
+/// cache's minutes count from when it read the prompt). A later prompt is that, and the bytes
+/// added since at [`BYTES_PER_TOKEN`].
 #[derive(Debug, Clone, Default)]
 pub struct Measured {
     tokens: i64,
@@ -372,15 +460,15 @@ impl Measured {
         }
     }
 
-    /// Takes the count of a call to `model` whose prompt had `bytes`.
-    pub fn counted(&mut self, model: &Model, usage: &Usage, bytes: usize) {
+    /// Takes the count of a call to `model` whose prompt had `bytes`, made at `started`.
+    pub fn counted(&mut self, model: &Model, usage: &Usage, (bytes, started): (usize, Instant)) {
         if usage.prompt_tokens() > 0 {
             *self = Measured {
                 tokens: usage.prompt_tokens(),
                 bytes,
                 cached: usage.cache_read_tokens + usage.cache_write_tokens,
                 model: model.label(),
-                at: Some(Instant::now()),
+                at: Some(started),
             };
         }
     }

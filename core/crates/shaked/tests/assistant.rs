@@ -16,6 +16,8 @@ mod escalate;
 mod kit;
 #[path = "assistant/servers.rs"]
 mod servers;
+#[path = "assistant/spend.rs"]
+mod spend;
 
 use std::time::Duration;
 

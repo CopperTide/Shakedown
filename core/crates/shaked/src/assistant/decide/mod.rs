@@ -24,7 +24,11 @@ pub mod run;
 pub mod skill;
 mod windows;
 
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashMap,
+    sync::{LazyLock, Mutex},
+    time::{Duration, Instant},
+};
 
 use serde_json::Value;
 
@@ -72,6 +76,18 @@ impl Decider {
         Some(Decider { provider })
     }
 
+    /// The base URL it is asked at.
+    fn base(&self) -> &str {
+        &self.provider.endpoint.base
+    }
+
+    /// The version of the model that last answered at this base since shaked started, as the
+    /// model said it (`typesafe/jev-1.14-20261014`).
+    fn latest(&self) -> Option<String> {
+        let latest = LATEST.lock().unwrap_or_else(|e| e.into_inner());
+        latest.get(self.base()).cloned()
+    }
+
     /// The answers to `call` within `limit`; `None` when there are none to trust, or when the
     /// question can't pay for it. It is tried once. It first holds the most it can cost; its
     /// reported cost then takes that place, as for any helper's call.
@@ -80,13 +96,13 @@ impl Decider {
         http: &reqwest::Client,
         call: &Call,
         (spending, limit): (&Spending, Duration),
-    ) -> Option<Answers> {
+    ) -> Option<Given> {
         let hold = spending.hold_decision(most(call.body().len()))?;
         let asking = self.ask_once(http, call, hold);
         tokio::time::timeout(limit, asking).await.ok()?
     }
 
-    async fn ask_once(&self, http: &reqwest::Client, call: &Call, hold: Hold) -> Option<Answers> {
+    async fn ask_once(&self, http: &reqwest::Client, call: &Call, hold: Hold) -> Option<Given> {
         let started = Instant::now();
         let request = (self.provider.raw_post(http, PATH))
             .header("content-type", "application/json")
@@ -100,9 +116,38 @@ impl Decider {
         };
         // Until its cost is known, the hold keeps its estimate.
         let mut given = read(response).await?;
-        hold.settle(&usage(&given, started)?);
-        is_ours(given["model"].as_str()?).then(|| call.answers(given["answers"].take()))?
+        settle(hold, usage(&given, started)?)?;
+        let version = given["model"].as_str().filter(|m| is_ours(m))?.to_string();
+        let answers = call.answers(given["answers"].take())?;
+        (LATEST.lock().unwrap_or_else(|e| e.into_inner()))
+            .insert(self.base().to_string(), version.clone());
+        Some(Given { answers, version })
     }
+}
+
+/// The version of the model that last answered at each base URL, since shaked started.
+static LATEST: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Mutex::default);
+
+/// Answers, and the model that gave them, with the date of its version when it said one.
+struct Given {
+    answers: Answers,
+    version: String,
+}
+
+/// Puts the cost `used` reports in the place of `hold`'s estimate; `None`, keeping the estimate,
+/// when it reports more than the call can cost: then nothing in the answer is trusted.
+fn settle(hold: Hold, used: Usage) -> Option<()> {
+    if used.cost_usd > hold.most() {
+        eprintln!(
+            "shaked: the decision model reported ${} for a call that can cost at most ${:.6}; \
+             its answers are not used, and the call counts at that most",
+            used.cost_usd,
+            hold.most()
+        );
+        return None;
+    }
+    hold.settle(&used);
+    Some(())
 }
 
 /// The most a call of `bytes` can cost: a token is at least one byte, and the model reads no

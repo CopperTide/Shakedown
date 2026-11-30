@@ -368,3 +368,51 @@ fn the_person_is_told_how_many_steps_were_checked() {
 fn a_run_without_agent_steps_has_no_calls() {
     assert!(calls(&run_of(0, "")).is_empty());
 }
+
+/// Answers are kept for the base they came from and the dated version that gave them: a proxy's
+/// or a mock's are never used for the real API, nor an old version's for a new one.
+#[test]
+fn answers_are_kept_by_base_and_version() {
+    let (real, proxy) = ("https://openrouter.ai/api", "http://127.0.0.1:9/api");
+    let (old, new) = ("typesafe/jev-1.14-20261014", "typesafe/jev-1.14-20261201");
+    let body = "{\"model\":\"typesafe/jev-1.14\"}";
+    let keys = [
+        kept_key(real, old, body),
+        kept_key(proxy, old, body),
+        kept_key(real, new, body),
+        kept_key(real, old, "{}"),
+    ];
+    for (i, key) in keys.iter().enumerate() {
+        assert!(!keys[..i].contains(key), "{i}");
+    }
+    assert_eq!(kept_key(real, old, body), keys[0]);
+}
+
+/// A run of 5,000 steps takes a while to make into calls. That is done on a thread of its own:
+/// meanwhile the task that reads the run goes on, as a timer on the same task shows.
+#[tokio::test(flavor = "current_thread")]
+async fn a_long_runs_checks_are_made_apart_from_the_read() {
+    let mut events: Vec<_> = (1..=5_000)
+        .map(|seq| tool_call(seq, &"x".repeat(300)))
+        .collect();
+    events.push(failed_check(5_001));
+    let trace = std::sync::Arc::new(trace(&["a"], events));
+    let started = std::time::Instant::now();
+    let inline = calls(&FailedRun::of(&trace).unwrap()).len();
+    let blocked = started.elapsed();
+    let mut preparing = std::pin::pin!(prepare(trace));
+    let mut longest = Duration::ZERO;
+    let prepared = loop {
+        let tick = std::time::Instant::now();
+        tokio::select! {
+            prepared = &mut preparing => break prepared.unwrap(),
+            () = tokio::time::sleep(Duration::from_millis(1)) => {
+                longest = longest.max(tick.elapsed());
+            }
+        }
+    };
+    assert_eq!(prepared.calls.len(), inline);
+    assert_eq!(inline, MAX_CALLS);
+    // 259 ms made at once and 2.3 ms apart, on a debug build.
+    assert!(longest * 10 < blocked, "{longest:?} of {blocked:?}");
+}

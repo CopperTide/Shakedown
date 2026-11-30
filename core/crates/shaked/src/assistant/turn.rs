@@ -23,18 +23,16 @@ use super::{
     brief, compact, decide,
     hands::Tab,
     kit::Kit,
+    listed,
     llm::{self, Call, Delta, Failure, Model, Reply, Stop},
     models::{Models, NO_MODEL},
     options::{Options, Routing, Tier},
     prompt,
     router::{route, Asked, Plan, ReadFirst},
     screen::{Screen, Seen},
-    session::Session,
-    spending::{bytes_of, estimate, Estimate, Measured, Spending},
-    tools::{
-        tool_result, unusable, Needs, Outcome, Proposal, Told, Toolbox, MAX_RESULT, MAX_SHOWN,
-        READ_RUN,
-    },
+    session::{Keep, Session},
+    spending::{self, bytes_of, Hold, Measured, Next, Spending, LAST_TOKENS, MAX_TOKENS},
+    tools::{tool_result, unusable, Needs, Outcome, Proposal, Told, Toolbox, MAX_SHOWN, READ_RUN},
     transcript::{
         Approval, Body, CallOutcome, Decisions, End, Subagent, Switched, ToolItem, ToolState,
     },
@@ -43,10 +41,6 @@ use crate::{app::AppState, auth::Caller, text::cut_chars};
 
 /// The most model calls one question takes.
 const MAX_STEPS: usize = 40;
-const MAX_TOKENS: u64 = 16_000;
-/// The most bytes a whole answer adds to what is sent: [`MAX_TOKENS`] at six bytes a token,
-/// for JSON's escapes and a thinking block's signature.
-const REPLY_BYTES: usize = MAX_TOKENS as usize * 6;
 /// How many calls that end in an error make the fast tier hand the answer to the main one.
 const ESCALATE_ERRORS: usize = 3;
 /// After how many model calls the fast tier hands the answer to the main one.
@@ -61,11 +55,6 @@ current version, then make the call again if it still makes sense.";
 const UNKNOWN: &str =
     "This broke while it was running, so its outcome is unknown. Check what is there \
 before you make it again.";
-/// Why a call that no longer fits isn't made.
-const AT_LIMIT: &str = "This question has reached its spending limit. Ask again to go on.";
-/// What takes the place of results the last call can't pay to read.
-const LEFT_OUT: &str = "This result was left out: the question is at its spending limit, and \
-this is its last call. Answer with what you have, and say what is still open.";
 /// How much of the last answer a router is shown, in characters.
 const MAX_CONTEXT: usize = 600;
 
@@ -145,6 +134,17 @@ struct Made {
     item: u64,
 }
 
+/// Why one of the answer's calls wasn't answered.
+enum Missed {
+    /// Not even a last call fits in what the question may still spend: it isn't made.
+    Limit,
+    Failed(Failure),
+}
+
+/// A call of the answer's own: its tier, the tools it is offered, and whether it must be the
+/// last.
+type Asking<'a> = (Tier, &'a [Value], bool);
+
 impl Turn {
     /// Shows the question, once. An answer can end while its screen is still looked up, and a
     /// page that asked waits to see its question.
@@ -208,6 +208,7 @@ impl Turn {
             return self.fail(NO_MODEL, false);
         };
         let models = models.routed_by(self.options.fast_router);
+        listed::load(&self.state.http, models.all()).await;
         let tools = self.toolbox(&models, &question.tab);
         self.ready(&models, &tools).await;
         let kit = Kit::of(&tools.ctx().project).await;
@@ -370,14 +371,14 @@ impl Turn {
         let mut made_before = HashSet::new();
         for step in 1..=MAX_STEPS {
             tier = self.tier_for(&models, tier, step, (seen, question)).await;
-            let Some(last) = self.next_call(&models, tier, &specs, step == MAX_STEPS) else {
-                self.say_limit();
-                return End::Limit;
-            };
-            let call = (tier, specs.as_slice(), last);
-            let reply = match self.call_or_switch(&mut models, tools, call).await {
-                Ok(reply) => reply,
-                Err(f) => return self.fail(f.message, f.retry),
+            let call = (tier, specs.as_slice(), step == MAX_STEPS);
+            let (reply, last) = match self.call_or_switch(&mut models, tools, call).await {
+                Ok(called) => called,
+                Err(Missed::Limit) => {
+                    self.say_limit();
+                    return End::Limit;
+                }
+                Err(Missed::Failed(f)) => return self.fail(f.message, f.retry),
             };
             if let Some(end) = self.unfinished(&reply) {
                 return end;
@@ -430,7 +431,9 @@ impl Turn {
     }
 
     /// The tier of model call `step`: the router's choice before every call with
-    /// `Routing::Step`, else the tier so far, unless the fast tier struggles.
+    /// `Routing::Step` (which waits while its model can't take over the tool loop, see
+    /// [`Turn::may_switch`]), else the tier so far, unless the fast tier struggles. A struggling
+    /// one hands over at once: waiting for the loop to end would be waiting for the answer.
     async fn tier_for(
         &self,
         models: &Models,
@@ -439,7 +442,11 @@ impl Turn {
         (seen, question): (&Seen, &str),
     ) -> Tier {
         if step > 1 && self.routed_each_step() {
-            return self.next_tier(models, tier, seen, question).await;
+            let next = self.next_tier(models, tier, seen, question).await;
+            return match self.may_switch(models, tier, next) {
+                true => next,
+                false => tier,
+            };
         }
         let Some(why) = self.struggles(tier, step) else {
             return tier;
@@ -503,75 +510,93 @@ impl Turn {
         }
     }
 
+    /// True when the router's pick for the next call may take over from `from` now. A model
+    /// that thinks can take over a tool loop only as words, which loses the calls' own form: not
+    /// worth it for a pick that may change again at the next call, so it waits until the loop
+    /// ends. Escalation, which happens once, and a provider that fails don't wait.
+    fn may_switch(&self, models: &Models, from: Tier, to: Tier) -> bool {
+        let (from, to) = (models.at(from), models.at(to));
+        from.label() == to.label() || !to.is_claude() || !self.session.in_tool_loop()
+    }
+
     /// Calls the model; when its provider fails, goes on with the backup, if there is one.
     async fn call_or_switch(
         &self,
         models: &mut Models,
         tools: &Toolbox,
-        (tier, specs, last): (Tier, &[Value], bool),
-    ) -> Result<Reply, Failure> {
-        let failure = match self.call(models, tier, specs, last).await {
-            Ok(reply) => return Ok(reply),
-            Err(f) => f,
+        call: Asking<'_>,
+    ) -> Result<(Reply, bool), Missed> {
+        let failure = match self.call(models, tools, call).await {
+            Err(Missed::Failed(f)) => f,
+            other => return other,
         };
         let Some(backup) = models.backup.take() else {
-            return Err(failure);
+            return Err(Missed::Failed(failure));
         };
-        let to = backup.at(tier).label();
+        let to = backup.at(call.0).label();
         self.session.show(Body::Notice {
             text: format!("{} Going on with {to} instead.", failure.message),
             error: false,
             retry: false,
-            switched: Some(Switched::to(tier, to)),
+            switched: Some(Switched::to(call.0, to)),
         });
         *models = *backup;
         tools.use_models(models);
-        self.call(models, tier, specs, last).await
+        self.call(models, tools, call).await
     }
 
-    /// Whether the next call must be the last, or `None` when not even a last one fits: what it
-    /// may cost and, unless it is the last anyway, what a last call after it may cost. A last
-    /// call that can't pay to read the results of the step before is made without them, on what
-    /// was kept back for it. The model is told when it is the last.
-    fn next_call(&self, models: &Models, tier: Tier, specs: &[Value], last: bool) -> Option<bool> {
-        let (now, then) = self.estimates(models, tier, specs);
-        let fits_without = || {
-            self.session.leave_out_results(LEFT_OUT)
-                && self
-                    .spending
-                    .fits(self.estimates(models, tier, specs).0.most)
-        };
-        let last = match () {
-            _ if !last && self.spending.fits(now.most + then) => false,
-            _ if self.spending.fits(now.most) => true,
-            _ if fits_without() => true,
-            _ => return None,
-        };
-        if last {
-            let text = json!({"type": "text", "text": prompt::LAST_STEP});
-            self.session.push("user", vec![text]);
+    /// Holds what the next call may cost, and keeps back what a last call after it may cost.
+    /// When that doesn't fit, or it must be the `last`, it is the last: the model is told so,
+    /// and when even that doesn't fit, what it can't pay to read of the step before is
+    /// shortened, to its start and then to a line ([`Keep`]). The hold, and whether the call is
+    /// the last; `None` when not even a last call fits.
+    fn held(&self, models: &Models, tools: &Toolbox, call: Asking<'_>) -> Option<(Hold, bool)> {
+        let (tier, specs, last) = call;
+        if !last && !self.told_last() {
+            let next = self.next(models, (tier, specs), false);
+            if let Some(hold) = self.spending.hold_own(next.now, Some(next.then)) {
+                return Some((hold, false));
+            }
         }
-        Some(last)
+        let reads = |name: &str, input: &Value| tools.only_reads(name, input);
+        for keep in [None, Some(Keep::Start), Some(Keep::Line)] {
+            let shortened = keep.is_some_and(|keep| self.session.leave_out_results(keep, &reads));
+            let next =
+                (keep.is_none() || shortened).then(|| self.next(models, (tier, specs), true));
+            if let Some(hold) = next.and_then(|next| self.spending.hold_own(next.last, None)) {
+                self.tell_last();
+                return Some((hold, true));
+            }
+        }
+        None
     }
 
-    /// What the next call, to the model of `tier`, may cost; and what a last call after it may
-    /// cost, after a whole answer and a whole result more, at the dearest model the answer may
-    /// use by then.
-    fn estimates(&self, models: &Models, tier: Tier, specs: &[Value]) -> (Estimate, f64) {
+    /// True once the model is told that its next call is the last.
+    fn told_last(&self) -> bool {
         let messages = self.session.messages();
-        let bytes = bytes_of(prompt::system(&self.options), specs, &messages);
-        let measured = self
-            .measured
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
-        let cost =
-            |model: &Model, bytes| estimate(model, measured.prompt(model, bytes), MAX_TOKENS);
-        let later = bytes + REPLY_BYTES + MAX_RESULT;
-        let then = (self.reachable(models, tier).into_iter())
-            .map(|model| cost(model, later).most)
-            .fold(0.0, f64::max);
-        (cost(models.at(tier), bytes), then)
+        let last = messages.last().filter(|m| m["role"] == "user");
+        last.is_some_and(|m| m["content"][0]["text"] == prompt::LAST_STEP)
+    }
+
+    /// Tells the model that its next call is the last, once.
+    fn tell_last(&self) {
+        if !self.told_last() {
+            self.session.push("user", vec![last_step()]);
+        }
+    }
+
+    /// What the next call, to the model of `tier` with `specs`, may cost, and a last call after
+    /// it; as the `last`, with the words that say so, once they are added.
+    fn next(&self, models: &Models, (tier, specs): (Tier, &[Value]), last: bool) -> Next {
+        let messages = self.session.messages();
+        let mut bytes = bytes_of(prompt::system(&self.options), specs, &messages);
+        if last && !self.told_last() {
+            let turn = json!({"role": "user", "content": [last_step()]});
+            bytes += turn.to_string().len() + 1;
+        }
+        let measured = self.measured.lock().unwrap_or_else(|e| e.into_inner());
+        let later = self.reachable(models, tier);
+        spending::next(&measured, (models.at(tier), bytes), &later)
     }
 
     /// The models the answer may use from `tier` on: any tier when the router picks one before
@@ -597,39 +622,43 @@ impl Turn {
         });
     }
 
-    /// One model call, its words shown as they come. It first holds what it may cost, and
-    /// keeps back what a last call after it may cost, unless it is the `last`.
+    /// One model call, its words shown as they come, once what it may cost is held
+    /// ([`Turn::held`]): the reply, and whether the call was the last.
     async fn call(
         &self,
         models: &Models,
-        tier: Tier,
-        specs: &[Value],
-        last: bool,
-    ) -> Result<Reply, Failure> {
+        tools: &Toolbox,
+        asking: Asking<'_>,
+    ) -> Result<(Reply, bool), Missed> {
+        let (tier, specs, _) = asking;
         let model = models.at(tier);
         self.session.use_model(&model.label(), model.is_claude());
-        let (now, then) = self.estimates(models, tier, specs);
-        let hold = (self.spending.hold_own(now, (!last).then_some(then)))
-            .ok_or_else(|| Failure::fatal(AT_LIMIT))?;
+        let (hold, last) = self.held(models, tools, asking).ok_or(Missed::Limit)?;
         let messages = self.session.messages();
         let call = Call {
             model,
             tools: specs,
             system: prompt::system(&self.options),
             messages: &messages,
-            max_tokens: MAX_TOKENS,
+            max_tokens: if last { LAST_TOKENS } else { MAX_TOKENS },
             cache: self.options.cache,
             schema: None,
         };
-        let mut open = None;
-        let mut show = |delta: Delta| open = Some(self.stream(open, delta));
-        let reply = llm::call(&self.state.stream_http, &call, &mut show).await;
+        let started = Instant::now();
+        let reply = self.streamed(&call).await;
         hold.ended(reply.as_ref().map(|r| &r.usage));
-        let reply = reply?;
+        let reply = reply.map_err(Missed::Failed)?;
         let bytes = bytes_of(call.system, specs, &messages);
         let mut measured = self.measured.lock().unwrap_or_else(|e| e.into_inner());
-        measured.counted(model, &reply.usage, bytes);
-        Ok(reply)
+        measured.counted(model, &reply.usage, (bytes, started));
+        Ok((reply, last))
+    }
+
+    /// `call`'s reply, its words shown as they come.
+    async fn streamed(&self, call: &Call<'_>) -> Result<Reply, Failure> {
+        let mut open = None;
+        let mut show = |delta: Delta| open = Some(self.stream(open, delta));
+        llm::call(&self.state.stream_http, call, &mut show).await
     }
 
     /// Shows a piece of an answer: in the item that is growing (`open`: its id, and whether it
@@ -820,7 +849,7 @@ impl Turn {
             t.state = state_of(outcome.ok);
             t.result = Some(shown(&outcome));
         });
-        (outcome.ok, outcome.text)
+        (outcome.ok, outcome.read(usize::MAX))
     }
 
     fn show_call(&self, name: &str, input: &Value, state: ToolState) -> u64 {
@@ -875,6 +904,11 @@ fn frame(options: &Options, specs: &[Value]) -> String {
     hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
 
+/// The words that tell the model its next call is the last.
+fn last_step() -> Value {
+    json!({"type": "text", "text": prompt::LAST_STEP})
+}
+
 /// The call that reads `what`, if what it needs is open.
 fn first_call(what: ReadFirst, plan: &Plan, seen: &Seen) -> Option<(&'static str, Value)> {
     Some(match what {
@@ -922,9 +956,10 @@ fn last_answer(messages: &[Value]) -> String {
 /// What the model reads of a call the person agreed to. Some results show the change again, which
 /// reads like a proposal that still waits, so a call that worked says first that it is done.
 fn told(outcome: Outcome) -> (bool, String) {
+    let text = outcome.read(usize::MAX);
     match outcome.ok {
-        true => (true, format!("{AGREED}\n{}", outcome.text)),
-        false => (false, outcome.text),
+        true => (true, format!("{AGREED}\n{text}")),
+        false => (false, text),
     }
 }
 

@@ -8,7 +8,7 @@
 //! [`Hider::window`]: the part of a value at a cut edge is hidden too.
 //!
 //! A value is hidden whole, word by word (`Bearer <token>` is two words), percent-encoded, as
-//! JSON text, and in base64 when it is small; a word that is base64 is also hidden decoded, and
+//! JSON text (also with PHP's `\/` and Go's `&`), and in base64 when it is small; a word that is base64 is also hidden decoded, and
 //! so are the parts of it around a `:` (a `Basic` header's user and password), and a URL's
 //! sign-in. shaked's own tokens are hidden too. A key of a JSON object is never changed: an
 //! entry whose key holds a value is left out, and counted.
@@ -148,23 +148,31 @@ fn longest_part(needle: &str, at_edge: impl Fn(&str) -> bool, prefix: bool) -> O
     parts.find(|p| at_edge(p)).map(str::len)
 }
 
-/// True for a program's variable that holds a secret: its name says so (it has `TOKEN`, `KEY`,
-/// `SECRET`, `PASSWORD`, `PASSWD`, `AUTH`, `COOKIE` or `CREDENTIAL` in it, in any case), it is
-/// a URL with a sign-in, or its value looks random ([`looks_random`]). A path, a URL without a
-/// sign-in, a zone or a mode isn't.
+/// True for a program's variable that holds a secret: its name says so, it is a URL with a
+/// sign-in, or its value looks random ([`looks_random`]). A path, a URL without a sign-in, a
+/// zone or a mode isn't.
+///
+/// A name says so, in any case, when it has `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`,
+/// `PASSPHRASE`, `AUTH`, `COOKIE` or `CREDENTIAL` in it, or when one of its parts (between `_`,
+/// `-` or `.`) is `PASS`, `PWD`, `PIN`, `PRIVATE`, `SESSION` or `DSN`: `DB_PASS` is secret,
+/// `COMPASS` and `SPIN_MODE` aren't.
 pub fn secret_variable(name: &str, value: &str) -> bool {
-    const NAMES: [&str; 8] = [
+    const IN: [&str; 9] = [
         "TOKEN",
         "KEY",
         "SECRET",
         "PASSWORD",
         "PASSWD",
+        "PASSPHRASE",
         "AUTH",
         "COOKIE",
         "CREDENTIAL",
     ];
+    const PARTS: [&str; 6] = ["PASS", "PWD", "PIN", "PRIVATE", "SESSION", "DSN"];
     let name = name.to_ascii_uppercase();
-    NAMES.iter().any(|n| name.contains(n)) || signs_in(value) || random_part(value)
+    let mut parts = name.split(|c: char| !c.is_ascii_alphanumeric());
+    let named = IN.iter().any(|n| name.contains(n)) || parts.any(|p| PARTS.contains(&p));
+    named || signs_in(value) || random_part(value)
 }
 
 /// True for a URL that carries a user or a password.
@@ -239,18 +247,41 @@ fn sign_in(part: &str) -> Vec<String> {
     ]
 }
 
-/// `part` as it is, percent-encoded (both cases of hex), as JSON text, and in base64 if small.
+/// `part` as it is, percent-encoded (both cases of hex), as JSON text as serde, PHP and Go
+/// write it, and in base64 if small.
 fn encoded(part: &str) -> Vec<String> {
     let json = serde_json::to_string(part).unwrap_or_default();
+    let json = json.trim_matches('"');
     let mut out = vec![
         part.to_string(),
         percent(part, true),
         percent(part, false),
-        json.trim_matches('"').to_string(),
+        json.to_string(),
+        json_escaped(json, |c| c == '/' || !c.is_ascii()),
+        json_escaped(json, |c| "<>&\u{2028}\u{2029}".contains(c)),
     ];
     if part.len() <= MAX_ENCODED {
         let engines = [&STANDARD, &STANDARD_NO_PAD, &URL_SAFE, &URL_SAFE_NO_PAD];
         out.extend(engines.iter().map(|e| e.encode(part)));
+    }
+    out
+}
+
+/// JSON text `json` (serde's) with each character `escapes` names escaped as another writer
+/// does: `/` as `\/` (PHP), any other as `\u` and four lowercase hex digits (PHP for what isn't
+/// ASCII, Go for `<`, `>`, `&` and the line separators).
+fn json_escaped(json: &str, escapes: impl Fn(char) -> bool) -> String {
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        match c {
+            '/' if escapes(c) => out.push_str("\\/"),
+            _ if escapes(c) => {
+                for unit in c.encode_utf16(&mut [0; 2]) {
+                    out.push_str(&format!("\\u{unit:04x}"));
+                }
+            }
+            _ => out.push(c),
+        }
     }
     out
 }

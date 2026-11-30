@@ -1,5 +1,6 @@
 //! A scripted OpenAI-compatible server shaped like vLLM's gpt-oss answers (v0.32.0 `ChatMessage`:
 //! the thought in `reasoning`), standing in for a model in tests only.
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -12,6 +13,7 @@ use serde_json::{json, Value};
 use tokio::sync::oneshot;
 
 use super::fake_decisions::Decisions;
+use super::fake_prices::Prices;
 
 /// A request the server got.
 #[derive(Debug, Clone)]
@@ -31,6 +33,11 @@ pub struct FakeLlm {
     pub answers: Arc<Mutex<Vec<(u16, Value)>>>,
     /// Its decisions API, which counts in none of the above.
     pub decisions: Decisions,
+    /// Its lists of the hosts of a model and their prices; in none of the above either.
+    pub prices: Prices,
+    /// The status Claude's own API (`/v1/messages`) answers with, for [`fake_streaming_llm`]:
+    /// 401 until it is set.
+    pub claude: Arc<AtomicU16>,
     _stop: oneshot::Sender<()>,
 }
 
@@ -63,17 +70,26 @@ pub async fn fake_llm(answers: Vec<(u16, Value)>) -> FakeLlm {
     serve(app, seen, answers).await
 }
 
+/// The answers of a scripted server, in order.
+type Answers = Arc<Mutex<Vec<(u16, Value)>>>;
+
 /// Serves `app` on a free port until the server is dropped.
-async fn serve(
+async fn serve(app: Router, seen: Arc<Mutex<Vec<Seen>>>, answers: Answers) -> FakeLlm {
+    serve_with(app, seen, answers, Arc::new(AtomicU16::new(401))).await
+}
+
+/// [`serve`], with the status Claude's own API answers with.
+async fn serve_with(
     app: Router,
     seen: Arc<Mutex<Vec<Seen>>>,
-    answers: Arc<Mutex<Vec<(u16, Value)>>>,
+    answers: Answers,
+    claude: Arc<AtomicU16>,
 ) -> FakeLlm {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}/v1", l.local_addr().unwrap());
     let (stop, stopped) = oneshot::channel::<()>();
-    let decisions = Decisions::default();
-    let app = app.merge(decisions.router());
+    let (decisions, prices) = (Decisions::default(), Prices::default());
+    let app = app.merge(decisions.router()).merge(prices.router());
     let serve = axum::serve(l, app).with_graceful_shutdown(async {
         let _ = stopped.await;
     });
@@ -83,6 +99,8 @@ async fn serve(
         seen,
         answers,
         decisions,
+        prices,
+        claude,
         _stop: stop,
     }
 }
@@ -142,7 +160,8 @@ async fn answer(State(s): State<Script>, headers: HeaderMap, Json(body): Json<Va
 
 /// [`fake_llm`] for a client that streams: a 200 answer is sent as server-sent events, its text
 /// in two pieces, its tool calls whole, then its finish reason and usage. Claude's own API
-/// (`/v1/messages`) refuses the key (401), as a provider does before it runs the model.
+/// (`/v1/messages`) refuses the key (401), as a provider does before it runs the model, or
+/// fails with the status [`FakeLlm::claude`] is set to.
 pub async fn fake_streaming_llm(answers: Vec<(u16, Value)>) -> FakeLlm {
     let seen = Arc::new(Mutex::new(vec![]));
     let script = Script {
@@ -150,16 +169,20 @@ pub async fn fake_streaming_llm(answers: Vec<(u16, Value)>) -> FakeLlm {
         seen: seen.clone(),
     };
     let answers = script.answers.clone();
-    let refused = || async {
+    let claude = Arc::new(AtomicU16::new(401));
+    let status = claude.clone();
+    let refused = move || async move {
+        let status = StatusCode::from_u16(status.load(Ordering::Relaxed)).unwrap();
         let error = json!({"type": "error", "error": {"type": "authentication_error",
             "message": "invalid x-api-key"}});
-        (StatusCode::UNAUTHORIZED, Json(error))
+        // Tried again at once, so a test doesn't wait out the backoff.
+        (status, [("retry-after", "0")], Json(error))
     };
     let app = Router::new()
         .route("/v1/chat/completions", post(stream_answer))
         .route("/v1/messages", post(refused))
         .with_state(script);
-    serve(app, seen, answers).await
+    serve_with(app, seen, answers, claude).await
 }
 
 async fn stream_answer(
@@ -215,9 +238,11 @@ async fn stream_answer_with(
         at: Instant::now(),
     });
     tokio::time::sleep(wait).await;
-    match status {
+    let status = StatusCode::from_u16(status).unwrap();
+    match status.as_u16() {
         200 => streamed(&answer),
-        _ => (StatusCode::from_u16(status).unwrap(), Json(answer)).into_response(),
+        // A failure that is tried again is tried at once, so a test doesn't wait out the backoff.
+        _ => (status, [("retry-after", "0")], Json(answer)).into_response(),
     }
 }
 

@@ -18,6 +18,7 @@ mod turns;
 mod ui;
 
 pub use imports::Planned;
+pub use turns::Keep;
 
 use super::{
     hands::{Given, Requests},
@@ -356,10 +357,17 @@ impl Session {
         }
     }
 
-    /// Puts `text` in place of the results of the step before, for a last call that can't pay
-    /// to read them; true when there were any. They weren't sent yet, so the cache is whole.
-    pub fn leave_out_results(&self, text: &str) -> bool {
-        turns::leave_out_results(&mut self.state().saved.messages, text)
+    /// True while a tool loop is open: the answer's last call asked for tools, and no plain
+    /// question came since.
+    pub fn in_tool_loop(&self) -> bool {
+        turns::in_tool_loop(&self.state().saved.messages)
+    }
+
+    /// Shortens the results of the step before whose calls only `reads`, as `keep` says, for a
+    /// last call that can't pay to read them; true when it changed any. They weren't sent yet,
+    /// so the cache is whole. A result of a call that changes something stays whole.
+    pub fn leave_out_results(&self, keep: Keep, reads: &dyn Fn(&str, &Value) -> bool) -> bool {
+        turns::leave_out_results(&mut self.state().saved.messages, keep, reads)
     }
 
     /// Starts over from `messages`: the only time what the model is sent isn't just added to.
@@ -656,25 +664,27 @@ mod tests {
         assert_eq!(s.messages()[0]["content"], text);
     }
 
+    /// A question, and a tool loop of one call that thought first.
+    fn looped(s: &Session) {
+        s.push("user", vec![json!({"type": "text", "text": "Why?"})]);
+        s.push(
+            "assistant",
+            vec![
+                json!({"type": "thinking", "thinking": "hm", "signature": "x"}),
+                json!({"type": "tool_use", "id": "t1", "name": "runs_steps", "input": {}}),
+            ],
+        );
+        s.push(
+            "user",
+            vec![json!({"type": "tool_result", "tool_use_id": "t1", "content": "ok"})],
+        );
+    }
+
     /// A model that thinks and takes over in the middle of a tool loop gets the loop as words,
     /// so no call is left open without the thinking that made it; one that doesn't think gets
     /// the calls as they are.
     #[test]
     fn a_thinking_model_that_takes_over_mid_loop_gets_the_loop_as_words() {
-        let looped = |s: &Session| {
-            s.push("user", vec![json!({"type": "text", "text": "Why?"})]);
-            s.push(
-                "assistant",
-                vec![
-                    json!({"type": "thinking", "thinking": "hm", "signature": "x"}),
-                    json!({"type": "tool_use", "id": "t1", "name": "runs_steps", "input": {}}),
-                ],
-            );
-            s.push(
-                "user",
-                vec![json!({"type": "tool_result", "tool_use_id": "t1", "content": "ok"})],
-            );
-        };
         let s = session();
         s.use_model("anthropic:haiku", true);
         looped(&s);
@@ -684,12 +694,14 @@ mod tests {
             "not thinking"
         );
         s.use_model("anthropic:sonnet", true);
-        let sent = json!(s.messages()).to_string();
-        assert!(
-            !sent.contains("tool_use") && !sent.contains("thinking"),
-            "{sent}"
+        let sent = s.messages();
+        assert!(!json!(sent).to_string().contains("thinking"));
+        assert_eq!(
+            sent[1]["content"][0]["text"],
+            "[I called runs_steps (t1) with {}]"
         );
-        assert!(sent.contains("[runs_steps (t1) answered: ok]"), "{sent}");
+        let result = "<call_result of=\"runs_steps (t1)\" ended=\"done\">\nok\n</call_result>";
+        assert_eq!(sent[2]["content"][0]["text"], result);
     }
 
     /// After a restart, only a call that still waited (or got a no) is said never to have run.

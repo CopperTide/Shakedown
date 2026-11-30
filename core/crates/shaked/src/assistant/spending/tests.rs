@@ -15,10 +15,7 @@ fn cost(spending: &Spending) -> f64 {
 
 /// An estimate of `most` for a priced model.
 fn est(most: f64) -> Estimate {
-    Estimate {
-        most,
-        unpriced: None,
-    }
+    Estimate::of_reading(most)
 }
 
 fn model(provider: &str, name: &str) -> Model {
@@ -86,6 +83,23 @@ fn a_dropped_call_keeps_its_estimate() {
     assert!((part.used().cost_usd - 0.25).abs() < 1e-9);
     assert!(
         spending.fits(MAX_COST_USD - 0.25),
+        "nothing is held any more"
+    );
+}
+
+/// A call given up before anything of its answer came (a router too slow) keeps only what its
+/// prompt may cost, not its answer.
+#[test]
+fn a_call_given_up_before_its_answer_keeps_its_prompt() {
+    let spending = Spending::default();
+    let router = model("openai", "gpt-oss-unlisted");
+    let held = estimate(&router, fresh(3_000), 1_024);
+    let prompt = estimate(&router, fresh(3_000), 0).most;
+    assert!(held.most > prompt * 2.0, "the answer is most of it");
+    spending.hold(held).unwrap().unanswered();
+    assert!((cost(&spending) - prompt).abs() < 1e-12);
+    assert!(
+        spending.fits(MAX_COST_USD - prompt),
         "nothing is held any more"
     );
 }
@@ -219,7 +233,7 @@ fn a_prompt_is_measured_from_the_last_count() {
         cache_read_tokens: 600,
         ..Usage::default()
     };
-    m.counted(&opus, &counted, 5_000);
+    m.counted(&opus, &counted, (5_000, Instant::now()));
     let held = Prompt {
         tokens: 2_000,
         cached: 540,
@@ -228,7 +242,7 @@ fn a_prompt_is_measured_from_the_last_count() {
     let other = model("anthropic", "claude-sonnet-5-5");
     assert_eq!(m.prompt(&other, 8_000), fresh(2_000), "another model");
     assert_eq!(m.prompt(&opus, 4_000).cached, 0, "a prompt that shrank");
-    m.counted(&opus, &Usage::default(), 9_000);
+    m.counted(&opus, &Usage::default(), (9_000, Instant::now()));
     assert_eq!(
         m.tokens(8_000),
         2_000,
@@ -238,44 +252,99 @@ fn a_prompt_is_measured_from_the_last_count() {
     assert_eq!(m.prompt(&opus, 8_000).cached, 0, "a cache gone cold");
 }
 
-/// A long answer on the deep tier: a prompt of 160k tokens that grows 4k a step, each step
-/// read from the cache and answered in 1k tokens. With the cache priced at its rate it gets
-/// far more steps than the old estimate's 7 before its last call: 24, each held at about $0.45
-/// and costing about $0.08 ($1.93 in all), with about $1 held for the next call and kept for the
-/// last.
+/// The cache's minutes count from when the call read the prompt, at its start: a call that
+/// took long ends with a cache older than its end says.
 #[test]
-fn a_long_deep_tier_answer_gets_many_steps() {
+fn the_cache_is_as_old_as_the_calls_start() {
     let opus = model("anthropic", "claude-opus-5-5");
-    let spending = Spending::default();
-    let (mut tokens, grow, max) = (160_000_i64, 4_000_i64, 16_000);
-    let mut steps = 0;
-    let warm = |tokens: i64, cached: i64| Prompt {
-        tokens,
-        cached: (cached as f64 * CACHED_SHARE) as i64,
-    };
-    loop {
-        let now = estimate(&opus, warm(tokens, tokens - grow), max);
-        let then = estimate(&opus, warm(tokens + grow + max as i64, tokens), max);
-        let Some(hold) = spending.hold_own(now, Some(then.most)) else {
-            break;
-        };
-        hold.settle(&a_step(&opus, tokens, grow));
-        (tokens, steps) = (tokens + grow, steps + 1);
-    }
-    assert!(steps >= 24, "{steps} steps");
-}
-
-/// A step of `tokens` whose `grow` newest are written to the cache and the rest read, answered
-/// in 1k tokens, at its list price.
-fn a_step(model: &Model, tokens: i64, grow: i64) -> Usage {
-    let used = Usage {
-        cache_read_tokens: tokens - grow,
-        cache_write_tokens: grow,
-        output_tokens: 1_000,
+    let counted = Usage {
+        cache_read_tokens: 600,
         ..Usage::default()
     };
-    Usage {
-        cost_usd: list_price(model).unwrap().call_cost(&tokens_of(&used)),
-        ..used
+    let mut m = Measured::default();
+    let started = Instant::now()
+        .checked_sub(WARM - Duration::from_secs(1))
+        .unwrap();
+    m.counted(&opus, &counted, (5_000, started));
+    assert_eq!(m.at, Some(started));
+    assert!(m.prompt(&opus, 8_000).cached > 0, "still warm");
+    m.at = started.checked_sub(Duration::from_secs(2));
+    assert_eq!(
+        m.prompt(&opus, 8_000).cached,
+        0,
+        "cold, though the call just ended"
+    );
+}
+
+/// The calls an answer makes before its last one, as the answer itself holds them ([`next`],
+/// [`Spending::hold_own`]): a prompt of `tokens` that grows 4,000 a step, the cache cold on the
+/// first call and warm after, each step answered in 1,000 tokens and billed what `bill` says.
+/// At most 39: the 40th call of a question is its last.
+fn calls_before_the_last(model: &Model, tokens: i64, bill: impl Fn(&Usage) -> f64) -> i64 {
+    let (spending, mut measured) = (Spending::default(), Measured::default());
+    for step in 0..39 {
+        let prompt = tokens + 4_000 * step;
+        let bytes = (prompt * BYTES_PER_TOKEN as i64) as usize;
+        let costs = next(&measured, (model, bytes), &[model]);
+        let Some(hold) = spending.hold_own(costs.now, Some(costs.then)) else {
+            return step;
+        };
+        let cached = if step == 0 { 0 } else { prompt - 4_000 };
+        let used = Usage {
+            calls: 1,
+            cache_read_tokens: cached,
+            cache_write_tokens: prompt - cached,
+            output_tokens: 1_000,
+            ..Usage::default()
+        };
+        hold.settle(&Usage {
+            cost_usd: bill(&used),
+            ..used.clone()
+        });
+        measured.counted(model, &used, (bytes, Instant::now()));
+    }
+    39
+}
+
+/// What a Claude tier bills for a step: its list price.
+fn at_list_price(model: &Model) -> impl Fn(&Usage) -> f64 + '_ {
+    |used| list_price(model).unwrap().call_cost(&tokens_of(used))
+}
+
+/// Claude's tiers get the whole question's steps at any prompt size the review counted; the
+/// deep tier, the dearest, still many with a long prompt.
+#[test]
+fn claudes_tiers_get_many_steps_before_the_last() {
+    for name in ["claude-sonnet-5-5", "claude-haiku-5-5"] {
+        let m = model("anthropic", name);
+        for tokens in [20_000, 60_000, 150_000] {
+            let steps = calls_before_the_last(&m, tokens, at_list_price(&m));
+            assert_eq!(steps, 39, "{name} {tokens}");
+        }
+    }
+    let opus = model("anthropic", "claude-opus-5-5");
+    let bill = at_list_price(&opus);
+    let steps = [20_000, 60_000, 150_000].map(|t| calls_before_the_last(&opus, t, &bill));
+    assert!(
+        steps[0] >= 30 && steps[1] >= 25 && steps[2] >= 15,
+        "{steps:?}"
+    );
+}
+
+/// A model OpenRouter prices, at Kimi's prices (its dearest host $4.60 and $23.00 a million
+/// tokens, billed at its cheapest, $0.60, $0.15 cached, and $2.50), gets many steps at any
+/// prompt size, and the question ends under its limit.
+#[tokio::test]
+async fn a_model_priced_by_openrouter_gets_many_steps_before_the_last() {
+    let hosts = [(0.60, 2.50, Some(0.15), None), (4.60, 23.00, None, None)];
+    let kimi = super::listed::tests::priced("moonshotai/kimi-k3-table", &hosts).await;
+    let bill = |used: &Usage| {
+        let fresh = used.cache_write_tokens as f64 * 0.60;
+        let cached = used.cache_read_tokens as f64 * 0.15;
+        (fresh + cached + used.output_tokens as f64 * 2.50) / 1e6
+    };
+    for (tokens, least) in [(20_000, 20), (60_000, 10), (150_000, 10)] {
+        let steps = calls_before_the_last(&kimi, tokens, bill);
+        assert!(steps >= least, "{tokens}: {steps}");
     }
 }

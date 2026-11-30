@@ -142,3 +142,52 @@ fn which_variables_are_secret() {
         assert!(!secret_variable(name, value), "{name}={value}");
     }
 }
+
+/// A password, a PIN, a private value, a session or a DSN is secret by name, as a whole part of
+/// the name: a word that only holds those letters isn't.
+#[test]
+fn a_password_or_a_session_is_secret_by_its_names_parts() {
+    for name in [
+        "MYSQL_PWD",
+        "DB_PASS",
+        "SMTP_PASS",
+        "GPG_PASSPHRASE",
+        "PGPASSWORD",
+        "SESSION_SECRET",
+        "SESSION_ID",
+        "SIM_PIN",
+        "PRIVATE_PEM",
+        "SENTRY_DSN",
+        "db.pass",
+    ] {
+        assert!(secret_variable(name, "Summer 2024!"), "{name}");
+    }
+    for name in [
+        "COMPASS",
+        "PINS",
+        "SPIN_MODE",
+        "BYPASS_CACHE",
+        "PRIVATEER",
+        "NODE_ENV",
+        "TZ",
+        "PATH",
+    ] {
+        assert!(!secret_variable(name, "Summer 2024!"), "{name}");
+    }
+}
+
+/// A Go server writes `&` as `&` in JSON, and a PHP one `/` as `\/`: their echo of a value
+/// is hidden too.
+#[test]
+fn other_json_escapes_are_hidden_too() {
+    let h = Hider::of(["https://x.example/cb?a=1&b=2"]);
+    for echoed in [
+        r#"{"url":"https:\/\/x.example\/cb?a=1&b=2"}"#,
+        r#"{"url":"https://x.example/cb?a=1&b=2"}"#,
+    ] {
+        assert!(!h.text(echoed).contains("x.example"), "{echoed}");
+    }
+    let h = Hider::of(["p<w>d&secret"]);
+    let go = r#"{"error":"bad p<w>d&secret"}"#;
+    assert_eq!(h.text(go), r#"{"error":"bad [hidden]"}"#);
+}

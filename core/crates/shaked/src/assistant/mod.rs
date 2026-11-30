@@ -32,6 +32,7 @@ mod decide;
 pub mod hands;
 mod kept;
 pub mod kit;
+mod listed;
 pub mod llm;
 mod models;
 mod notes;

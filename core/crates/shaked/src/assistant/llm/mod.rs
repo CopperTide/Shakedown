@@ -125,6 +125,8 @@ pub struct Failure {
     /// True when the provider surely billed nothing: it couldn't be reached, or it turned the
     /// call away before answering (401, 429, 529), on every try.
     pub unbilled: bool,
+    /// True when the provider refused the prompt as too long to read (413, or 400 saying so).
+    pub too_long: bool,
 }
 
 impl Failure {
@@ -134,6 +136,7 @@ impl Failure {
             retry: false,
             wait: None,
             unbilled: false,
+            too_long: false,
         }
     }
 
@@ -222,7 +225,24 @@ pub(super) async fn opened(request: reqwest::RequestBuilder) -> Result<reqwest::
         retry: matches!(status, 408 | 409 | 429) || status >= 500,
         wait,
         unbilled: unbilled(status),
+        too_long: too_long(status, &body),
     })
+}
+
+/// True for a status with which a provider refuses a prompt as too long: 413, or 400 with a
+/// message that says so, as Claude's, OpenAI's and OpenRouter's do.
+fn too_long(status: u16, body: &Value) -> bool {
+    const SAYS: [&str; 6] = [
+        "too long",
+        "too large",
+        "too many tokens",
+        "maximum context",
+        "context length",
+        "context window",
+    ];
+    let said = body["error"]["message"].as_str().unwrap_or_default();
+    let said = said.to_lowercase();
+    status == 413 || (status == 400 && SAYS.iter().any(|s| said.contains(s)))
 }
 
 /// True for a status with which a provider turns a call away before it runs the model, so it
@@ -292,6 +312,29 @@ mod tests {
             assert!(!unbilled(status), "{status}");
         }
         assert!(!Failure::fatal("x").unbilled);
+    }
+
+    /// Only a prompt too long to read is said to be: an overload, a rate limit or another
+    /// refusal isn't.
+    #[test]
+    fn a_prompt_too_long_is_told_from_other_refusals() {
+        let said = |m: &str| json!({"error": {"message": m}});
+        for (status, message) in [
+            (413, ""),
+            (400, "prompt is too long: 212345 tokens > 200000 maximum"),
+            (400, "This model's maximum context length is 128000 tokens."),
+            (400, "Input exceeds the context window of this model"),
+        ] {
+            assert!(too_long(status, &said(message)), "{status} {message}");
+        }
+        for (status, message) in [
+            (400, "no such model"),
+            (529, "Overloaded"),
+            (429, "context length rate limit"),
+            (500, "prompt is too long"),
+        ] {
+            assert!(!too_long(status, &said(message)), "{status} {message}");
+        }
     }
 
     #[test]

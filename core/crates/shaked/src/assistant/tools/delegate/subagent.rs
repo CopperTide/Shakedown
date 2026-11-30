@@ -3,7 +3,10 @@
 //! spending is a part of the question's: each of its calls, and of its tools, holds what it may
 //! cost there first, so a stopped subagent's calls still count.
 
-use std::time::{Duration, Instant};
+use std::{
+    future::Future,
+    time::{Duration, Instant},
+};
 
 use futures_util::future::join_all;
 use serde_json::{json, Value};
@@ -48,8 +51,9 @@ report tool.";
 const CUT_OFF: &str = "Your reply was cut off at its length limit. Make it shorter.";
 const LAST_CALL: &str = "This is your last call. Call report now, alone, with what you have; say \
 in open_questions what you couldn't settle.";
-/// What takes the place of results it was given before a model call failed: they may be why.
-const LEFT_OUT: &str = "Error: this result was left out after a model call failed.";
+/// What takes the place of results it was given when its prompt was too long to send: they are
+/// most likely why.
+const LEFT_OUT: &str = "Error: this result was left out: the prompt got too long to send.";
 
 /// Why a subagent had to stop before it reported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,9 +87,7 @@ impl Limit {
             Limit::Cost => format!("You have spent your ${MAX_COST_USD:.2}."),
             Limit::Time => format!("Your {} minutes are up.", MAX_TIME.as_secs() / 60),
             Limit::Question => "The assistant has spent what it may on this question.".into(),
-            Limit::Error => "Your last model call failed, and the results before it are left \
-                             out."
-                .into(),
+            Limit::Error => "Your last model call failed.".into(),
         }
     }
 }
@@ -173,13 +175,7 @@ impl Subagent<'_> {
                 Next::Go => continue,
                 Next::Ended(ended) => return ended,
                 Next::Last(limit) => (limit, limit.why()),
-                Next::Failed(f) => {
-                    if f.retry {
-                        tokio::time::sleep(AFTER_OVERLOAD).await;
-                    }
-                    let why = format!("{} It said: {}", Limit::Error.why(), f.message);
-                    (Limit::Error, why)
-                }
+                Next::Failed(f) => (Limit::Error, w.after_failure(&f).await),
             };
             return self.last_call(&mut w, &mut warm, limit, &why).await;
         }
@@ -304,9 +300,6 @@ impl Subagent<'_> {
 
     /// The call made once a limit is reached, told `why`: it must report with what it has.
     async fn last_call(&self, w: &mut Work, warm: &mut Warm, limit: Limit, why: &str) -> Ended {
-        if limit == Limit::Error {
-            w.leave_out_results();
-        }
         w.close_calls(why);
         w.tell(&format!("{why} {LAST_CALL}"));
         self.doing("writing its report".into());
@@ -331,16 +324,9 @@ impl Subagent<'_> {
     /// The end with the report of the last call, checked within [`LAST_CHECK_TIME`].
     async fn checked_last(&self, w: &Work, limit: Limit, input: Value) -> Ended {
         let ctx = self.tools.ctx();
-        match tokio::time::timeout(LAST_CHECK_TIME, report::checked(&ctx, input)).await {
-            Ok(Ok(report)) => self.reported(w, report, Some(limit)),
-            Ok(Err(why)) => self.ended(w, Some(limit), Some(why)),
-            Err(_) => {
-                let why = format!(
-                    "its report could not be checked within {} seconds",
-                    LAST_CHECK_TIME.as_secs()
-                );
-                self.ended(w, Some(limit), Some(why))
-            }
+        match checked_within(LAST_CHECK_TIME, report::checked(&ctx, input)).await {
+            Ok(report) => self.reported(w, report, Some(limit)),
+            Err(why) => self.ended(w, Some(limit), Some(why)),
         }
     }
 
@@ -359,6 +345,7 @@ impl Subagent<'_> {
         };
         let call = self.request(&w.messages);
         let mut heard = |_: Delta| warm.go();
+        let started = Instant::now();
         let reply = llm::call(&self.tools.state.stream_http, &call, &mut heard).await;
         warm.go();
         hold.ended(reply.as_ref().map(|r| &r.usage));
@@ -366,7 +353,8 @@ impl Subagent<'_> {
             self.show(w);
             return reply.map_err(Missed::Failed);
         };
-        w.measured.counted(&self.model, &reply.usage, bytes);
+        w.measured
+            .counted(&self.model, &reply.usage, (bytes, started));
         w.steps += 1;
         self.show(w);
         Ok(reply)
@@ -466,8 +454,28 @@ impl Work {
         }
     }
 
-    /// Makes every result it was given a short error: a prompt too long to send, or one the
-    /// provider refused, is most likely theirs, and not only the last ones'.
+    /// What it is told after a model call `failed`, once it is worth calling again. A prompt too
+    /// long to send is most likely the results' fault, and not only the last ones': then each
+    /// becomes a short error. Any other failure leaves them as they are, to report from.
+    async fn after_failure(&mut self, failed: &Failure) -> String {
+        if failed.retry {
+            tokio::time::sleep(AFTER_OVERLOAD).await;
+        }
+        let left_out = match failed.too_long {
+            true => {
+                self.leave_out_results();
+                " The results you were given are left out: they made your prompt too long."
+            }
+            false => "",
+        };
+        format!(
+            "{}{left_out} It said: {}",
+            Limit::Error.why(),
+            failed.message
+        )
+    }
+
+    /// Makes every result it was given a short error.
     fn leave_out_results(&mut self) {
         let users = self.messages.iter_mut().filter(|m| m["role"] == "user");
         let blocks = users.filter_map(|m| m["content"].as_array_mut()).flatten();
@@ -479,12 +487,25 @@ impl Work {
     }
 }
 
+/// What the `check` of a report gives within `limit`, or why there is nothing.
+async fn checked_within<T>(
+    limit: Duration,
+    check: impl Future<Output = Result<T, String>>,
+) -> Result<T, String> {
+    let late = || {
+        let seconds = limit.as_secs_f64();
+        format!("its report could not be checked within {seconds} seconds")
+    };
+    let checked = tokio::time::timeout(limit, check).await;
+    checked.unwrap_or_else(|_| Err(late()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// After a failed call, every result it was given becomes a short error, the older ones
-    /// too: they may be what made the prompt too long. Its words and the task stay.
+    /// After a prompt too long to send, every result it was given becomes a short error, the
+    /// older ones too: they may be what made it too long. Its words and the task stay.
     #[test]
     fn a_failed_call_leaves_out_every_result() {
         let mut w = Work::new("t");
@@ -513,5 +534,22 @@ mod tests {
         assert_eq!(LAST_CALL_TIME, Duration::from_secs(60));
         assert_eq!(LAST_CHECK_TIME, Duration::from_secs(30));
         assert!(AFTER_OVERLOAD < LAST_CALL_TIME);
+    }
+
+    /// A check of the last report that never ends is given up at its limit, and says so; one
+    /// that ends in time gives what it found.
+    #[tokio::test]
+    async fn the_last_check_is_given_up_at_its_limit() {
+        let limit = Duration::from_millis(200);
+        let started = Instant::now();
+        let never = std::future::pending::<Result<(), String>>();
+        let why = checked_within(limit, never).await.unwrap_err();
+        assert!((limit..limit * 3).contains(&started.elapsed()));
+        assert_eq!(why, "its report could not be checked within 0.2 seconds");
+        let quick = async {
+            tokio::time::sleep(limit / 4).await;
+            Ok::<_, String>("checked")
+        };
+        assert_eq!(checked_within(limit, quick).await, Ok("checked"));
     }
 }
