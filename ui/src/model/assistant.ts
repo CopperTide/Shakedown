@@ -135,6 +135,13 @@ export interface ToolServer {
 }
 
 /**
+ * What adding or changing a server answers: the server as kept, and what in its settings may not
+ * work as meant, such as an argument that looks like a relative path. Never a refusal. An older
+ * shaked sends no `warnings`.
+ */
+export interface SavedServer extends ToolServer { warnings?: string[] }
+
+/**
  * What adding or changing a server sends. A left-out `secret` or `env` keeps the saved one; an
  * empty one removes it. In `env`, `null` keeps that variable's saved value (only in a change, and
  * never with a new command line), and a saved name left out is removed. `version`: for a change,

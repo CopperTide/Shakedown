@@ -144,6 +144,47 @@ describe('adding', () => {
     expect(sent(calls, 'POST')).toEqual([]);
   });
 
+  const RELATIVE = 'The argument "./server.py" looks like a path relative to a folder. The program starts in an empty folder of its own, where it finds nothing: use an absolute path, such as /Users/you/project/server.py';
+
+  it('shaked’s warnings show plainly next to the server once it is saved, and never block the save', async () => {
+    const saved = { ...FILES, args: ['./server.py', 'data.json'] };
+    const other = `The argument "data.json" looks like a path relative to a folder. ${'More words. '.repeat(30)}`;
+    show(() => ({ servers: [saved, GH] }), { [`POST ${L}`]: { ...saved, warnings: [RELATIVE, other] } });
+    fireEvent.click(await card().findByRole('button', { name: 'Add a server' }));
+    fireEvent.click(form().getByRole('radio', { name: 'Program (stdio)' }));
+    type('Name', 'files');
+    type('Command', 'python3');
+    type('Arguments', './server.py\ndata.json');
+    fireEvent.click(form().getByRole('button', { name: 'Add server' }));
+    await waitFor(() => expect(screen.queryByRole('form')).toBeNull());
+    const warned = within(await card().findByRole('list', { name: 'Warnings about files' }));
+    expect(warned.getAllByRole('listitem').map((li) => li.textContent)).toEqual([RELATIVE, other]);
+    expect(card().getByText('Saved with 2 warnings')).toBeTruthy();
+    // Next to its own server, not another.
+    expect(screen.getByRole('list', { name: 'Warnings about files' }).closest('li')?.textContent).toContain('files');
+    expect(card().queryByRole('list', { name: 'Warnings about github' })).toBeNull();
+    // Left to right: an argument's own letters can't turn the sentence around.
+    expect(screen.getByRole('list', { name: 'Warnings about files' }).getAttribute('dir')).toBe('ltr');
+  });
+
+  it('a change shows its own warnings; a save without any, or from an older shaked, shows none', async () => {
+    let answer: unknown = { ...FILES, version: 3, warnings: [RELATIVE] };
+    show([FILES], { [`PUT ${L}/f1`]: () => answer });
+    await changeOf(FILES);
+    saveChanges();
+    expect(await card().findByText(RELATIVE)).toBeTruthy();
+    answer = { ...FILES, version: 4, warnings: [] };
+    await changeOf(FILES);
+    saveChanges();
+    await waitFor(() => expect(screen.queryByRole('form')).toBeNull());
+    expect(card().queryByText(RELATIVE)).toBeNull();
+    answer = { ...FILES, version: 5 };
+    await changeOf(FILES);
+    saveChanges();
+    await waitFor(() => expect(screen.queryByRole('form')).toBeNull());
+    expect(card().queryByRole('list', { name: /Warnings/ })).toBeNull();
+  });
+
   it('a taken name is said as shaked says it, and the form stays', async () => {
     show([], { [`POST ${L}`]: [409, { error: 'there is already a tool server named "github": choose another name' }] });
     fireEvent.click(await card().findByRole('button', { name: 'Add a server' }));

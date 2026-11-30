@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import type { ToolItem } from '@/model/assistant';
 import { Part } from './disclosure';
-import { CALL, FIND, type Found, answerOf, argumentsOf, callOf, foundOf } from './external';
+import { CALL, FIND, type Found, answerOf, argumentsOf, callOf, foundOf, strictArgumentsOf } from './external';
 import { TextBox } from './Readable';
 
 function FoundTools({ found }: { found: Found }) {
@@ -27,13 +27,30 @@ function FoundTools({ found }: { found: Found }) {
   );
 }
 
+/** The heading of shaked's third fact, and why it is there. */
+export const STRICT_TITLE = 'The same arguments with every right-to-left letter escaped';
+const STRICT_WHY = 'Right-to-left letters can change the order in which the arguments above read. Here each one is shown as \\uXXXX, so nothing can hide in the order.';
+
+/** The arguments as shaked's fact shows them: whole, left to right, isolated from the words around. */
+export const SentBox = ({ sends }: { sends: string }) => <TextBox ltr text={sends} label="The arguments it sends" />;
+
+/** shaked's third fact, under the arguments in the same kind of box, so the two compare line by line. */
+export function StrictBox({ strict }: { strict: string }) {
+  return (
+    <>
+      <p className="text-2xs text-faint">{STRICT_WHY}</p>
+      <TextBox ltr text={strict} label="The arguments with every right-to-left letter escaped" />
+    </>
+  );
+}
+
 /**
- * What a call to a tool server sends: the server, the tool, and the arguments only as shaked's fact
- * shows them, escaped. The raw arguments are never drawn: they could show other than what is sent.
+ * What a call to a tool server sends: the server, the tool, and the arguments only as shaked's facts
+ * show them, escaped. The raw arguments are never drawn: they could show other than what is sent.
  */
 export function CallInput({ tool }: { tool: ToolItem }) {
   const { server, tool: name } = callOf(tool.input);
-  const sends = argumentsOf(tool);
+  const [sends, strict] = [argumentsOf(tool), strictArgumentsOf(tool)];
   return (
     <Part label="Input">
       <dl dir="ltr" className="grid gap-1.5 text-xs">
@@ -42,9 +59,15 @@ export function CallInput({ tool }: { tool: ToolItem }) {
         <div className="grid min-w-0 gap-0.5">
           <dt className="text-2xs text-faint">Arguments</dt>
           <dd className="min-w-0">
-            {sends === null ? <span className="text-faint">Not shown: shaked gave no checked copy of them for this call.</span> : <TextBox text={sends} label="The arguments it sends" />}
+            {sends === null ? <span className="text-faint">Not shown: shaked gave no checked copy of them for this call.</span> : <SentBox sends={sends} />}
           </dd>
         </div>
+        {strict !== null && (
+          <div className="grid min-w-0 gap-0.5">
+            <dt className="text-2xs text-faint">{STRICT_TITLE}</dt>
+            <dd className="grid min-w-0 gap-1"><StrictBox strict={strict} /></dd>
+          </div>
+        )}
       </dl>
     </Part>
   );

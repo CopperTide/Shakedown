@@ -19,6 +19,16 @@ describe('the tool servers fixture', () => {
     expect((moved as ToolServer).has_secret).toBe(false);
   });
 
+  it('warns about an argument that looks like a relative path, and still saves it', () => {
+    const [status, added] = serversAnswer(L, 'POST', { name: 'local', transport: 'stdio', command: 'python3', args: ['./server.py', '-m', 'mod', '@x/y', '/abs/a.py'] })!;
+    expect(status).toBe(200);
+    const { warnings, ...row } = added as ToolServer & { warnings: string[] };
+    expect(warnings).toEqual([expect.stringMatching(/^The argument "\.\/server\.py" looks like a path relative to a folder\. .*\/Users\/you\/project\/server\.py$/)]);
+    expect(list().find((s) => s.id === row.id)).not.toHaveProperty('warnings');
+    const [, changed] = serversAnswer(`${L}/${row.id}`, 'PUT', { name: 'local', transport: 'stdio', command: 'python3', args: ['/abs/a.py'], version: row.version })!;
+    expect((changed as { warnings: string[] }).warnings).toEqual([]);
+  });
+
   it('the first change of linear finds it changed meanwhile; one on the newer version goes through', () => {
     const linear = named('linear');
     const body = { name: 'linear', transport: 'http', url: 'https://mcp.linear.app/mcp', version: linear.version };

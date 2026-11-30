@@ -2,7 +2,7 @@
 // waits, and stopping; its kit and its memory. shaked works on the answer itself, so a page that
 // leaves changes nothing.
 import type {
-  AssistantStatus, DocsExcerpt, Memory, Screen, ServerSettings, ServerTest, SessionSummary, SessionView, ToolServer, UiResult, UiTake,
+  AssistantStatus, DocsExcerpt, Memory, SavedServer, Screen, ServerSettings, ServerTest, SessionSummary, SessionView, ToolServer, UiResult, UiTake,
 } from '@/model/assistant';
 import { del, get, path, post, request } from './client';
 import { api } from './core';
@@ -54,10 +54,10 @@ const server = (id: string, what = '') => path`/api/assistant/servers/${id}` + w
 
 /** The tool servers, by name, without their secrets. A private call (`privacy.ts`): it holds keys. */
 export const listServers = () => get<{ servers: ToolServer[] }>('/api/assistant/servers');
-/** Adds a server; refused (409) when its name is taken. */
-export const addServer = (settings: ServerSettings) => request<ToolServer>('/api/assistant/servers', json('POST', settings));
+/** Adds a server, with what may not work as meant; refused (409) when its name is taken. */
+export const addServer = (settings: ServerSettings) => request<SavedServer>('/api/assistant/servers', json('POST', settings));
 /** Changes a server; refused (409) when it changed since `settings.version`, so one change never overwrites another. */
-export const changeServer = (id: string, settings: ServerSettings) => request<ToolServer>(server(id), json('PUT', settings));
+export const changeServer = (id: string, settings: ServerSettings) => request<SavedServer>(server(id), json('PUT', settings));
 export const deleteServer = (id: string) => del<{ deleted: string }>(server(id));
 /** Connects and lists its tools: the person's yes to contacting it. */
 export const testServer = (id: string) => post<ServerTest>(server(id, '/test'), {});

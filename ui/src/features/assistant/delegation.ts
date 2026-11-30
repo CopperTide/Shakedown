@@ -27,11 +27,16 @@ export type Source =
 /**
  * A quote, where it is from, and what shaked found. `page`, once the quote holds: for a step or an
  * experiment its page in the app, for the docs the address of the checked lines; null when it
- * doesn't hold, or when an older shaked didn't say. `problem`: why it doesn't hold.
+ * doesn't hold, or when an older shaked didn't say. `problem`: why it doesn't hold. `common`: it
+ * holds though it is in many other steps or rows, since the claim is about it. `shortened`: it was
+ * cut to fit the report's share. Each only when shaked says so.
  */
-export interface Quote { source: Source; quote: string; page: string | null; problem: string }
-/** `verified` only when shaked says so; `problem`: why a claim without evidence isn't. */
-export interface Claim { claim: string; verified: boolean; problem: string; quotes: Quote[] }
+export interface Quote { source: Source; quote: string; page: string | null; problem: string; common: boolean; shortened: boolean }
+/**
+ * `verified` only when shaked says so; `problem`: why a claim isn't, such as no evidence or only
+ * ids. `shortened`: it or one of its quotes was cut after it was checked.
+ */
+export interface Claim { claim: string; verified: boolean; problem: string; shortened: boolean; quotes: Quote[] }
 /** `…LeftOut`: how many shaked left out to fit the report in its share. */
 export interface Report { answer: string; claims: Claim[]; openQuestions: string[]; claimsLeftOut: number; openQuestionsLeftOut: number }
 /** How many claims the report has, and how many of them hold. */
@@ -64,7 +69,7 @@ function docsPage(source: Source & { kind: 'docs' }, found: boolean): string | n
 
 function quoteOf(source: Source, q: Obj): Quote {
   const page = source.kind === 'docs' ? docsPage(source, typeof q.page === 'string') : appPage(q.page);
-  return { source, quote: str(q.quote), page, problem: str(q.problem) };
+  return { source, quote: str(q.quote), page, problem: str(q.problem), common: q.common === true, shortened: q.shortened === true };
 }
 
 /** Its quotes in the order shaked checks them: steps, then the docs, then results. */
@@ -77,7 +82,7 @@ function quotesOf(c: Obj): Quote[] {
 }
 
 function claimOf(c: Obj): Claim {
-  return { claim: str(c.claim), verified: c.verified === true, problem: str(c.problem), quotes: quotesOf(c) };
+  return { claim: str(c.claim), verified: c.verified === true, problem: str(c.problem), shortened: c.shortened === true, quotes: quotesOf(c) };
 }
 
 function reportOf(v: unknown): Report | null {

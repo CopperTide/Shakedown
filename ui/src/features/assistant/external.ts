@@ -22,11 +22,22 @@ export function callOf(input: unknown): { server: string; tool: string } {
 /** How shaked's fact with the arguments begins (`external.rs` `card`). */
 export const SENDS = 'Sends these arguments: ';
 
-/** The arguments of a call to a tool server as shaked's fact shows them, escaped; null without that fact. */
-export function argumentsOf(t: ToolItem): string | null {
-  const fact = t.approval?.facts?.find((f) => f.startsWith(SENDS));
-  return fact === undefined ? null : fact.slice(SENDS.length);
+/**
+ * How shaked's third fact begins: the same arguments with every string strict, given only when
+ * right-to-left letters could change the order in which the arguments read.
+ */
+export const STRICT = 'The same arguments with every right-to-left letter escaped: ';
+
+/** What follows `start` in shaked's fact that begins with it; null without that fact. */
+function factAfter(t: ToolItem, start: string): string | null {
+  const fact = t.approval?.facts?.find((f) => f.startsWith(start));
+  return fact === undefined ? null : fact.slice(start.length);
 }
+
+/** The arguments of a call to a tool server as shaked's fact shows them, escaped; null without that fact. */
+export const argumentsOf = (t: ToolItem) => factAfter(t, SENDS);
+/** The same with every right-to-left letter escaped too; null when shaked gave none (no such letter, or a call saved before it). */
+export const strictArgumentsOf = (t: ToolItem) => factAfter(t, STRICT);
 
 /** Whether a call may have done something though no answer says so: shaked marks it, and never makes it again by itself. */
 export const outcomeUnknown = (t: ToolItem) => t.outcome === 'unknown';

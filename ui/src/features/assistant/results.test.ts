@@ -14,7 +14,11 @@ describe('cards are drawn only from results of their shape', () => {
   });
   it('a diagnosis keeps what it can read, and links only into the app', () => {
     const d = asDiagnosis({ headline: 'H', cause: 'C', step: 17, page: '//evil.example', evidence: [{ step: 3, quote: 'q', page: '/runs/r/b?step=3' }, { step: 4 }, null], fixes: 'none' });
-    expect(d).toMatchObject({ step: 17, page: null, agent: '', evidence: [{ step: 3, quote: 'q', shows: '', page: '/runs/r/b?step=3' }], fixes: [] });
+    expect(d).toMatchObject({ step: 17, page: null, agent: '', evidence: [{ step: 3, quote: 'q', shows: '', page: '/runs/r/b?step=3', common: false, shortened: false }], fixes: [] });
+  });
+  it('a diagnosis’s quote says when it recurs or was shortened, only when shaked says so', () => {
+    const d = asDiagnosis({ headline: 'H', cause: 'C', evidence: [{ step: 3, quote: 'timed out', common: true }, { step: 4, quote: 'q', shortened: true }, { step: 5, quote: 'q', common: 'true' }] });
+    expect(d?.evidence.map((e) => [e.common, e.shortened])).toEqual([[true, false], [false, true], [false, false]]);
   });
   it('a tested fix reads each side', () => {
     const arm = (passed: number) => ({ passed, scored: 2, reruns: [{ branch: 'x', status: 'passed', page: '/runs/r/x', seconds: 4 }, {}] });

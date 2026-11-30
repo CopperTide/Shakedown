@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Item, ToolState } from '@/model/assistant';
 import { LEAVES, NO_ARGUMENTS, askOf } from './approvals';
-import { answerOf, argumentsOf, foundOf, outcomeUnknown, unknownSinceAsked } from './external';
+import { answerOf, argumentsOf, foundOf, outcomeUnknown, strictArgumentsOf, unknownSinceAsked } from './external';
 import { tool, user } from './testing';
 import { mayChange, readsAbout, toolTitle } from './toolTitles';
 
@@ -55,6 +55,22 @@ describe('the card', () => {
     expect(ask.sends).toBeNull();
     expect(ask.facts).toEqual([FACTS[0], NO_ARGUMENTS, LEAVES]);
     expect(JSON.stringify(ask)).not.toContain('Batch released early');
+  });
+
+  it('a third fact, the arguments with every right-to-left letter escaped, is shown whole beside them, never as a plain fact', () => {
+    const strict = `{"note":"${'\\u05e9\\u05dc\\u05d5\\u05dd '.repeat(500)}2"}`;
+    const facts = [...FACTS, `The same arguments with every right-to-left letter escaped: ${strict}`];
+    const ask = askOf(call({ state: 'waiting', approval: { access: 'external', facts } }))!;
+    expect(ask.strict).toBe(strict);
+    expect(ask.sends).toBe(JSON.stringify(ARGS));
+    expect(ask.facts).toEqual([FACTS[0], LEAVES]);
+    expect(strictArgumentsOf(call({ state: 'done', approval: { access: 'external', facts } }))).toBe(strict);
+  });
+
+  it('without the third fact, as for a call saved before it, nothing more is shown', () => {
+    const ask = askOf(call({ state: 'waiting', approval: { access: 'external', facts: FACTS } }))!;
+    expect(ask.strict).toBeNull();
+    expect(strictArgumentsOf(call({ state: 'done' }))).toBeNull();
   });
 
   it('the arguments come only from the fact, also after the decision', () => {

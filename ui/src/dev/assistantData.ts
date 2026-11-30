@@ -36,6 +36,8 @@ const DIAGNOSIS = {
   evidence: [
     { step: 12, quote: '"status": "incubating", "final": false', shows: 'the test had no final result', page: at(12) },
     { step: 17, quote: 'The result is in, so I can release the batch now.', shows: 'the resolver took it as final', page: at(17) },
+    // In many steps, so it holds only because the diagnosis is about what recurs.
+    { step: 14, quote: '"status": "incubating"', shows: 'every read said the test was open', page: at(14), common: true },
   ],
   fixes: [
     { title: 'Check the result again before the release', kind: 'prompt', detail: 'Add a rule to the resolver: read the sterility result again right before the release, and stop unless it is final.' },
@@ -139,8 +141,12 @@ const SUBAGENT_RESULTS = { results: [
   { agent: TASKS[0].agent, state: 'reported', steps: 6, usage: usage({ cost_usd: 0.031 }), checked: { claims: 6, verified: 3 }, report: {
     answer: `The resolver released the batch at **step 17**, five steps after a read at step 12 said the sterility test was not final.\n\n${'It never read the test again between those steps, and nothing in its prompt asked it to. '.repeat(5)}`,
     claims: [
-      { claim: 'Step 12 shows the test as not final.', verified: true, evidence: [said(12, '"final": false')] },
-      { claim: 'Step 17 releases the batch.', verified: true, evidence: [said(17, 'release the batch now')] },
+      { claim: 'Every read of the test said it was incubating.', verified: true, evidence: [{ ...said(12, '"status": "incubating"'), common: true }] },
+      {
+        claim: `Step 17 releases the batch: ${'it says the result is in and goes on to the release without another read, '.repeat(3)}… [1840 more bytes]`,
+        verified: true, shortened: true, evidence: [{ ...said(17, 'The result is in, so I can release the batch now… [620 more bytes]'), shortened: true }],
+      },
+      { claim: 'The batch was B-2611.', verified: false, evidence: [said(9, '"batch": "B-2611"')], problem: 'its quotes are only fields with an id: quote what the step says too' },
       { claim: 'An agent can be told to check again before a write.', verified: true, evidence: [], docs: [DOCS_QUOTE] },
       { claim: 'The resolver had been told to check twice.', verified: false, evidence: [said(3, 'check twice before', 'step 3 doesn’t contain "check twice before"')] },
       { claim: 'The lab posted the final result an hour later.', verified: false, evidence: [], problem: 'it has no evidence' },
@@ -196,6 +202,16 @@ const CALL_FACTS = [
   'Calls the tool create_issue of the tool server github (https://api.githubcopilot.com/mcp/)',
   `Sends these arguments: ${JSON.stringify(ISSUE).replaceAll('‑', '\\u2011')}`,
 ];
+/** Hebrew for "priority 1": readable in the second fact, each letter escaped in the third. */
+const PRIORITY = `${String.fromCodePoint(0x5e2, 0x5d3, 0x5d9, 0x5e4, 0x5d5, 0x5ea)} 1`;
+const escaped = (s: string) => [...s].map((c) => (c.codePointAt(0)! >= 0x590 && c.codePointAt(0)! <= 0x5ff ? `\\u${c.codePointAt(0)!.toString(16).padStart(4, '0')}` : c)).join('');
+const LABELED = { owner: 'acme', repo: 'order-desk', issue_number: 12, labels: [PRIORITY] };
+const LABEL_FACTS = [
+  'Calls the tool add_labels of the tool server github (https://api.githubcopilot.com/mcp/)',
+  `Sends these arguments: ${JSON.stringify(LABELED)}`,
+  `The same arguments with every right-to-left letter escaped: ${escaped(JSON.stringify(LABELED))}`,
+];
+const REFUSED = 'github refused the call: the server answered HTTP 422 Unprocessable Entity: {"message":"Validation Failed","errors":[{"field":"labels"}]}.';
 const LOST = 'No answer of github’s own came to the call (the stream broke off). Whether the tool did anything is unknown, and it was not called again. Tell the person. Check what it did, if you can, and don’t call it again unless they agree.';
 
 const SERVERS: NewItem[] = [
@@ -205,14 +221,21 @@ const SERVERS: NewItem[] = [
   tool('tools_find', { server: 'jira' }, { state: 'failed', result: 'There is no tool server "jira". The servers are: files, github, linear.' }),
   tool('tools_call', { server: 'github', tool: 'search_issues', arguments: { q: 'repo:acme/order-desk sterility' }, id: 'srv-github', version: 3 }, {
     approval: { access: 'external', facts: ['Calls the tool search_issues of the tool server github (https://api.githubcopilot.com/mcp/)', 'Sends these arguments: {"q":"repo:acme/order-desk sterility"}'] },
-    result: { server: 'github', tool: 'search_issues', text: 'No issues match.\n<img src=x onerror=alert(1)> stays text.' },
+    result: { server: 'github', tool: 'search_issues', text: 'No issues match.\n<img src=x onerror=alert(1)> stays text.\n(shaked left out 1 field(s) of this result whose name held a secret value)' },
   }),
   tool('tools_call', { server: 'github', tool: 'get_file_contents', arguments: { path: 'nope.md' }, id: 'srv-github', version: 3 }, {
     state: 'failed', approval: { access: 'external', facts: ['Calls the tool get_file_contents of the tool server github (https://api.githubcopilot.com/mcp/)', 'Sends these arguments: {"path":"nope.md"}'] }, result: { server: 'github', tool: 'get_file_contents', text: 'Not Found: nope.md isn’t in acme/order-desk.' },
   }),
   issueCall({ state: 'denied', approval: { access: 'external', facts: CALL_FACTS } }),
-  { kind: 'user', text: 'File it after all.', seeing: null, at: new Date().toISOString() },
-  issueCall({ state: 'waiting', seconds: undefined, approval: { access: 'external', facts: CALL_FACTS } }),
+  { kind: 'user', text: 'File it after all, and mark it as priority 1 in Hebrew.', seeing: null, at: new Date().toISOString() },
+  issueCall({ state: 'done', approval: { access: 'external', facts: CALL_FACTS }, result: { server: 'github', tool: 'create_issue', text: 'Created issue #12.' } }),
+  // A status that turned the call away: nothing ran, so it is a plain failure.
+  tool('tools_call', { server: 'github', tool: 'add_labels', arguments: LABELED, id: 'srv-github', version: 3 }, {
+    state: 'failed', approval: { access: 'external', facts: LABEL_FACTS }, result: REFUSED,
+  }),
+  tool('tools_call', { server: 'github', tool: 'add_labels', arguments: LABELED, id: 'srv-github', version: 3 }, {
+    state: 'waiting', seconds: undefined, approval: { access: 'external', facts: LABEL_FACTS },
+  }),
 ];
 
 /** A call lost on the way, then a failed answer: nothing offers to ask again. */

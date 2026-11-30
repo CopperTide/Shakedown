@@ -17,6 +17,7 @@ import {
   type Checked, type Claim, type Quote, type Report, type Subagent, type Tone, checkedText, delegationOf, isOpen, leftOutText,
   quoteProblem, shortTask, stateLine, unverifiedWhy,
 } from './delegation';
+import EvidenceMark from './EvidenceMark';
 import { PageLink } from './PageLink';
 import { toolTitle } from './toolTitles';
 import { seconds } from './usageText';
@@ -106,8 +107,13 @@ function Evidence({ q }: { q: Quote }) {
   const [open, setOpen] = useState(false);
   return (
     <li className="grid min-w-0 gap-0.5">
-      {q.quote && <blockquote tabIndex={0} className={TEXT}>“{q.quote}”</blockquote>}
-      <p className="flex min-w-0 flex-wrap gap-x-1.5 text-2xs text-faint"><Where q={q} open={open} setOpen={setOpen} /></p>
+      {/* Isolated: right-to-left letters in a quote can't move the marks or words around it. */}
+      {q.quote && <blockquote tabIndex={0} className={TEXT}>“<bdi>{q.quote}</bdi>”</blockquote>}
+      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-faint">
+        <Where q={q} open={open} setOpen={setOpen} />
+        {q.common && <EvidenceMark kind="common" />}
+        {q.shortened && <EvidenceMark kind="shortened" />}
+      </p>
       {open && q.source.kind === 'docs' && q.page && <DocsLines address={q.page} />}
       {q.problem && <p className="text-2xs break-words text-warn">{quoteProblem(q)}</p>}
     </li>
@@ -121,7 +127,8 @@ function ClaimView({ c }: { c: Claim }) {
         {c.verified
           ? <ShieldCheck aria-label="Verified" role="img" className="mr-1 inline size-3.5 align-[-3px] text-ok" />
           : <Tag tone="warn" className="mr-1.5 align-[1px]"><ShieldAlert aria-hidden="true" className="size-3" />Unverified</Tag>}
-        {c.claim}
+        <bdi>{c.claim}</bdi>
+        {c.shortened && <EvidenceMark kind="shortened" className="ml-1.5 align-[1px]" />}
       </p>
       {!c.verified && <p className="text-2xs break-words text-warn">{unverifiedWhy(c)}</p>}
       {c.quotes.length > 0 && <ul className="grid gap-2">{c.quotes.map((q, i) => <Evidence key={i} q={q} />)}</ul>}

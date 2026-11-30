@@ -10,7 +10,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { useUnsaved } from '@/hooks/useOnScreen';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
-import type { ToolServer, Transport } from '@/model/assistant';
+import type { SavedServer, ToolServer, Transport } from '@/model/assistant';
 import { EnvField, SecretField, ServerSummary } from './ServerFields';
 import {
   type ServerDraft, type ServerEdit, asNew, bodyOf, clearedBySave, commandLine, editing, isDirty, keepMine, movesAway,
@@ -26,7 +26,7 @@ export const MAY_DO: Record<Transport, string> = {
 };
 
 /** The form's state, and saving it: a refusal for being too late brings the newer settings to choose from. */
-function useServerEdit(start: ToolServer | null, onSaved: () => void) {
+function useServerEdit(start: ToolServer | null, onSaved: (saved: SavedServer) => void) {
   const [edit, setEdit] = useState<ServerEdit>(() => editing(start));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,9 +49,7 @@ function useServerEdit(start: ToolServer | null, onSaved: () => void) {
     if (why) return;
     setSaving(true);
     try {
-      if (edit.base) await changeServer(edit.base.id, bodyOf(edit));
-      else await addServer(bodyOf(edit));
-      onSaved();
+      onSaved(edit.base ? await changeServer(edit.base.id, bodyOf(edit)) : await addServer(bodyOf(edit)));
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
       if (edit.base && status === 409) await lateFor(edit.base, errorMessage(err));
@@ -137,8 +135,9 @@ function Notes({ edit, gone, error, restart }: { edit: ServerEdit; gone: boolean
   );
 }
 
-export default function ServerEditor({ server, onDone }: { server: ToolServer | null; onDone: (saved: boolean) => void }) {
-  const { edit, saving, error, gone, save, change, restart } = useServerEdit(server, () => onDone(true));
+/** `onDone` gets what shaked kept, with its warnings, or null when nothing was saved. */
+export default function ServerEditor({ server, onDone }: { server: ToolServer | null; onDone: (saved: SavedServer | null) => void }) {
+  const { edit, saving, error, gone, save, change, restart } = useServerEdit(server, onDone);
   useUnsaved(isDirty(edit));
   const { draft, newer, base } = edit;
   const set: SetDraft = (p) => change((e) => ({ ...e, draft: { ...e.draft, ...p } }));
@@ -165,7 +164,7 @@ export default function ServerEditor({ server, onDone }: { server: ToolServer | 
       <Notes edit={edit} gone={gone} error={error} restart={restart} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" disabled={saving || !!newer || gone}>{saving ? 'Saving…' : base ? 'Save changes' : 'Add server'}</Button>
-        <Button disabled={saving} onClick={() => onDone(false)}>Cancel</Button>
+        <Button disabled={saving} onClick={() => onDone(null)}>Cancel</Button>
       </div>
     </form>
   );

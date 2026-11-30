@@ -4,6 +4,7 @@ import { FlaskConical, Quote, SearchCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tag } from '@/components/ui/status';
 import { askHere } from './askHere';
+import EvidenceMark from './EvidenceMark';
 import { humanized } from './operations';
 import { PageLink } from './PageLink';
 import { type Diagnosis, type Evidence, type Fix, testQuestion } from './results';
@@ -18,9 +19,12 @@ function Quotes({ evidence }: { evidence: Evidence[] }) {
       <ul className="grid gap-3">
         {evidence.map((e, i) => (
           <li key={i} className="grid min-w-0 gap-1 border-l-2 border-line-strong pl-3">
-            <blockquote className="max-h-40 overflow-auto font-mono text-2xs break-words whitespace-pre-wrap" tabIndex={0}>“{e.quote}”</blockquote>
+            {/* Isolated: right-to-left letters in a quote can't move the words around it. */}
+            <blockquote className="max-h-40 overflow-auto font-mono text-2xs break-words whitespace-pre-wrap" tabIndex={0}>“<bdi>{e.quote}</bdi>”</blockquote>
             <p className="text-xs text-muted">
               {e.step !== null && <PageLink to={e.page} className="font-medium">Step {e.step}</PageLink>}{e.step !== null && e.shows && ': '}{e.shows}
+              {e.common && <EvidenceMark kind="common" className="ml-1.5 align-[1px]" />}
+              {e.shortened && <EvidenceMark kind="shortened" className="ml-1.5 align-[1px]" />}
             </p>
           </li>
         ))}
