@@ -614,24 +614,56 @@ describe('subagents', () => {
 });
 
 describe('tool servers', () => {
-  const ARGS = { title: 'Batch released early', body: `${'A long body. '.repeat(400)}THE END`, labels: ['bug'] };
-  const FACTS = ['Calls the tool create_issue of the tool server github (https://api.example.com/mcp)', `Sends these arguments: ${JSON.stringify(ARGS)}`];
-  const LOST = 'The connection to github was lost during the call (the answer broke off). Whether the tool did anything is unknown, and it was not called again.';
-  const call = (id: number, more: Partial<ToolItem>) => tool(id, 'tools_call', { server: 'github', tool: 'create_issue', arguments: ARGS, version: 3 }, { approval: { access: 'external', facts: FACTS }, ...more });
+  // Built at run time, so that no editor turns the escapes into the characters themselves.
+  const [ZERO_WIDTH, CYRILLIC_A] = [String.fromCodePoint(0x200b), String.fromCodePoint(0x430)];
+  const ARGS = { title: `Batch${ZERO_WIDTH} released e${CYRILLIC_A}rly`, body: `${'A long body. '.repeat(400)}THE END`, labels: ['bug'] };
+  /** The arguments as shaked's fact shows them: what isn't plainly readable, escaped. */
+  const SHOWN = JSON.stringify(ARGS).replaceAll(ZERO_WIDTH, '\\u200b').replaceAll(CYRILLIC_A, '\\u0430');
+  const FACTS = ['Calls the tool create_issue of the tool server github (https://api.example.com/mcp)', `Sends these arguments: ${SHOWN}`];
+  const LOST = 'No answer of github’s own came to the call (the stream broke off). Whether the tool did anything is unknown, and it was not called again.';
+  const call = (id: number, more: Partial<ToolItem>) =>
+    tool(id, 'tools_call', { server: 'github', tool: 'create_issue', arguments: ARGS, id: 'srv-1', version: 3 }, { approval: { access: 'external', facts: FACTS }, ...more });
   const opened = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const raw = () => [ZERO_WIDTH, CYRILLIC_A, 'srv-1'].filter((c) => document.body.textContent?.includes(c) || document.body.innerHTML.includes(c));
 
-  it('the card shows the server, its address, the tool and all the arguments, and its button says what it does', async () => {
+  it('the card shows the arguments only as shaked’s fact escapes them, whole, and its button says what it does', async () => {
     const calls = mockApi({ ...BASE, [`POST ${S}/s1/decisions`]: {} });
     await openChat([user(1), call(2, { state: 'waiting' })], { running: true });
     const card = within(screen.getByRole('region', { name: 'Call create_issue on github' }));
     expect(card.getByText(FACTS[0])).toBeTruthy();
     const sent = card.getByLabelText('The arguments it sends');
-    expect(sent.textContent).toBe(JSON.stringify(ARGS, null, 2));
+    expect(sent.textContent).toBe(SHOWN);
     expect(sent.textContent).toContain('THE END');
     expect(sent.className).toMatch(/overflow-auto/);
+    expect(sent.closest('[dir="ltr"]')).toBeTruthy();
     expect(card.queryByText(/^Sends these arguments: /)).toBeNull();
+    expect(raw()).toEqual([]);
     fireEvent.click(card.getByRole('button', { name: 'Send to github' }));
     await waitFor(() => expect(calls.find((c) => c.path.endsWith('/decisions'))?.body).toEqual({ item: 2, allow: true }));
+  });
+
+  it('after the decision too, the arguments are drawn only as the fact shows them, never from the input', async () => {
+    mockApi(BASE);
+    await openChat([
+      user(1),
+      call(2, { state: 'done', result: { server: 'github', tool: 'create_issue', text: 'Created #12' } }),
+      call(3, { state: 'denied' }),
+      call(4, { state: 'failed', approval: undefined, result: 'There is no tool server "github".' }),
+    ]);
+    for (const line of screen.getAllByRole('button', { name: /Call create_issue on github/ })) fireEvent.click(line);
+    expect(screen.getAllByLabelText('The arguments it sends').map((b) => b.textContent)).toEqual([SHOWN, SHOWN]);
+    expect(screen.getByText('Not shown: shaked gave no checked copy of them for this call.')).toBeTruthy();
+    expect(raw()).toEqual([]);
+  });
+
+  it('a program’s address reads as shaked quotes it', async () => {
+    mockApi(BASE);
+    const where = 'Calls the tool read_file of the tool server files ("npx" "-y" "@scope/server-files" "/home/me/My notes")';
+    const facts = [where, 'Sends these arguments: {"path":"a.md"}'];
+    await openChat([user(1), tool(2, 'tools_call', { server: 'files', tool: 'read_file', arguments: { path: 'a.md' } }, { state: 'waiting', approval: { access: 'external', facts } })], { running: true });
+    const card = within(screen.getByRole('region', { name: 'Call read_file on files' }));
+    expect(card.getByText(where).closest('[dir="ltr"]')).toBeTruthy();
+    expect(card.getByLabelText('The arguments it sends').textContent).toBe('{"path":"a.md"}');
   });
 
   it('results are text, never HTML or images; a tool’s own error says what it said', async () => {
@@ -657,18 +689,42 @@ describe('tool servers', () => {
     expect(document.querySelector('img, b')).toBeNull();
   });
 
+  const down: Item = { id: 3, kind: 'notice', text: 'The provider is down.', error: true, retry: true };
+
   it('a call whose outcome is unknown doesn’t look like a failure, and nothing offers to run it again', async () => {
     mockApi(BASE);
-    const notice: Item = { id: 3, kind: 'notice', text: 'The provider is down.', error: true, retry: true };
-    await openChat([user(1), call(2, { state: 'failed', result: LOST }), notice]);
+    await openChat([user(1), call(2, { state: 'failed', result: LOST, outcome: 'unknown' }), down]);
     const line = screen.getByRole('button', { name: /Call create_issue on github/ });
     expect(line.textContent).toContain('Outcome unknown');
     expect(line.textContent).not.toContain('Failed');
     fireEvent.click(line);
     expect(screen.getByText('Outcome unknown', { selector: 'h4' })).toBeTruthy();
-    expect(screen.getByText('It may have been done. Check on github before you ask for it again.')).toBeTruthy();
+    expect(screen.getByText(LOST)).toBeTruthy();
+    expect(screen.getByText('It may have been done, in full or in part. Check on github before you ask for it again.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.getByText(/A call’s outcome is unknown, so it isn’t offered again/)).toBeTruthy();
+  });
+
+  it('any call shaked marks unknown is unknown, such as one that ran when shaked restarted', async () => {
+    mockApi(BASE);
+    const cut = 'shaked restarted while this ran: it may still finish, or have done part of its work.';
+    await openChat([user(1), tool(2, 'runs_start', { like: 'b1' }, { state: 'stopped', result: cut, outcome: 'unknown' }), down]);
+    const line = screen.getByRole('button', { name: /Outcome unknown/ });
+    fireEvent.click(line);
+    expect(screen.getByText(cut)).toBeTruthy();
+    expect(screen.getByText('It may have been done, in full or in part. Check what it did before you ask for it again.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('a call saved before the field shows its text alone: no guess from its words', async () => {
+    mockApi(BASE);
+    await openChat([user(1), call(2, { state: 'failed', result: LOST }), down]);
+    const line = screen.getByRole('button', { name: /Call create_issue on github/ });
+    expect(line.textContent).toContain('Failed');
+    expect(line.textContent).not.toContain('Outcome unknown');
+    fireEvent.click(line);
+    expect(screen.getByText(LOST)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('a call that surely failed is a failure, and a failed answer may still be tried again', async () => {
@@ -688,6 +744,9 @@ describe('tool servers', () => {
     expect(screen.getByRole('button', { name: /Look up tools of jira.*Failed/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Call create_issue on github.*You said no/ })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/tools_find|tools_call/);
+    // The fixture's lookalike hyphen shows escaped, never as itself.
+    expect(screen.getByLabelText('The arguments it sends').textContent).toContain('found\\u2011by\\u2011shakedown');
+    expect(document.body.innerHTML).not.toContain('‑');
   });
 
   it('the fixture of a lost call offers nothing to run it again', async () => {

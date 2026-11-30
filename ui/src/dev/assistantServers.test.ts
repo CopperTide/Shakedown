@@ -28,6 +28,19 @@ describe('the tool servers fixture', () => {
     expect(serversAnswer(`${L}/${linear.id}`, 'PUT', { ...body, version: newer.version })![0]).toBe(200);
   });
 
+  it('a null variable keeps its saved value, only on the same command line', () => {
+    const files = named('files');
+    const body = { name: 'files', transport: 'stdio', command: files.command, args: files.args, version: files.version };
+    const [ok, kept] = serversAnswer(`${L}/${files.id}`, 'PUT', { ...body, env: { NOTES_TOKEN: null, NEW: 'x' } })!;
+    expect(ok).toBe(200);
+    expect((kept as ToolServer).env).toEqual(['NOTES_TOKEN', 'NEW']);
+    const again = { ...body, version: (kept as ToolServer).version };
+    expect(serversAnswer(`${L}/${files.id}`, 'PUT', { ...again, env: { LOG_LEVEL: null } })![1]).toEqual({ error: 'LOG_LEVEL has no saved value to keep. Give its value' });
+    const [moved, why] = serversAnswer(`${L}/${files.id}`, 'PUT', { ...again, args: ['-y'], env: { NOTES_TOKEN: null } })!;
+    expect([moved, why]).toEqual([400, { error: expect.stringMatching(/saved value of NOTES_TOKEN can't be kept: the command or its arguments change/) }]);
+    expect(serversAnswer(L, 'POST', { name: 'new', transport: 'stdio', command: 'npx', env: { A: null } })![0]).toBe(400);
+  });
+
   it('tests, deletes, and refuses a taken name', () => {
     expect((serversAnswer(`${L}/srv-files/test`, 'POST', {})![1] as { ok: boolean }).ok).toBe(false);
     expect(serversAnswer(L, 'POST', { name: 'github', transport: 'http', url: 'https://x.example' })![0]).toBe(409);

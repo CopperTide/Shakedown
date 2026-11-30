@@ -5,7 +5,8 @@ import type { ToolItem } from '@/model/assistant';
 import { changeLines } from './changes';
 import ChangeList from './ChangeList';
 import { Part } from './disclosure';
-import { externalResult } from './ExternalResult';
+import { CALL, callOf, outcomeUnknown } from './external';
+import { CallInput, externalResult } from './ExternalResult';
 import Readable from './Readable';
 import { type DocSection, asDocSections } from './results';
 
@@ -36,13 +37,26 @@ function Input({ input }: { input: unknown }) {
   );
 }
 
+/** That a call may have done something: not a plain failure, and nothing here makes it again. */
+function Unknown({ tool }: { tool: ToolItem }) {
+  const { server } = tool.name === CALL ? callOf(tool.input) : { server: '' };
+  return (
+    <Part label="Outcome unknown">
+      {typeof tool.result === 'string' && (
+        <p role="status" className="rounded-md bg-warn-soft px-2 py-1.5 text-xs break-words whitespace-pre-wrap text-warn">{tool.result}</p>
+      )}
+      <p className="text-xs text-muted">It may have been done, in full or in part. Check {server ? `on ${server}` : 'what it did'} before you ask for it again.</p>
+    </Part>
+  );
+}
+
 export default function ToolDetails({ tool }: { tool: ToolItem }) {
   const sections = asDocSections(tool.result);
-  const external = externalResult(tool);
+  const outcome = outcomeUnknown(tool) ? <Unknown tool={tool} /> : externalResult(tool);
   return (
     <div className="my-1 ml-1.5 grid gap-3 border-l border-line py-1 pl-3.5">
-      <Input input={tool.input} />
-      {external ?? <Outcome tool={tool} sections={sections} />}
+      {tool.name === CALL ? <CallInput tool={tool} /> : <Input input={tool.input} />}
+      {outcome ?? <Outcome tool={tool} sections={sections} />}
     </div>
   );
 }

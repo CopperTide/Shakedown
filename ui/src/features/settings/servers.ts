@@ -13,16 +13,17 @@ export const DEFAULT_HEADER = 'Authorization';
 
 /** An HTTP server's secret: keep the saved one, send a new one, or remove it. */
 export type SecretEdit = { mode: 'keep' } | { mode: 'set'; value: string } | { mode: 'remove' };
-/** One variable of a program. `key` only tells rows apart on screen. */
-export interface EnvRow { key: number; name: string; value: string }
-/** A program's variables. They are saved together, so replacing them sends every value again. */
-export type EnvEdit = { mode: 'keep' } | { mode: 'set'; rows: EnvRow[] } | { mode: 'remove' };
+/**
+ * One variable of a program. `key` only tells rows apart on screen. `saved`: shaked holds its value,
+ * which an empty `value` keeps and a typed one replaces. Removing the row removes the variable.
+ */
+export interface EnvRow { key: number; name: string; value: string; saved: boolean }
 
 /** `args`: one argument a line, as typed. */
 export interface ServerDraft {
   name: string; transport: Transport;
   url: string; header: string; secret: SecretEdit;
-  command: string; args: string; env: EnvEdit;
+  command: string; args: string; env: EnvRow[];
 }
 
 /** `base`: the server the draft started from (null for a new one). `newer`: one saved meanwhile, shown until the person picks. */
@@ -31,14 +32,21 @@ export interface ServerEdit { base: ToolServer | null; draft: ServerDraft; newer
 /** Whether `base` has a saved secret that a draft of `transport` could keep. */
 const savedFor = (base: ToolServer | null, transport: Transport) => !!base?.has_secret && base.transport === transport;
 
-/** The modes the draft's secret and variables can have against `base`: nothing saved, nothing to keep. */
+/** The names of the variables whose values `base` holds. */
+const savedNames = (base: ToolServer | null) => (savedFor(base, 'stdio') ? base!.env : []);
+
+/** The draft's secret and variables against `base`: what it doesn't hold can't be kept. */
 function fitted(d: ServerDraft, base: ToolServer | null): ServerDraft {
-  const http = savedFor(base, 'http');
-  const stdio = savedFor(base, 'stdio');
-  const secret: SecretEdit = d.secret.mode !== 'set' && !http ? { mode: 'set', value: '' } : d.secret;
-  const env: EnvEdit = d.env.mode !== 'set' && !stdio ? { mode: 'set', rows: [] } : d.env;
+  const secret: SecretEdit = d.secret.mode !== 'set' && !savedFor(base, 'http') ? { mode: 'set', value: '' } : d.secret;
+  // A value typed anew stays, as a new variable; one to keep that `base` doesn't hold goes.
+  const held = savedNames(base);
+  const env = d.env.flatMap((r) => (!r.saved || held.includes(r.name) ? [r] : r.value ? [{ ...r, saved: false }] : []));
   return { ...d, secret, env };
 }
+
+let rowKey = 0;
+/** A row of a variable; `saved` for one whose value shaked holds. */
+export const envRow = (name = '', value = '', saved = false): EnvRow => ({ key: ++rowKey, name, value, saved });
 
 const EMPTY: ToolServer = {
   id: '', name: '', transport: 'http', url: null, header: null, command: null, args: [], env: [],
@@ -49,7 +57,7 @@ export function draftOf(base: ToolServer | null): ServerDraft {
   const s = base ?? EMPTY;
   const draft: ServerDraft = {
     name: s.name, transport: s.transport, url: s.url ?? '', header: s.header ?? '',
-    secret: { mode: 'keep' }, command: s.command ?? '', args: s.args.join('\n'), env: { mode: 'keep' },
+    secret: { mode: 'keep' }, command: s.command ?? '', args: s.args.join('\n'), env: savedNames(base).map((n) => envRow(n, '', true)),
   };
   return fitted(draft, base);
 }
@@ -57,7 +65,7 @@ export function draftOf(base: ToolServer | null): ServerDraft {
 export const editing = (s: ToolServer | null): ServerEdit => ({ base: s, draft: draftOf(s), newer: null });
 
 /** The draft without what only tells rows apart. */
-const comparable = (d: ServerDraft) => JSON.stringify({ ...d, env: d.env.mode === 'set' ? d.env.rows.map(({ name, value }) => [name, value]) : d.env.mode });
+const comparable = (d: ServerDraft) => JSON.stringify({ ...d, env: d.env.map(({ name, value, saved }) => [name, value, saved]) });
 
 export const isDirty = (e: ServerEdit) => comparable(e.draft) !== comparable(draftOf(e.base));
 
@@ -79,12 +87,16 @@ export const commandLine = (command: string, args: string[]) => [command.trim(),
 const sameArgs = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Whether the draft goes to another address or program than `base`: then shaked drops the saved secret. */
-function movesAway(base: ToolServer, d: ServerDraft): boolean {
+export function movesAway(base: ToolServer | null, d: ServerDraft): boolean {
+  if (!base || base.transport !== d.transport) return false;
   if (d.transport === 'http') return d.url.trim() !== (base.url ?? '');
   return d.command.trim() !== (base.command ?? '') || !sameArgs(parseArgs(d.args), base.args);
 }
 
-const names = (base: ToolServer) => (base.env.length ? ` (${base.env.join(', ')})` : '');
+const names = (list: string[]) => (list.length ? ` (${list.join(', ')})` : '');
+
+/** The saved variables the draft keeps, with no new value typed. */
+const kept = (d: ServerDraft) => d.env.filter((r) => r.saved && !r.value).map((r) => r.name);
 
 /** What saving would remove that the person didn't ask to remove, in words; null when nothing. */
 export function clearedBySave({ base, draft }: ServerEdit): string | null {
@@ -92,13 +104,16 @@ export function clearedBySave({ base, draft }: ServerEdit): string | null {
   if (base.transport !== draft.transport) {
     return base.transport === 'http'
       ? 'A program doesn’t take a URL’s secret: saving removes the saved secret.'
-      : `A URL server doesn’t take a program’s variables: saving removes the saved variables${names(base)}.`;
+      : `A URL server doesn’t take a program’s variables: saving removes the saved variables${names(base.env)}.`;
   }
-  const keeps = draft.transport === 'http' ? draft.secret.mode === 'keep' : draft.env.mode === 'keep';
-  if (!keeps || !movesAway(base, draft)) return null;
-  return draft.transport === 'http'
-    ? 'A new URL removes the saved secret, so that a new address never gets it. Type it again below if this server needs it.'
-    : `A new command or new arguments remove the saved variables${names(base)}, so that another program never gets them. Type them again below if it needs them.`;
+  if (!movesAway(base, draft)) return null;
+  if (draft.transport === 'http') {
+    return draft.secret.mode === 'keep' ? 'A new URL removes the saved secret, so that a new address never gets it. Type it again below if this server needs it.' : null;
+  }
+  const lost = kept(draft);
+  return lost.length
+    ? `A new command or new arguments remove all saved values${names(lost)}, so that another program never gets them. Type again below each value it needs.`
+    : null;
 }
 
 const bytes = (text: string) => new TextEncoder().encode(text).length;
@@ -107,8 +122,8 @@ const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** The characters a header's name may have (RFC 9110 `token`). */
 const HEADER = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
-/** The variables that will be sent: rows left wholly empty don't count. */
-const filled = (rows: EnvRow[]) => rows.filter((r) => r.name.trim() || r.value);
+/** The variables that will be sent: new rows left wholly empty don't count. */
+const filled = (rows: EnvRow[]) => rows.filter((r) => r.saved || r.name.trim() || r.value);
 
 function urlProblem(text: string): string | null {
   const url = text.trim();
@@ -133,12 +148,12 @@ function httpProblem(d: ServerDraft): string | null {
 function envProblem(rows: EnvRow[]): string | null {
   if (rows.length > MAX_ARGS) return `A program has at most ${MAX_ARGS} variables.`;
   const seen = new Set<string>();
-  for (const { name: raw, value } of rows) {
+  for (const { name: raw, value, saved } of rows) {
     const name = raw.trim();
     if (!name) return 'Give each variable a name, or remove it.';
     if (!VARIABLE.test(name)) return `“${name}” can’t be a variable’s name: use letters, digits and _, not starting with a digit.`;
     if (seen.has(name)) return `${name} is there twice. Remove one of them.`;
-    if (!value) return `Type a value for ${name}, or remove it.`;
+    if (!value && !saved) return `Type a value for ${name}, or remove it.`;
     if (bytes(value) > MAX_VALUE) return `The value of ${name} has more than ${MAX_VALUE.toLocaleString('en-US')} bytes.`;
     seen.add(name);
   }
@@ -152,7 +167,7 @@ function stdioProblem(d: ServerDraft): string | null {
   const args = parseArgs(d.args);
   if (args.length > MAX_ARGS) return `A program has at most ${MAX_ARGS} arguments.`;
   if (args.some((a) => bytes(a) > MAX_VALUE)) return `An argument has at most ${MAX_VALUE.toLocaleString('en-US')} bytes.`;
-  return d.env.mode === 'set' ? envProblem(filled(d.env.rows)) : null;
+  return envProblem(filled(d.env));
 }
 
 /** Why the draft can't be saved, the first thing to fix; null when it can. shaked checks the same again. */
@@ -168,13 +183,17 @@ function secretOf(base: ToolServer | null, s: SecretEdit): Pick<ServerSettings, 
   return s.value ? { secret: s.value } : savedFor(base, 'http') ? { secret: '' } : {};
 }
 
-/** The variables to send: left out keeps the saved ones, empty removes them. */
-function envOf(base: ToolServer | null, e: EnvEdit): Pick<ServerSettings, 'env'> {
-  if (e.mode === 'keep') return {};
-  if (e.mode === 'remove') return { env: {} };
-  const rows = filled(e.rows);
-  if (!rows.length) return savedFor(base, 'stdio') ? { env: {} } : {};
-  return { env: Object.fromEntries(rows.map((r) => [r.name.trim(), r.value])) };
+/**
+ * The variables to send. Left out keeps every saved one. In it, `null` keeps one, a value replaces
+ * it, and a name left out is removed. A new command line keeps none, so `null` is never sent with it.
+ */
+function envOf(base: ToolServer | null, d: ServerDraft): Pick<ServerSettings, 'env'> {
+  const moved = movesAway(base, d);
+  const rows = filled(d.env).filter((r) => !(moved && r.saved && !r.value));
+  const held = savedNames(base);
+  const untouched = !moved && rows.length === held.length && rows.every((r) => r.saved && !r.value);
+  if (untouched || (!rows.length && !held.length)) return {};
+  return { env: Object.fromEntries(rows.map((r) => [r.name.trim(), r.saved && !r.value ? null : r.value])) };
 }
 
 /** What adding or changing the server sends: only the fields of its transport, and the version it changes. */
@@ -184,7 +203,7 @@ export function bodyOf({ base, draft: d }: ServerEdit): ServerSettings {
     const header = d.header.trim() ? { header: d.header.trim() } : {};
     return { name: d.name, transport: 'http', url: d.url.trim(), ...header, ...secretOf(base, d.secret), ...version };
   }
-  return { name: d.name, transport: 'stdio', command: d.command.trim(), args: parseArgs(d.args), ...envOf(base, d.env), ...version };
+  return { name: d.name, transport: 'stdio', command: d.command.trim(), args: parseArgs(d.args), ...envOf(base, d), ...version };
 }
 
 /**

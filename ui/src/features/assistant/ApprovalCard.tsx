@@ -21,7 +21,7 @@ function What({ ask }: { ask: Ask }) {
       {ask.warning && <p role="alert" className="rounded-md bg-alarm-soft px-2 py-1.5 text-xs font-medium text-alarm">{ask.warning}</p>}
       {ask.facts.length > 0 && (
         // Steps on the page come numbered, in the order they are done; two may read the same.
-        <ul className="grid gap-1 text-xs break-words">{ask.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
+        <ul dir="ltr" className="grid gap-1 text-xs break-words">{ask.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
       )}
       {ask.changes.map((c, i) => (
         <section key={i} className="grid min-w-0 gap-1">
@@ -30,8 +30,8 @@ function What({ ask }: { ask: Ask }) {
         </section>
       ))}
       {ask.sends !== null && (
-        // Whole, however long: it scrolls in its own box and is never cut.
-        <section className="grid min-w-0 gap-1">
+        // Whole, however long: it scrolls in its own box and is never cut. Plain text, left to right.
+        <section dir="ltr" className="grid min-w-0 gap-1">
           <h4 className="text-2xs font-medium text-faint">Sends these arguments</h4>
           <TextBox text={ask.sends} label="The arguments it sends" />
         </section>

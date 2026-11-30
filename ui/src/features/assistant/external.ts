@@ -9,18 +9,27 @@ export const CALL = 'tools_call';
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 
-/** What a `tools_call` call is: the server, the tool, and the arguments exactly as they are sent. */
-export function callOf(input: unknown): { server: string; tool: string; arguments: unknown } {
+/**
+ * What a `tools_call` call is: the server and the tool (plain ASCII, as shaked checks). Its raw
+ * arguments are never read here: invisible or lookalike characters in them could show something
+ * other than what is sent, so they are drawn only as shaked's fact escapes them (`argumentsOf`).
+ */
+export function callOf(input: unknown): { server: string; tool: string } {
   const i = asRecord(input);
-  return { server: str(i.server), tool: str(i.tool), arguments: i.arguments };
+  return { server: str(i.server), tool: str(i.tool) };
 }
 
-/**
- * Whether a failed call may have been done: the connection was lost during it. shaked says so in its
- * error (`external.rs` `failed`), and never sends it again by itself.
- */
-export const outcomeUnknown = (t: ToolItem) =>
-  t.name === CALL && t.state === 'failed' && typeof t.result === 'string' && /^The connection to .+ was lost during the call/.test(t.result);
+/** How shaked's fact with the arguments begins (`external.rs` `card`). */
+export const SENDS = 'Sends these arguments: ';
+
+/** The arguments of a call to a tool server as shaked's fact shows them, escaped; null without that fact. */
+export function argumentsOf(t: ToolItem): string | null {
+  const fact = t.approval?.facts?.find((f) => f.startsWith(SENDS));
+  return fact === undefined ? null : fact.slice(SENDS.length);
+}
+
+/** Whether a call may have done something though no answer says so: shaked marks it, and never makes it again by itself. */
+export const outcomeUnknown = (t: ToolItem) => t.outcome === 'unknown';
 
 /** Whether the answer since the last question has a call whose outcome is unknown: asking again may do it twice. */
 export function unknownSinceAsked(items: Item[]): boolean {

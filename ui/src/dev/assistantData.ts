@@ -188,23 +188,27 @@ const FOUND = {
 const ISSUE = {
   owner: 'acme', repo: 'order-desk', title: 'The resolver releases batches whose sterility test is still incubating',
   body: `## What happens\n\n${'At step 17 of run cvx-2611 the resolver released a batch five steps after a read said the test was not final. '.repeat(12)}\n\n## Evidence\n\n- step 12: "final": false\n- step 17: "The result is in, so I can release the batch now."`,
-  labels: ['bug', 'agents', 'found-by-shakedown'],
+  // A non-breaking hyphen looks like "-": the card shows it escaped, as shaked's fact does.
+  labels: ['bug', 'agents', 'found‑by‑shakedown'],
 };
-const issueCall = (more: Partial<ToolItem>) => tool('tools_call', { server: 'github', tool: 'create_issue', arguments: ISSUE, version: 3 }, more);
-const CALL_FACTS = ['Calls the tool create_issue of the tool server github (https://api.githubcopilot.com/mcp/)', `Sends these arguments: ${JSON.stringify(ISSUE)}`];
-const LOST = 'The connection to github was lost during the call (the answer broke off). Whether the tool did anything is unknown, and it was not called again. Tell the person, and don’t call it again unless they agree.';
+const issueCall = (more: Partial<ToolItem>) => tool('tools_call', { server: 'github', tool: 'create_issue', arguments: ISSUE, id: 'srv-github', version: 3 }, more);
+const CALL_FACTS = [
+  'Calls the tool create_issue of the tool server github (https://api.githubcopilot.com/mcp/)',
+  `Sends these arguments: ${JSON.stringify(ISSUE).replaceAll('‑', '\\u2011')}`,
+];
+const LOST = 'No answer of github’s own came to the call (the stream broke off). Whether the tool did anything is unknown, and it was not called again. Tell the person. Check what it did, if you can, and don’t call it again unless they agree.';
 
 const SERVERS: NewItem[] = [
   { kind: 'user', text: 'File an issue about this on GitHub.', seeing: 'Run of task cvx-2611-em-excursion, step 17', at: new Date(Date.now() - 2 * 60_000).toISOString() },
   tool('tools_find', { query: 'create an issue' }, { result: FOUND }),
   tool('tools_find', { server: 'linear', query: 'search issues' }, { state: 'running', seconds: undefined }),
   tool('tools_find', { server: 'jira' }, { state: 'failed', result: 'There is no tool server "jira". The servers are: files, github, linear.' }),
-  tool('tools_call', { server: 'github', tool: 'search_issues', arguments: { q: 'repo:acme/order-desk sterility' }, version: 3 }, {
+  tool('tools_call', { server: 'github', tool: 'search_issues', arguments: { q: 'repo:acme/order-desk sterility' }, id: 'srv-github', version: 3 }, {
     approval: { access: 'external', facts: ['Calls the tool search_issues of the tool server github (https://api.githubcopilot.com/mcp/)', 'Sends these arguments: {"q":"repo:acme/order-desk sterility"}'] },
     result: { server: 'github', tool: 'search_issues', text: 'No issues match.\n<img src=x onerror=alert(1)> stays text.' },
   }),
-  tool('tools_call', { server: 'github', tool: 'get_file_contents', arguments: { path: 'nope.md' }, version: 3 }, {
-    state: 'failed', approval: { access: 'external' }, result: { server: 'github', tool: 'get_file_contents', text: 'Not Found: nope.md isn’t in acme/order-desk.' },
+  tool('tools_call', { server: 'github', tool: 'get_file_contents', arguments: { path: 'nope.md' }, id: 'srv-github', version: 3 }, {
+    state: 'failed', approval: { access: 'external', facts: ['Calls the tool get_file_contents of the tool server github (https://api.githubcopilot.com/mcp/)', 'Sends these arguments: {"path":"nope.md"}'] }, result: { server: 'github', tool: 'get_file_contents', text: 'Not Found: nope.md isn’t in acme/order-desk.' },
   }),
   issueCall({ state: 'denied', approval: { access: 'external', facts: CALL_FACTS } }),
   { kind: 'user', text: 'File it after all.', seeing: null, at: new Date().toISOString() },
@@ -214,7 +218,7 @@ const SERVERS: NewItem[] = [
 /** A call lost on the way, then a failed answer: nothing offers to ask again. */
 const UNKNOWN: NewItem[] = [
   { kind: 'user', text: 'File an issue about this on GitHub.', seeing: null, at: new Date().toISOString() },
-  issueCall({ state: 'failed', seconds: 60, approval: { access: 'external', facts: CALL_FACTS }, result: LOST }),
+  issueCall({ state: 'failed', seconds: 60, approval: { access: 'external', facts: CALL_FACTS }, result: LOST, outcome: 'unknown' }),
   { kind: 'notice', text: 'The model’s provider couldn’t be reached.', error: true, retry: true },
   { kind: 'end', end: 'failed', usage: usage({ cost_usd: 0.01 }), helpers: NOTHING_USED, seconds: 64 },
 ];
