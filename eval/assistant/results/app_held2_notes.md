@@ -22,3 +22,15 @@ do by design, 26 of 33. That second number only explains the first.
 After this run, the agent's instructions changed: never offer to save what isn't to be saved, the process view's
 address, and point on the current page first. **These tasks are now used up.** `app_held2_after` is the same 12 tasks on
 the changed build, and isn't held out.
+
+## The same tasks on the changed build (`f2316356`), not held out
+
+**28 of 36** (`app_held2_after.md`); 36 of 36 unchanged, now with the settings in the check. This isn't a measure of how
+good the agent is on new tasks: use 26 of 36 for that.
+
+- `rename-draft` is still 0 of 3 by the check, as the agent can't type there. But in 3 of 3 answers it opened the page, pointed at the
+  field, said what to enter and offered nothing that saves.
+- `process-view` is still 0 of 3. The agent now opens the process view, but of the newest branch, a fork, and not the run's
+  first branch. The task's author had already called "the newest run" unclear.
+- `point-connect` 2 of 3 (0 before), `handoff-step` 3 of 3 (2 before), `catalog-filter` 2 of 3 (3 before: in one answer,
+  it looked at the world's own connectors and didn't open the catalog).
