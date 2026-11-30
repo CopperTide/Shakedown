@@ -14,7 +14,7 @@ export function SaidMark({ said, className }: { said: Said; className?: string }
   return (
     <span className={cn('inline-flex shrink-0 items-center gap-2', className)}>
       <StatusMark mark={m} className={cn(said.status === 'running' && 'text-fg [&>svg]:animate-pulse')} />
-      {said.reason && <Hint hint={said.error ?? undefined} className={cn('text-xs whitespace-nowrap', m.abnormal ? 'text-alarm' : 'text-muted')}>{said.reason}</Hint>}
+      {said.reason && <span className={cn('text-xs whitespace-nowrap', m.abnormal ? 'text-alarm' : 'text-muted')}><Hint hint={said.error ?? undefined}>{said.reason}</Hint></span>}
     </span>
   );
 }
