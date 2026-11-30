@@ -239,8 +239,12 @@ mod tests {
     #[test]
     fn the_model_is_a_paid_one_at_its_listed_price() {
         assert!(!MODEL.ends_with(":free"));
-        assert!((most(1_000_000) - MAX_INPUT as f64 * 0.042e-6).abs() < 1e-12);
         assert!((most(10_000) - 0.000_42).abs() < 1e-12);
+        assert_eq!(
+            most(1_000_000),
+            most(MAX_INPUT),
+            "no more than its context holds"
+        );
     }
 
     #[test]

@@ -14,8 +14,9 @@
 //! the cache-read rate, less a margin ([`CACHED_SHARE`]); every other prompt token as a cache
 //! write, the dearest way to send it; and the whole answer. A model on OpenRouter that
 //! `docs/prices.toml` doesn't list is priced from OpenRouter's own list ([`listed`]). Any
-//! other model without a known price is priced like the dearest one in `docs/prices.toml`,
-//! before and after its call, so the limit holds for it too. A server on the person's own
+//! other model without a known price is priced like Claude Fable, the table's stand-in
+//! ([`prices::Prices::stand_in`]), before and after its call; a listed model that costs more is
+//! priced at its own. A server on the person's own
 //! machine (`local:<name>`) costs its declared rate, or nothing.
 //!
 //! The answer's calls ask for [`MAX_TOKENS`], and each keeps back what a last call after it
@@ -153,7 +154,7 @@ impl Spending {
     }
 
     /// What this part, or the whole question, counts against its limit: what it cost, and the
-    /// calls of models without a price at the dearest one's.
+    /// calls of models without a price at the stand-in's.
     pub fn charged(&self) -> f64 {
         self.tally().charged()
     }
@@ -239,7 +240,7 @@ impl Hold {
     }
 
     /// The call ended with `usage`: its real cost takes the estimate's place. A model without a
-    /// price is counted at the dearest one's for the tokens it used.
+    /// price is counted at the stand-in's for the tokens it used.
     pub fn settle(mut self, usage: &Usage) {
         self.open = false;
         let assumed = match (&self.estimate.unpriced, usage.unpriced_calls > 0) {
@@ -333,7 +334,7 @@ enum Rates {
     OpenRouter(Arc<Price>),
     /// A server the person runs (`local:<name>`): its declared rate, or free.
     Local(Option<Rate>),
-    /// No known price: the dearest listed model's.
+    /// No known price: the stand-in's, Claude Fable's.
     Unknown(Arc<Price>),
 }
 
@@ -345,12 +346,13 @@ impl Rates {
         match (list_price(model), listed::price(model)) {
             (Some(price), _) => Rates::Listed(price),
             (None, Some(price)) => Rates::OpenRouter(price),
-            (None, None) => Rates::Unknown(DEAREST.clone()),
+            (None, None) => Rates::Unknown(STAND_IN.clone()),
         }
     }
 
     fn cost(&self, t: &CallTokens) -> f64 {
         match self {
+            // Two arms for one rule: a `&'static Price` and an `Arc<Price>` can't share a pattern.
             Rates::Listed(p) => p.call_cost(t),
             Rates::OpenRouter(p) | Rates::Unknown(p) => p.call_cost(t),
             Rates::Local(None) => 0.0,
@@ -370,12 +372,12 @@ impl Rates {
     }
 }
 
-/// The dearest model of the built-in table: the price of a model whose price isn't known.
-static DEAREST: LazyLock<Arc<Price>> = LazyLock::new(|| {
-    let dearest = prices::table().dearest();
+/// The price of a model whose price isn't known ([`prices::Prices::stand_in`]).
+static STAND_IN: LazyLock<Arc<Price>> = LazyLock::new(|| {
+    let stand_in = prices::table().stand_in();
     Arc::new(
-        dearest
-            .expect("docs/prices.toml lists models: a test parses it")
+        stand_in
+            .expect("docs/prices.toml lists Claude's models: a test parses it")
             .clone(),
     )
 });

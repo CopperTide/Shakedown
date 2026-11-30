@@ -82,12 +82,15 @@ function Buttons({ ask, busy, decide }: Deciding & { ask: Ask }) {
   const [saying, setSaying] = useState(false);
   const help = useId();
   if (saying) return <SayNo busy={busy} decide={decide} onBack={() => setSaying(false)} />;
+  // Without an action there is nothing the person could agree to with sight of it: only No.
   return (
     <>
-      <Button size="sm" variant={ask.access === 'delete' ? 'danger' : 'primary'} disabled={busy} aria-describedby={help}
-        onKeyDown={notOnEnter} onClick={() => decide(true)}>{ask.action}</Button>
+      {ask.action !== null && (
+        <Button size="sm" variant={ask.access === 'delete' ? 'danger' : 'primary'} disabled={busy} aria-describedby={help}
+          onKeyDown={notOnEnter} onClick={() => decide(true)}>{ask.action}</Button>
+      )}
       <Button size="sm" disabled={busy} onClick={() => setSaying(true)}>No</Button>
-      <span id={help} className="sr-only">Press Space to agree.</span>
+      {ask.action !== null && <span id={help} className="sr-only">Press Space to agree.</span>}
     </>
   );
 }

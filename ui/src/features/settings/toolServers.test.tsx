@@ -58,6 +58,9 @@ describe('the list', () => {
   it('says when there are none, and why they couldn’t load', async () => {
     show([]);
     expect(await card().findByText('No tool servers yet.')).toBeTruthy();
+    // The title's explanation says what runs without a yes too, not only what asks.
+    fireEvent.pointerUp(within(screen.getByRole('heading', { name: 'Tool servers', level: 3 })).getByText('Tool servers'));
+    expect(document.body.textContent).toContain('Testing a server, or finding its tools, starts or contacts it without asking.');
     cleanup();
     show(() => [409, { error: 'The assistant is off in hosted Shakedown.' }]);
     expect(await screen.findByText('The assistant is off in hosted Shakedown.')).toBeTruthy();
@@ -144,7 +147,7 @@ describe('adding', () => {
     expect(sent(calls, 'POST')).toEqual([]);
   });
 
-  const RELATIVE = 'The argument "./server.py" looks like a path relative to a folder. The program starts in an empty folder of its own, where it finds nothing: use an absolute path, such as /Users/you/project/server.py';
+  const RELATIVE = 'The argument "./server.py" looks like a path relative to a folder. The program starts in an empty folder of its own, where it finds nothing: use an absolute path, such as /path/to/project/server.py';
 
   it('shaked’s warnings show plainly next to the server once it is saved, and never block the save', async () => {
     const saved = { ...FILES, args: ['./server.py', 'data.json'] };

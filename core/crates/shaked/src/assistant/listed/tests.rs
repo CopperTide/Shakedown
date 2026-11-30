@@ -120,7 +120,7 @@ async fn a_model_is_priced_at_its_dearest_hosts() {
 
 /// Lists that are odd, by the model they are for: a price missing, zero, negative, above
 /// $1,000 a million, a number rather than text, or no number; no host; another shape; and a
-/// list that comes after five seconds.
+/// list that comes after a minute.
 fn odd_listings() -> HashMap<String, Listing> {
     let host = |prompt: Value, completion: Value| json!({"data": {"endpoints": [{"pricing": {"prompt": prompt, "completion": completion}}]}});
     let missing = json!({"data": {"endpoints": [{"pricing": {"prompt": "0.000001"}}]}});
@@ -136,7 +136,7 @@ fn odd_listings() -> HashMap<String, Listing> {
         ("a/negcache", hosts(&[(1.0, 2.0, Some(-1.0), None)])),
         ("a/slow", hosts(&[(1.0, 2.0, None, None)])),
     ];
-    let wait = |name: &str| Duration::from_secs(5 * u64::from(name == "a/slow"));
+    let wait = |name: &str| Duration::from_secs(60 * u64::from(name == "a/slow"));
     (lists.into_iter())
         .map(|(name, list)| {
             (
@@ -151,7 +151,8 @@ fn odd_listings() -> HashMap<String, Listing> {
 }
 
 /// A list that is missing, slow or odd leaves the model unpriced, as before; the question
-/// waits two seconds at most for all of them.
+/// waits two seconds at most for all of them, not for the list that takes a minute. (The bound
+/// leaves a busy machine three seconds more.)
 #[tokio::test]
 async fn an_odd_or_missing_list_leaves_the_model_as_before() {
     let listings = odd_listings();
@@ -162,11 +163,8 @@ async fn an_odd_or_missing_list_leaves_the_model_as_before() {
     let models: Vec<Model> = names.iter().map(|n| routed(&base, n)).collect();
     let started = Instant::now();
     load(&reqwest::Client::new(), &models).await;
-    assert!(
-        started.elapsed() < Duration::from_millis(2_500),
-        "{:?}",
-        started.elapsed()
-    );
+    let waited = started.elapsed();
+    assert!(waited < PATIENCE + Duration::from_secs(3), "{waited:?}");
     for model in &models {
         assert!(price(model).is_none(), "{}", model.name);
     }

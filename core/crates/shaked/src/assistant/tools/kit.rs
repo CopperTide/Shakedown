@@ -142,6 +142,7 @@ async fn memory_change(tools: &Toolbox, asked: &Asked) -> Result<Proposal, Strin
         diff: Some(unified_diff(&now.text, text)),
         stakes: facts(format!("Changes what the assistant remembers for {folder}")),
         input: json!({"kind": "memory", "text": text, "version": now.version}),
+        sends: None,
     })
 }
 
@@ -220,6 +221,7 @@ impl Change<'_> {
             diff: Some(diff),
             stakes: facts(fact),
             input,
+            sends: None,
         }
     }
 }

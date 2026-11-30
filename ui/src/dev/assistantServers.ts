@@ -93,7 +93,7 @@ function relativePath(arg: string): boolean {
 /** `row` as a save answers it: with what may not work as meant, never a refusal. */
 const saved = (row: ToolServer, s: ServerSettings) => ({
   ...row,
-  warnings: (s.args ?? []).filter(relativePath).map((arg) => `The argument ${JSON.stringify(arg)} looks like a path relative to a folder. The program starts in an empty folder of its own, where it finds nothing: use an absolute path, such as /Users/you/project/${arg.replace(/^[./~]+/, '')}`),
+  warnings: (s.args ?? []).filter(relativePath).map((arg) => `The argument ${JSON.stringify(arg)} looks like a path relative to a folder. The program starts in an empty folder of its own, where it finds nothing: use an absolute path, such as /path/to/project/${arg.replace(/^[./~]+/, '')}`),
 });
 
 function change(id: string, s: ServerSettings): [number, unknown] {

@@ -29,7 +29,10 @@ use base64::{
 };
 use serde_json::Value;
 
-use crate::{auth::tokens::redact_tokens, text::one_line};
+use crate::{
+    auth::tokens::redact_tokens,
+    text::{one_line, percent_encoded},
+};
 
 /// What a hidden value reads as.
 pub const HIDDEN: &str = "[hidden]";
@@ -292,8 +295,8 @@ fn encoded(part: &str) -> Vec<String> {
     let json = json.trim_matches('"');
     let mut out = vec![
         part.to_string(),
-        percent(part, true),
-        percent(part, false),
+        percent_encoded(part, b"", true),
+        percent_encoded(part, b"", false),
         json.to_string(),
         json_escaped(json, |c| c == '/' || !c.is_ascii()),
         json_escaped(json, |c| "<>&\u{2028}\u{2029}".contains(c)),
@@ -332,21 +335,6 @@ fn decoded(word: &str) -> Vec<String> {
     };
     let parts = text.split(':').filter(|p| *p != text).map(str::to_string);
     std::iter::once(text.clone()).chain(parts).collect()
-}
-
-/// `text` percent-encoded: every byte but letters, digits and `-._~`.
-fn percent(text: &str, upper: bool) -> String {
-    let mut out = String::with_capacity(text.len() * 3);
-    for b in text.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                out.push(b as char)
-            }
-            _ if upper => out.push_str(&format!("%{b:02X}")),
-            _ => out.push_str(&format!("%{b:02x}")),
-        }
-    }
-    out
 }
 
 #[cfg(test)]

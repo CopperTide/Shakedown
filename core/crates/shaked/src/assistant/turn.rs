@@ -33,9 +33,7 @@ use super::{
     session::{leave_out_results, Keep, Session},
     spending::{self, bytes_of, Hold, Measured, Next, Spending, LAST_TOKENS, MAX_TOKENS},
     tools::{tool_result, unusable, Needs, Outcome, Proposal, Told, Toolbox, MAX_SHOWN, READ_RUN},
-    transcript::{
-        Approval, Body, CallOutcome, Decisions, End, Subagent, Switched, ToolItem, ToolState,
-    },
+    transcript::{Body, CallOutcome, Decisions, End, Subagent, Switched, ToolItem, ToolState},
 };
 use crate::{app::AppState, auth::Caller, text::cut_chars};
 
@@ -202,14 +200,15 @@ impl Turn {
             blind: self.options.blind,
             ..crate::ops::OpCtx::as_caller(&self.state, self.caller.clone())
         };
-        let seen = question.screen.look(&ctx).await;
+        let models = Models::of(&self.state, &self.caller).await;
+        let models = models.map(|m| m.routed_by(self.options.fast_router));
+        let priced = self.find_prices(models.as_ref());
+        let (seen, ()) = tokio::join!(question.screen.look(&ctx), priced);
         let seeing = (!seen.label.is_empty()).then(|| seen.label.clone());
         self.show_question(&question.text, seeing);
-        let Some(models) = Models::of(&self.state, &self.caller).await else {
+        let Some(models) = models else {
             return self.fail(NO_MODEL, false);
         };
-        let models = models.routed_by(self.options.fast_router);
-        listed::load(&self.state.http, models.all()).await;
         let tools = self.toolbox(&models, &question.tab);
         self.ready(&models, &tools).await;
         let kit = Kit::of(&tools.ctx().project).await;
@@ -224,6 +223,17 @@ impl Turn {
         self.put(&tools, &prepared, &question.text).await;
         self.work(models, &tools, plan.tier, &seen, &question.text)
             .await
+    }
+
+    /// Finds the OpenRouter prices of the models this question may use ([`listed`]), beside the
+    /// look at the screen. Routers are used only when the question is routed.
+    async fn find_prices(&self, models: Option<&Models>) {
+        let Some(models) = models else { return };
+        let routers = match self.options.routing {
+            Routing::Off => &[][..],
+            Routing::Question | Routing::Step => &models.routers,
+        };
+        listed::load_for(&self.state.http, &models.answering(), routers).await;
     }
 
     /// Makes what the model is sent fit the next calls: without thinking made under other
@@ -869,11 +879,7 @@ impl Turn {
         self.session.update(made.item, |t| {
             t.state = ToolState::Waiting;
             t.input = proposal.input.clone();
-            t.approval = Some(Approval {
-                access: proposal.access.into(),
-                facts: proposal.stakes.facts.clone(),
-                diff: proposal.diff.clone(),
-            });
+            t.approval = Some(proposal.approval());
         });
         super::save(&self.state, &self.caller, &self.session).await;
         let note = match decided.await {

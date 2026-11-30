@@ -83,10 +83,32 @@ pub fn last_chars(s: &str, n: usize) -> &str {
     }
 }
 
+/// `text` percent-encoded: every byte as `%XX` (in upper or lower case hex) but letters,
+/// digits, `-._~` and the bytes of `keep`.
+pub fn percent_encoded(text: &str, keep: &[u8], upper: bool) -> String {
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b"-._~".contains(&b) || keep.contains(&b);
+    let mut out = String::with_capacity(text.len() * 3);
+    for b in text.bytes() {
+        match (plain(b), upper) {
+            (true, _) => out.push(b as char),
+            (false, true) => out.push_str(&format!("%{b:02X}")),
+            (false, false) => out.push_str(&format!("%{b:02x}")),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn percent_encodes_all_but_unreserved_bytes_and_those_kept() {
+        assert_eq!(percent_encoded("a b/ü~", b"", true), "a%20b%2F%C3%BC~");
+        assert_eq!(percent_encoded("a b/ü~", b"", false), "a%20b%2f%c3%bc~");
+        assert_eq!(percent_encoded("docs/a b.md", b"/", true), "docs/a%20b.md");
+    }
 
     #[test]
     fn cuts_on_char_boundaries_and_says_how_much_was_left_out() {

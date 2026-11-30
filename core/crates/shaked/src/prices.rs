@@ -43,6 +43,9 @@ pub struct Prices {
 
 const BUILT_IN: &str = include_str!("../../../../docs/prices.toml");
 
+/// The provider whose dearest model stands in for a price that isn't known ([`Prices::stand_in`]).
+const STAND_IN_PROVIDER: &str = "anthropic";
+
 static TABLE: LazyLock<Prices> =
     LazyLock::new(|| Prices::parse(BUILT_IN).expect("docs/prices.toml is valid: a test parses it"));
 
@@ -78,11 +81,17 @@ impl Prices {
             .reduce(|(i, o), (i2, o2)| (i.max(i2), o.max(o2)))
     }
 
-    /// The dearest model the table lists: the highest output price, then input price. A careful
-    /// stand-in for a model whose price isn't known.
-    pub fn dearest(&self) -> Option<&Price> {
+    /// The price a model without one of its own is counted at: the dearest model of
+    /// [`STAND_IN_PROVIDER`] (the highest output price, then input price), now Claude Fable 5.1.
+    /// The table also lists dearer models (OpenAI's pro models); each of those is counted at its
+    /// own price, and none of them makes every unknown model as dear.
+    pub fn stand_in(&self) -> Option<&Price> {
         let key = |p: &&Price| (p.output_per_mtok, p.input_per_mtok);
-        self.price.iter().max_by(|a, b| {
+        let of = self
+            .price
+            .iter()
+            .filter(|p| p.provider == STAND_IN_PROVIDER);
+        of.max_by(|a, b| {
             key(a)
                 .partial_cmp(&key(b))
                 .unwrap_or(std::cmp::Ordering::Equal)
@@ -268,13 +277,42 @@ as_of = "2026-11-04""#,
         assert!(table().find_flat("anthropic", "claude-haiku-5-5").is_none());
     }
 
-    /// The stand-in for an unknown price is the dearest model listed (Fable 5.1, $10 and $50).
+    /// The stand-in for an unknown price is Claude's dearest model (Fable 5.1, $10 and $50), also
+    /// beside OpenAI's dearer pro models, which keep their own price.
     #[test]
-    fn the_dearest_model_is_the_one_with_the_highest_prices() {
-        let dearest = table().dearest().unwrap();
-        assert_eq!(dearest.model, "claude-fable-5-1");
-        let output = |p: &Price| p.output_per_mtok;
-        assert!(table().price.iter().all(|p| output(p) <= output(dearest)));
+    fn the_stand_in_is_claudes_dearest_model() {
+        let stand_in = table().stand_in().unwrap();
+        assert_eq!(stand_in.model, "claude-fable-5-1");
+        assert_eq!(
+            (stand_in.input_per_mtok, stand_in.output_per_mtok),
+            (10.0, 50.0)
+        );
+        let pro = table().find("openai", "gpt-5.5-pro").unwrap();
+        assert!(pro.output_per_mtok > stand_in.output_per_mtok);
+        let mut claude = table().price.iter().filter(|p| p.provider == "anthropic");
+        assert!(claude.all(|p| p.output_per_mtok <= 50.0));
+    }
+
+    /// OpenAI's Standard prices: above 272K input tokens the long-context rates, the cache
+    /// scaled with them; a model without a cached price reads its cache at the full input price.
+    #[test]
+    fn openais_prices_have_a_long_context_and_a_safe_cache() {
+        let sol = table().find("openai", "gpt-6.1-sol").unwrap();
+        let short = tokens(0, 200_000, 0, 0);
+        assert!(close(sol.call_cost(&short), 1.0), "the 12-hour write, $5");
+        let at = tokens(272_000, 0, 0, 1_000_000);
+        assert!(
+            close(sol.call_cost(&at), 0.544 + 10.0),
+            "272K is still short"
+        );
+        let long = tokens(272_001, 0, 0, 1_000_000);
+        assert!(close(sol.call_cost(&long), 272_001.0 * 4.0 / 1e6 + 15.0));
+        let pro = table().find("openai", "o3-pro").unwrap();
+        assert!(close(pro.call_cost(&tokens(0, 0, 1_000_000, 0)), 20.0));
+        assert!(
+            table().find("openai", "gpt-5.6-sol").is_none(),
+            "its price ends today"
+        );
     }
 
     #[test]

@@ -12,14 +12,14 @@ const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x ===
 /**
  * What a `tools_call` call is: the server and the tool (plain ASCII, as shaked checks). Its raw
  * arguments are never read here: invisible or lookalike characters in them could show something
- * other than what is sent, so they are drawn only as shaked's fact escapes them (`argumentsOf`).
+ * other than what is sent, so they are drawn only as shaked escapes them (`argumentsOf`).
  */
 export function callOf(input: unknown): { server: string; tool: string } {
   const i = asRecord(input);
   return { server: str(i.server), tool: str(i.tool) };
 }
 
-/** How shaked's fact with the arguments begins (`external.rs` `card`). */
+/** How shaked's fact with the arguments begins (`external.rs` `card`): read only for calls saved before the fields. */
 export const SENDS = 'Sends these arguments: ';
 
 /**
@@ -34,10 +34,20 @@ function factAfter(t: ToolItem, start: string): string | null {
   return fact === undefined ? null : fact.slice(start.length);
 }
 
-/** The arguments of a call to a tool server as shaked's fact shows them, escaped; null without that fact. */
-export const argumentsOf = (t: ToolItem) => factAfter(t, SENDS);
+/**
+ * The arguments of a call to a tool server as shaked escapes them, from their own field; for a call
+ * saved before it, from shaked's fact. Null when shaked gave neither.
+ */
+export function argumentsOf(t: ToolItem): string | null {
+  const given = t.approval?.arguments;
+  return typeof given === 'string' ? given : factAfter(t, SENDS);
+}
+
 /** The same with every right-to-left letter escaped too; null when shaked gave none (no such letter, or a call saved before it). */
-export const strictArgumentsOf = (t: ToolItem) => factAfter(t, STRICT);
+export function strictArgumentsOf(t: ToolItem): string | null {
+  if (typeof t.approval?.arguments === 'string') return t.approval.strict_arguments ?? null;
+  return factAfter(t, STRICT);
+}
 
 /** Whether a call may have done something though no answer says so: shaked marks it, and never makes it again by itself. */
 export const outcomeUnknown = (t: ToolItem) => t.outcome === 'unknown';

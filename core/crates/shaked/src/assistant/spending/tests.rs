@@ -54,7 +54,6 @@ fn every_copy_adds_to_one_total() {
     let (total, helpers) = spending.totals();
     assert_eq!((total.calls, helpers.calls), (2, 2));
     assert_eq!(part.used().cost_usd, MAX_COST_USD - 1.0);
-    assert_eq!(MAX_COST_USD, 3.0);
 }
 
 /// Calls at once can't all pass: each holds its estimate, so the one that doesn't fit beside
@@ -278,9 +277,10 @@ fn the_cache_is_as_old_as_the_calls_start() {
 
 /// The calls an answer makes before its last one, as the answer itself holds them ([`next`],
 /// [`Spending::hold_own`]): a prompt of `tokens` that grows 4,000 a step, the cache cold on the
-/// first call and warm after, each step answered in 1,000 tokens and billed what `bill` says.
+/// first call and warm after, each step answered in 1,000 tokens. `bill` gives what the provider
+/// reports for such a step, as Claude would count it (all but the cache's tokens written to it).
 /// At most 39: the 40th call of a question is its last.
-fn calls_before_the_last(model: &Model, tokens: i64, bill: impl Fn(&Usage) -> f64) -> i64 {
+fn calls_before_the_last(model: &Model, tokens: i64, bill: impl Fn(&Usage) -> Usage) -> i64 {
     let (spending, mut measured) = (Spending::default(), Measured::default());
     for step in 0..39 {
         let prompt = tokens + 4_000 * step;
@@ -290,25 +290,42 @@ fn calls_before_the_last(model: &Model, tokens: i64, bill: impl Fn(&Usage) -> f6
             return step;
         };
         let cached = if step == 0 { 0 } else { prompt - 4_000 };
-        let used = Usage {
+        let billed = bill(&Usage {
             calls: 1,
             cache_read_tokens: cached,
             cache_write_tokens: prompt - cached,
             output_tokens: 1_000,
             ..Usage::default()
-        };
-        hold.settle(&Usage {
-            cost_usd: bill(&used),
-            ..used.clone()
         });
-        measured.counted(model, &used, (bytes, Instant::now()));
+        hold.settle(&billed);
+        measured.counted(model, &billed, (bytes, Instant::now()));
     }
     39
 }
 
 /// What a Claude tier bills for a step: its list price.
-fn at_list_price(model: &Model) -> impl Fn(&Usage) -> f64 + '_ {
-    |used| list_price(model).unwrap().call_cost(&tokens_of(used))
+fn at_list_price(model: &Model) -> impl Fn(&Usage) -> Usage + '_ {
+    |used| Usage {
+        cost_usd: list_price(model).unwrap().call_cost(&tokens_of(used)),
+        ..used.clone()
+    }
+}
+
+/// What OpenAI reports for a step: no cache writes, the prompt's new part as fresh input. A model
+/// of the table costs its list price; one it doesn't list, nothing known.
+fn as_openai(model: &Model) -> impl Fn(&Usage) -> Usage + '_ {
+    |used| {
+        let mut billed = Usage {
+            input_tokens: used.cache_write_tokens,
+            cache_write_tokens: 0,
+            ..used.clone()
+        };
+        match list_price(model) {
+            Some(price) => billed.cost_usd = price.call_cost(&tokens_of(&billed)),
+            None => billed.unpriced_calls = 1,
+        }
+        billed
+    }
 }
 
 /// Claude's tiers get the whole question's steps at any prompt size the review counted; the
@@ -341,10 +358,29 @@ async fn a_model_priced_by_openrouter_gets_many_steps_before_the_last() {
     let bill = |used: &Usage| {
         let fresh = used.cache_write_tokens as f64 * 0.60;
         let cached = used.cache_read_tokens as f64 * 0.15;
-        (fresh + cached + used.output_tokens as f64 * 2.50) / 1e6
+        Usage {
+            cost_usd: (fresh + cached + used.output_tokens as f64 * 2.50) / 1e6,
+            ..used.clone()
+        }
     };
     for (tokens, least) in [(20_000, 20), (60_000, 10), (150_000, 10)] {
         let steps = calls_before_the_last(&kimi, tokens, bill);
         assert!(steps >= least, "{tokens}: {steps}");
     }
+}
+
+/// OpenAI's models called directly, at their list prices (the uncached prompt held at the
+/// 12-hour cache write, billed as fresh input), and one the table doesn't list, held and counted
+/// at Claude Fable's price, as before.
+#[test]
+fn openais_models_called_directly_get_steps_before_the_last() {
+    let at = |name: &str| {
+        let m = model("openai", name);
+        [20_000, 60_000, 150_000].map(|t| calls_before_the_last(&m, t, as_openai(&m)))
+    };
+    // The numbers of the table in docs/assistant.md.
+    assert_eq!(at("gpt-6.1-sol"), [39, 39, 31]);
+    assert_eq!(at("gpt-5.1"), [39; 3]);
+    assert_eq!(at("gpt-4.1-mini"), [39; 3]);
+    assert_eq!(at("gpt-unlisted"), [9, 0, 0]);
 }

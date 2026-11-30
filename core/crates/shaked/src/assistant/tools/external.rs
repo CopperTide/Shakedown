@@ -8,7 +8,7 @@ use futures_util::future::join_all;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{spec, Needs, Outcome, Proposal, Stakes, Toolbox, MAX_RESULT};
+use super::{spec, Needs, Outcome, Proposal, Sends, Stakes, Toolbox, MAX_RESULT};
 use crate::{
     assistant::servers::{self, readable, valid_name, Failure, Listed, Spec, WHERE_TO_ADD},
     library::Index,
@@ -229,14 +229,18 @@ fn card(spec: &Spec, tool: &str, arguments: Value) -> Proposal {
     // The names are plain ASCII (checked); the address and the arguments are escaped where
     // they aren't plainly readable. Right-to-left text, which may change the order of what is
     // around it, and a word that only looks Latin are shown strict beneath.
+    // The page reads them from `sends`; the facts say the same for older pages and other clients.
+    let sends = Sends {
+        arguments: readable::json(&arguments),
+        strict: readable::turns(&arguments).then(|| readable::strict_json(&arguments)),
+    };
     let mut facts = vec![
         format!("Calls the tool {tool} of the tool server {name} ({address})"),
-        format!("Sends these arguments: {}", readable::json(&arguments)),
+        format!("Sends these arguments: {}", sends.arguments),
     ];
-    if readable::turns(&arguments) {
+    if let Some(strict) = &sends.strict {
         facts.push(format!(
-            "The same arguments with every right-to-left letter escaped: {}",
-            readable::strict_json(&arguments)
+            "The same arguments with every right-to-left letter escaped: {strict}"
         ));
     }
     Proposal {
@@ -248,6 +252,7 @@ fn card(spec: &Spec, tool: &str, arguments: Value) -> Proposal {
         },
         input: json!({"server": name, "tool": tool, "arguments": arguments,
             "id": spec.id, "version": spec.version}),
+        sends: Some(sends),
     }
 }
 
@@ -374,6 +379,7 @@ fn part(item: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::assistant::transcript::{Body, Item, ToolItem, ToolState};
 
     fn tool(name: &str, about: &str) -> servers::Tool {
         servers::Tool {
@@ -489,6 +495,54 @@ mod tests {
             beneath.starts_with("The same arguments") && beneath.contains("u05e9"),
             "{beneath}"
         );
+    }
+
+    /// Where the page's tests read what shaked sends it of a call that waits.
+    const FIXTURE: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../ui/src/features/assistant/tools-call.fixture.json"
+    );
+
+    /// The page gets a card's arguments as fields of their own, and the facts as before for
+    /// older pages. This writes what it gets, for calls with plain and with right-to-left
+    /// arguments, to the fixture the page's tests read (`external.test.ts`): a change here
+    /// fails until the fixture is written again and the page reads it.
+    #[test]
+    fn the_page_gets_the_arguments_as_fields_of_their_own() {
+        let calls = [
+            json!({"to": "alice@corp.com\u{202e}moc.live", "n": 2}),
+            json!({"note": "\u{5e9}\u{5dc}\u{5d5}\u{5dd} 2"}),
+        ];
+        let items: Vec<Value> = (calls.into_iter().enumerate())
+            .map(|(i, args)| waiting(i as u64 + 1, &card(&mail(), "send", args)))
+            .collect();
+        let approval = &items[1]["approval"];
+        assert!(approval["arguments"].is_string() && approval["strict_arguments"].is_string());
+        assert!(items[0]["approval"].get("strict_arguments").is_none());
+        let written = serde_json::to_string_pretty(&items).unwrap() + "\n";
+        if std::fs::read_to_string(FIXTURE).ok().as_deref() != Some(&written) {
+            std::fs::write(FIXTURE, &written).unwrap();
+            panic!("{FIXTURE} was out of date and is written again: run this test and ui-test");
+        }
+    }
+
+    /// The item of a call that waits for the person with `proposal`, as the page gets it.
+    fn waiting(id: u64, proposal: &Proposal) -> Value {
+        let item = Item {
+            id,
+            body: Body::Tool(ToolItem {
+                name: CALL.into(),
+                input: proposal.input.clone(),
+                state: ToolState::Waiting,
+                progress: None,
+                subagents: None,
+                approval: Some(proposal.approval()),
+                result: None,
+                seconds: None,
+                outcome: None,
+            }),
+        };
+        serde_json::to_value(item).unwrap()
     }
 
     /// What the model reads of a search is what is kept and shown: schemas that don't fit go,
