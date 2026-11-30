@@ -37,3 +37,15 @@ in `CONTRIBUTING.md`. The rules below are the same as its "Code rules".
 - Never start shaked while tests run: its startup cleanup drops databases the tests make.
 - Both Cargo workspaces share `core/target` (set in `.cargo/config.toml`), where shaked finds the
   package programs; never add another target directory.
+
+## Web UI
+- **Minimum text.** Every screen shows only what is strictly needed: titles, short labels, core
+  numbers and buttons. No instructional copy, no sentences where a number or a word will do.
+  Explanation goes on the title or label itself through `Hint` (`ui/src/components/ui/hint.tsx`,
+  hover on desktop, tap on a phone), with no ⓘ unless there is nothing to hover; long detail goes
+  in a collapsed `<details>`. A screen should be obvious without reading.
+- **One status vocabulary** (`ui/src/lib/status.ts`): ○ Queued, ● Running, ✓ Done, ■ Stopped,
+  ✗ Failed, for runs, forks and experiments alike, with a reason of at most four words and the full
+  error on hover. A run is worded and scored by its result run (`docs/concepts.md`, "Result runs").
+- The look (no Inter, no pure white or black, warm greys, copper the only accent, serif titles),
+  the tokens and the components are in `ui/docs/ui.md`. No UI code for one particular world.
