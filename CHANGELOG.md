@@ -158,6 +158,8 @@
 
 ### Changed
 
+- **One design spec for the whole UI** (`ui/DESIGN.md`): five text sizes (nothing under 12px; body 16px on phones), the 4px spacing scale, 4px and 8px corners, one filled button per screen, tabs for views (Watch / Timeline / Compare, Settings pages), cards only for things you open (sections are headings and dividers), failures first with passes folded, Lucide icons for every status mark, copper only for selection, green only for passed. Buttons and inputs are 44px tall on phones; form errors sit under their field and say how to fix them. ESLint rejects sizes off the scale.
+- **The event log is compact by default**: one line per step, the whole text on hover; **Full text** wraps it.
 - **Less text on screen**: help sentences under fields, switches, empty states and errors show on hovering (or tapping) the label or title instead of always (`Hint`); cards keep a short data line and take explanation as `hint`.
 - **Quieter shell, Home, Get started, Settings, Runtimes, Connect and Ask**: subtitles, helper lines and policy notes moved onto their titles and labels (hover or tap); the key promises on Get started show on hovering **Your keys stay yours**.
 - **Quieter runs and experiments**: the run page, its step panel, Agent and Coordination tabs, Process, Compare, Run once, the runs list, AI review and experiment results show names, figures and results; chart captions, legends, how-to sentences and review reasons moved into hints on their titles.

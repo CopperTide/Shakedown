@@ -328,8 +328,8 @@ Logic lives in pure modules with tests, and components only render. For example:
     buttons, ‹ Planner · 4 of 37 › (`features/run/StepStepper.tsx`), on the run page, the process view and Run
     once's step drawer; both follow the timeline's order as filtered.
   - The Event log tab lists the same steps as rows (`features/run/EventLog.tsx`), the detail last and
-    taking the rest of the width: each step's whole text, wrapped (a tool call with its arguments, a model
-    call's reply or its model and tokens, a message in full). **Compact rows** keeps one line per step.
+    taking the rest of the width, one line per step (the whole text on hover). **Full text** wraps each step's
+    whole text (a tool call with its arguments, a model call's reply or its model and tokens, a message in full).
 - **Trace waterfall** (`features/run/Waterfall.tsx`). It shows the selected step's turn: the agent's model call
   and every step up to its next model call. Each bar ends when its step was recorded and starts that
   step's `duration_ms` earlier. Shakedown's own work in a step (gate check, recording, save) is listed

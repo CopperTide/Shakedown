@@ -11,14 +11,14 @@ const offset = (at: number, span: Span | null) => (span && !Number.isNaN(at) ? `
 
 /**
  * Every step as a row (only those in `matches` when filtered): the record behind the timeline, in step order.
- * The detail comes last and takes the rest of the width, so the short columns always show and the text wraps in full.
+ * The detail comes last and takes the rest of the width, so the short columns always show; Full text wraps it.
  */
 export default function EventLog({ rows: all, matches, span, selected, onSelect }: {
   rows: LogRow[]; matches: ReadonlySet<number> | null; span: Span | null; selected: number | null; onSelect: (seq: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  // Full text by default: each step's whole detail, wrapped. Compact keeps one line per step.
-  const [full, setFull] = usePref('shakedown.eventlog.full', true);
+  // Compact by default: one line per step, the whole detail on hover. Full text wraps each step's detail.
+  const [full, setFull] = usePref('shakedown.eventlog.full', false);
   const [tall, setTall] = usePref('shakedown.eventlog.tall', false);
   const rows = matches ? all.filter((r) => matches.has(r.m.seq)) : all;
   // The short cells: one line each, level with the detail's first line when it wraps.
