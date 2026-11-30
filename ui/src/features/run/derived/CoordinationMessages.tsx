@@ -15,9 +15,9 @@ export default function CoordinationMessages({ events, onSelect }: { events: Eve
   const shown = exchanges.filter((e) => (!agent || e.from === agent || e.to === agent)
     && `${e.from} ${e.to} ${e.kind} ${e.text}`.toLowerCase().includes(query.toLowerCase()));
   return (
-    <section aria-label="Recorded messages" className="min-w-0 rounded-lg border border-line">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-        <h3 className="mr-auto font-semibold">Messages <span className="ml-1 text-xs font-normal tabular-nums text-muted">{shown.length} of {exchanges.length}</span></h3>
+    <section aria-label="Recorded messages" className="min-w-0 border-t border-line">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line py-3">
+        <h3 className="mr-auto text-label font-semibold">Messages <span className="ml-1 text-xs font-normal tabular-nums text-muted">{shown.length} of {exchanges.length}</span></h3>
         <div className="relative min-w-40 flex-1 sm:max-w-64">
           <Search className="absolute left-2 top-2 size-3.5 text-muted" aria-hidden="true" />
           <Input aria-label="Search messages" placeholder="Search messages…" value={query} onChange={(e) => setQuery(e.target.value)} className="h-8 pl-8 text-xs" />
@@ -28,7 +28,7 @@ export default function CoordinationMessages({ events, onSelect }: { events: Eve
       </div>
       <div className="max-h-[36rem] divide-y divide-line overflow-y-auto">
         {shown.map((e) => (
-          <article key={e.seq} className="p-3">
+          <article key={e.seq} className="py-3">
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
               <span className="font-semibold">{e.from}</span><span className="text-muted">→</span><span className="font-medium">{e.to}</span>
               <span className="rounded border border-line px-2 py-1 text-xs text-muted">{e.kind}</span>
@@ -37,7 +37,7 @@ export default function CoordinationMessages({ events, onSelect }: { events: Eve
             {e.text ? <Markdown text={e.text} /> : <p className="text-sm text-muted">No text</p>}
           </article>
         ))}
-        {!shown.length && <p className="p-6 text-sm text-muted">{exchanges.length ? 'No matches' : 'No messages'}</p>}
+        {!shown.length && <p className="py-6 text-sm text-muted">{exchanges.length ? 'No matches' : 'No messages'}</p>}
       </div>
     </section>
   );

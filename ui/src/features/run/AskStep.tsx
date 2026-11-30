@@ -39,7 +39,7 @@ export function askedLine(q: StoredQuestion): string {
 function Quote({ e, onStep }: { e: Evidence; onStep: (seq: number) => void }) {
   return (
     <li className="flex flex-col gap-1">
-      <blockquote className="border-l-2 border-accent pl-2 font-mono text-xs leading-4 break-words whitespace-pre-wrap">{e.quote}</blockquote>
+      <blockquote className="border-l-2 border-line-strong pl-2 font-mono text-xs leading-4 break-words whitespace-pre-wrap">{e.quote}</blockquote>
       <span className="text-xs text-muted">
         {e.step != null ? <button type="button" className="underline hover:text-fg" onClick={() => onStep(e.step as number)}>step {e.step}</button> : e.source}
         {' · '}{e.field}{e.why && ` · ${e.why}`}
@@ -97,8 +97,8 @@ export default function AskStep({ branchId, seq, onStep }: { branchId: string; s
     setBusy(false);
   };
   return (
-    <section aria-label="Ask about this step" className="flex flex-col gap-2 border-t border-line px-3 py-2">
-      <h3 className="text-xs font-medium text-muted"><Hint hint="A model on your own key answers, quoting the record as evidence. ⌘/Ctrl + Enter asks.">Ask about this step</Hint></h3>
+    <section aria-label="Ask about this step" className="flex flex-col gap-2 border-t border-line px-3 py-3">
+      <h3 className="text-label font-semibold"><Hint hint="A model on your own key answers, quoting the record as evidence. ⌘/Ctrl + Enter asks.">Ask about this step</Hint></h3>
       {list.length > 0 && <ul className="flex flex-col gap-2">{list.map((q) => <Asked key={q.key} q={q} onStep={onStep} />)}</ul>}
       {error && <ErrorState error={error} />}
       <Textarea aria-label="Your question" rows={2} placeholder="Why did the agent do this?" value={question} className="font-sans"
@@ -106,7 +106,7 @@ export default function AskStep({ branchId, seq, onStep }: { branchId: string; s
       <div className="flex items-center gap-2">
         <Input aria-label="Explainer model" title="The model that answers, on your own key: <provider>:<model>" className="h-7 flex-1 font-mono text-xs"
           value={model ?? settings.model} onChange={(e) => setModel(e.target.value)} />
-        <Button size="sm" variant="primary" disabled={busy || !question.trim()} onClick={() => void submit()}>Ask</Button>
+        <Button size="sm" disabled={busy || !question.trim()} onClick={() => void submit()}>Ask</Button>
       </div>
       {askError && <p className="text-xs text-alarm">{askError}</p>}
     </section>

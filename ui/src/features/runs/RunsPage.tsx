@@ -70,7 +70,7 @@ function columns(nameOf: (r: BranchRow) => string, onDelete: (r: RunSummary) => 
     { id: 'team', header: 'Team', enableSorting: false, cell: ({ row }) => <span className="block max-w-48 truncate text-xs text-muted">{row.original.branch.team.name}</span>, meta: { className: 'hidden md:table-cell' } },
     { id: 'result', header: 'Result', accessorFn: (r) => r.branch.status, cell: ({ row }) => <StatusChip of={row.original.branch} />, meta: { className: 'w-32' } },
     {
-      id: 'when', header: 'When', accessorFn: (r) => r.branch.created_at, meta: { className: 'w-28 text-right' },
+      id: 'when', header: 'When', accessorFn: (r) => r.branch.created_at, meta: { className: 'hidden w-28 text-right sm:table-cell' },
       cell: ({ row }) => <span className="text-xs text-muted" title={formatTime(row.original.branch.created_at)}>{ago(row.original.branch.created_at)}</span>,
     },
     { id: 'menu', header: '', enableSorting: false, cell: ({ row }) => <RowMenu row={row.original} onDelete={onDelete} />, meta: { className: 'w-10 px-1' } },
@@ -117,7 +117,7 @@ export default function Runs() {
         {filtered && (
           <Notice>
             <Hint hint="And their reruns.">{describeRunFilter(filter)}</Hint>{' '}
-            <button type="button" onClick={clear} className="text-accent underline-offset-2 hover:underline">Show every run</button>
+            <button type="button" onClick={clear} className="text-fg underline underline-offset-2 hover:text-muted">Show every run</button>
           </Notice>
         )}
         <Panel>

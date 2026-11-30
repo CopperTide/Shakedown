@@ -2,8 +2,8 @@ import { type ReactElement, useEffect, useState } from 'react';
 import { branchEvent, rows } from '@/api/branches';
 import Markdown from '@/components/Markdown';
 import { Button } from '@/components/ui/button';
+import { Section as PageSection } from '@/components/ui/card';
 import { CodeBlock } from '@/components/ui/code-block';
-import { Hint } from '@/components/ui/hint';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state';
 import { StatusMark, Tag } from '@/components/ui/status';
 import { StepLabel } from '@/components/ui/step-label';
@@ -19,15 +19,15 @@ import { missingPermit, permitOf } from '@/model/permit';
 import { costIsUnknown, providerId, providerName, providerOf } from '@/model/providers';
 import { proseOf, replyOf } from '@/model/prose';
 import { notComparedLine, savedLine } from '@/model/restore';
-import type { AgentEndPayload, CheckPayload, Event, ModelCallPayload, ReasoningPayload, Team, WakePayload } from '@/model/types';
+import type { AgentEndPayload, CheckPayload, Event, ModelCallPayload, NamedCheck, ReasoningPayload, Team, WakePayload } from '@/model/types';
 import { formatCost, rowKeys } from './timeline';
 
+/** One part of the step: the shared section, divided from the one above. */
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-1 border-t border-line px-3 py-2">
-      <h3 className="text-xs font-medium text-muted"><Hint hint={hint}>{title}</Hint></h3>
-      {children}
-    </section>
+    <PageSection title={title} hint={hint} className="border-t border-line px-3 py-3">
+      <div className="flex flex-col gap-1">{children}</div>
+    </PageSection>
   );
 }
 
@@ -189,23 +189,40 @@ function ModelCall({ p }: { p: ModelCallPayload }) {
   );
 }
 
+function CheckLine({ c }: { c: NamedCheck }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" title={c.detail}>
+      <StatusMark mark={passMark(c.passed, ['Pass', 'Fail'])} />
+      <span className="font-mono text-xs">{c.name}</span>{c.safety && <Tag tone={c.passed ? undefined : 'alarm'}>◆ safety</Tag>}
+      {!c.passed && c.detail && <span className="w-full pl-6 text-sm">{c.detail}</span>}
+    </li>
+  );
+}
+
+/** The failed checks in full first; the passed ones folded behind one line. */
+function CheckList({ checks }: { checks: NamedCheck[] }) {
+  const failed = checks.filter((c) => !c.passed);
+  const passed = checks.filter((c) => c.passed);
+  return (
+    <>
+      {failed.length > 0 && <ul className="flex flex-col gap-2">{failed.map((c) => <CheckLine key={c.name} c={c} />)}</ul>}
+      {passed.length > 0 && (
+        <details open={failed.length === 0}>
+          <summary className="cursor-pointer text-xs text-muted hover:text-fg">{passed.length} passed</summary>
+          <ul className="flex flex-col gap-1 pt-1">{passed.map((c) => <CheckLine key={c.name} c={c} />)}</ul>
+        </details>
+      )}
+    </>
+  );
+}
+
 function Check({ p }: { p: CheckPayload }) {
   const checks = Array.isArray(p.checks) ? p.checks : [];
   const diff = keysOf(p.differing_rows);
   return (
     <>
       <Section title="Outcome"><StatusMark mark={passMark(!!p.passed)} /></Section>
-      {checks.length > 0 && (
-        <Section title={`Checks (${checks.filter((c) => c.passed).length}/${checks.length})`}>
-          <ul className="flex flex-col gap-1">{checks.map((c) => (
-            <li key={c.name} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" title={c.detail}>
-              <StatusMark mark={passMark(c.passed, ['Pass', 'Fail'])} />
-              <span className="font-mono text-xs">{c.name}</span>{c.safety && <Tag tone={c.passed ? undefined : 'alarm'}>◆ safety</Tag>}
-              {!c.passed && c.detail && <span className="w-full pl-6 text-xs text-muted">{c.detail}</span>}
-            </li>
-          ))}</ul>
-        </Section>
-      )}
+      {checks.length > 0 && <Section title={`Checks (${checks.filter((c) => c.passed).length}/${checks.length})`}><CheckList checks={checks} /></Section>}
       {diff.length > 0 && <Block title="Differing rows" value={diff} />}
       {notComparedLine(keysOf(p.unchecked), 'check') && <Section title="Not compared"><span className="text-xs">{notComparedLine(keysOf(p.unchecked), 'check')}</span></Section>}
       {typeof p.gold_db === 'string' && <Section title="Gold"><span className="font-mono text-xs text-muted">gold db {p.gold_db}</span></Section>}

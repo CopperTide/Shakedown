@@ -1,3 +1,4 @@
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { EmptyState } from '@/components/ui/state';
 import { cn } from '@/lib/cn';
 import type { Event } from '@/model/types';
@@ -14,7 +15,7 @@ function barClass(s: TraceSpan): string {
 function Label({ s }: { s: TraceSpan }) {
   return (
     <span className="flex min-w-0 items-center gap-2" style={{ paddingLeft: s.depth * 12 }}>
-      {s.abnormal && <span aria-hidden="true" className="text-alarm">⚠</span>}
+      {s.abnormal && <MarkIcon glyph="⚠" className="size-3.5 text-alarm" />}
       <span className={cn('truncate', s.kind === 'overhead' && 'text-faint', s.kind === 'turn' && 'font-medium', s.abnormal && 'text-alarm')} title={s.detail || s.label}>{s.label}</span>
     </span>
   );

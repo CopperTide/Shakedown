@@ -6,6 +6,7 @@ import { PageBody, PageGate, PageHeader, Stat } from '@/components/ui/page';
 import { Panel, PanelHeader } from '@/components/ui/panel';
 import { Split } from '@/components/ui/split';
 import { Hint } from '@/components/ui/hint';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { Notice } from '@/components/ui/state';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Coordination from './derived/Coordination';
@@ -74,7 +75,7 @@ const Stats = memo(function Stats({ detail }: { detail: BranchDetail }) {
       {cap && <Stat label="Spend cap" value={cap} abnormal={detail.status === 'budget_exceeded'} title={sm.scope ? `Counted ${sm.scope}` : undefined} />}
       {st.check && <Stat label="Checks" title="Checks passed" value={checksText(st.check)} />}
       {st.safety && <Stat label="Safety" value={safetyLine(st.safety)} abnormal={st.safety.violated > 0} />}
-      {st.abnormal > 0 && <Stat label="Refused" title="Actions refused or failed" value={`⚠ ${st.abnormal}`} abnormal />}
+      {st.abnormal > 0 && <Stat label="Refused" title="Actions refused or failed" value={<span className="inline-flex items-center gap-1"><MarkIcon glyph="⚠" className="size-3.5" />{st.abnormal}</span>} abnormal />}
     </div>
   );
 });
@@ -86,9 +87,9 @@ const More = memo(function More({ detail }: { detail: BranchDetail }) {
   const scenario = recordedLine(runStartOf(detail.events)?.scenario);
   const lines = [detail.fork_note, worldLine(detail.events), runnerLine(detail.events), drivenLine(detail.events), scenario && `▼ ${scenario}`, sm.scope].filter(Boolean);
   return (
-    <details className="group rounded-lg bg-surface">
-      <summary className="cursor-pointer px-4 py-3 text-sm text-muted hover:text-fg">More</summary>
-      <div className="flex flex-col gap-3 px-4 pb-4">
+    <details className="group border-t border-line">
+      <summary className="cursor-pointer py-3 text-sm text-muted hover:text-fg">More</summary>
+      <div className="flex flex-col gap-3 pb-4">
         <ul className="flex flex-col gap-1 text-xs text-muted">{lines.map((l) => <li key={l as string}>{l}</li>)}</ul>
         <div className="flex flex-wrap gap-x-8 gap-y-2">
           <Stat label="Tokens" value={(detail.metrics?.tokens ?? sm.tokens).toLocaleString()} />
@@ -96,7 +97,7 @@ const More = memo(function More({ detail }: { detail: BranchDetail }) {
           <Stat label="Reads · writes" value={`${st.reads} · ${st.writes}`} />
           <Stat label="Branch" value={detail.id.slice(0, 8)} />
         </div>
-        {detail.metrics && <><h3 className="text-xs font-semibold text-muted">Deployment estimate</h3><MetricsPanel m={detail.metrics} /></>}
+        {detail.metrics && <><h3 className="text-label font-semibold">Deployment estimate</h3><MetricsPanel m={detail.metrics} /></>}
       </div>
     </details>
   );

@@ -5,9 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { Hint } from '@/components/ui/hint';
 import { ErrorState } from '@/components/ui/state';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAction } from '@/hooks/useAction';
 import { useProviderList } from '@/hooks/useProviders';
-import { cn } from '@/lib/cn';
 import { MODE_LABEL, modelProblem, providerId, providerOf } from '@/model/providers';
 import type { AgentKind, AgentSpec, BranchDetail, Change, ForkResponse, ProviderStatus, RestoreMode, Team } from '@/model/types';
 import { ARCHITECTURES, type ForkChoice, architectureOf, singleTeam, swapChanges, teamSwapProblem } from './architecture';
@@ -108,13 +108,13 @@ export function ForkActions({ blocked, busy, changes: n, onGo }: { blocked: stri
   );
 }
 
-/** "Swap architecture" or "Edit agents": how the fork changes the team. */
+/** "Swap architecture" or "Edit agents": two views of how the fork changes the team. */
 function ChoiceSwitch({ choice, onChoice }: { choice: ForkChoice; onChoice: (c: ForkChoice) => void }) {
-  const opt = (c: ForkChoice, label: string) => (
-    <button type="button" aria-pressed={choice === c} onClick={() => onChoice(c)}
-      className={cn('flex-1 rounded-sm px-2 py-1 text-xs font-medium', choice === c ? 'bg-raised text-fg shadow-panel' : 'text-muted hover:text-fg')}>{label}</button>
+  return (
+    <Tabs value={choice} onValueChange={(v) => onChoice(v as ForkChoice)} className="px-3">
+      <TabsList className="border-b-0"><TabsTrigger value="agents">Edit agents</TabsTrigger><TabsTrigger value="architecture">Swap architecture</TabsTrigger></TabsList>
+    </Tabs>
   );
-  return <div className="mx-3 mb-2 flex gap-1 rounded-md border border-line bg-sunken p-1">{opt('architecture', 'Swap architecture')}{opt('agents', 'Edit agents')}</div>;
 }
 
 /** Where a deployment's rules go: every agent's prompt, or the one agent that replaces the team. */
@@ -183,7 +183,7 @@ export default function ForkPanel({ branch, seq, onForked, onClose, choice = 'ag
     <div className="flex flex-col">
       <div className="flex items-start gap-2 px-3 py-2">
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold"><Hint hint="Only what you change is changed. Everything before this step is reused.">Change and rerun from step {seq}</Hint></h3>
+          <h3 className="text-label font-semibold"><Hint hint="Only what you change is changed. Everything before this step is reused.">Change and rerun from step {seq}</Hint></h3>
         </div>
         {onClose && <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>}
       </div>

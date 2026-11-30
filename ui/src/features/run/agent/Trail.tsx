@@ -9,7 +9,7 @@ const PAGE = 20;
 
 /** A link-styled button that selects a step. */
 export function StepLink({ seq, label, onSelect }: { seq: number; label: string; onSelect: (seq: number) => void }) {
-  return <button type="button" onClick={() => onSelect(seq)} className="font-mono text-xs text-accent underline-offset-2 hover:underline">{label}</button>;
+  return <button type="button" onClick={() => onSelect(seq)} className="font-mono text-xs underline underline-offset-2 hover:text-fg">{label}</button>;
 }
 
 /**

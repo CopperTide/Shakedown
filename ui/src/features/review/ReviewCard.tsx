@@ -2,6 +2,7 @@ import { Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { Tag } from '@/components/ui/status';
 import type { RunReview, StoredReview, Suggestion, WentWrong } from '@/model/review';
 import type { BranchDetail } from '@/model/types';
@@ -24,7 +25,7 @@ export function StepChip({ seq, onStep, label }: { seq: number | string; onStep?
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <h3 className="text-xs font-semibold text-muted">{title}</h3>
+      <h3 className="text-label font-semibold">{title}</h3>
       {children}
     </section>
   );
@@ -70,7 +71,7 @@ export function RunReviewBody({ r, d, onStep }: { r: RunReview; d: BranchDetail;
       </div>
       {r.went_well.length > 0 && (
         <Section title="What went well">
-          <ul className="flex flex-col gap-1 text-sm text-muted">{r.went_well.map((w, i) => <li key={i}>✓ {w}</li>)}</ul>
+          <ul className="flex flex-col gap-1 text-sm text-muted">{r.went_well.map((w, i) => <li key={i} className="flex items-start gap-2"><MarkIcon glyph="✓" className="mt-1 size-3.5" />{w}</li>)}</ul>
         </Section>
       )}
     </div>

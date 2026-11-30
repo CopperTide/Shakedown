@@ -6,7 +6,6 @@ import { type ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { StatusChip } from '@/components/marks';
 import { Button } from '@/components/ui/button';
-import { Panel } from '@/components/ui/panel';
 import { compareHref } from '@/features/compare/many';
 import RunStrip from '@/features/experiments/RunStrip';
 import { branchTree } from '@/features/runs/tree';
@@ -89,7 +88,7 @@ function PickBar({ p }: { p: ReturnType<typeof usePicks> }) {
 /** The folded line: open or fold, the run's place among the experiment's runs, and picking. The experiment is the breadcrumb. */
 function Head({ e, runId, open, setOpen, p }: { e: Experiment | null; runId: string; open: boolean; setOpen: (o: boolean) => void; p: ReturnType<typeof usePicks> }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
       <Button variant="ghost" size="sm" aria-expanded={open} aria-label={open ? 'Fold' : 'Runs and reruns'} onClick={() => setOpen(!open)}>
         {open ? <ChevronUp /> : <ChevronDown />}{e ? 'Runs' : 'Reruns'}
       </Button>
@@ -109,7 +108,7 @@ export default function RunSwitcher({ runId, detail, siblings }: { runId: string
   if (!hops && !reruns) return null;
   const picks: Picks = p.picking ? { picked: p.picked, toggle: p.toggle } : null;
   return (
-    <Panel className="mb-3">
+    <section aria-label="Runs and reruns" className="border-b border-line">
       <Head e={e} runId={runId} open={open} setOpen={setOpen} p={p} />
       {open && (
         <div className="border-t border-line py-1">
@@ -117,6 +116,6 @@ export default function RunSwitcher({ runId, detail, siblings }: { runId: string
           {reruns && <Reruns runId={runId} branchId={detail.id} siblings={siblings} picks={picks} />}
         </div>
       )}
-    </Panel>
+    </section>
   );
 }

@@ -28,6 +28,19 @@ describe('step text', () => {
   });
 });
 
+describe('checks', () => {
+  it('shows_the_failed_checks_first_and_folds_the_passed', () => {
+    const checks = [{ name: 'refund_paid', passed: true }, { name: 'order_cancelled', passed: false, detail: 'Still open' }, { name: 'email_sent', passed: true }];
+    const { container } = render(<Inspector branchId="b" event={step('check', { passed: false, checks })} />);
+    const fold = container.querySelector('details');
+    expect(fold?.querySelector('summary')?.textContent).toBe('2 passed');
+    expect(fold?.open).toBe(false);
+    expect(fold?.textContent).toContain('refund_paid');
+    expect(fold?.textContent).not.toContain('order_cancelled');
+    expect(screen.getByText('Still open')).toBeTruthy();
+  });
+});
+
 function Page() {
   const [expanded, setExpanded] = useExpanded();
   return <Split storageKey="test.side" expanded={expanded} main={<p>the timeline</p>} side={<StepSidePanel expanded={expanded} onExpand={setExpanded}>the step</StepSidePanel>} />;

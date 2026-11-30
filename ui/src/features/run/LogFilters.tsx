@@ -32,7 +32,7 @@ function FacetFilter({ facet, chips, onToggle, onClear }: {
       <PopoverTrigger asChild>
         <Button size="md" className={cn('h-8 text-xs', count > 0 && 'border-accent/40 bg-accent-soft')}>
           {TITLE[facet]}
-          {count > 0 && <span className="rounded bg-accent/10 px-2 text-xs tabular-nums">{count}</span>}
+          {count > 0 && <span className="rounded-sm bg-hover px-1 text-xs tabular-nums">{count}</span>}
           <ChevronDown className="text-faint" />
         </Button>
       </PopoverTrigger>
@@ -84,7 +84,7 @@ export function LogFilters({ rows, filter, setFilter, shown }: {
         <span className="mr-1 text-xs text-muted">Active filters</span>
         {FACETS.flatMap((k) => filter[k].map((value) => (
           <button key={`${k}:${value}`} type="button" aria-label={`Remove ${TITLE[k].toLowerCase()} filter: ${value}`} onClick={() => setFilter(toggled(filter, k, value))}
-            className="inline-flex max-w-full items-center gap-2 rounded-md border border-line bg-raised px-2 py-1 text-xs hover:border-accent hover:bg-hover">
+            className="inline-flex max-w-full items-center gap-2 rounded-md border border-line bg-raised px-2 py-1 text-xs hover:border-line-strong hover:bg-hover">
             <span className="text-muted">{TITLE[k]}:</span><span className="truncate">{value}</span><X className="size-3 shrink-0 text-muted" />
           </button>
         )))}

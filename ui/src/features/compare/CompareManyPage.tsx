@@ -44,7 +44,7 @@ function AgainstFirst({ details, pairs }: { details: BranchDetail[]; pairs: Load
           <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
             <span className="w-6 font-semibold">{letterOf(i + 1)}</span>
             <span className="min-w-0 flex-1 text-muted">{againstLine(againstFirst(pairs[i]))}</span>
-            {!('error' in pairs[i]) && <Link to={compareHref([base.id, d.id])} className="text-xs text-accent hover:underline" aria-label={`A against ${letterOf(i + 1)} in detail`}>Details</Link>}
+            {!('error' in pairs[i]) && <Link to={compareHref([base.id, d.id])} className="text-xs text-muted underline underline-offset-2 hover:text-fg" aria-label={`A against ${letterOf(i + 1)} in detail`}>Details</Link>}
           </li>
         ))}
       </ul>
