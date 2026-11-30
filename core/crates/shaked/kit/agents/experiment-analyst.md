@@ -17,7 +17,9 @@ fails. If it gives no experiment, report that, and nothing else.
 ## How
 
 1. Read `experiments_results`. Note each setup's pass rate with its range, the number of runs, the
-   failed checks, the cost and the time.
+   failed checks, the cost and the time. Put each of these facts in the claim's `results`: the
+   experiment's id and the value with its field, copied exactly from the result as it was given
+   to you (such as `"pass_rate":0.8`). It is looked up there.
 2. Read the experiment with `experiments_get` to see what each setup changes and which scenario
    they run.
 3. Compare each setup with the control. Overlapping ranges mean the difference may be chance: say

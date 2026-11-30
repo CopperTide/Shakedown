@@ -68,6 +68,8 @@ enum Via {
     /// OpenRouter's, with this model. It reports what each call cost (`usage.cost`), and its
     /// routers are open models.
     OpenRouter(&'static str),
+    /// Claude's own API, which the server doesn't speak, and OpenRouter as its backup.
+    Claude,
 }
 
 impl Via {
@@ -85,6 +87,14 @@ impl Via {
             Via::OpenRouter(model) => (
                 format!("assistant:\n  model: {model}\n  provider: openrouter\n"),
                 ProviderConfig {
+                    openrouter: endpoint,
+                    ..ProviderConfig::default()
+                },
+            ),
+            Via::Claude => (
+                String::new(),
+                ProviderConfig {
+                    anthropic: endpoint.clone(),
                     openrouter: endpoint,
                     ..ProviderConfig::default()
                 },

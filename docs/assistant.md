@@ -48,8 +48,24 @@ then uses: a deploy is built from the files it just compared, and an edit of an 
 compares again as it writes. Only a program that writes the same file at the very moment of the write isn't seen. Otherwise it runs exactly what you saw, and the model is told that it is done. Work you agreed
 to may still finish if you stop the answer. If you say
 no, you can say what you want instead. **Its own model calls don't ask first.** One question may make at most 40
-of them, and starts its last one once they have cost $3 (what models without a known price cost doesn't
-count). Runs it starts cost extra.
+of them and cost at most $3.00, with its subagents and the helpers that read runs (`spending.rs`). Before each
+model call, the most it can cost is held from that total, in one step, so calls at the same time can't all pass:
+every prompt token is priced as a cache write (at the long-context rate above its threshold) and the whole
+answer at its limit. The prompt is what the provider counted at the last call, plus each byte added since as a
+third of a token. When the call ends, its real cost takes the estimate's place; a call that failed, was cut off
+or was stopped keeps the estimate, since what it was billed isn't known. A call that doesn't fit isn't made.
+Helpers and subagents leave room for the answer's own last call. When not even that fits, the answer stops with
+a notice and no further call. A Claude tier on OpenRouter is priced as on Claude's API. A model without a known
+price holds nothing: its calls are only checked against the total so far, and the call limits bound them. Runs it
+starts cost extra.
+
+The worst case, from the code: $3.00, plus one routing call per step with `routing: step` (routing and the summary
+of a long chat aren't held), plus what a provider bills above an estimate (only a prompt with more than one
+token per three bytes, such as text in some scripts). What is held, at Sonnet 5.5's $2/$10 per million tokens:
+for the answer's own call with a prompt of 160,000 tokens (a chat just short of its summary) and 16,000 tokens
+out, about $0.56 (on Opus 5.5 about $1.12), and as much again kept back for its last call; for a subagent's call
+at its largest prompt (about 170,000 tokens: 9 replies of 4,000 tokens and 4 results of 10,000 bytes each) and
+4,000 tokens out, about $0.46. Held amounts are let go as each call ends, so they only matter near the limit.
 
 Only a person on their own shaked can use it. An agent with a token could agree to its own calls; agents have
 the same operations over [MCP](reference.md#use-shakedown-from-an-agent-mcp). Where shaked serves others
@@ -192,40 +208,73 @@ context. It uses them for questions that split into independent parts, such as t
   call is checked again when it runs, not only in the list the model is offered: a call of any other tool is
   refused and nothing runs. A project's agent that names another tool is listed as a problem and isn't loaded.
 - **Each has limits:** 10 model calls, $0.25 and 4 minutes (`subagent.rs`). It never uses the deep tier, runs at most
-  4 calls of one reply, and reads at most 10,000 bytes of each result. Limits are checked between model calls, so
-  the call that reaches one can still go somewhat over it. The question's own limit of $3.00
-  holds for all of them together with the assistant: every model call adds to one running total as it ends, and
-  each subagent checks it before each call. When a limit is reached, the subagent gets one last call (of at most
-  a minute) to report with what it has. If it doesn't report then, its result says why, with its own words so far.
-- **One that fails never fails the others.** Its result says why. What a failed or stopped subagent spent still
-  counts. Stopping the answer stops them all.
-- **A report** is `{answer, claims: [{claim, evidence: [{branch, step, quote}]}], open_questions}`. Each quote is
-  looked up in its step with the same code that checks diagnoses. A claim gets `verified: true` only when it has
-  evidence and every quote is there; otherwise `verified: false`, and a quote that isn't there says why. A report
-  is never refused for that, so the assistant knows what is proven and what isn't.
+  4 calls of one reply (the others get an error), and reads at most 10,000 bytes of each result. Its own limits
+  are checked between model calls, so the call that reaches one can go over it: by one call and its tools, and
+  its last call. The question's limit of $3.00 holds for all of them together with the assistant: each of their
+  calls, and of their helpers, holds its estimate first (see above). At its own limit, a subagent gets one last
+  call (of at most a minute) to report with what it has; at the question's limit it makes no further call. If it
+  doesn't report, its result says why, with its own words so far. A call of its that was cut off counts at its
+  estimate, in the question's total and in the subagent's `usage`.
+- **One that fails never fails the others.** A model call that fails ends its work like a limit (`error`): the
+  results it was given last become short errors, since they may be why, and it gets its last call. What a failed
+  or stopped subagent spent still counts. Stopping the answer stops them all.
+- **A report** is `{answer, claims: [{claim, evidence: [{branch, step, quote}], docs: [{file, from, to, quote}],
+  results: [{experiment, quote}]}], open_questions}`. Each quote is looked up where it says: in its step (with the
+  code that checks diagnoses), in at most 60 lines of Shakedown's own docs, or in the experiment's
+  `experiments_results`. A quote must say something: at least two words, such as a field with its value
+  (`"order":"#W1"`); and one from a run must not be in more than a quarter of its steps (and more than two). At most
+  6 runs and 6 experiments are looked up, one at a time; quotes from others say "too many". A claim gets
+  `verified: true` only when it has a quote and every quote holds. This proves that each quote is written where it
+  says and is specific; it can't prove that a quote supports its claim, nor that the answer follows from the
+  claims. The answer itself is never checked: `checked` counts the claims and those verified, and the assistant is
+  told that a report is data and its answer unchecked. A report is never refused for a quote, so the assistant
+  knows what is proven and what isn't.
 - **The cache is warmed.** Subagents with the same model, instructions and tools send the same start of the
   prompt. Of three or more of them, the first starts alone, and the rest start once its answer begins to stream,
-  or once its call ends in any way. Fewer, or a conversation without the cache, start at once. The task comes
-  after the shared start. Our own measurement (E8) read 83% of the prompt from the cache this way, instead of 7%.
-  `warm: false` starts all at once.
+  or once its call ends in any way, or after 15 seconds. Fewer, or a conversation without the cache, start at
+  once. The task comes after the shared start. Our own measurement (E8) read 83% of the prompt from the cache this
+  way, instead of 7%. `warm: false` starts all at once.
+- **A role's tools that aren't offered** (such as `read_run` with `notes: off`) are named in its instructions, so it
+  doesn't spend calls on them.
 
 Built in (`core/crates/shaked/kit/agents/`): `trace-investigator` (facts or the cause of a failure in one run),
 `run-comparer` (the first difference between two runs that changed the result), `docs-researcher` (an answer from
 the docs with file and lines) and `experiment-analyst` (what an experiment's results show). Each says its
 objective, its inputs, what not to do and when it is done. The built-in ones are named in the assistant's
-instructions; a project's own are in the brief, as guidance from its files. Docs aren't steps of a run, so the
-docs researcher's claims cite files and lines in their text and come back unverified.
+instructions; a project's own are in the brief, as guidance from its files. The docs researcher quotes the docs in
+`docs`, and the experiment analyst quotes results in `results`, so their claims are checked too.
 
 The panel draws a row for each subagent from the tool item's `subagents`: `{agent, task, state, steps, cost_usd,
 doing?}`, where `state` is `waiting` (for the first one to warm the cache), `working`, `reported`, `failed` or
-`stopped`. The item's `result` is `{results: [...]}`, one per task, in order: `{agent, task, state, report?, limit?,
-error?, found?, steps, usage}`. `limit` is `calls`, `cost`, `time` or `question`. `delegate: false` leaves the tool
-and what the instructions say of subagents out, for the evaluation.
+`stopped`, and `task` is its first 200 characters (the whole task is in the item's `input`). The item's `result`
+is `{results: [...]}`, one per task, in order:
+
+```json
+{"agent": "trace-investigator", "state": "reported", "steps": 4,
+ "checked": {"claims": 2, "verified": 1},
+ "report": {"answer": "…", "open_questions": ["…"],
+   "claims": [{"claim": "…", "verified": true,
+     "evidence": [{"branch": "b1", "step": 17, "quote": "…", "page": "/runs/r1/b1?step=17"}],
+     "docs": [{"file": "shakedown/docs/agents.md", "from": 40, "to": 52, "quote": "…",
+               "page": "/api/docs/read?file=shakedown/docs/agents.md&from=40&lines=13"}],
+     "results": [{"experiment": "e1", "quote": "…", "problem": "the results of e1 don't contain \"…\""}]}]},
+ "limit": "error", "error": "…", "found": "…",
+ "usage": {"calls": 4, "cost_usd": 0.07, "…": "…"}}
+```
+
+`limit`, `error` and `found` come only when they apply; `limit` is `calls`, `cost`, `time`, `question` or `error`. A
+claim without any quote has `"problem": "it has no evidence"`. Each quote has `page` when it holds and `problem`
+when it doesn't. A step's `page` is the run's page at that step, an experiment's is its page, and a doc's is the
+address that gives the lines as JSON (there is no docs page in the app). A report too long for its share has
+`claims_left_out` or `open_questions_left_out`, and long fields end in `… [N more bytes]`. The model gets the same
+entries without `usage`, each in its share of 30,000 bytes, one per line. `delegate: false` leaves the tool and
+what the instructions say of subagents out, for the evaluation.
 
 Verified with a scripted model over the real routes (`core/crates/shaked/tests/assistant/delegate.rs`): the order
-of results, the limits of calls, money and the question, one that fails, a tool it may not use, a quote that isn't
-there, a stop in the middle, and the order of the warm start, also when the first one fails. Not yet measured
-with a real model: that is A4 in [`eval/assistant`](../eval/assistant/README.md).
+of results, the limits of calls, money and the question, three subagents at once at the question's limit, a model
+call that fails, long reports and tasks, a tool it may not use, quotes from steps, docs and results that hold or
+don't, too many runs, a stop in the middle, and the order of the warm start, also when the first one fails. Not
+yet measured with a real model: that is A4 in [`eval/assistant`](../eval/assistant/README.md).
 
 ## Other tools: MCP servers
 
@@ -306,8 +355,19 @@ dropped.
 The router can't know how hard a question turns out to be. When it picked the fast tier and three of the answer's
 calls end in an error (a call you said no to doesn't count), or the answer needs more than 8 model calls, the answer
 goes on at the main tier, once, and a notice under the question says so. A tier set with the option `tier` never
-changes, nor does one routed before every call (`routing: step`). `escalate: false` turns this off. Verified with a
-scripted model in `core/crates/shaked/tests/assistant/escalate.rs`.
+changes, nor does one routed before every call (`routing: step`). `escalate: false` turns this off. When a provider
+fails, the answer goes on with the same tier on the backup provider, and a notice says so too. Both notices name
+the model in a field the page reads, never only in their words (a notice saved before has none):
+
+```json
+{"id": 9, "kind": "notice", "error": false, "retry": false,
+ "text": "The Fast model is having trouble with this (3 of its calls failed), so the answer goes on with the Standard model, anthropic:claude-sonnet-5-5.",
+ "switched": {"tier": "main", "model": "anthropic:claude-sonnet-5-5"}}
+```
+
+`tier` is `fast`, `main` or `deep`, as in the plan; the page calls them Fast, Standard and Deep. The model that
+answered before a switch made its own thinking, so that thinking is left out of what any other model is sent; its
+words, calls and results stay. Verified with a scripted model in `core/crates/shaked/tests/assistant/escalate.rs`.
 
 ## Context and prompt caching
 

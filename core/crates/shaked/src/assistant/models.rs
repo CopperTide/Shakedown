@@ -7,6 +7,7 @@
 use crate::{
     app::AppState,
     auth::Caller,
+    prices::{self, Price},
     providers::{self, keys, ProviderConfig, ANTHROPIC, OPENROUTER},
 };
 
@@ -157,6 +158,15 @@ impl Models {
     }
 }
 
+/// The list price of `model`: its own, or for a Claude tier on OpenRouter, the one on Claude's
+/// own API, which OpenRouter charges too. `None` for a model the table doesn't have.
+pub fn list_price(model: &Model) -> Option<&'static Price> {
+    let table = prices::table();
+    let own = CLAUDE.iter().find(|(_, routed)| *routed == model.name);
+    let own = || table.find(ANTHROPIC, own?.0);
+    table.find(&model.provider.id, &model.name).or_else(own)
+}
+
 /// Provider `id`, when it has what it needs to be called.
 fn usable(config: &ProviderConfig, id: &str) -> Option<providers::Provider> {
     let provider = config.resolve(Some(id)).ok()?;
@@ -263,6 +273,25 @@ mod tests {
         let m = Models::choose(&config(true, true), pick).unwrap();
         assert_eq!(names(&m), ["qwen/qwen3.8-27b"; 3]);
         assert!(m.backup.is_none(), "the choice of provider is kept");
+    }
+
+    /// Every Claude tier has a price, on its own API and on OpenRouter; another model may not.
+    #[test]
+    fn every_claude_tier_has_a_list_price() {
+        for m in [config(true, false), config(false, true)] {
+            let m = Models::choose(&m, None).unwrap();
+            for tier in [Tier::Fast, Tier::Main, Tier::Deep] {
+                assert!(list_price(m.at(tier)).is_some(), "{}", m.at(tier).label());
+            }
+        }
+        let sonnet = Models::choose(&config(false, true), None).unwrap();
+        assert_eq!(
+            list_price(sonnet.at(Tier::Main)).unwrap().output_per_mtok,
+            10.0
+        );
+        let pick = Some((Some("openrouter".into()), "qwen/qwen3.8-27b".into()));
+        let other = Models::choose(&config(false, true), pick).unwrap();
+        assert!(list_price(other.at(Tier::Main)).is_none());
     }
 
     #[test]

@@ -84,7 +84,7 @@ fn read<'a>(_: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFuture<'
 }
 
 /// The library; its first use reads files, so it is done off the async threads.
-async fn library() -> Result<&'static Library, OpError> {
+pub(crate) async fn library() -> Result<&'static Library, OpError> {
     let read = tokio::task::spawn_blocking(Library::shared).await;
     read.map_err(|e| OpError::internal(e.into()))
 }

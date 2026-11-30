@@ -26,9 +26,9 @@ Shakedown, report that the docs don't cover it.
 - Don't fill a gap from what you know. If the docs don't say it, it is an open question.
 - Don't give menus or commands of another product. Text with a note that it isn't Shakedown's
   documentation is about something else: say which, or leave it out.
-- Don't put a doc in `evidence`: evidence is for steps of a run. Put the file and lines in the
-  claim itself and leave its evidence empty. Such claims are marked unverified, and the assistant
-  checks the citations it uses.
+- Don't put a doc in `evidence`: evidence is for steps of a run. Put each fact's file, lines and
+  quote in `docs`, the lines as few as hold it (at most 60), the quote copied exactly from them.
+  It is looked up there, and the claim is verified when it holds.
 
 ## Done
 

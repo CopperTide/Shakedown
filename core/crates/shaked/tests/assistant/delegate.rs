@@ -20,10 +20,16 @@ type Scripted = (Duration, (u16, Value));
 fn who(body: &Value) -> (Option<String>, usize) {
     let messages = body["messages"].as_array().unwrap();
     let turn = messages.iter().filter(|m| m["role"] == "assistant").count();
-    let system = messages[0]["content"].as_str().unwrap_or_default();
-    let task = system.starts_with("You are a subagent");
-    let task = task.then(|| messages[1]["content"].as_str().unwrap().to_string());
-    (task, turn)
+    let task = words(&messages[0]).starts_with("You are a subagent");
+    (task.then(|| words(&messages[1])), turn)
+}
+
+/// The words of a message: its content, or (with cache breakpoints) its parts.
+fn words(message: &Value) -> String {
+    match &message["content"] {
+        Value::Array(parts) => parts.iter().filter_map(|p| p["text"].as_str()).collect(),
+        content => content.as_str().unwrap_or_default().to_string(),
+    }
 }
 
 /// The parent answers with what `parent` gives for its request; a subagent with what `sub`
@@ -54,6 +60,13 @@ async fn fx(tag: &str, answerer: StreamAnswerer, options: Value) -> Fx {
     let mut options = options;
     options["routing"] = json!("off");
     with_options(fx, options).await
+}
+
+/// The same, with a Claude tier whose list price is known, so each call holds an estimate.
+async fn priced(tag: &str, answerer: StreamAnswerer) -> Fx {
+    let llm = fake_streaming_llm_with(answerer).await;
+    let fx = Fx::via(tag, llm, Via::OpenRouter("anthropic/claude-sonnet-5.5")).await;
+    with_options(fx, json!({"routing": "off"})).await
 }
 
 fn now(answer: (u16, Value)) -> Scripted {
@@ -153,6 +166,21 @@ fn three_kinds(quoted: Arc<Mutex<Option<(String, i64)>>>) -> StreamAnswerer {
     script(vec![delegate(&tasks), text("Done.")], sub)
 }
 
+/// The claims of [`three_kinds`] as checked against the step at `(branch, step)`: the true one
+/// verified, with the step's page, the made-up one not. Each result counts them.
+fn is_checked(results: &[Value], (branch, step): (String, i64)) {
+    let claims = &results[0]["report"]["claims"];
+    assert_eq!(claims[0]["verified"], true);
+    assert_eq!(claims[1]["verified"], false);
+    let problem = claims[1]["evidence"][0]["problem"].as_str().unwrap();
+    assert!(problem.contains("doesn't contain"), "{problem}");
+    let page = claims[0]["evidence"][0]["page"].as_str().unwrap();
+    assert!(page.ends_with(&format!("/{branch}?step={step}")), "{page}");
+    assert!(claims[1]["evidence"][0]["page"].is_null());
+    assert_eq!(results[0]["checked"], json!({"claims": 2, "verified": 1}));
+    assert_eq!(results[2]["checked"], json!({"claims": 0, "verified": 0}));
+}
+
 /// Results come in the order of the tasks, whichever ends first. One that fails fails no other.
 /// A quote that is in its step makes a claim verified; one that isn't leaves it unverified.
 #[test]
@@ -173,15 +201,15 @@ fn reports_come_in_order_and_one_failure_fails_no_other() {
             .as_str()
             .unwrap()
             .contains("no such model"));
-        let claims = &results[0]["report"]["claims"];
-        assert_eq!(claims[0]["verified"], true);
-        assert_eq!(claims[1]["verified"], false);
-        let problem = claims[1]["evidence"][0]["problem"].as_str().unwrap();
-        assert!(problem.contains("doesn't contain"), "{problem}");
+        is_checked(&results, quoted.lock().unwrap().clone().unwrap());
         assert_eq!(item["state"], "done");
         let parent = requests_of(&fx, None);
         let told = &tool_messages(&parent[1].1)[0];
         assert!(told.contains("\"verified\":false") && told.contains("Nothing in the docs."));
+        assert!(
+            told.contains("\"checked\":{\"claims\":0,\"verified\":0}"),
+            "{told}"
+        );
     });
 }
 
@@ -269,8 +297,8 @@ fn a_subagent_reports_at_its_limit_or_says_why_not() {
 }
 
 /// Subagents share the question's limit: the parent's spending counts against theirs, theirs
-/// against the parent's. At it a subagent makes no further call, not even to report, so several
-/// at once can't go far over it. The answer ends at its own limit with everything counted.
+/// against the parent's. At it a subagent makes no further call, not even to report. Without a
+/// known price nothing can be held, so the parent too ends at once, with everything counted.
 #[test]
 fn subagents_and_the_parent_share_one_limit() {
     run(async {
@@ -288,15 +316,287 @@ fn subagents_and_the_parent_share_one_limit() {
         assert!(results[0]["found"].as_str().unwrap().contains("Looking."));
         let view = fx.view().await;
         let end = of(&view, "end")[0];
-        assert_eq!(end["end"], "limit", "the parent's next call was its last");
+        assert_eq!(end["end"], "limit");
+        assert_eq!(
+            requests_of(&fx, None).len(),
+            1,
+            "the parent made no further call"
+        );
         let cost = |u: &Value| u["cost_usd"].as_f64().unwrap();
         assert!((cost(&end["usage"]) - 3.1).abs() < 1e-9, "{end}");
         assert!((cost(&end["helpers"]) - 0.2).abs() < 1e-9, "{end}");
     });
 }
 
+/// With a known price, each model call first holds what it may cost from the question's total,
+/// in one step, so three subagents at once can't take the question over its limit together. At
+/// it they make no further call, and enough is kept back for the parent's own last call.
+#[test]
+fn calls_at_once_never_take_the_question_over_its_limit() {
+    run(async {
+        let sub = |_: &str, turn: usize| {
+            let look = call("runs_overview", json!({"id": format!("none-{turn}")}));
+            now(costing(look, 0.03))
+        };
+        let tasks = ["a", "b", "c"].map(|t| ("trace-investigator", t));
+        let first = costing(delegate(&tasks), 2.6);
+        let fx = priced("held", script(vec![first, text("Done.")], sub)).await;
+        fx.ask("Look").await;
+        let (_, results) = delegated(&fx).await;
+        for result in &results {
+            assert_eq!(result["limit"], "question", "{result}");
+        }
+        let view = fx.view().await;
+        let end = of(&view, "end")[0];
+        let cost = end["usage"]["cost_usd"].as_f64().unwrap();
+        assert!(cost <= 3.0, "{end}");
+        let said = of(&view, "text");
+        assert_eq!(
+            said.last().unwrap()["text"],
+            "Done.",
+            "its last call was kept back"
+        );
+    });
+}
+
+/// However long the reports, each reaches the parent whole in its share: their fields are cut,
+/// never their JSON, and the task and usage are left out. The page gets them as JSON too.
+#[test]
+fn long_reports_are_cut_by_their_fields() {
+    run(async {
+        let long = "word ".repeat(4_000);
+        let sub = move |_: &str, _: usize| {
+            let claims = json!([{"claim": long, "evidence": [], "docs": [], "results": []}]);
+            now(report(&long, claims))
+        };
+        let tasks = ["one", "two", "three"].map(|t| ("docs-researcher", t));
+        let fx = handing("long", &tasks, sub).await;
+        fx.ask("Read it all").await;
+        let (item, results) = delegated(&fx).await;
+        assert_eq!(results.len(), 3, "{item}");
+        let told = &tool_messages(&requests_of(&fx, None)[1].1)[0];
+        assert!(told.len() <= 30_000, "{}", told.len());
+        for line in told.lines() {
+            let entry: Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{e}: {line}"));
+            assert!(entry["report"]["answer"]
+                .as_str()
+                .unwrap()
+                .contains("more bytes"));
+            assert!(
+                entry.get("task").is_none() && entry.get("usage").is_none(),
+                "{entry}"
+            );
+        }
+        assert_eq!(told.lines().count(), 3);
+    });
+}
+
+/// A long task is shown on its row only in part, and isn't repeated in the results.
+#[test]
+fn a_long_task_is_kept_once() {
+    run(async {
+        let task = "Find out ".repeat(100);
+        let sub = |_: &str, _: usize| now(report("Found.", json!([])));
+        let tasks = [("docs-researcher", task.as_str())];
+        let fx = fx(
+            "longtask",
+            script(vec![delegate(&tasks), text("Done.")], sub),
+            json!({}),
+        )
+        .await;
+        fx.ask("Find out").await;
+        let (item, results) = delegated(&fx).await;
+        let row = item["subagents"][0]["task"].as_str().unwrap();
+        assert!(
+            row.chars().count() <= 210 && row.ends_with("(cut)"),
+            "{row}"
+        );
+        assert!(results[0].get("task").is_none(), "{}", results[0]);
+        assert_eq!(
+            item["input"]["tasks"][0]["task"], task,
+            "the input keeps it whole"
+        );
+    });
+}
+
+/// A model call that fails ends a subagent's work like a limit: the results it was last given
+/// become short errors, and it gets one last call to report.
+#[test]
+fn a_failed_model_call_still_ends_in_a_report() {
+    run(async {
+        let failed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let sub = move |_: &str, turn: usize| match turn {
+            0 => now(call("runs_overview", json!({"id": "x"}))),
+            _ if !failed.swap(true, std::sync::atomic::Ordering::SeqCst) => now(refused()),
+            _ => now(report("What I had.", json!([]))),
+        };
+        let tasks = [("trace-investigator", "look")];
+        let fx = fx(
+            "failedcall",
+            script(vec![delegate(&tasks), text("Done.")], sub),
+            json!({}),
+        )
+        .await;
+        fx.ask("Look").await;
+        let (_, results) = delegated(&fx).await;
+        assert_eq!(
+            ended_by(&results[0]),
+            ("reported", "error", 2),
+            "{}",
+            results[0]
+        );
+        let asked = requests_of(&fx, Some("look"));
+        let last = &asked.last().unwrap().1;
+        let told = tool_messages(last).join("\n");
+        assert!(told.contains("left out"), "{told}");
+        assert!(last["messages"].to_string().contains("no such model"));
+    });
+}
+
+/// A report is checked against at most six branches; the others are said to be too many.
+#[test]
+fn a_report_checks_at_most_six_branches() {
+    run(async {
+        let claims: Vec<Value> = (1..=7)
+            .map(|n| {
+                let quote =
+                    json!({"branch": format!("gone-{n}"), "step": 1, "quote": "ships late now"});
+                json!({"claim": "c", "evidence": [quote], "docs": [], "results": []})
+            })
+            .collect();
+        let sub = move |_: &str, _: usize| now(report("Many.", json!(claims)));
+        let tasks = [("trace-investigator", "many")];
+        let fx = fx(
+            "branches",
+            script(vec![delegate(&tasks), text("Done.")], sub),
+            json!({}),
+        )
+        .await;
+        fx.ask("Look").await;
+        let (_, results) = delegated(&fx).await;
+        let claims = results[0]["report"]["claims"].as_array().unwrap();
+        let problem = |c: &Value| c["evidence"][0]["problem"].as_str().unwrap().to_string();
+        assert!(claims[..6].iter().all(|c| !problem(c).contains("too many")));
+        assert!(
+            problem(&claims[6]).contains("too many branches"),
+            "{}",
+            claims[6]
+        );
+    });
+}
+
+/// A conversation whose parent hands `tasks` over, then says it is done.
+async fn handing(
+    tag: &str,
+    tasks: &[(&str, &str)],
+    sub: impl Fn(&str, usize) -> Scripted + Send + Sync + 'static,
+) -> Fx {
+    fx(
+        tag,
+        script(vec![delegate(tasks), text("Done.")], sub),
+        json!({}),
+    )
+    .await
+}
+
+/// The number and the text of the first line of the repo's `file` that starts with `start`.
+fn line_of(file: &str, start: &str) -> (usize, String) {
+    let path = format!("{}/../../../{file}", env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(path).unwrap();
+    let (at, line) = (text.lines().enumerate())
+        .find(|(_, l)| l.starts_with(start))
+        .unwrap();
+    (at + 1, line.to_string())
+}
+
+/// A fact from the docs is checked against the lines it names, and is then verified; one the
+/// lines don't hold is not. Each checked piece says where it can be seen.
+#[test]
+fn a_fact_from_the_docs_is_checked_against_its_lines() {
+    run(async {
+        let (at, line) = line_of("docs/assistant.md", "With `delegate");
+        let doc = move |quote: &str| json!([{"file": "shakedown/docs/assistant.md", "from": at, "to": at + 1, "quote": quote}]);
+        let claims = json!([
+            {"claim": "true", "evidence": [], "docs": doc(&line[..40]), "results": []},
+            {"claim": "made up", "evidence": [], "docs": doc("subagents can change anything"), "results": []}]);
+        let sub = move |_: &str, _: usize| now(report("From the docs.", claims.clone()));
+        let fx = handing("docsfact", &[("docs-researcher", "what is delegate")], sub).await;
+        fx.ask("What is delegate?").await;
+        let (_, results) = delegated(&fx).await;
+        let claims = &results[0]["report"]["claims"];
+        assert_eq!(claims[0]["verified"], true, "{claims}");
+        let page = claims[0]["docs"][0]["page"].as_str().unwrap();
+        assert!(
+            page.contains("assistant.md") && page.contains(&format!("from={at}")),
+            "{page}"
+        );
+        assert_eq!(claims[1]["verified"], false);
+        assert!(claims[1]["docs"][0]["page"].is_null());
+        assert_eq!(results[0]["checked"], json!({"claims": 2, "verified": 1}));
+    });
+}
+
+/// An experiment with one setup, named `name`: its id.
+async fn an_experiment(fx: &Fx, name: &str) -> String {
+    let team = team_of(vec![]);
+    let setups = [shaked::store::NewSetup {
+        name: "A",
+        team: &team,
+        runner: shaked::model::Runner::Chain,
+        connection: None,
+    }];
+    let scenario = Default::default();
+    let new = shaked::store::NewExperiment {
+        name,
+        task: "27",
+        runs: 1,
+        benchmark: "toybench",
+        scenario: &scenario,
+        setups: &setups,
+        max_cost_usd: None,
+        seed: 1,
+        world_minutes: None,
+        project_experiment: None,
+    };
+    let made = records(&fx.app.state.store).create_experiment(new).await;
+    made.unwrap().0.id
+}
+
+/// A fact from an experiment's results is checked against them: a value with its field that
+/// they hold is verified, with the experiment's page; one they don't hold is not.
+#[test]
+fn a_fact_from_results_is_checked_against_them() {
+    run(async {
+        let id = Arc::new(Mutex::new(String::new()));
+        let of_id = id.clone();
+        let sub = move |_: &str, _: usize| {
+            let id = of_id.lock().unwrap().clone();
+            let result = |quote: &str| json!([{"experiment": id, "quote": quote}]);
+            let claims = json!([
+                {"claim": "named", "evidence": [], "docs": [], "results": result("\"name\":\"Weekly check\"")},
+                {"claim": "passed", "evidence": [], "docs": [], "results": result("\"pass_rate\":0.97")}]);
+            now(report("Read the results.", claims))
+        };
+        let tasks = [("experiment-analyst", "how did it do")];
+        let fx = fx(
+            "results",
+            script(vec![delegate(&tasks), text("Done.")], sub),
+            json!({}),
+        )
+        .await;
+        *id.lock().unwrap() = an_experiment(&fx, "Weekly check").await;
+        fx.ask("How did it do?").await;
+        let (_, results) = delegated(&fx).await;
+        let claims = &results[0]["report"]["claims"];
+        assert_eq!(claims[0]["verified"], true, "{claims}");
+        let page = format!("/experiments/{}", id.lock().unwrap());
+        assert_eq!(claims[0]["results"][0]["page"], page.as_str());
+        assert_eq!(claims[1]["verified"], false);
+    });
+}
+
 /// Stopping the answer stops every subagent: nothing more is asked of the model, each row says
-/// so, and what they spent until then counts.
+/// so, and what they spent until then counts, with an estimate for each call that was cut off.
 #[test]
 fn stopping_the_answer_stops_every_subagent() {
     run(async {
@@ -306,7 +606,7 @@ fn stopping_the_answer_stops_every_subagent() {
         };
         let tasks = [("trace-investigator", "quick"), ("run-comparer", "slow")];
         let answerer = script(vec![delegate(&tasks), text("Done.")], sub);
-        let fx = fx("stopped", answerer, json!({})).await;
+        let fx = priced("stopped", answerer).await;
         fx.ask("Look").await;
         let one_step = |v: &Value| {
             let tools = of(v, "tool");
@@ -322,7 +622,8 @@ fn stopping_the_answer_stops_every_subagent() {
         assert_eq!(states(item), ["stopped", "stopped"]);
         let end = of(&view, "end")[0];
         assert_eq!(end["end"], "stopped");
-        assert!(end["usage"]["cost_usd"].as_f64().unwrap() >= 0.1, "{end}");
+        let cut_off = end["usage"]["cost_usd"].as_f64().unwrap() - 0.1;
+        assert!(cut_off > 0.05, "two calls were cut off: {end}");
         let asked = fx.calls_made();
         tokio::time::sleep(Duration::from_millis(300)).await;
         assert_eq!(fx.calls_made(), asked, "nothing more was asked");

@@ -34,13 +34,34 @@ fn models(fx: &Fx) -> Vec<String> {
     seen.iter().map(model).collect()
 }
 
-/// The notices that say the answer went on at the main tier.
+/// The notices that say the answer went on at the main tier. Each says so in a field the page
+/// reads, and in words with the name the page gives the tier.
 async fn escalations(fx: &Fx) -> usize {
     let view = fx.ended().await;
     let notices = of(&view, "notice").into_iter();
-    notices
-        .filter(|n| n["text"].as_str().unwrap().contains("main model"))
-        .count()
+    let switched = notices.filter(|n| !n["switched"].is_null());
+    let main = json!({"tier": "main", "model": format!("openrouter:{MAIN}")});
+    let said =
+        |n: &&Value| n["switched"] == main && n["text"].as_str().unwrap().contains("Standard");
+    switched.inspect(|n| assert!(said(n), "{n}")).count()
+}
+
+/// When the provider fails, the answer goes on with the same tier on another, and the notice
+/// names it in the same field.
+#[test]
+fn a_switch_of_provider_is_named_in_the_notice() {
+    run(async {
+        let llm = fake_streaming_llm(vec![text("Done.")]).await;
+        let fx = Fx::via("switch", llm, Via::Claude).await;
+        let fx = with_options(fx, json!({"routing": "off"})).await;
+        fx.ask("Hi").await;
+        let view = fx.ended().await;
+        let notice = of(&view, "notice")[0];
+        let to = json!({"tier": "main", "model": format!("openrouter:{MAIN}")});
+        assert_eq!(notice["switched"], to, "{notice}");
+        assert_eq!(models(&fx), [MAIN]);
+        assert_eq!(of(&view, "text")[0]["text"], "Done.");
+    });
 }
 
 /// Three calls that end in an error hand the answer to the main tier, once: more errors later
