@@ -7,7 +7,7 @@ export default function Stepper({ step, onStep }: { step: Step; onStep: (s: Step
   const at = STEPS.indexOf(step);
   return (
     <>
-      <nav aria-label="Steps" className="hidden gap-1 overflow-x-auto rounded-md bg-sunken p-1 sm:flex">
+      <nav aria-label="Steps" className="scroll-quiet hidden gap-1 rounded-md bg-sunken p-1 sm:flex">
         {STEPS.map((s, i) => {
           const done = i < at;
           const dot = <span aria-hidden="true" className={cn('grid size-[18px] place-items-center rounded-full border text-xs',

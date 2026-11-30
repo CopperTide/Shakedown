@@ -154,7 +154,7 @@ function Main({ detail, timeline: { lanes, span }, selected, onSelect, models, s
       <Panel>
         <Tabs defaultValue="timeline">
           <div className="flex items-center gap-3 border-b border-line pl-3">
-            <TabsList className="border-b-0"><TabsTrigger value="timeline">Timeline</TabsTrigger><TabsTrigger value="log">Event log</TabsTrigger><TabsTrigger value="coordination">Coordination</TabsTrigger><TabsTrigger value="agent">Agent</TabsTrigger></TabsList>
+            <TabsList className="shadow-none"><TabsTrigger value="timeline">Timeline</TabsTrigger><TabsTrigger value="log">Event log</TabsTrigger><TabsTrigger value="coordination">Coordination</TabsTrigger><TabsTrigger value="agent">Agent</TabsTrigger></TabsList>
           </div>
           <TabsContent value="timeline">{filters}<ActionTimeline onClear={clearSelection} lanes={lanes} team={detail.team} span={span} selected={selected} onSelect={onSelect} models={models} onModels={setModels} live={live} pauses={pauses} matches={matches} /></TabsContent>
           <TabsContent value="log">{filters}<EventLog rows={rows} matches={matches} span={span} selected={selected} onSelect={onSelect} /></TabsContent>

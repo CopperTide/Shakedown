@@ -112,7 +112,7 @@ export function ForkActions({ blocked, busy, changes: n, onGo }: { blocked: stri
 function ChoiceSwitch({ choice, onChoice }: { choice: ForkChoice; onChoice: (c: ForkChoice) => void }) {
   return (
     <Tabs value={choice} onValueChange={(v) => onChoice(v as ForkChoice)} className="px-3">
-      <TabsList className="border-b-0"><TabsTrigger value="agents">Edit agents</TabsTrigger><TabsTrigger value="architecture">Swap architecture</TabsTrigger></TabsList>
+      <TabsList className="shadow-none"><TabsTrigger value="agents">Edit agents</TabsTrigger><TabsTrigger value="architecture">Swap architecture</TabsTrigger></TabsList>
     </Tabs>
   );
 }

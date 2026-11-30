@@ -39,7 +39,7 @@ type Main = 'timeline' | 'twin';
 function MainSwitch({ main, setMain }: { main: Main; setMain: (m: Main) => void }) {
   return (
     <Tabs value={main} onValueChange={(v) => setMain(v as Main)} className="ml-auto">
-      <TabsList aria-label="What to show" className="border-b-0">
+      <TabsList aria-label="What to show" className="shadow-none">
         <TabsTrigger value="timeline">Timeline</TabsTrigger>
         <TabsTrigger value="twin">Digital Twin</TabsTrigger>
       </TabsList>

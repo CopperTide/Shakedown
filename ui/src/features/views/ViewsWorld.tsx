@@ -30,7 +30,7 @@ function ScreenTabs({ view, screen, onScreen }: { view: ViewDef; screen: ScreenD
   if (view.screens.length < 2) return null;
   return (
     <Tabs value={screen?.id} onValueChange={onScreen} className="self-stretch">
-      <TabsList aria-label="Screens" className="h-full items-stretch border-b-0">
+      <TabsList aria-label="Screens" className="h-full items-stretch shadow-none">
         {view.screens.map((s) => <TabsTrigger key={s.id} value={s.id} className="py-0">{s.label}</TabsTrigger>)}
       </TabsList>
     </Tabs>

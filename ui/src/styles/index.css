@@ -193,6 +193,16 @@
   }
 }
 
+/* A row that scrolls sideways (tabs, chips, steps) with no scrollbar and no vertical overflow. */
+@utility scroll-quiet {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @layer base {
   html,
   body,
@@ -208,6 +218,11 @@
     line-height: var(--text-sm--line-height);
     font-weight: 430;
     -webkit-font-smoothing: antialiased;
+  }
+  /* Scrollbars thin and in the theme's line colour, not the platform's heavy track. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
   }
   /* Body text is never under 16px on a phone. */
   @media (max-width: 639px) {

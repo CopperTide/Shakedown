@@ -19,7 +19,7 @@ const gridColumns = (chars: number[]) => [...chars.map((w) => `${Math.ceil(w * C
 
 function Filters({ def, counts, on, toggle }: { def: BoardDef; counts: number[]; on: number[]; toggle: (i: number) => void }) {
   return (
-    <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+    <div className="scroll-quiet flex min-w-0 items-center gap-1">
       {(def.filters ?? []).map((f, i) => (
         <button key={f.id} type="button" aria-pressed={on.includes(i)} onClick={() => toggle(i)}
           className={cn('flex h-6 shrink-0 items-center gap-2 rounded-sm border px-2 text-xs whitespace-nowrap transition-colors',
