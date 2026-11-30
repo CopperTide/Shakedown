@@ -34,7 +34,8 @@ async fn slot_run(store: Scoped<'_>, slot: Slot, now: DateTime<Utc>) -> Result<S
     let chosen = result_of(&branches).map(|b| b.id.clone());
     let (mut forks, mut outcome, mut ended_at) = (vec![], None, None);
     for b in &branches {
-        let events = store.events(&b.id).await?;
+        // Lean: a model call's usage and cost stay, its bodies (most of a long run's record) are left out.
+        let events = store.events_lean(&b.id).await?;
         let o = super::outcome(b, &events, prices::table(), now);
         forks.push(ForkLine::of(
             &b.id,
