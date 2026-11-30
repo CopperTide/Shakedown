@@ -14,6 +14,7 @@ use serde_json::{json, Value};
 use tokio::sync::{broadcast, oneshot, watch};
 
 mod imports;
+mod turns;
 mod ui;
 
 pub use imports::Planned;
@@ -340,13 +341,25 @@ impl Session {
     }
 
     /// Says which model answers next. Thinking only goes back to the model that made it, so
-    /// after a switch (another tier or provider) the old thinking is left out.
-    pub fn use_model(&self, model: &str) {
+    /// after a switch (another tier or provider) the old thinking is left out. A model that
+    /// `thinks` (Claude's, whose thinking is on) then gets the calls and results of the answer
+    /// under way as words ([`turns`]): its API wants an open tool loop to go on with the
+    /// thinking that started it.
+    pub fn use_model(&self, model: &str, thinks: bool) {
         let mut s = self.state();
         if s.saved.model != model {
             s.saved.forget_thinking();
+            if thinks {
+                turns::close_open_turn(&mut s.saved.messages);
+            }
             s.saved.model = model.to_string();
         }
+    }
+
+    /// Puts `text` in place of the results of the step before, for a last call that can't pay
+    /// to read them; true when there were any. They weren't sent yet, so the cache is whole.
+    pub fn leave_out_results(&self, text: &str) -> bool {
+        turns::leave_out_results(&mut self.state().saved.messages, text)
     }
 
     /// Starts over from `messages`: the only time what the model is sent isn't just added to.
@@ -634,13 +647,49 @@ mod tests {
                 json!({"type": "text", "text": "Hi"}),
             ]
         };
-        s.use_model("anthropic:haiku");
+        s.use_model("anthropic:haiku", true);
         s.push("assistant", reply());
-        s.use_model("anthropic:haiku");
+        s.use_model("anthropic:haiku", true);
         assert_eq!(s.messages()[0]["content"], json!(reply()), "the same model");
-        s.use_model("anthropic:sonnet");
+        s.use_model("anthropic:sonnet", true);
         let text = json!([{"type": "text", "text": "Hi"}]);
         assert_eq!(s.messages()[0]["content"], text);
+    }
+
+    /// A model that thinks and takes over in the middle of a tool loop gets the loop as words,
+    /// so no call is left open without the thinking that made it; one that doesn't think gets
+    /// the calls as they are.
+    #[test]
+    fn a_thinking_model_that_takes_over_mid_loop_gets_the_loop_as_words() {
+        let looped = |s: &Session| {
+            s.push("user", vec![json!({"type": "text", "text": "Why?"})]);
+            s.push(
+                "assistant",
+                vec![
+                    json!({"type": "thinking", "thinking": "hm", "signature": "x"}),
+                    json!({"type": "tool_use", "id": "t1", "name": "runs_steps", "input": {}}),
+                ],
+            );
+            s.push(
+                "user",
+                vec![json!({"type": "tool_result", "tool_use_id": "t1", "content": "ok"})],
+            );
+        };
+        let s = session();
+        s.use_model("anthropic:haiku", true);
+        looped(&s);
+        s.use_model("openrouter:other", false);
+        assert!(
+            json!(s.messages()).to_string().contains("tool_use"),
+            "not thinking"
+        );
+        s.use_model("anthropic:sonnet", true);
+        let sent = json!(s.messages()).to_string();
+        assert!(
+            !sent.contains("tool_use") && !sent.contains("thinking"),
+            "{sent}"
+        );
+        assert!(sent.contains("[runs_steps (t1) answered: ok]"), "{sent}");
     }
 
     /// After a restart, only a call that still waited (or got a no) is said never to have run.

@@ -64,6 +64,26 @@ fn a_switch_of_provider_is_named_in_the_notice() {
     });
 }
 
+/// A provider that turns a call away before it runs the model (401) billed nothing: the call
+/// costs nothing, so the backup still gets the question's last call, though the router's left
+/// little.
+#[test]
+fn a_call_turned_away_costs_nothing_so_the_backup_still_answers() {
+    run(async {
+        let mut route = routed("main");
+        route.1["usage"]["cost"] = json!(2.6);
+        let llm = fake_streaming_llm(vec![route, text("Done.")]).await;
+        let fx = Fx::via("unbilled", llm, Via::Claude).await;
+        fx.ask("Hi").await;
+        let view = fx.ended().await;
+        assert_eq!(of(&view, "text").last().unwrap()["text"], "Done.", "{view}");
+        assert_eq!(models(&fx)[1..], [MAIN], "the backup answered");
+        let end = of(&view, "end")[0];
+        let cost = end["usage"]["cost_usd"].as_f64().unwrap();
+        assert!((2.6..2.65).contains(&cost), "{end}");
+    });
+}
+
 /// Three calls that end in an error hand the answer to the main tier, once: more errors later
 /// change nothing.
 #[test]
@@ -97,9 +117,11 @@ fn a_no_is_no_error_but_many_steps_hand_over() {
         answers.push(text("Done."));
         let fx = fx("manysteps", answers).await;
         fx.ask("Rename it").await;
+        let mut decided = vec![];
         for _ in 0..3 {
-            let item = fx.waiting().await;
+            let item = fx.waiting_besides(&decided).await;
             fx.decide(&item, false, None).await;
+            decided.push(item["id"].clone());
         }
         assert_eq!(escalations(&fx).await, 1);
         let models = models(&fx);

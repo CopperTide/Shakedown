@@ -122,6 +122,9 @@ pub struct Failure {
     pub retry: bool,
     /// The wait the provider asked for.
     pub wait: Option<Duration>,
+    /// True when the provider surely billed nothing: it couldn't be reached, or it turned the
+    /// call away before answering (401, 429, 529), on every try.
+    pub unbilled: bool,
 }
 
 impl Failure {
@@ -130,6 +133,7 @@ impl Failure {
             message: message.into(),
             retry: false,
             wait: None,
+            unbilled: false,
         }
     }
 
@@ -148,17 +152,19 @@ pub async fn call(
     call: &Call<'_>,
     on: &mut (dyn FnMut(Delta) + Send),
 ) -> Result<Reply, Failure> {
-    let mut attempt = 0;
+    let (mut attempt, mut unbilled) = (0, true);
     loop {
         let mut said = false;
         let mut heard = |d: Delta| {
             said = true;
             on(d);
         };
-        let failure = match once(http, call, &mut heard).await {
+        let mut failure = match once(http, call, &mut heard).await {
             Ok(reply) => return Ok(reply),
             Err(f) => f,
         };
+        unbilled &= failure.unbilled && !said;
+        failure.unbilled = unbilled;
         let wait = failure.wait.unwrap_or(Duration::from_secs(1 << attempt));
         if said || !failure.retry || attempt == RETRIES || wait > MAX_WAIT {
             return Err(failure);
@@ -195,9 +201,13 @@ async fn once(
 /// Sends `request`; its answer when it is a 2xx, else why not.
 async fn opened(request: reqwest::RequestBuilder) -> Result<reqwest::Response, Failure> {
     let sent = request.send().await;
-    let response = sent.map_err(|e| {
-        let why = e.without_url();
-        Failure::passing(format!("The model provider can't be reached: {why}"))
+    let response = sent.map_err(|e| Failure {
+        // Only a connection never made surely sent nothing.
+        unbilled: e.is_connect(),
+        ..Failure::passing(format!(
+            "The model provider can't be reached: {}",
+            e.without_url()
+        ))
     })?;
     let status = response.status().as_u16();
     if response.status().is_success() {
@@ -211,7 +221,14 @@ async fn opened(request: reqwest::RequestBuilder) -> Result<reqwest::Response, F
         message: refusal(status, &body),
         retry: matches!(status, 408 | 409 | 429) || status >= 500,
         wait,
+        unbilled: unbilled(status),
     })
+}
+
+/// True for a status with which a provider turns a call away before it runs the model, so it
+/// bills nothing: a key it doesn't take (401), a rate limit (429) or overload (529).
+fn unbilled(status: u16) -> bool {
+    matches!(status, 401 | 429 | 529)
 }
 
 /// A provider's error status in words. A 401 or 403 leaves out the provider's own message,
@@ -263,6 +280,18 @@ mod tests {
         let body = json!({"error": {"message": "invalid key sk-secret"}});
         assert!(!refusal(401, &body).contains("sk-secret"));
         assert!(refusal(400, &body).contains("invalid key"));
+    }
+
+    /// Only a refusal before the model runs is surely unbilled; any other error may be billed.
+    #[test]
+    fn only_a_call_turned_away_before_it_ran_is_unbilled() {
+        for status in [401, 429, 529] {
+            assert!(unbilled(status), "{status}");
+        }
+        for status in [400, 402, 403, 408, 500, 502, 503] {
+            assert!(!unbilled(status), "{status}");
+        }
+        assert!(!Failure::fatal("x").unbilled);
     }
 
     #[test]

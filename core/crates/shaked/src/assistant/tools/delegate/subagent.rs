@@ -32,8 +32,12 @@ const MAX_AT_ONCE: usize = 4;
 const MAX_READ: usize = 10_000;
 /// How long one subagent may work before its last call.
 pub const MAX_TIME: Duration = Duration::from_secs(4 * 60);
-/// How long that last call may take.
+/// How long that last call may take, and then how long its report's check may take.
 pub const LAST_CALL_TIME: Duration = Duration::from_secs(60);
+pub const LAST_CHECK_TIME: Duration = Duration::from_secs(30);
+/// How long a subagent waits before its last call when the provider was overloaded or
+/// rate-limited: the same call at once would most likely fail the same way.
+const AFTER_OVERLOAD: Duration = Duration::from_secs(10);
 const MAX_TOKENS: u64 = 4_000;
 /// The most of its own words a subagent without a report passes on, in bytes.
 const MAX_FOUND: usize = 4_000;
@@ -170,6 +174,9 @@ impl Subagent<'_> {
                 Next::Ended(ended) => return ended,
                 Next::Last(limit) => (limit, limit.why()),
                 Next::Failed(f) => {
+                    if f.retry {
+                        tokio::time::sleep(AFTER_OVERLOAD).await;
+                    }
                     let why = format!("{} It said: {}", Limit::Error.why(), f.message);
                     (Limit::Error, why)
                 }
@@ -182,7 +189,7 @@ impl Subagent<'_> {
     fn limit(&self, w: &Work) -> Option<Limit> {
         match () {
             _ if w.steps + 1 >= MAX_CALLS => Some(Limit::Calls),
-            _ if self.tools.spending.used().cost_usd >= MAX_COST_USD => Some(Limit::Cost),
+            _ if self.tools.spending.charged() >= MAX_COST_USD => Some(Limit::Cost),
             _ if w.started.elapsed() >= MAX_TIME => Some(Limit::Time),
             _ => None,
         }
@@ -318,9 +325,22 @@ impl Subagent<'_> {
             let why = "it didn't report in its last call".to_string();
             return self.ended(w, Some(limit), Some(why));
         };
-        match report::checked(&self.tools.ctx(), input).await {
-            Ok(report) => self.reported(w, report, Some(limit)),
-            Err(why) => self.ended(w, Some(limit), Some(why)),
+        self.checked_last(w, limit, input).await
+    }
+
+    /// The end with the report of the last call, checked within [`LAST_CHECK_TIME`].
+    async fn checked_last(&self, w: &Work, limit: Limit, input: Value) -> Ended {
+        let ctx = self.tools.ctx();
+        match tokio::time::timeout(LAST_CHECK_TIME, report::checked(&ctx, input)).await {
+            Ok(Ok(report)) => self.reported(w, report, Some(limit)),
+            Ok(Err(why)) => self.ended(w, Some(limit), Some(why)),
+            Err(_) => {
+                let why = format!(
+                    "its report could not be checked within {} seconds",
+                    LAST_CHECK_TIME.as_secs()
+                );
+                self.ended(w, Some(limit), Some(why))
+            }
         }
     }
 
@@ -328,33 +348,41 @@ impl Subagent<'_> {
     /// answer begins, or once it ends in any way.
     async fn call(&self, w: &mut Work, warm: &mut Warm) -> Result<Reply, Missed> {
         let bytes = bytes_of(&self.system, &self.specs, &w.messages);
-        let cost = estimate(&self.model, w.measured.tokens(bytes), MAX_TOKENS);
-        let Some(hold) = self.tools.spending.hold(cost) else {
+        let prompt = w.measured.prompt(&self.model, bytes);
+        let held = self
+            .tools
+            .spending
+            .hold(estimate(&self.model, prompt, MAX_TOKENS));
+        let Some(hold) = held else {
             warm.go();
             return Err(Missed::Spent);
         };
-        let call = Call {
-            model: &self.model,
-            tools: &self.specs,
-            system: &self.system,
-            messages: &w.messages,
-            max_tokens: MAX_TOKENS,
-            cache: self.tools.options.cache,
-            schema: None,
-        };
+        let call = self.request(&w.messages);
         let mut heard = |_: Delta| warm.go();
         let reply = llm::call(&self.tools.state.stream_http, &call, &mut heard).await;
         warm.go();
+        hold.ended(reply.as_ref().map(|r| &r.usage));
         let Ok(reply) = reply else {
-            drop(hold);
             self.show(w);
             return reply.map_err(Missed::Failed);
         };
-        hold.settle(&reply.usage);
-        w.measured.counted(&reply.usage, bytes);
+        w.measured.counted(&self.model, &reply.usage, bytes);
         w.steps += 1;
         self.show(w);
         Ok(reply)
+    }
+
+    /// A model call with `messages`, its model, instructions and tools.
+    fn request<'a>(&'a self, messages: &'a [Value]) -> Call<'a> {
+        Call {
+            model: &self.model,
+            tools: &self.specs,
+            system: &self.system,
+            messages,
+            max_tokens: MAX_TOKENS,
+            cache: self.tools.options.cache,
+            schema: None,
+        }
     }
 
     fn show(&self, w: &Work) {
@@ -438,12 +466,12 @@ impl Work {
         }
     }
 
-    /// Makes the results it was given last short errors: a prompt too long to send, or one the
-    /// provider refused, is most likely theirs.
+    /// Makes every result it was given a short error: a prompt too long to send, or one the
+    /// provider refused, is most likely theirs, and not only the last ones'.
     fn leave_out_results(&mut self) {
-        let last = self.messages.last_mut().filter(|m| m["role"] == "user");
-        let blocks = last.and_then(|m| m["content"].as_array_mut());
-        let results = (blocks.into_iter().flatten()).filter(|b| b["type"] == "tool_result");
+        let users = self.messages.iter_mut().filter(|m| m["role"] == "user");
+        let blocks = users.filter_map(|m| m["content"].as_array_mut()).flatten();
+        let results = blocks.filter(|b| b["type"] == "tool_result");
         for result in results {
             result["content"] = json!(LEFT_OUT);
             result["is_error"] = json!(true);
@@ -455,16 +483,35 @@ impl Work {
 mod tests {
     use super::*;
 
-    /// After a failed call, the results it was last given become short errors; its words stay.
+    /// After a failed call, every result it was given becomes a short error, the older ones
+    /// too: they may be what made the prompt too long. Its words and the task stay.
     #[test]
-    fn a_failed_call_leaves_out_the_last_results() {
+    fn a_failed_call_leaves_out_every_result() {
         let mut w = Work::new("t");
-        w.messages.push(json!({"role": "user", "content": [
-            tool_result("a", (true, "x".repeat(MAX_READ))), {"type": "text", "text": "Note"}]}));
+        let result = |id| tool_result(id, (true, "x".repeat(MAX_READ)));
+        w.messages
+            .push(json!({"role": "assistant", "content": [{"type": "text", "text": "Hm"}]}));
+        w.messages
+            .push(json!({"role": "user", "content": [result("a")]}));
+        w.messages
+            .push(json!({"role": "assistant", "content": [{"type": "text", "text": "So"}]}));
+        w.messages.push(
+            json!({"role": "user", "content": [result("b"), {"type": "text", "text": "Note"}]}),
+        );
         w.leave_out_results();
-        let last = &w.messages[1]["content"];
-        assert_eq!(last[0]["content"], LEFT_OUT);
-        assert_eq!(last[0]["is_error"], true);
-        assert_eq!(last[1]["text"], "Note");
+        for (at, n) in [(2, 0), (4, 0)] {
+            assert_eq!(w.messages[at]["content"][n]["content"], LEFT_OUT);
+            assert_eq!(w.messages[at]["content"][n]["is_error"], true);
+        }
+        assert_eq!(w.messages[4]["content"][1]["text"], "Note");
+        assert!(w.messages[0].to_string().contains("<task>"));
+    }
+
+    /// The last call, its check and the wait after an overload each have a limit.
+    #[test]
+    fn the_last_call_and_its_check_have_time_limits() {
+        assert_eq!(LAST_CALL_TIME, Duration::from_secs(60));
+        assert_eq!(LAST_CHECK_TIME, Duration::from_secs(30));
+        assert!(AFTER_OVERLOAD < LAST_CALL_TIME);
     }
 }

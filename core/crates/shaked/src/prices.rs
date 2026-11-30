@@ -78,6 +78,17 @@ impl Prices {
             .reduce(|(i, o), (i2, o2)| (i.max(i2), o.max(o2)))
     }
 
+    /// The dearest model the table lists: the highest output price, then input price. A careful
+    /// stand-in for a model whose price isn't known.
+    pub fn dearest(&self) -> Option<&Price> {
+        let key = |p: &&Price| (p.output_per_mtok, p.input_per_mtok);
+        self.price.iter().max_by(|a, b| {
+            key(a)
+                .partial_cmp(&key(b))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+    }
+
     /// `find`, for pricing a total of many calls: not a price with a long-context tier, whose
     /// rate depends on each call's prompt.
     pub fn find_flat(&self, provider: &str, model: &str) -> Option<&Price> {
@@ -255,6 +266,15 @@ as_of = "2026-11-04""#,
         let want = (200_000.0 * 0.05 + 1_000.0 * 2.5) / 1e6;
         assert!(close(p.call_cost(&tokens(0, 0, 200_000, 1_000)), want));
         assert!(table().find_flat("anthropic", "claude-haiku-5-5").is_none());
+    }
+
+    /// The stand-in for an unknown price is the dearest model listed (Fable 5.1, $10 and $50).
+    #[test]
+    fn the_dearest_model_is_the_one_with_the_highest_prices() {
+        let dearest = table().dearest().unwrap();
+        assert_eq!(dearest.model, "claude-fable-5-1");
+        let output = |p: &Price| p.output_per_mtok;
+        assert!(table().price.iter().all(|p| output(p) <= output(dearest)));
     }
 
     #[test]

@@ -134,7 +134,8 @@ async fn answer(State(s): State<Script>, headers: HeaderMap, Json(body): Json<Va
 }
 
 /// [`fake_llm`] for a client that streams: a 200 answer is sent as server-sent events, its text
-/// in two pieces, its tool calls whole, then its finish reason and usage.
+/// in two pieces, its tool calls whole, then its finish reason and usage. Claude's own API
+/// (`/v1/messages`) refuses the key (401), as a provider does before it runs the model.
 pub async fn fake_streaming_llm(answers: Vec<(u16, Value)>) -> FakeLlm {
     let seen = Arc::new(Mutex::new(vec![]));
     let script = Script {
@@ -142,8 +143,14 @@ pub async fn fake_streaming_llm(answers: Vec<(u16, Value)>) -> FakeLlm {
         seen: seen.clone(),
     };
     let answers = script.answers.clone();
+    let refused = || async {
+        let error = json!({"type": "error", "error": {"type": "authentication_error",
+            "message": "invalid x-api-key"}});
+        (StatusCode::UNAUTHORIZED, Json(error))
+    };
     let app = Router::new()
         .route("/v1/chat/completions", post(stream_answer))
+        .route("/v1/messages", post(refused))
         .with_state(script);
     serve(app, seen, answers).await
 }

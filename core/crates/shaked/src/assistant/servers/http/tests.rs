@@ -18,12 +18,13 @@ use tokio::sync::Notify;
 use super::*;
 use crate::assistant::servers::{
     client::{Client, Connect},
-    hide::{Hider, HIDDEN},
-    PROTOCOL,
+    hide::HIDDEN,
+    MAX_CALL, PROTOCOL,
 };
 
-/// The secret every message is sent with.
+/// The secret every message is sent with, and its token.
 const SECRET: &str = "Bearer s3cret-token";
+const TOKEN: &str = "s3cret-token";
 
 /// A message the server got.
 #[derive(Clone)]
@@ -188,6 +189,7 @@ fn misbehaving(s: &Server, id: &Value, tool: &str) -> Option<Response> {
             let error = json!({"code": "x".repeat(100_000), "message": "no"});
             Json(json!({"jsonrpc": "2.0", "id": id, "error": error})).into_response()
         }
+        cut if cut.starts_with("cut_") || cut.starts_with("status_") => cutting(id, cut),
         "endless" => {
             let chunks = futures_util::stream::repeat_with(|| {
                 Ok::<_, std::io::Error>(bytes::Bytes::from(vec![b'x'; 8192]))
@@ -196,6 +198,32 @@ fn misbehaving(s: &Server, id: &Value, tool: &str) -> Option<Response> {
         }
         _ => return None,
     })
+}
+
+/// Errors with a secret that straddles where a message is cut, and bare statuses.
+fn cutting(id: &Value, tool: &str) -> Response {
+    match tool {
+        "cut_body" => {
+            let body = format!("{}{SECRET} end", "x".repeat(290));
+            (StatusCode::UNAUTHORIZED, body).into_response()
+        }
+        "cut_read" => {
+            let body = format!("{}{SECRET} end", "x".repeat(MAX_ERROR_BODY - 9));
+            (StatusCode::FORBIDDEN, body).into_response()
+        }
+        "cut_message" => {
+            let error = json!({"code": -32000, "message": format!("{}{SECRET}", "m".repeat(290))});
+            Json(json!({"jsonrpc": "2.0", "id": id, "error": error})).into_response()
+        }
+        "cut_code" => {
+            let error = json!({"code": format!("{}{}", "c".repeat(50), TOKEN), "message": "no"});
+            Json(json!({"jsonrpc": "2.0", "id": id, "error": error})).into_response()
+        }
+        status => {
+            let code: u16 = status["status_".len()..].parse().unwrap();
+            (StatusCode::from_u16(code).unwrap(), "no").into_response()
+        }
+    }
 }
 
 /// An event stream that sends `first`, waits for `go`, then sends `last`.
@@ -263,7 +291,7 @@ fn connect_to(url: String) -> Connect {
 #[tokio::test]
 async fn tools_are_listed_page_by_page_in_one_session_with_its_headers() {
     let (s, mut client, _) = served("/mcp").await;
-    let listed = client.tools().await.unwrap();
+    let listed = client.tools(MAX_CALL).await.unwrap();
     let names: Vec<&str> = listed.tools.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(names, ["first", "second"]);
     let seen = s.seen.lock().unwrap().clone();
@@ -312,9 +340,9 @@ async fn a_lost_call_is_unknown_and_not_retried_but_a_list_is_tried_once_more() 
     assert!(matches!(lost, Err(Failure::Lost(_))), "{lost:?}");
     assert_eq!(s.calls("tools/call"), 1);
     *s.lists_lost.lock().unwrap() = 1;
-    assert_eq!(client.tools().await.unwrap().tools.len(), 2);
+    assert_eq!(client.tools(MAX_CALL).await.unwrap().tools.len(), 2);
     *s.lists_lost.lock().unwrap() = 2;
-    let twice = client.tools().await;
+    let twice = client.tools(MAX_CALL).await;
     assert!(
         matches!(twice, Err(Failure::Lost(_))),
         "only once more: {twice:?}"
@@ -337,7 +365,7 @@ async fn an_answer_over_the_limit_leaves_the_call_unknown() {
 #[tokio::test]
 async fn what_isnt_the_servers_answer_to_a_call_leaves_it_unknown() {
     let (s, mut client, _) = served("/mcp").await;
-    let tools = ["ping_then_gone", "gateway", "garbled", "refused"];
+    let tools = ["ping_then_gone", "gateway", "garbled"];
     for tool in tools {
         let done = client.call(tool, &json!({})).await;
         assert!(matches!(done, Err(Failure::Lost(_))), "{tool}: {done:?}");
@@ -345,18 +373,59 @@ async fn what_isnt_the_servers_answer_to_a_call_leaves_it_unknown() {
     assert_eq!(s.calls("tools/call"), tools.len(), "none was sent twice");
 }
 
+/// A status that says the request was turned away before it was handled refuses the call, so
+/// the person may make it again. Any other status, a 5xx above all, leaves it unknown: the
+/// server, or a proxy that passed it on, may have run it.
+#[tokio::test]
+async fn a_status_that_turns_a_call_away_refuses_it_and_others_leave_it_unknown() {
+    let (s, mut client, _) = served("/mcp").await;
+    let refused = [400, 401, 403, 405, 406, 413, 415, 422, 429];
+    for code in refused {
+        let done = client.call(&format!("status_{code}"), &json!({})).await;
+        let Err(Failure::Refused(why)) = done else {
+            panic!("{code} refuses the call: {done:?}");
+        };
+        assert!(why.contains(&code.to_string()), "{why}");
+    }
+    let unknown = [408, 409, 410, 500, 502, 503, 504];
+    for code in unknown {
+        let done = client.call(&format!("status_{code}"), &json!({})).await;
+        assert!(matches!(done, Err(Failure::Lost(_))), "{code}: {done:?}");
+    }
+    let sent = refused.len() + unknown.len();
+    assert_eq!(s.calls("tools/call"), sent, "none was sent twice");
+}
+
+/// A secret is hidden before any text is cut: one that straddles where a status's body, a
+/// read of it, a server's error message or its code is cut never shows in part.
+#[tokio::test]
+async fn a_secret_is_hidden_before_it_is_cut() {
+    let (_, mut client, _) = served("/mcp").await;
+    for tool in ["cut_body", "cut_read", "cut_message", "cut_code"] {
+        let done = client.call(tool, &json!({})).await;
+        let Err(failure) = done else {
+            panic!("{tool} fails");
+        };
+        let why = failure.said();
+        assert!(
+            !why.contains("s3c") && !why.contains("ken end"),
+            "{tool}: {why}"
+        );
+    }
+}
+
 /// A server may echo what it was sent: the secret never comes back out of the client.
 #[tokio::test]
 async fn the_secret_never_comes_back_from_the_server() {
     let (_, mut client, _) = served("/mcp").await;
-    let Err(Failure::Lost(why)) = client.call("refused", &json!({})).await else {
-        panic!("a 401 to a call leaves it unknown");
+    let Err(Failure::Refused(why)) = client.call("refused", &json!({})).await else {
+        panic!("a 401 to a call refuses it");
     };
     assert!(why.contains("401") && why.contains(HIDDEN), "{why}");
     assert!(!why.contains("s3cret-token"), "{why}");
     let leaked = client.call("leak", &json!({})).await.unwrap();
     assert_eq!(leaked["content"][0]["text"], format!("you sent {HIDDEN}"));
-    let listed = client.tools().await.unwrap();
+    let listed = client.tools(MAX_CALL).await.unwrap();
     assert_eq!(
         listed.tools[1].description,
         format!("Signs in with {HIDDEN}.")
@@ -383,7 +452,7 @@ async fn a_servers_error_is_bounded() {
 #[tokio::test]
 async fn a_redirect_to_another_origin_is_refused() {
     let (s, mut client, _) = served("/moved").await;
-    let refused = client.tools().await;
+    let refused = client.tools(MAX_CALL).await;
     assert!(
         matches!(refused, Err(Failure::NotSent(_) | Failure::Lost(_))),
         "{refused:?}"

@@ -3,15 +3,19 @@
 //! lines of Shakedown's docs, or in an experiment's results. A report is never refused for a
 //! quote that doesn't hold: the claim is marked unverified, so the parent knows what is proven.
 //!
-//! A verified claim proves that each of its quotes is written where it says, says something (two
-//! words at least) and, in a run, isn't in many of its steps. It can't prove that the quotes
-//! support the claim, nor that the answer follows from the claims.
+//! A verified claim proves that each of its quotes is written where it says and says something
+//! (two words at least, counted for any language), and that one of them is more than a field
+//! with an id. A quote that is in many of a run's steps, or of an experiment's rows, may only
+//! support a claim that names what it says (an error that recurs): it is then marked `common`.
+//! It can't prove that the quotes support the claim, nor that the answer follows from the
+//! claims.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::super::diagnosis::{
-    in_a_value, list, plain, quote_problem, says_nothing, step, strict, text, too_common,
+    common, in_a_value, list, not_about, only_an_id, plain, quote_problem, says_nothing, step,
+    strict, text, ONLY_IDS,
 };
 use crate::{library::Library, ops::docs_ops::library, ops::OpCtx, trace::Trace};
 
@@ -94,6 +98,13 @@ pub struct Quote {
     /// Where the person sees it, when it holds.
     #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
     pub page: Option<String>,
+    /// True when it holds but is in many of the run's steps, and the claim is about it.
+    #[serde(skip_deserializing, skip_serializing_if = "is_false")]
+    pub common: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !b
 }
 
 /// A quote from lines of Shakedown's docs.
@@ -121,6 +132,9 @@ pub struct ResultQuote {
     pub problem: Option<String>,
     #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
     pub page: Option<String>,
+    /// True when it holds but is in many of the results' rows, and the claim is about it.
+    #[serde(skip_deserializing, skip_serializing_if = "is_false")]
+    pub common: bool,
 }
 
 /// Where a quote can be seen, or why it doesn't hold.
@@ -131,6 +145,17 @@ fn mark(problem: &mut Option<String>, page: &mut Option<String>, found: Found) {
         Ok(at) => (Some(at), None),
         Err(why) => (None, Some(why)),
     };
+}
+
+/// Where a quote can be seen and whether it is common, or why it doesn't hold.
+type Placed = Result<(String, bool), String>;
+
+fn mark_common(
+    (problem, page, common): (&mut Option<String>, &mut Option<String>, &mut bool),
+    found: Placed,
+) {
+    *common = found.as_ref().is_ok_and(|(_, c)| *c);
+    mark(problem, page, found.map(|(at, _)| at));
 }
 
 /// The report in `input`, every claim marked; `Err` says what to fix in a report that doesn't
@@ -171,19 +196,30 @@ async fn mark_steps(ctx: &OpCtx<'_>, claims: &mut [Claim]) {
             true => (Trace::load(ctx, &branch).await).map_err(|e| e.message().to_string()),
             false => Err(too_many("branches")),
         };
-        let quotes = claims.iter_mut().flat_map(|c| &mut c.evidence);
-        for q in quotes.filter(|q| q.branch == branch) {
-            let found = in_step(&trace, q);
-            mark(&mut q.problem, &mut q.page, found);
+        for Claim {
+            claim, evidence, ..
+        } in claims.iter_mut()
+        {
+            for q in evidence.iter_mut().filter(|q| q.branch == branch) {
+                let found = in_step(&trace, q, claim);
+                mark_common((&mut q.problem, &mut q.page, &mut q.common), found);
+            }
         }
     }
 }
 
-/// Whether `q` holds in its step of `trace`: there, saying something, and specific to it.
-fn in_step(trace: &Result<Trace, String>, q: &Quote) -> Found {
+/// Whether `q` holds in its step of `trace`: there, saying something, and specific to it, or
+/// common and what `claim` is about.
+fn in_step(trace: &Result<Trace, String>, q: &Quote, claim: &str) -> Placed {
     let trace = trace.as_ref().map_err(Clone::clone)?;
-    let problem = quote_problem(trace, q.step, &q.quote).or_else(|| too_common(trace, &q.quote));
-    problem.map_or_else(|| Ok(trace.page(Some(q.step))), Err)
+    if let Some(why) = quote_problem(trace, q.step, &q.quote) {
+        return Err(why);
+    }
+    let common = common(trace, &q.quote);
+    if let Some(why) = common.and_then(|c| not_about(claim, &q.quote, c)) {
+        return Err(why);
+    }
+    Ok((trace.page(Some(q.step)), common.is_some()))
 }
 
 /// Looks up each quote from the docs in the lines it names.
@@ -242,10 +278,16 @@ async fn mark_results(ctx: &OpCtx<'_>, claims: &mut [Claim]) {
             true => results_of(ctx, &id).await,
             false => Err(too_many("experiments")),
         };
-        let quotes = claims.iter_mut().flat_map(|c| &mut c.results);
-        for q in quotes.filter(|q| q.experiment == id) {
-            let found = in_results(&results, q);
-            mark(&mut q.problem, &mut q.page, found);
+        for Claim {
+            claim,
+            results: quotes,
+            ..
+        } in claims.iter_mut()
+        {
+            for q in quotes.iter_mut().filter(|q| q.experiment == id) {
+                let found = in_results(&results, q, claim);
+                mark_common((&mut q.problem, &mut q.page, &mut q.common), found);
+            }
         }
     }
 }
@@ -256,19 +298,47 @@ async fn results_of(ctx: &OpCtx<'_>, id: &str) -> Result<Value, String> {
     read.map_err(|e| e.message().to_string())
 }
 
-/// Whether `q` holds in `results`: in a value, or in a part of them as JSON, saying something.
-fn in_results(results: &Result<Value, String>, q: &ResultQuote) -> Found {
+/// Whether `q` holds in `results`: in a value, or in a part of them as JSON, saying something,
+/// and specific, or common and what `claim` is about.
+fn in_results(results: &Result<Value, String>, q: &ResultQuote, claim: &str) -> Placed {
     let results = results.as_ref().map_err(Clone::clone)?;
     if let Some(why) = says_nothing(&q.quote) {
         return Err(format!("the quote {why}"));
     }
-    match in_a_value(results, &plain(&q.quote)) {
-        true => Ok(format!("/experiments/{}", q.experiment)),
-        false => Err(format!(
+    let quote = plain(&q.quote);
+    if !in_a_value(results, &quote) {
+        return Err(format!(
             "the results of {} don't contain {:?}",
             q.experiment, q.quote
-        )),
+        ));
     }
+    let common = common_in_rows(results, &quote);
+    if let Some(why) = common.and_then(|c| not_about(claim, &q.quote, c)) {
+        return Err(why
+            .replace("the run's", "the results'")
+            .replace("steps", "rows"));
+    }
+    Ok((format!("/experiments/{}", q.experiment), common.is_some()))
+}
+
+/// How many rows of the results' longest list hold `quote` (plain), as [`common`] counts steps.
+fn common_in_rows(results: &Value, quote: &str) -> Option<(usize, usize)> {
+    let rows = longest_list(results);
+    let most = (rows.len() / 4).max(2);
+    let found = rows.iter().filter(|r| in_a_value(r, quote)).count();
+    (found > most).then_some((found, rows.len()))
+}
+
+fn longest_list(v: &Value) -> &[Value] {
+    let inner: Box<dyn Iterator<Item = &Value>> = match v {
+        Value::Array(all) => Box::new(all.iter()),
+        Value::Object(map) => Box::new(map.values()),
+        _ => return &[],
+    };
+    let own = v.as_array().map_or(&[][..], Vec::as_slice);
+    inner
+        .map(longest_list)
+        .fold(own, |a, b| if b.len() > a.len() { b } else { a })
 }
 
 /// `text` for a query string: anything but letters, digits and `-._~/` as `%XX`.
@@ -283,14 +353,21 @@ fn escaped(text: &str) -> String {
 }
 
 impl Claim {
-    /// Verified when it has evidence of any kind and every quote holds.
+    /// Verified when it has evidence of any kind, every quote holds, and one of them is more
+    /// than a field with an id.
     fn settle(&mut self) {
-        let steps = self.evidence.iter().map(|q| &q.problem);
-        let docs = self.docs.iter().map(|q| &q.problem);
-        let results = self.results.iter().map(|q| &q.problem);
-        let all: Vec<&Option<String>> = steps.chain(docs).chain(results).collect();
-        self.verified = !all.is_empty() && all.iter().all(|p| p.is_none());
-        self.problem = all.is_empty().then(|| NO_EVIDENCE.into());
+        let steps = self.evidence.iter().map(|q| (&q.problem, &q.quote));
+        let docs = self.docs.iter().map(|q| (&q.problem, &q.quote));
+        let results = self.results.iter().map(|q| (&q.problem, &q.quote));
+        let all: Vec<_> = steps.chain(docs).chain(results).collect();
+        let hold = all.iter().all(|(p, _)| p.is_none());
+        let says = all.iter().any(|(_, q)| !only_an_id(q));
+        self.verified = !all.is_empty() && hold && says;
+        self.problem = match () {
+            _ if all.is_empty() => Some(NO_EVIDENCE.into()),
+            _ if hold && !says => Some(ONLY_IDS.into()),
+            _ => None,
+        };
     }
 }
 
@@ -319,19 +396,28 @@ mod tests {
         }
     }
 
-    /// A claim marked against `trace`, or against a branch that can't be read.
-    fn claim(trace: &Result<Trace, String>, evidence: &[(i64, &str)]) -> Claim {
+    /// A claim that says `text`, marked against `trace`, or against a branch that can't be read.
+    fn claimed(trace: &Result<Trace, String>, text: &str, evidence: &[(i64, &str)]) -> Claim {
         let quote =
             |(step, quote): &(i64, &str)| json!({"branch": "b", "step": step, "quote": quote});
         let written =
-            json!({"claim": "c", "evidence": evidence.iter().map(quote).collect::<Vec<_>>()});
+            json!({"claim": text, "evidence": evidence.iter().map(quote).collect::<Vec<_>>()});
         let mut claim: Claim = serde_json::from_value(written).unwrap();
-        for q in &mut claim.evidence {
-            let found = in_step(trace, q);
-            mark(&mut q.problem, &mut q.page, found);
+        let Claim {
+            claim: said,
+            evidence,
+            ..
+        } = &mut claim;
+        for q in evidence.iter_mut() {
+            let found = in_step(trace, q, said);
+            mark_common((&mut q.problem, &mut q.page, &mut q.common), found);
         }
         claim.settle();
         claim
+    }
+
+    fn claim(trace: &Result<Trace, String>, evidence: &[(i64, &str)]) -> Claim {
+        claimed(trace, "c", evidence)
     }
 
     /// A claim is verified only when it has evidence and every quote is in its step; each that
@@ -375,7 +461,72 @@ mod tests {
             .as_ref()
             .unwrap()
             .contains("isn't specific"));
-        assert!(claim(&run, &[(17, "\"name\":\"return_items\"")]).verified);
+    }
+
+    /// A run whose step 17 says `result`, and whose other steps each say `others`.
+    fn said(result: &str, others: &str, extra: usize) -> Result<Trace, String> {
+        let first = json!({"name": "lookup", "result": result});
+        let other = json!({"name": "lookup", "result": others});
+        let mut events = vec![testkit::event(17, Some("a"), EventKind::ToolCall, first)];
+        events.extend(
+            (0..extra).map(|i| {
+                testkit::event(20 + i as i64, Some("a"), EventKind::ToolCall, other.clone())
+            }),
+        );
+        Ok(Trace {
+            branch: testkit::branch(BranchStatus::Failed),
+            events,
+            ticket: None,
+        })
+    }
+
+    /// Languages written without spaces say a lot in a few characters: a short Chinese or
+    /// Japanese quote says something.
+    #[test]
+    fn a_quote_without_spaces_can_say_something() {
+        let run = said("订单SO-1001已经发货，预计明天到达。発送済みです", "无", 0);
+        assert!(claim(&run, &[(17, "已经发货")]).verified);
+        assert!(claim(&run, &[(17, "発送済みです")]).verified);
+        assert!(
+            !claim(&run, &[(17, "发货")]).verified,
+            "one word is still too little"
+        );
+    }
+
+    /// A field with only an id proves only that the step has that id: it can't verify a claim
+    /// alone, but it may go with a quote that says something.
+    #[test]
+    fn an_id_with_its_field_does_not_verify_a_claim_alone() {
+        let run = Ok(trace(0));
+        let id = "\"name\":\"return_items\"";
+        assert!(!claim(&run, &[(17, id)]).verified);
+        let with = claim(&run, &[(17, id), (17, "\"status\": \"return requested\"")]);
+        assert!(with.verified, "{with:?}");
+    }
+
+    /// An error that recurs is in many steps: a claim about it is verified, and its quote is
+    /// marked common. A claim about something else isn't verified by it.
+    #[test]
+    fn a_recurring_error_verifies_a_claim_about_it() {
+        let run = said(
+            "error: connection timed out",
+            "error: connection timed out",
+            6,
+        );
+        let about = claimed(
+            &run,
+            "The lookup's connection timed out at every try.",
+            &[(17, "error: connection timed out")],
+        );
+        assert!(about.verified, "{about:?}");
+        let shown = serde_json::to_value(&about).unwrap();
+        assert_eq!(shown["evidence"][0]["common"], true, "{shown}");
+        let other = claimed(
+            &run,
+            "The order shipped late.",
+            &[(17, "error: connection timed out")],
+        );
+        assert!(!other.verified, "{other:?}");
     }
 
     /// Lines of the docs hold a quote only when they are few, Shakedown's own and say it.

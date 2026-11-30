@@ -20,12 +20,15 @@ use super::{
     options::Tier,
     prompt::inert,
     screen::Seen,
+    spending::{bytes_of, estimate, Measured, Spending},
 };
 use crate::text::{cut_chars, one_line};
 
 /// How long one router may take. It is slower than nearly all answers, and short enough to
 /// leave the next router its turn.
 const PATIENCE: Duration = Duration::from_millis(2_500);
+/// The longest answer of a router, in tokens.
+const MAX_TOKENS: u64 = 1_024;
 /// How much of the screen and of the question a router reads, in characters.
 const MAX_SEEN: usize = 1_500;
 const MAX_QUESTION: usize = 2_000;
@@ -139,13 +142,20 @@ pub struct Asked<'a> {
     pub skills: &'a [Doc],
 }
 
-/// Asks `routers` in turn how to work on a question.
-pub async fn route(http: &reqwest::Client, routers: &[Model], asked: &Asked<'_>) -> Plan {
+/// Asks `routers` in turn how to work on a question. Each call first holds what it may cost
+/// from the question's `spending`; one that can't is not made.
+pub async fn route(
+    http: &reqwest::Client,
+    routers: &[Model],
+    asked: &Asked<'_>,
+    spending: &Spending,
+) -> Plan {
     let started = Instant::now();
     let mut usage = Usage::default();
     let prompt = [json!({"role": "user", "content": [{"type": "text", "text": question(asked)}]})];
     for model in routers {
-        let answer = tokio::time::timeout(PATIENCE, ask(http, model, &prompt, &mut usage)).await;
+        let asking = ask(http, model, &prompt, (&mut usage, spending));
+        let answer = tokio::time::timeout(PATIENCE, asking).await;
         if let Ok(Some(answer)) = answer {
             return plan(answer, asked, model, started, usage);
         }
@@ -187,18 +197,23 @@ async fn ask(
     http: &reqwest::Client,
     model: &Model,
     messages: &[Value],
-    usage: &mut Usage,
+    (usage, spending): (&mut Usage, &Spending),
 ) -> Option<Answer> {
+    let tools = [tool()];
     let call = Call {
         model,
-        tools: &[tool()],
+        tools: &tools,
         system: SYSTEM,
         messages,
-        max_tokens: 1_024,
+        max_tokens: MAX_TOKENS,
         cache: false,
         schema: None,
     };
-    let reply = llm::call(http, &call, &mut |_| {}).await.ok()?;
+    let prompt = Measured::default().prompt(model, bytes_of(SYSTEM, &tools, messages));
+    let hold = spending.hold(estimate(model, prompt, MAX_TOKENS))?;
+    let reply = llm::call(http, &call, &mut |_| {}).await;
+    hold.ended(reply.as_ref().map(|r| &r.usage));
+    let reply = reply.ok()?;
     usage.add(&reply.usage);
     let (_, _, input) = reply.tool_calls().into_iter().next()?;
     serde_json::from_value(input).ok()
@@ -372,6 +387,51 @@ mod tests {
             let answer: Answer = serde_json::from_value(answer).unwrap();
             assert_eq!(answer.read_first, want, "{given}");
         }
+    }
+
+    /// A router on a server that only counts the connections made to it.
+    async fn counted_router() -> (Model, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}/v1", listener.local_addr().unwrap());
+        let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = asked.clone();
+        tokio::spawn(async move {
+            while listener.accept().await.is_ok() {
+                counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+        });
+        let mut provider = ProviderConfig::default().resolve(Some("openai")).unwrap();
+        provider.endpoint = crate::providers::Endpoint::new(&base, None);
+        let router = Model {
+            provider,
+            name: "router".into(),
+            effort: "low",
+            hosts: &[],
+        };
+        (router, asked)
+    }
+
+    /// A router call holds what it may cost too: at the limit no router is asked, and the
+    /// question goes on as if there were none.
+    #[tokio::test]
+    async fn a_router_the_question_cant_pay_for_is_not_asked() {
+        let (router, asked) = counted_router().await;
+        let spent = Spending::default();
+        let full = Usage {
+            cost_usd: 3.0,
+            ..Usage::default()
+        };
+        spent.hold(Default::default()).unwrap().settle(&full);
+        let seen = Seen::default();
+        let question = Asked {
+            seen: &seen,
+            question: "Why?",
+            context: "",
+            skills: &[],
+        };
+        let plan = route(&reqwest::Client::new(), &[router], &question, &spent).await;
+        assert_eq!((plan.router, plan.tier), (None, Tier::Main));
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 
     #[test]

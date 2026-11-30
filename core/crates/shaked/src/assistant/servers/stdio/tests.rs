@@ -8,6 +8,7 @@ use super::*;
 use crate::assistant::servers::{
     client::{Client, Connect},
     hide::HIDDEN,
+    MAX_CALL,
 };
 
 fn fixture() -> String {
@@ -49,12 +50,27 @@ fn alive(pid: i32) -> bool {
 #[tokio::test]
 async fn a_program_is_listed_and_called_one_line_at_a_time() {
     let mut client = Client::new(connect_with(vec![]));
-    let listed = client.tools().await.unwrap();
+    let listed = client.tools(MAX_CALL).await.unwrap();
     assert_eq!(listed.tools.len(), 11, "a log line on stdout is skipped");
     let echoed = client.call("echo", &json!({"q": "a\nb"})).await.unwrap();
     assert_eq!(text(&echoed), r#"{"q": "a\nb"}"#);
     let pinged = client.call("ping_first", &json!({})).await.unwrap();
     assert_eq!(text(&pinged), "pong seen");
+}
+
+/// A program that takes a while to start, as a cold `npx -y` does, gets its first start's own
+/// limit; when it takes longer, the error says how far it got, from its error output.
+#[tokio::test]
+async fn a_slow_first_start_says_how_far_it_got() {
+    let slow = vec![("SLOW_START".to_string(), "1.2".to_string())];
+    let mut client = Client::new(connect_with(slow.clone()));
+    let listed = client.tools(Duration::from_secs(20)).await;
+    assert_eq!(listed.unwrap().tools.len(), 11);
+    let mut client = Client::new(connect_with(slow));
+    let Err(Failure::NotSent(why)) = client.tools(Duration::from_millis(700)).await else {
+        panic!("a start that takes too long sent nothing");
+    };
+    assert!(why.contains("fetching part"), "{why}");
 }
 
 /// Never shaked's own keys: only PATH, HOME and what the person set.
@@ -225,6 +241,16 @@ fn the_tail_of_error_output_is_bounded() {
         kept: Arc::default(),
         hider: Hider::of(["hunter2-secret"]),
     };
+    tail.take_in(b"short, hunter2-secret\nnot cut");
+    assert_eq!(
+        tail.said(),
+        "short, [hidden]\nnot cut",
+        "nothing cut, nothing more hidden"
+    );
+    let tail = Tail {
+        kept: Arc::default(),
+        hider: Hider::of(["hunter2-secret"]),
+    };
     tail.take_in(format!("start hunter2-secret {}", "x".repeat(3 * MAX_STDERR)).as_bytes());
     tail.take_in(b" end hunter2-secret");
     let said = tail.said();
@@ -233,6 +259,23 @@ fn the_tail_of_error_output_is_bounded() {
         said.ends_with("end [hidden]") && !said.contains("start"),
         "{said}"
     );
+}
+
+/// The kept output may start in the middle of a secret: that part of it never shows, however
+/// short the rest becomes once hidden.
+#[test]
+fn a_secret_cut_at_the_start_of_the_kept_output_never_shows() {
+    let secret = "hunter2-secret-value-that-is-long-0123456789";
+    let tail = Tail {
+        kept: Arc::default(),
+        hider: Hider::of([secret]),
+    };
+    let rest = format!(" {secret}").repeat(2 * MAX_STDERR / (secret.len() + 1));
+    let before = 2 * MAX_STDERR - rest.len() + 20;
+    tail.take_in(format!("{}{secret}{rest}", "a".repeat(before)).as_bytes());
+    let said = tail.said();
+    assert!(!said.contains("0123456789"), "{said}");
+    assert!(said.ends_with(HIDDEN), "{said}");
 }
 
 #[tokio::test]

@@ -160,6 +160,50 @@ impl Settings {
     }
 }
 
+impl Settings {
+    /// What may not work as the person means it, though it is kept: each argument that looks
+    /// like a path relative to a folder. The program starts in an empty folder of its own, so
+    /// such a path finds nothing there. It may be no path at all, so it is only said.
+    pub fn warnings(&self) -> Vec<String> {
+        let relative = self.args.iter().filter(|a| relative_path(a));
+        relative
+            .map(|arg| {
+                format!(
+                    "The argument {arg:?} looks like a path relative to a folder. The program \
+                     starts in an empty folder of its own, where it finds nothing: use an \
+                     absolute path, such as /Users/you/project/{}",
+                    arg.trim_start_matches(['.', '/', '~'])
+                )
+            })
+            .collect()
+    }
+}
+
+/// True for an argument, or the value of `--flag=value`, or a part of either between `:`
+/// (`-v ./data:/data`), that starts with `./`, `../` or `~/`, or that names a file by its
+/// extension (`server.py`, `build/index.js`) without being absolute. A package (`@x/y`), a
+/// module (`-m mod`), an image (`mcp/fetch`, `ghcr.io/x/y:1`) or a URL doesn't.
+fn relative_path(arg: &str) -> bool {
+    const FILES: [&str; 13] = [
+        ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".php", ".jar", ".sh", ".json", ".yaml",
+        ".yml", ".toml",
+    ];
+    let value = match arg.starts_with('-') {
+        true => arg.split_once('=').map_or("", |(_, v)| v),
+        false => arg,
+    };
+    if value.contains("://") {
+        return false;
+    }
+    value.split(':').any(|part| {
+        let dotted = ["./", "../", "~/"].iter().any(|p| part.starts_with(p));
+        let named = part != "." && part != ".." && part != "~";
+        let file = FILES.iter().any(|e| part.ends_with(e));
+        let absolute = part.starts_with('/') || part.starts_with('@');
+        dotted || !named || (file && !absolute)
+    })
+}
+
 /// The variables as the sealed JSON object (`None` when some are to be kept), and their names.
 fn variables(env: &Env) -> Result<(Option<Vec<u8>>, Vec<String>), String> {
     let named = |n: &String| {
@@ -282,6 +326,65 @@ mod tests {
         for fine in ["npx", "/usr/local/bin/server", "uvx"] {
             let s = settings(program(fine));
             assert!(s.checked(&Policy::LOCAL).is_ok(), "{fine}");
+        }
+    }
+
+    fn program(command: &str, args: &[&str]) -> Settings {
+        settings(json!({"name": "fs", "transport": "stdio", "command": command, "args": args}))
+    }
+
+    /// Real command lines (as far as their arguments go): packages, modules, images, URLs and
+    /// absolute paths are kept without a warning.
+    #[test]
+    fn real_command_lines_get_no_warning() {
+        let fine: [(&str, &[&str]); 9] = [
+            ("npx", &["-y", "@x/y"]),
+            ("uvx", &["z"]),
+            ("docker", &["run", "-i", "--rm", "img"]),
+            ("docker", &["run", "-i", "mcp/fetch"]),
+            ("docker", &["run", "ghcr.io/github/github-mcp-server:1.2"]),
+            ("python3", &["-m", "mod", "--local-timezone=Europe/Berlin"]),
+            (
+                "npx",
+                &["-y", "@scope/server-filesystem", "/Users/x/Documents"],
+            ),
+            ("python3", &["/opt/srv/server.py"]),
+            (
+                "uvx",
+                &["mcp-server-fetch", "--agent=https://x.example/bot.js"],
+            ),
+        ];
+        for (command, args) in fine {
+            let s = program(command, args);
+            assert!(s.checked(&Policy::LOCAL).is_ok(), "{command} {args:?}");
+            assert!(
+                s.warnings().is_empty(),
+                "{command} {args:?}: {:?}",
+                s.warnings()
+            );
+        }
+    }
+
+    /// An argument that names a file by a relative path is warned about, never refused: it may
+    /// be no path at all.
+    #[test]
+    fn a_relative_path_in_the_arguments_is_warned_about_not_refused() {
+        let warned: [(&[&str], &str); 5] = [
+            (&["server.py"], "server.py"),
+            (&["build/index.js"], "build/index.js"),
+            (&["run", "-v", "./data:/data", "img"], "./data:/data"),
+            (&["--config=./c.json"], "--config=./c.json"),
+            (&["~/srv/main.ts"], "~/srv/main.ts"),
+        ];
+        for (args, arg) in warned {
+            let s = program("python3", args);
+            assert!(s.checked(&Policy::LOCAL).is_ok(), "never refused: {args:?}");
+            let w = s.warnings();
+            assert_eq!(w.len(), 1, "{args:?}: {w:?}");
+            assert!(
+                w[0].contains(arg) && w[0].contains("absolute path"),
+                "{w:?}"
+            );
         }
     }
 

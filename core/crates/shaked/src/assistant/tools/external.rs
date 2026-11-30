@@ -133,7 +133,8 @@ async fn listed(tools: &Toolbox, name: &str) -> Result<Listed, String> {
     };
     let policy = tools.state.store.layer().policy();
     let pool = &tools.state.assistant.servers;
-    pool.tools(policy, spec, false).await.map_err(|f| f.said())
+    let listed = pool.tools(policy, spec, (false, servers::MAX_CALL)).await;
+    listed.map_err(|f| f.said())
 }
 
 /// The answer to a search: the best tools with their schemas, the names of more, and the
@@ -225,11 +226,19 @@ async fn proposal(tools: &Toolbox, input: &Value) -> Result<Proposal, String> {
 /// sends. What runs after the yes is pinned to the server's version.
 fn card(spec: &Spec, tool: &str, arguments: Value) -> Proposal {
     let (name, address) = (&spec.name, spec.address());
-    // The names are plain ASCII (checked); the address and the arguments are escaped.
-    let facts = vec![
+    // The names are plain ASCII (checked); the address and the arguments are escaped where
+    // they aren't plainly readable. Right-to-left text, which may change the order of what is
+    // around it, is shown strict beneath.
+    let mut facts = vec![
         format!("Calls the tool {tool} of the tool server {name} ({address})"),
         format!("Sends these arguments: {}", readable::json(&arguments)),
     ];
+    if readable::turns(&arguments) {
+        facts.push(format!(
+            "The same arguments with every right-to-left letter escaped: {}",
+            readable::strict_json(&arguments)
+        ));
+    }
     Proposal {
         access: "external",
         diff: None,
@@ -430,9 +439,8 @@ mod tests {
 
     /// The card shows where a call goes and all it sends, so that no argument reads as another,
     /// and what runs is pinned to the server's id and version.
-    #[test]
-    fn the_card_shows_every_argument_as_it_is() {
-        let spec = Spec {
+    fn mail() -> Spec {
+        Spec {
             id: uuid::Uuid::from_u128(7),
             name: "mail".into(),
             version: 3,
@@ -441,7 +449,12 @@ mod tests {
                 header: None,
             },
             secret: None,
-        };
+        }
+    }
+
+    #[test]
+    fn the_card_shows_every_argument_as_it_is() {
+        let spec = mail();
         let shown = card(
             &spec,
             "send",
@@ -457,6 +470,23 @@ mod tests {
         );
         assert_eq!(shown.input["id"], json!(spec.id));
         assert_eq!(shown.input["version"], 3);
+    }
+
+    /// Right-to-left text stays readable on the card, and is shown strict beneath it.
+    #[test]
+    fn right_to_left_arguments_are_shown_twice() {
+        let hebrew = "\u{5e9}\u{5dc}\u{5d5}\u{5dd} 2";
+        let turned = card(&mail(), "send", json!({"note": hebrew}));
+        assert_eq!(turned.stakes.facts.len(), 3, "{:?}", turned.stakes.facts);
+        assert_eq!(
+            turned.stakes.facts[1],
+            format!("Sends these arguments: {{\"note\":\"{hebrew}\"}}")
+        );
+        let beneath = &turned.stakes.facts[2];
+        assert!(
+            beneath.starts_with("The same arguments") && beneath.contains("u05e9"),
+            "{beneath}"
+        );
     }
 
     /// What the model reads of a search is what is kept and shown: schemas that don't fit go,
