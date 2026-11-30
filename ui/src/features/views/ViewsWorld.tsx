@@ -96,7 +96,7 @@ export default function ViewsWorld({ runId, d, defs }: { runId: string; d: Branc
   const live = isLive(d.status);
   const screenId = screen?.id ?? null;
   const s = useStops(d, view.id, screenId);
-  const sd = useScreen(d.id, view.id, screenId, s.point.at, live, d.events.length);
+  const sd = useScreen(d.id, view.id, screenId, s.point.at, live, d.events.length, s.play.playing);
   const shown = useShown(live, sd, s.play);
   const playing = s.play.playing;
   return (

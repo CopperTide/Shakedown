@@ -108,6 +108,8 @@ export interface At {
   utc_offset_min?: number | null;
   /** Set when the step asked for couldn't be restored and an earlier one is shown. */
   fallback?: { asked: number; why: string };
+  /** A quick read: the earliest world clock a part's docs are at, when earlier than `clock_ms`. */
+  docs_clock_ms?: number;
 }
 
 export interface KpisData { kind: 'kpis'; items: { value: unknown; tone?: Tone; chip?: string | null }[] }

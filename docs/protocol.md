@@ -341,11 +341,15 @@ at a point of the branch.
   `neutral active done warn critical accent`. A view never names a colour.
 - **Panels** (`panels: {id: {kind, title?, ...}}`): `kpis` (`items: [{label, value: <one doc> | <many docs> with
   count: true, format?, decimals?, style?}]`), `map` (`center: [lon, lat]`, `zoom`, `layers`: `points` with `data, lat,
-  lon, key, label?, style?`; `arcs` and `moving` with `data, origin: {layer, field}, dest: {layer, field}, label?,
-  style?`, and `depart`/`arrive` time fields for `moving`), `board` (`data, columns: [{field, label, format?}], sort?:
+  lon, key, label?, style?`; `arcs` and `moving` with `data, origin?: {layer, field}, dest?: {layer, field},
+  path?, lat?, lon?, label?, style?`, and `depart`/`arrive` time fields for `moving`: a doc's ends are its joins, else
+  its `path`'s ends (a list of `[lat, lon]`, the way it takes, such as a road route, which it follows by distance), else
+  its own `lat`/`lon` (it stands still). The map names toned points, moving docs, and neutral points only when few are
+  on screen, never two labels on top of each other; it shows a mark's name and style label on hover, and a legend of
+  the style labels it drew with), `board` (`data, columns: [{field, label, format?}], sort?:
   {field, desc?}, style?, filters?: [{id, label, where}], top?`), `timeline` (`data, lane, start, end, label?, style?,
-  lane_label?`), `bars` (`data, label, value: <field> | {since: <time field>}, limit, unit?, style?, top?`; its style
-  rules also see `value`, `limit`, `ratio`), `feed` (`kinds, parts?, style?, top?`; rules see `{part, kind, text,
+  lane_label?`), `bars` (`data, label, value: <field> | {since: <time field>}, limit, unit?, style?, sort?: {field,
+  desc?}, top?`, fullest first unless `sort` says otherwise; its style rules also see `value`, `limit`, `ratio`), `feed` (`kinds, parts?, style?, top?`; rules see `{part, kind, text,
   data}`) and `chat` (`data, from, text, sort?: {field, desc?}, right?: [values of from], style?, top?`): a
   conversation, one message per doc, oldest first, by key with digit runs read as numbers (`msg/2` before `msg/10`)
   unless `sort` says otherwise; `top` keeps the last N. Each message is a bubble under its sender, its whitespace
@@ -356,7 +360,11 @@ at a point of the branch.
 - **Evaluation**: `GET /api/branches/{id}/world-views/{view}?screen=&at=live|final|<seq>` reads the docs of the parts
   the screen's panels name, at `live` (the live instances now), `final` (the check's final saves) or just after a step
   (a clock part moved on to the step's clock, as `rows` reads it), and answers `{view, screen, at: {point, seq,
-  clock_ms, world_ms, epoch_ms, speed, paused, utc_offset_min, fallback?}, panels}`. Only those parts are restored:
+  clock_ms, world_ms, epoch_ms, speed, paused, utc_offset_min, fallback?, docs_clock_ms?}, panels}`. `&quick=1` reads
+  each part's save at the step as it is instead of moving a clock part on to the step in a scratch instance
+  (milliseconds instead of seconds); `docs_clock_ms` is then the earliest clock a part's docs are at, when earlier
+  than the step's. The UI scrubs and plays with quick reads, moving docs placed by the clock, and reads the exact
+  state once a step holds still. Only those parts are restored:
   another part's unsaved write never blanks a view. When a part the view reads was written without a save at the step
   (a part that saves at points, between two), the step just before that write is read and `fallback: {asked, why}`
   says so; `seq` is the step shown. `utc_offset_min` is the world's offset (null: UTC); the UI shows every time in it.

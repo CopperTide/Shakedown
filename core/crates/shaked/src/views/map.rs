@@ -1,6 +1,7 @@
 //! A map panel's layers: points where their docs' `lat` and `lon` say, and paths from one point
-//! to another (a doc's origin and destination keys joined on a points layer), with the times a
-//! moving path departs and arrives so the renderer places it by the world clock.
+//! to another (a doc's origin and destination keys joined on a points layer, or the way it takes
+//! as a list of points), with the times a moving path departs and arrives so the renderer places
+//! it by the world clock.
 
 use std::collections::HashMap;
 
@@ -78,29 +79,81 @@ fn time_of(doc: &Value, field: &Option<Field>) -> Value {
     json!(t)
 }
 
-/// A path layer's `{columns, rows}`: docs whose ends are both on their points layers.
-fn paths(ctx: &Ctx, l: &PathLayer, known: &HashMap<String, Positions>) -> Result<Value, String> {
-    let end = |doc: &Value, join: &shakedown_project::format::Join| {
-        let at = known.get(&join.layer)?;
-        at.get(&key_of(doc, &join.field)?).copied()
+/// A list of `[lat, lon]` (or `{lat, lon}`) points, rounded to about a metre; None unless at
+/// least two are readable.
+fn path_of(doc: &Value, field: &Option<Field>) -> Option<Vec<Position>> {
+    let list = first_of(doc, field.as_ref()?)?.as_array()?;
+    let point = |p: &Value| -> Option<Position> {
+        match p {
+            Value::Array(a) if a.len() >= 2 => Some((a[0].as_f64()?, a[1].as_f64()?)),
+            Value::Object(o) => Some((o.get("lat")?.as_f64()?, o.get("lon")?.as_f64()?)),
+            _ => None,
+        }
     };
+    let pts: Vec<Position> = list.iter().filter_map(point).collect();
+    (pts.len() >= 2).then_some(pts)
+}
+
+fn round5(x: f64) -> f64 {
+    (x * 1e5).round() / 1e5
+}
+
+/// A path as the row sends it: `[[lat, lon], ...]`, to about a metre.
+fn drawn(path: &[Position]) -> Value {
+    let pts = path.iter().map(|(a, b)| json!([round5(*a), round5(*b)]));
+    Value::Array(pts.collect())
+}
+
+/// A doc's own `lat` and `lon`.
+fn own_position(doc: &Value, l: &PathLayer) -> Option<Position> {
+    let lat = first_of(doc, l.lat.as_ref()?)?.as_f64()?;
+    let lon = first_of(doc, l.lon.as_ref()?)?.as_f64()?;
+    Some((lat, lon))
+}
+
+/// A doc's two ends: its joins, else its path's ends, else its own position (both ends there: it
+/// stands still). None when it has neither (or a join names a key the points layer lacks).
+fn ends_of(
+    doc: &Value,
+    l: &PathLayer,
+    known: &HashMap<String, Positions>,
+    path: Option<&Vec<Position>>,
+) -> Option<(Position, Position)> {
+    let end = |join: &Option<shakedown_project::format::Join>| {
+        let join = join.as_ref()?;
+        known
+            .get(&join.layer)?
+            .get(&key_of(doc, &join.field)?)
+            .copied()
+    };
+    if l.origin.is_some() {
+        return Some((end(&l.origin)?, end(&l.dest)?));
+    }
+    match (path, own_position(doc, l)) {
+        (Some(p), _) => Some((p[0], p[p.len() - 1])),
+        (None, Some(at)) => Some((at, at)),
+        (None, None) => None,
+    }
+}
+
+/// A path layer's `{columns, rows}`, with each doc's path (or null) last; docs without ends are
+/// left out.
+fn paths(ctx: &Ctx, l: &PathLayer, known: &HashMap<String, Positions>) -> Result<Value, String> {
     let mut rows = vec![];
     for (key, doc) in super::query::found(ctx.docs, &l.data, ctx_part(ctx))? {
-        let (Some(o), Some(d)) = (end(doc, &l.origin), end(doc, &l.dest)) else {
+        let path = path_of(doc, &l.path);
+        let Some((o, d)) = ends_of(doc, l, known, path.as_ref()) else {
             continue;
         };
         let mut row = vec![json!(key), label(doc, &l.label), json!(o.0), json!(o.1)];
-        row.extend([
-            json!(d.0),
-            json!(d.1),
-            time_of(doc, &l.depart),
-            time_of(doc, &l.arrive),
-        ]);
+        row.extend([d.0, d.1].map(|x| json!(x)));
+        row.extend([time_of(doc, &l.depart), time_of(doc, &l.arrive)]);
         row.extend(toned(ctx, l.style.as_deref(), doc)?);
+        row.push(path.map_or(Value::Null, |p| drawn(&p)));
         rows.push(Value::Array(row));
     }
     let columns = [
-        "key", "label", "olat", "olon", "dlat", "dlon", "depart", "arrive", "tone", "chip",
+        "key", "label", "olat", "olon", "dlat", "dlon", "depart", "arrive", "tone", "chip", "path",
     ];
     Ok(json!({"columns": columns, "rows": rows}))
 }

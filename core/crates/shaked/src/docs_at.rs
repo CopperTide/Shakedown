@@ -159,6 +159,34 @@ pub async fn docs_at(
     save_calls::inspect_all(hub, &part.integration, &at.save, keys).await
 }
 
+/// The docs of `part` at `point` as its save there holds them, never moved on to the point's
+/// clock: the quick read scrubbing and playback use (a scratch instance takes seconds; a save
+/// reads in milliseconds). `behind` says how far it may lag.
+pub async fn saved_docs_at(
+    hub: &Hub,
+    branch: &str,
+    events: &[Event],
+    part: &WorldPart,
+    point: Point,
+) -> Result<Map<String, Value>> {
+    let at = save_at(branch, events, &part.part, point)?;
+    save_calls::inspect_all(hub, &part.integration, &at.save, &[]).await
+}
+
+/// The world clock `saved_docs_at` reads `part` at, when that is earlier than `point`'s: a clock
+/// part saved before the point. None when the save is the state at the point.
+pub async fn behind(
+    hub: &Hub,
+    branch: &str,
+    events: &[Event],
+    part: &WorldPart,
+    point: Point,
+) -> Result<Option<i64>> {
+    let at = save_at(branch, events, &part.part, point)?;
+    let lags = at.clock_ms > at.saved_ms && moves_on(hub, part).await?;
+    Ok(lags.then_some(at.saved_ms))
+}
+
 /// True for a part whose state runs on with the clock and starts exactly from a save.
 async fn moves_on(hub: &Hub, part: &WorldPart) -> Result<bool> {
     let d = hub.describe(&part.integration).await?;

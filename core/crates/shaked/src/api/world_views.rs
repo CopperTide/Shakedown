@@ -145,7 +145,8 @@ fn screen_parts(view: &ViewFile, screen: &Screen) -> BTreeSet<String> {
 }
 
 /// `{view, screen, at: {point, seq, clock_ms, world_ms, epoch_ms, speed, paused, utc_offset_min,
-/// fallback?: {asked, why}}, panels: {id: evaluated}}`.
+/// fallback?: {asked, why}, docs_clock_ms?}, panels: {id: evaluated}}`. `?quick=1` reads each
+/// part's save at the step as it is (`docs_clock_ms`: the earliest clock one is at, when it lags).
 async fn evaluate(
     State(state): State<Arc<AppState>>,
     Who(caller): Who,
@@ -160,7 +161,11 @@ async fn evaluate(
     let screen = screen_named(view, &q)?;
     let at = at_asked(&q, state.live.get(&id).is_some(), &events)?;
     let parts = screen_parts(view, screen);
-    let read = (views::read(&state, &id, &events, &parts, at).await).map_err(read_error)?;
+    let quick = match q.get("quick").map(String::as_str) {
+        Some("1" | "true") => views::Quick::Quick,
+        _ => views::Quick::Exact,
+    };
+    let read = (views::read(&state, &id, &events, &parts, at, quick).await).map_err(read_error)?;
     let ctx = Ctx {
         view,
         docs: &read.docs,

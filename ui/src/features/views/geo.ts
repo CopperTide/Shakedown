@@ -65,3 +65,41 @@ export function worldNow(worldMs: number | null, speed: number, fetchedAt: numbe
   if (!(speed > 0)) return worldMs;
   return worldMs + speed * Math.max(0, nowPerf - fetchedAt);
 }
+
+/** Metres between two points (haversine). */
+export function meters(a: LonLat, b: LonLat): number {
+  const dLat = (b[1] - a[1]) * RAD, dLon = (b[0] - a[0]) * RAD;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * RAD) * Math.cos(b[1] * RAD) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** The distance from a path's start to each of its points (metres): `cum[i]` at `path[i]`. */
+export function cumulative(path: LonLat[]): number[] {
+  const out = [0];
+  for (let i = 1; i < path.length; i++) out.push(out[i - 1] + meters(path[i - 1], path[i]));
+  return out;
+}
+
+/** Where a doc is a fraction `t` of the way along `path` by distance (a road route), and which way it heads. */
+export function alongPath(path: LonLat[], t: number, cum: number[] = cumulative(path)): Placed {
+  const total = cum[cum.length - 1] ?? 0;
+  if (path.length < 2 || !(total > 0)) return { at: path[0], heading: 0, t };
+  const want = Math.min(1, Math.max(0, t)) * total;
+  let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] <= want) lo = mid; else hi = mid; }
+  // A zero-length segment has no direction: head along the next one that has.
+  let to = hi;
+  while (to < path.length - 1 && cum[to] === cum[lo]) to++;
+  const seg = cum[to] - cum[lo];
+  const k = seg > 0 ? (want - cum[lo]) / seg : 0;
+  const a = path[lo], b = path[to];
+  const at: LonLat = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  return { at, heading: seg > 0 ? bearing(a, b) : 0, t };
+}
+
+/** The part of `path` still ahead of a doc a fraction `t` along it: from where it is to the end. */
+export function pathAhead(path: LonLat[], t: number, cum: number[] = cumulative(path)): LonLat[] {
+  const placed = alongPath(path, t, cum);
+  const want = Math.min(1, Math.max(0, t)) * (cum[cum.length - 1] ?? 0);
+  return [placed.at, ...path.filter((_, i) => cum[i] > want)];
+}
