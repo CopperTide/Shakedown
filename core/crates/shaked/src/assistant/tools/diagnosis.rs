@@ -38,10 +38,15 @@ prove it. Every quote is checked against its step; if one isn't there you get an
                 "enum": ["prompt", "model", "tools", "team", "process", "world"]},
             "detail": text("Exactly what to change, and why it should help.")})),
     });
+    strict(DIAGNOSIS, about, properties)
+}
+
+/// A tool whose calls the provider holds to its schema, every property required. Its lists are
+/// what models get wrong most, and every call that fails costs a step.
+pub(super) fn strict(name: &str, about: &str, properties: Value) -> Value {
     let required = names(&properties);
     let required: Vec<&str> = required.iter().map(String::as_str).collect();
-    // Its lists are what models get wrong most, and every call that fails costs a step.
-    let mut spec = tool(DIAGNOSIS, about, properties, &required);
+    let mut spec = tool(name, about, properties, &required);
     spec["strict"] = json!(true);
     spec
 }
@@ -50,22 +55,22 @@ const FIRST_WRONG: &str = "The step where it first went wrong: the earliest one 
 or answered truthfully, would have prevented the failure. If a system gave a wrong answer, the call that \
 got it.";
 
-fn text(about: &str) -> Value {
+pub(super) fn text(about: &str) -> Value {
     json!({"type": "string", "description": about})
 }
 
-fn step(about: &str) -> Value {
+pub(super) fn step(about: &str) -> Value {
     json!({"type": "integer", "description": about})
 }
 
 /// A list of objects that have all of `properties`.
-fn list(about: &str, properties: Value) -> Value {
+pub(super) fn list(about: &str, properties: Value) -> Value {
     json!({"type": "array", "description": about, "items": {
         "type": "object", "required": names(&properties), "properties": properties,
         "additionalProperties": false}})
 }
 
-fn names(properties: &Value) -> Vec<String> {
+pub(super) fn names(properties: &Value) -> Vec<String> {
     let map = properties.as_object();
     map.map_or(vec![], |m| m.keys().cloned().collect())
 }
@@ -143,20 +148,25 @@ fn problems(d: &Diagnosis, trace: &Trace) -> Vec<String> {
     if d.evidence.is_empty() {
         out.push("there is no evidence".into());
     }
-    for e in &d.evidence {
-        let quote = plain(&e.quote);
-        match trace.step(e.step) {
-            None => out.push(format!("there is no step {}", e.step)),
-            Some(_) if quote.chars().count() < MIN_QUOTE => {
-                out.push(format!("the quote from step {} is too short", e.step));
-            }
-            Some(step) if !holds(step, &quote) => {
-                out.push(format!("step {} doesn't contain {:?}", e.step, e.quote));
-            }
-            Some(_) => {}
-        }
-    }
+    let wrong = d.evidence.iter();
+    out.extend(wrong.filter_map(|e| quote_problem(trace, e.step, &e.quote)));
     out
+}
+
+/// What is wrong with `quote` as evidence from step `step` of `trace`, if anything: the step
+/// must exist and record the quote, which must be long enough to prove something.
+pub(super) fn quote_problem(trace: &Trace, step: i64, quote: &str) -> Option<String> {
+    let plain_quote = plain(quote);
+    match trace.step(step) {
+        None => Some(format!("there is no step {step}")),
+        Some(_) if plain_quote.chars().count() < MIN_QUOTE => {
+            Some(format!("the quote from step {step} is too short"))
+        }
+        Some(event) if !holds(event, &plain_quote) => {
+            Some(format!("step {step} doesn't contain {quote:?}"))
+        }
+        Some(_) => None,
+    }
 }
 
 /// True when `quote` (plain) is in something the step recorded: a text, or a value as JSON, as

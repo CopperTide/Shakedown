@@ -38,11 +38,6 @@ pub const MAX_DESCRIPTION: usize = 400;
 /// The project's folder for the kit.
 pub const FOLDER: &str = "assistant";
 
-/// Whether subagents are offered. Off until the assistant can delegate to them: until then a
-/// project's subagent files are neither listed nor written, and nothing names them. The loader
-/// still reads and checks them.
-pub const SUBAGENTS: bool = false;
-
 /// Where a skill or a subagent comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
@@ -124,11 +119,8 @@ impl Kit {
         let mut kit = Kit::built_in().clone();
         let own = folder::read_project(&**project.store(), Kit::built_in());
         kit.skills.extend(own.skills);
-        let shown = |p: &Problem| SUBAGENTS || !of_agents(&p.path);
-        kit.problems.extend(own.problems.into_iter().filter(shown));
-        if SUBAGENTS {
-            kit.agents.extend(own.agents);
-        }
+        kit.agents.extend(own.agents);
+        kit.problems.extend(own.problems);
         kit.folder = project.root().map(canonical);
         kit
     }
@@ -168,26 +160,13 @@ impl Kit {
             out["tools"] = json!(a.tools);
             out
         };
-        let mut out = json!({
+        json!({
             "folder": self.folder,
             "skills": self.skills.iter().map(skill).collect::<Vec<_>>(),
+            "agents": self.agents.iter().map(agent).collect::<Vec<_>>(),
             "problems": self.problems,
-        });
-        if SUBAGENTS {
-            out["agents"] = self.agents.iter().map(agent).collect();
-        }
-        out
+        })
     }
-}
-
-/// True for a path in a subagents folder: `assistant/agents/…` or
-/// `assistant/plugins/<plugin>/agents/…`.
-fn of_agents(path: &str) -> bool {
-    let parts: Vec<&str> = path.split('/').collect();
-    matches!(
-        parts.as_slice(),
-        [FOLDER, "agents", ..] | [FOLDER, "plugins", _, "agents", ..]
-    )
 }
 
 /// A project folder as one path, whatever way it was written: links resolved, and `.`, `..`

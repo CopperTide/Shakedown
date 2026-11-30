@@ -121,29 +121,49 @@ fn the_built_in_skills_name_only_what_exists() {
         // Its front matter is four lines.
         let lines = skill.body.lines().count() + 4;
         assert!((40..=90).contains(&lines), "{}: {lines} lines", skill.name);
-        let quoted = quoted(&skill.body);
-        for word in quoted.inline {
-            let snake =
-                word.contains('_') && word.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+        names_only_what_exists(&skill.name, &skill.body, &known, &pages);
+    }
+}
+
+/// A subagent's role names only what exists too, and it has only tools it may use.
+#[test]
+fn the_built_in_subagents_name_only_what_exists() {
+    let (known, pages) = (known(), pages());
+    let reads = kit::agent_tools();
+    for agent in &Kit::built_in().agents {
+        names_only_what_exists(&agent.doc.name, &agent.doc.body, &known, &pages);
+        for tool in &agent.tools {
+            assert!(reads.contains(tool), "{}: {tool}", agent.doc.name);
             assert!(
-                !snake || known.contains(word),
-                "{}: no tool or field {word}",
-                skill.name
-            );
-            assert!(
-                !word.starts_with('/') || is_page(word, &pages),
-                "{}: no page {word}",
-                skill.name
+                agent.doc.body.contains(&format!("`{tool}`")),
+                "{}: says nothing of {tool}",
+                agent.doc.name
             );
         }
-        for (lang, block) in quoted.blocks {
-            let checked = match lang {
-                "yaml" => parses_as_its_format(&block),
-                "markdown" => loads_as_a_kit_file(&block),
-                other => Err(format!("a block in {other:?}")),
-            };
-            checked.unwrap_or_else(|why| panic!("{}: {why}\n{block}", skill.name));
-        }
+    }
+}
+
+/// Every tool, field and page that `body` (of `name`) quotes exists, and its blocks load.
+fn names_only_what_exists(name: &str, body: &str, known: &BTreeSet<String>, pages: &[String]) {
+    let quoted = quoted(body);
+    for word in quoted.inline {
+        let snake = word.contains('_') && word.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+        assert!(
+            !snake || known.contains(word),
+            "{name}: no tool or field {word}"
+        );
+        assert!(
+            !word.starts_with('/') || is_page(word, pages),
+            "{name}: no page {word}"
+        );
+    }
+    for (lang, block) in quoted.blocks {
+        let checked = match lang {
+            "yaml" => parses_as_its_format(&block),
+            "markdown" => loads_as_a_kit_file(&block),
+            other => Err(format!("a block in {other:?}")),
+        };
+        checked.unwrap_or_else(|why| panic!("{name}: {why}\n{block}"));
     }
 }
 

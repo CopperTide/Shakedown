@@ -11,6 +11,22 @@ use super::{folder, Kit};
 /// Each file, by its path in `kit/`.
 const FILES: &[(&str, &str)] = &[
     (
+        "agents/docs-researcher.md",
+        include_str!("../../../kit/agents/docs-researcher.md"),
+    ),
+    (
+        "agents/experiment-analyst.md",
+        include_str!("../../../kit/agents/experiment-analyst.md"),
+    ),
+    (
+        "agents/run-comparer.md",
+        include_str!("../../../kit/agents/run-comparer.md"),
+    ),
+    (
+        "agents/trace-investigator.md",
+        include_str!("../../../kit/agents/trace-investigator.md"),
+    ),
+    (
         "skills/build-experiment/SKILL.md",
         include_str!("../../../kit/skills/build-experiment/SKILL.md"),
     ),
@@ -77,8 +93,7 @@ mod tests {
         assert_eq!(on_disk, listed);
     }
 
-    /// A skill that could be taken for any request says when it doesn't apply, and no skill
-    /// names subagents while there are none.
+    /// A skill that could be taken for any request says when it doesn't apply.
     #[test]
     fn skills_say_when_they_do_not_apply() {
         let kit = Kit::built_in();
@@ -86,9 +101,27 @@ mod tests {
             let skill = kit.skill(name).unwrap();
             assert!(skill.description.contains("Not for"), "{name}");
         }
-        for skill in &kit.skills {
-            let text = format!("{} {}", skill.description, skill.body).to_lowercase();
-            assert!(!text.contains("subagent"), "{}", skill.name);
+    }
+
+    /// Each built-in subagent has its objective, its inputs, what it must not do and when it is
+    /// done, and every subagent the spec names is there.
+    #[test]
+    fn every_built_in_subagent_says_what_it_is_for() {
+        let kit = Kit::built_in();
+        let names: Vec<&str> = kit.agents.iter().map(|a| a.doc.name.as_str()).collect();
+        let spec = [
+            "docs-researcher",
+            "experiment-analyst",
+            "run-comparer",
+            "trace-investigator",
+        ];
+        assert_eq!(names, spec);
+        for agent in &kit.agents {
+            for part in ["## Objective", "## Inputs", "## Don't", "## Done"] {
+                assert!(agent.doc.body.contains(part), "{}: {part}", agent.doc.name);
+            }
+            assert_eq!(agent.doc.from, Source::BuiltIn);
+            assert!(!agent.tools.is_empty(), "{}", agent.doc.name);
         }
     }
 

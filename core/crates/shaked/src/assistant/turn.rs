@@ -5,7 +5,7 @@ use std::{
     collections::HashSet,
     panic::AssertUnwindSafe,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         Arc, Mutex,
     },
     time::Instant,
@@ -23,24 +23,26 @@ use super::{
     brief, compact,
     hands::Tab,
     kit::Kit,
-    llm::{self, Call, Delta, Failure, Model, Reply, Stop, Usage, BAD_INPUT},
+    llm::{self, Call, Delta, Failure, Model, Reply, Stop},
     models::{Models, NO_MODEL},
     options::{Options, Routing, Tier},
     prompt,
     router::{route, Asked, Plan, ReadFirst},
     screen::{Screen, Seen},
     session::Session,
-    tools::{Needs, Outcome, Proposal, Toolbox, READ_RUN},
-    transcript::{Approval, Body, End, ToolItem, ToolState},
+    spending::Spending,
+    tools::{tool_result, unusable, Needs, Outcome, Proposal, Told, Toolbox, READ_RUN},
+    transcript::{Approval, Body, End, Subagent, ToolItem, ToolState},
 };
 use crate::{app::AppState, auth::Caller, text::cut_chars};
 
 /// The most model calls one question takes.
 const MAX_STEPS: usize = 40;
-/// The most the assistant's own model calls for one question may cost, in dollars. What the
-/// runs it starts cost is agreed to call by call.
-const MAX_COST_USD: f64 = 3.0;
 const MAX_TOKENS: u64 = 16_000;
+/// How many calls that end in an error make the fast tier hand the answer to the main one.
+const ESCALATE_ERRORS: usize = 3;
+/// After how many model calls the fast tier hands the answer to the main one.
+const ESCALATE_STEPS: usize = 8;
 /// What comes before the result of a call the person agreed to.
 const AGREED: &str = "The person agreed, and this has been done. Result:";
 /// What the model is told when what it asked for changed while the person decided.
@@ -77,10 +79,11 @@ pub async fn run(
         state,
         caller,
         session,
-        spent: Arc::default(),
+        spending: Spending::default(),
         stopped: stopped.clone(),
         shown: AtomicBool::new(false),
         put: AtomicBool::new(false),
+        failed: AtomicUsize::new(0),
     };
     let text = question.text.clone();
     let end = tokio::select! {
@@ -96,25 +99,19 @@ pub async fn run(
     turn.close(&text, end, started).await;
 }
 
-/// What a question has used so far.
-#[derive(Default)]
-struct Spent {
-    total: Usage,
-    /// The part that went to routing and to reading runs.
-    helpers: Usage,
-}
-
 struct Turn {
     state: Arc<AppState>,
     caller: Arc<Caller>,
     session: Arc<Session>,
     options: Options,
-    spent: Arc<Mutex<Spent>>,
+    spending: Spending,
     stopped: watch::Receiver<bool>,
     /// True once the question is shown.
     shown: AtomicBool,
     /// True once the question is in what the model is sent.
     put: AtomicBool,
+    /// How many of its calls ended in an error. A person's no is none.
+    failed: AtomicUsize,
 }
 
 /// What was worked out for a question before its turn is put to the model.
@@ -152,10 +149,7 @@ impl Turn {
             let text = json!({"type": "text", "text": question});
             self.session.push("user", vec![text]);
         }
-        let (usage, helpers) = {
-            let spent = self.spent.lock().unwrap_or_else(|e| e.into_inner());
-            (spent.total.clone(), spent.helpers.clone())
-        };
+        let (usage, helpers) = self.spending.totals();
         self.session.show(Body::End {
             end,
             usage: usage.clone(),
@@ -164,15 +158,6 @@ impl Turn {
         });
         self.session.finish(&usage);
         super::save(&self.state, &self.caller, &self.session).await;
-    }
-
-    fn add(&self, usage: &Usage, helper: bool) {
-        add(&self.spent, usage, helper);
-    }
-
-    fn cost(&self) -> f64 {
-        let spent = self.spent.lock().unwrap_or_else(|e| e.into_inner());
-        spent.total.cost_usd
     }
 
     fn fail(&self, text: impl Into<String>, retry: bool) -> End {
@@ -197,8 +182,7 @@ impl Turn {
         };
         let models = models.routed_by(self.options.fast_router);
         let tools = self.toolbox(&models, &question.tab);
-        self.session.use_frame(&frame(&tools.specs()));
-        compact::if_long(&self.state, &self.session, &models, |u| self.add(u, true)).await;
+        self.ready(&models, &tools).await;
         let kit = Kit::of(&tools.ctx().project).await;
         let plan = self.plan(&models, &seen, &question.text, &kit).await;
         let read = self.read_first(&tools, &plan, &seen).await;
@@ -211,6 +195,16 @@ impl Turn {
         self.put(&tools, &prepared, &question.text).await;
         self.work(models, &tools, plan.tier, &seen, &question.text)
             .await
+    }
+
+    /// Makes what the model is sent fit the next calls: without thinking made under other
+    /// instructions, and summarized once it got long.
+    async fn ready(&self, models: &Models, tools: &Toolbox) {
+        let frame = frame(&self.options, &tools.specs());
+        self.session.use_frame(&frame);
+        let spending = &self.spending;
+        let add = |u: &_| spending.add(u, true);
+        compact::if_long(&self.state, &self.session, models, add).await;
     }
 
     /// Adds the question's turn to what the model is sent, after everything that is cached:
@@ -243,7 +237,8 @@ impl Turn {
             state: self.state.clone(),
             caller: self.caller.clone(),
             options: self.options.clone(),
-            helper: Arc::new(Mutex::new(models.helper().clone())),
+            models: Arc::new(Mutex::new(models.clone())),
+            spending: self.spending.clone(),
             stopped: self.stopped.clone(),
             agreed: None,
             session: self.session.clone(),
@@ -276,7 +271,7 @@ impl Turn {
         };
         plan.tier = self.options.tier.unwrap_or(plan.tier);
         plan.skill = named.or(plan.skill);
-        self.add(&plan.usage, true);
+        self.spending.add(&plan.usage, true);
         self.show_plan(models, &plan);
         plan
     }
@@ -326,10 +321,8 @@ impl Turn {
         let specs = tools.specs();
         let mut made_before = HashSet::new();
         for step in 1..=MAX_STEPS {
-            if step > 1 && self.options.routing == Routing::Step && self.options.tier.is_none() {
-                tier = self.next_tier(&models, seen, question).await;
-            }
-            let last = step == MAX_STEPS || self.cost() >= MAX_COST_USD;
+            tier = self.tier_for(&models, tier, step, (seen, question)).await;
+            let last = step == MAX_STEPS || self.spending.is_spent();
             if last {
                 self.session.push(
                     "user",
@@ -394,6 +387,50 @@ impl Turn {
         None
     }
 
+    /// The tier of model call `step`: the router's choice before every call with
+    /// `Routing::Step`, else the tier so far, unless the fast tier struggles.
+    async fn tier_for(
+        &self,
+        models: &Models,
+        tier: Tier,
+        step: usize,
+        (seen, question): (&Seen, &str),
+    ) -> Tier {
+        if step > 1 && self.options.routing == Routing::Step && self.options.tier.is_none() {
+            return self.next_tier(models, seen, question).await;
+        }
+        let Some(why) = self.struggles(tier, step) else {
+            return tier;
+        };
+        let main = models.at(Tier::Main).label();
+        self.session.show(Body::Notice {
+            text: format!(
+                "The fast model is having trouble with this ({why}), so the answer goes on \
+                 with the main model, {main}."
+            ),
+            error: false,
+            retry: false,
+        });
+        Tier::Main
+    }
+
+    /// Why the answer should go on at the main tier before call `step`, if it should. The router
+    /// can't know how hard a question turns out to be, so the fast tier it picked hands over
+    /// once (after that the tier is no longer fast). A tier the options fix never changes.
+    fn struggles(&self, tier: Tier, step: usize) -> Option<String> {
+        let options = &self.options;
+        let picked = options.routing == Routing::Question && options.tier.is_none();
+        if !options.escalate || !picked || tier != Tier::Fast {
+            return None;
+        }
+        let failed = self.failed.load(Ordering::Relaxed);
+        match () {
+            _ if failed >= ESCALATE_ERRORS => Some(format!("{failed} of its calls failed")),
+            _ if step > ESCALATE_STEPS => Some(format!("it took more than {ESCALATE_STEPS} steps")),
+            _ => None,
+        }
+    }
+
     /// The tier for the next call, from what the last results show.
     async fn next_tier(&self, models: &Models, seen: &Seen, question: &str) -> Tier {
         let messages = self.session.messages();
@@ -406,7 +443,7 @@ impl Turn {
             skills: &[],
         };
         let plan = route(&self.state.http, &models.routers, &asked).await;
-        self.add(&plan.usage, true);
+        self.spending.add(&plan.usage, true);
         plan.tier
     }
 
@@ -436,7 +473,7 @@ impl Turn {
             retry: false,
         });
         *models = *backup;
-        tools.use_helper(models.helper());
+        tools.use_models(models);
         self.call(models.at(tier), specs).await
     }
 
@@ -446,7 +483,7 @@ impl Turn {
         let call = Call {
             model,
             tools: specs,
-            system: prompt::system(),
+            system: prompt::system(&self.options),
             messages: &messages,
             max_tokens: MAX_TOKENS,
             cache: self.options.cache,
@@ -455,7 +492,7 @@ impl Turn {
         let mut open = None;
         let mut show = |delta: Delta| open = Some(self.stream(open, delta));
         let reply = llm::call(&self.state.stream_http, &call, &mut show).await?;
-        self.add(&reply.usage, false);
+        self.spending.add(&reply.usage, false);
         Ok(reply)
     }
 
@@ -486,15 +523,11 @@ impl Turn {
         made_before: &mut HashSet<String>,
     ) -> Vec<Value> {
         let mut slots: Vec<Option<(bool, String)>> = calls.iter().map(|_| None).collect();
-        let (mut reads, mut others) = (vec![], vec![]);
+        let (mut reads, mut others, mut items) = (vec![], vec![], vec![]);
         for (i, (_, name, input)) in calls.iter().enumerate() {
             let again = !made_before.insert(format!("{name} {input}"));
-            let item = self.show_call(name, input, ToolState::Running);
-            let made = Made {
-                name: name.clone(),
-                input: input.clone(),
-                item,
-            };
+            let made = self.made(name, input);
+            items.push(made.item);
             if let Some(why) = unusable(input, again && may_not_repeat(name)) {
                 slots[i] = Some(self.refuse(&made, Outcome::error(why)));
             } else if tools.only_reads(name, input) {
@@ -509,9 +542,26 @@ impl Turn {
         for (i, made) in others {
             slots[i] = Some(self.one(tools, made).await);
         }
+        self.count_failed(&items);
         (calls.iter().zip(slots))
             .filter_map(|((id, ..), slot)| Some(tool_result(id, slot?)))
             .collect()
+    }
+
+    /// A call the model made, shown as running.
+    fn made(&self, name: &str, input: &Value) -> Made {
+        Made {
+            name: name.into(),
+            input: input.clone(),
+            item: self.show_call(name, input, ToolState::Running),
+        }
+    }
+
+    /// Counts the calls of `items` that ended in an error. One the person said no to didn't.
+    fn count_failed(&self, items: &[u64]) {
+        let failed = |item: &&u64| self.session.tool_state(**item) == Some(ToolState::Failed);
+        let failed = items.iter().filter(failed).count();
+        self.failed.fetch_add(failed, Ordering::Relaxed);
     }
 
     /// Runs calls that only read, all at once.
@@ -576,7 +626,6 @@ impl Turn {
     async fn run_apart(&self, tools: &Toolbox, made: Made, input: Value) -> Outcome {
         let call = Running {
             session: self.session.clone(),
-            spent: self.spent.clone(),
             tools: tools.clone(),
             item: made.item,
         };
@@ -623,7 +672,6 @@ impl Turn {
     async fn run_call(&self, tools: &Toolbox, item: u64, name: &str, input: Value) -> Outcome {
         let call = Running {
             session: self.session.clone(),
-            spent: self.spent.clone(),
             tools: tools.clone(),
             item,
         };
@@ -645,6 +693,7 @@ impl Turn {
             input: input.clone(),
             state,
             progress: None,
+            subagents: None,
             approval: None,
             result: None,
             seconds: None,
@@ -655,7 +704,6 @@ impl Turn {
 /// A call being run, and the item that shows how far it is.
 struct Running {
     session: Arc<Session>,
-    spent: Arc<Mutex<Spent>>,
     tools: Toolbox,
     item: u64,
 }
@@ -665,9 +713,14 @@ impl Running {
         let started = Instant::now();
         let update = |change: &dyn Fn(&mut ToolItem)| self.session.update(self.item, change);
         update(&|t| t.state = ToolState::Running);
-        let told = |what: String| update(&|t| t.progress = Some(what.clone()));
+        let doing = |what: String| update(&|t| t.progress = Some(what.clone()));
+        let subagents = |rows: Vec<Subagent>| update(&|t| t.subagents = Some(rows.clone()));
+        let told = Told {
+            doing: &doing,
+            subagents: &subagents,
+        };
         let outcome = self.tools.run(name, input, &told).await;
-        add(&self.spent, &outcome.usage, true);
+        self.tools.spending.add(&outcome.usage, true);
         update(&|t| {
             t.state = state_of(outcome.ok);
             t.progress = None;
@@ -678,17 +731,9 @@ impl Running {
     }
 }
 
-fn add(spent: &Mutex<Spent>, usage: &Usage, helper: bool) {
-    let mut spent = spent.lock().unwrap_or_else(|e| e.into_inner());
-    spent.total.add(usage);
-    if helper {
-        spent.helpers.add(usage);
-    }
-}
-
 /// What tells two versions of the instructions and tools apart.
-fn frame(specs: &[Value]) -> String {
-    let made_of = format!("{}\n{}", prompt::system(), json!(specs));
+fn frame(options: &Options, specs: &[Value]) -> String {
+    let made_of = format!("{}\n{}", prompt::system(options), json!(specs));
     let hash = Sha256::digest(made_of.as_bytes());
     hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
@@ -724,24 +769,6 @@ fn shown(outcome: &Outcome) -> Value {
     }
 }
 
-fn tool_result(id: &str, (ok, text): (bool, String)) -> Value {
-    let mut block = json!({"type": "tool_result", "tool_use_id": id, "content": text});
-    if !ok {
-        block["is_error"] = json!(true);
-    }
-    block
-}
-
-/// Why a call isn't run at all: its input came out wrong, or it was made before.
-fn unusable(input: &Value, repeated: bool) -> Option<String> {
-    if let Some(text) = input[BAD_INPUT].as_str() {
-        let why = "the input wasn't a whole JSON object, so nothing ran. Send it again, shorter \
-                   if it was cut off. It was";
-        return Some(format!("{why}: {text}"));
-    }
-    repeated.then(|| prompt::REPEATED.to_string())
-}
-
 /// True for a call that gives the same result every time in one question. Others read things
 /// that change, or do something each time.
 fn may_not_repeat(name: &str) -> bool {
@@ -771,13 +798,6 @@ fn told(outcome: Outcome) -> (bool, String) {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_broken_input_never_runs() {
-        let why = unusable(&json!({ BAD_INPUT: "{\"id\": " }), false).unwrap();
-        assert!(why.contains("{\"id\": ") && why.contains("nothing ran"));
-        assert_eq!(unusable(&json!({"id": "b"}), false), None);
-    }
-
     /// Reading a run's status twice is how one waits; searching the docs twice is a loop.
     #[test]
     fn only_calls_that_cannot_change_are_kept_from_repeating() {
@@ -792,9 +812,9 @@ mod tests {
         }
     }
 
+    /// Every limit of escalation is a named constant.
     #[test]
-    fn a_failed_call_is_marked_for_the_model() {
-        assert_eq!(tool_result("t", (false, "no".into()))["is_error"], true);
-        assert!(tool_result("t", (true, "ok".into()))["is_error"].is_null());
+    fn escalation_has_named_limits() {
+        assert_eq!((ESCALATE_ERRORS, ESCALATE_STEPS), (3, 8));
     }
 }

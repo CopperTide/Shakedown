@@ -22,7 +22,7 @@ use super::{
     hands::{Given, Requests},
     llm::Usage,
     options::Options,
-    transcript::{Body, Item, ToolItem, ToolState},
+    transcript::{Body, Item, SubagentState, ToolItem, ToolState},
 };
 
 /// How many changes a slow page may fall behind before it is sent the whole conversation again.
@@ -291,6 +291,14 @@ impl Session {
         self.tell(json!({"type": "item", "item": item}));
     }
 
+    /// The state of the tool call that item `id` shows.
+    pub fn tool_state(&self, id: u64) -> Option<ToolState> {
+        match body_mut(&mut self.state(), id) {
+            Some(Body::Tool(tool)) => Some(tool.state),
+            _ => None,
+        }
+    }
+
     // ------------------------------------------------------------ what the model is sent
 
     pub fn messages(&self) -> Vec<Value> {
@@ -377,6 +385,11 @@ impl Session {
                 t.result = Some(why(Some(t.state)).into());
                 t.state = ToolState::Stopped;
                 t.progress = None;
+                let rows = t.subagents.iter_mut().flatten();
+                for row in rows.filter(|r| r.state.is_open()) {
+                    row.state = SubagentState::Stopped;
+                    row.doing = None;
+                }
             });
         }
         let results = unanswered.into_iter().map(|(id, state)| {
@@ -471,6 +484,7 @@ mod tests {
             input: json!({}),
             state,
             progress: None,
+            subagents: None,
             approval: None,
             result: None,
             seconds: None,

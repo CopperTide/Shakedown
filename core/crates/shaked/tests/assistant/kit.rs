@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use shaked::assistant::{self, hands::Look};
 use shaked::auth::Caller;
 
-use super::{call, calls, card, of, text, Fx};
+use super::{call, calls, card, of, text, with_options, Fx};
 use crate::support::{app::send, records, repo::fixture_repo, run, team_of};
 
 const SKILL: &str = "---\nname: check-refunds\ndescription: Use when a refund run failed.\n---\n\
@@ -19,19 +19,6 @@ fn asked(fx: &Fx, n: usize) -> String {
     let sent = fx.sent(n);
     let last = sent["messages"].as_array().unwrap().last().unwrap().clone();
     last["content"].as_str().unwrap_or_default().to_string()
-}
-
-/// The same fixture with a new conversation made with `options`.
-async fn with_options(fx: Fx, options: Value) -> Fx {
-    let (status, made) = fx
-        .app
-        .post("/api/assistant/sessions", json!({ "options": options }))
-        .await;
-    assert_eq!(status, 200, "{made}");
-    Fx {
-        id: made["id"].as_str().unwrap().into(),
-        ..fx
-    }
 }
 
 async fn remember(fx: &Fx, text: &str, version: i64) -> (u16, Value) {
@@ -256,7 +243,8 @@ fn the_memory_is_saved_only_after_a_yes() {
 /// Calls that can't be saved, and what each one is told.
 fn refused() -> [(&'static str, Value, &'static str); 6] {
     let skill = |name: &str, text: &str| json!({"kind": "skill", "name": name, "text": text});
-    let agent = json!({"kind": "agent", "name": "reader", "text": AGENT});
+    let writes = AGENT.replace("runs_steps", "worlds_put");
+    let agent = json!({"kind": "agent", "name": "reader", "text": writes});
     let no_file = "no assistant/skills/check-refunds/SKILL.md";
     let no_text = json!({"kind": "skill", "name": "check-refunds"});
     [
@@ -265,11 +253,12 @@ fn refused() -> [(&'static str, Value, &'static str); 6] {
         ("kit_save", skill("check-refunds", "x"), "front matter"),
         ("kit_delete", skill("check-refunds", SKILL), no_file),
         ("kit_save", no_text, "needs `text`"),
-        ("kit_save", agent, "Subagents aren't available"),
+        ("kit_save", agent, "isn't a tool a subagent may use"),
     ]
 }
 
-/// Built-in and plugin skills, broken files and deletes of nothing are refused without asking.
+/// Built-in and plugin skills, broken files, subagents that would write, and deletes of nothing
+/// are refused without asking.
 /// A save without text never deletes, and a delete with text never writes.
 #[test]
 fn what_can_not_be_saved_is_refused_without_asking() {
@@ -499,32 +488,48 @@ fn a_full_skills_folder_takes_no_new_skill() {
     });
 }
 
-/// Subagents aren't offered yet: the model's tools, the brief and the kit the person sees have
-/// none, also when the project has subagent files.
+/// The kit the person sees has the project's `reader` beside the built-in subagents, and the
+/// problem of the broken one.
+fn shows_the_reader(kit: &Value) {
+    let shown = kit["agents"].as_array().unwrap().iter();
+    let reader = shown.clone().find(|a| a["name"] == "reader").unwrap();
+    assert_eq!(reader["from"], "project");
+    assert_eq!(reader["tier"], "fast");
+    assert!(shown.clone().any(|a| a["name"] == "trace-investigator"));
+    let problems = kit["problems"].to_string();
+    assert!(
+        problems.contains("assistant/agents/broken.md"),
+        "{problems}"
+    );
+}
+
+/// A subagent is saved like a skill, only after a yes, and is then on both sides: in the kit the
+/// person sees, with the problems of broken files, and in the brief.
 #[test]
-fn subagents_are_hidden_on_both_sides() {
+fn a_subagent_is_saved_after_a_yes_and_shown_on_both_sides() {
     run(async {
-        let fx = Fx::new("noagents", vec![text("Ok.")]).await;
+        let save = json!({"kind": "agent", "name": "reader", "text": AGENT});
+        let answers = vec![call("kit_save", save), text("Saved."), text("Ok.")];
+        let fx = Fx::new("agents", answers).await;
         let agents = fx.dir.path().join("assistant/agents");
         std::fs::create_dir_all(&agents).unwrap();
-        std::fs::write(agents.join("reader.md"), AGENT).unwrap();
         std::fs::write(agents.join("broken.md"), "no front matter").unwrap();
-        let (_, kit) = fx.app.get("/api/assistant/kit").await;
-        assert!(kit.get("agents").is_none(), "{kit}");
-        assert!(!kit["problems"].to_string().contains("agents"), "{kit}");
+        fx.ask("Remember a reader").await;
+        let item = fx.waiting().await;
+        let diff = item["approval"]["diff"].as_str().unwrap();
+        assert!(diff.contains("+tier: fast"), "{diff}");
+        assert!(!agents.join("reader.md").exists(), "nothing before the yes");
+        fx.decide(&item, true, None).await;
+        fx.ended().await;
+        let saved = std::fs::read_to_string(agents.join("reader.md"));
+        assert_eq!(saved.unwrap(), AGENT);
+        shows_the_reader(&fx.app.get("/api/assistant/kit").await.1);
         fx.ask("Hi").await;
         fx.ended().await;
-        assert!(!asked(&fx, 0).contains("reader"), "{}", asked(&fx, 0));
-        let tools = fx.sent(0)["tools"].clone();
-        let tools = tools.as_array().unwrap().iter().map(|t| &t["function"]);
-        let kit: Vec<&Value> = tools
-            .filter(|t| t["name"].as_str().unwrap().starts_with("kit_"))
-            .collect();
-        assert_eq!(kit.len(), 2);
-        for tool in kit {
-            let kinds = &tool["parameters"]["properties"]["kind"]["enum"];
-            assert!(!kinds.to_string().contains("agent"), "{tool}");
-            assert!(!tool.to_string().to_lowercase().contains("subagent"));
-        }
+        assert!(
+            asked(&fx, 2).contains("- reader (fast tier): Reads."),
+            "{}",
+            asked(&fx, 2)
+        );
     });
 }

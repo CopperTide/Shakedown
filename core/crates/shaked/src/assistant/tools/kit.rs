@@ -12,7 +12,7 @@ use super::{spec, Needs, Outcome, Proposal, Stakes, Toolbox};
 use crate::assistant::kit::{
     memory, parse, taken, valid_name,
     write::{self, fingerprint, Put},
-    Kit, Shape, MAX_EACH, SUBAGENTS,
+    Kit, Shape, MAX_EACH,
 };
 use crate::ops::{unified_diff, OpError};
 
@@ -26,49 +26,27 @@ pub const DELETE: &str = "kit_delete";
 const LOAD_ABOUT: &str =
     "Gives the steps of a skill: how to do one kind of work well. Load one when a \
 question matches its description, before you start that work.";
-const SAVE_ABOUT: &str = "Saves one of the project's own skills (assistant/skills/NAME/SKILL.md), or \
-the assistant's memory of this project. For a skill, `text` is the whole file: front matter with name and \
-description, then Markdown. For the memory, `text` is all of it, at most 4 KB: read the memory in the \
+const SAVE_ABOUT: &str = "Saves one of the project's own skills (assistant/skills/NAME/SKILL.md) or \
+subagents (assistant/agents/NAME.md), or the assistant's memory of this project. For a skill or a \
+subagent, `text` is the whole file: front matter with name and description (a subagent's also has tier \
+and tools), then Markdown. For the memory, `text` is all of it, at most 4 KB: read the memory in the \
 project brief and change only what the person asked. The person always sees the change first.";
-/// What the tools add about subagents, once there are some ([`SUBAGENTS`]).
-const SAVE_AGENTS: &str =
-    " A subagent (assistant/agents/NAME.md, kind `agent`) is saved the same way; \
-its front matter also has tier and tools.";
 const DELETE_ABOUT: &str =
-    "Deletes one of the project's own skills. The person always sees it first. \
-Built-in ones and those of plugins can't be deleted.";
-const DELETE_AGENTS: &str = " Subagents are deleted the same way, with kind `agent`.";
-/// What a model that asks for a subagent anyway is told.
-const NO_AGENTS: &str =
-    "Subagents aren't available yet, so nothing was saved. Save the steps as a skill instead.";
+    "Deletes one of the project's own skills or subagents. The person always sees it \
+first. Built-in ones and those of plugins can't be deleted.";
 
 pub(super) fn specs() -> (Value, [Value; 2]) {
     let name = json!({"type": "string"});
     let load = spec(LOAD, LOAD_ABOUT, json!({ "name": name }), &["name"]);
-    let (saved, deleted): (&[&str], &[&str]) = match SUBAGENTS {
-        true => (&["skill", "agent", "memory"], &["skill", "agent"]),
-        false => (&["skill", "memory"], &["skill"]),
-    };
     let kind = |kinds: &[&str]| json!({"type": "string", "enum": kinds});
-    let save = json!({"kind": kind(saved),
-        "name": {"type": "string", "description": "For a skill: its name, such as `check-refunds`."},
+    let save = json!({"kind": kind(&["skill", "agent", "memory"]),
+        "name": {"type": "string",
+            "description": "For a skill or a subagent: its name, such as `check-refunds`."},
         "text": {"type": "string"}});
-    let delete = json!({"kind": kind(deleted), "name": name});
-    let (save_about, delete_about) = (
-        about(SAVE_ABOUT, SAVE_AGENTS),
-        about(DELETE_ABOUT, DELETE_AGENTS),
-    );
-    let save = spec(SAVE, &save_about, save, &["kind", "text"]);
-    let delete = spec(DELETE, &delete_about, delete, &["kind", "name"]);
+    let delete = json!({"kind": kind(&["skill", "agent"]), "name": name});
+    let save = spec(SAVE, SAVE_ABOUT, save, &["kind", "text"]);
+    let delete = spec(DELETE, DELETE_ABOUT, delete, &["kind", "name"]);
     (load, [save, delete])
-}
-
-/// What a tool does, with what it does for subagents once there are some.
-fn about(skills: &str, agents: &str) -> String {
-    match SUBAGENTS {
-        true => format!("{skills}{agents}"),
-        false => skills.to_string(),
-    }
 }
 
 /// What a save or a delete is of.
@@ -137,7 +115,6 @@ pub(super) async fn needs(tools: &Toolbox, tool: &str, input: &Value) -> Needs {
         (SAVE, What::Memory) => memory_change(tools, &asked).await,
         (_, What::Memory) => Err("The memory can't be deleted; save it empty instead.".into()),
         (_, What::Skill) => file_change(tools, Shape::Skill, &asked).await,
-        (_, What::Agent) if !SUBAGENTS => Err(NO_AGENTS.into()),
         (_, What::Agent) => file_change(tools, Shape::Agent, &asked).await,
     };
     match found {

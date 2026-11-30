@@ -85,6 +85,9 @@ pub struct ToolItem {
     /// What it is doing now, while it runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progress: Option<String>,
+    /// For `delegate`: a row per subagent, in the order of the tasks. It stays once they ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subagents: Option<Vec<Subagent>>,
     /// What the person decides before it runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approval: Option<Approval>,
@@ -113,6 +116,44 @@ impl ToolState {
     /// True until the call has come to an end.
     pub fn is_open(self) -> bool {
         matches!(self, ToolState::Waiting | ToolState::Running)
+    }
+}
+
+/// One subagent of a `delegate` call, as the panel draws its row.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Subagent {
+    /// The agent's name, such as `trace-investigator`.
+    pub agent: String,
+    /// What it was asked to do.
+    pub task: String,
+    pub state: SubagentState,
+    /// The model calls it made.
+    pub steps: u32,
+    /// What its model calls cost, and those of its tools, in dollars.
+    pub cost_usd: f64,
+    /// What it does now, while it works: a tool call, or `thinking`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doing: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SubagentState {
+    /// It waits for the first one with the same prompt to start, to read its cache entry.
+    Waiting,
+    Working,
+    /// It has a report.
+    Reported,
+    /// It ended without a report.
+    Failed,
+    /// The answer was stopped, or shaked was, before it ended.
+    Stopped,
+}
+
+impl SubagentState {
+    /// True until the subagent has come to an end.
+    pub fn is_open(self) -> bool {
+        matches!(self, SubagentState::Waiting | SubagentState::Working)
     }
 }
 

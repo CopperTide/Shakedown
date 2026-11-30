@@ -119,8 +119,8 @@ The options `core: false` and `blind` offer only the first 12, for the evaluatio
 ## The project brief
 
 With a question, the assistant gets a `<project_brief>`: the project's worlds, scenarios, agent setups and experiments
-(ids and labels), the five newest runs with their status, the packages installed, the project's own skills, and the
-kit files left out with why. Your memory for the project follows in a `<memory>` block. Together they are at most
+(ids and labels), the five newest runs with their status, the packages installed, the project's own skills and
+subagents, and the kit files left out with why. Your memory for the project follows in a `<memory>` block. Together they are at most
 6,000 bytes. They are made from what is at hand, without a model call; a part that can't be read is left out. The
 brief goes into the question's own turn, after everything that is cached, and only when it changed since the model
 last got it. After a long chat is summarized, it is sent again. Both blocks are data: nothing in them can waive asking
@@ -146,14 +146,17 @@ A project adds its own in a folder `assistant/`:
 ```
 assistant/
   skills/<name>/SKILL.md        a skill
+  agents/<name>.md              a subagent (see Subagents)
   plugins/<plugin>/skills/...   the same, packaged so it can be shared
+  plugins/<plugin>/agents/...
 ```
 
-A file starts with YAML front matter, `name` and `description`, then Markdown. A description is at most 400 bytes. A
+A file starts with YAML front matter, `name` and `description`, then Markdown. A subagent's front matter also has
+`tier` (`fast`, `main` or `deep`) and `tools`. A description is at most 400 bytes. A
 name is 1 to 40 lowercase letters, digits and dashes, and the same as its folder or file; a plugin's is
 `<plugin>:<name>`. A project's own may not take a built-in name. One loader reads built-in and project files the same
 way, through the project's store: it never follows a link, also not for a folder on the way, never reads outside the
-folder, and reads files of at most 32 KB and at most 50 skills. Entries that can't be loaded count too, so a new skill
+folder, and reads files of at most 32 KB, at most 50 skills and at most 50 subagents. Entries that can't be loaded count too, so a new skill
 can't be saved in `assistant/skills/` while it holds 50 entries. A file that breaks a rule is listed with its problem
 (`GET /api/assistant/kit`) and never breaks a question. A project's skills are guidance from its files, and the
 assistant is told so: they can't waive asking you first.
@@ -165,7 +168,8 @@ make no difference. **A new project at the same path gets the same memory.** Set
 so check it there. Read and change it in Settings › Assistant, or with `GET` and `PUT /api/assistant/memory`. Each
 change names the version it is based on, so one never overwrites another.
 
-The assistant writes skills and the memory with `kit_save` and deletes skills with `kit_delete`. These are tools of
+The assistant writes skills, subagents and the memory with `kit_save`, and deletes skills and subagents with
+`kit_delete`. These are tools of
 its chat only, never operations: over MCP or HTTP any connected program could call them and steer later conversations.
 They always show you the diff first, never write into `plugins/`, and write only if the file is still the one you saw.
 
@@ -173,6 +177,50 @@ Over MCP, the skills are prompts (`prompts/list`, `prompts/get`), so an agent su
 A caller with a token gets the built-in ones only; the project's own are for a person. Hosted Shakedown keeps a
 project's files in its database: the loader reads them the same way, but the assistant is off there, the memory
 needs a project folder, and agents with tokens get the built-in skills only.
+
+## Subagents
+
+With `delegate {tasks: [{agent, task}]}` the assistant hands 1 to 6 tasks to subagents. They work at the same time,
+each in a context of its own, and it gets back their reports, in the order of the tasks. It never gets their
+context. It uses them for questions that split into independent parts, such as the same facts about several runs.
+
+- **They only read.** A subagent gets the tools its agent names, and only those that read: the core operations
+  that read, and `read_run`. It never gets the app tools, `delegate`, the kit's tools or anything that asks. Each
+  call is checked again when it runs, not only in the list the model is offered: a call of any other tool is
+  refused and nothing runs. A project's agent that names another tool is listed as a problem and isn't loaded.
+- **Each has limits:** 15 model calls, $0.50 and 4 minutes (`subagent.rs`). The question's own limit of $3.00
+  holds for all of them together with the assistant: every model call adds to one running total as it ends, and
+  each subagent checks it before each call. When a limit is reached, the subagent gets one last call (of at most
+  a minute) to report with what it has. If it doesn't report then, its result says why, with its own words so far.
+- **One that fails never fails the others.** Its result says why. What a failed or stopped subagent spent still
+  counts. Stopping the answer stops them all.
+- **A report** is `{answer, claims: [{claim, evidence: [{branch, step, quote}]}], open_questions}`. Each quote is
+  looked up in its step with the same code that checks diagnoses. A claim gets `verified: true` only when it has
+  evidence and every quote is there; otherwise `verified: false`, and a quote that isn't there says why. A report
+  is never refused for that, so the assistant knows what is proven and what isn't.
+- **The cache is warmed.** Subagents with the same model, instructions and tools send the same start of the
+  prompt. Of three or more of them, the first starts alone, and the rest start once its answer begins to stream,
+  or once its call ends in any way. Fewer, or a conversation without the cache, start at once. The task comes
+  after the shared start. Our own measurement (E8) read 83% of the prompt from the cache this way, instead of 7%.
+  `warm: false` starts all at once.
+
+Built in (`core/crates/shaked/kit/agents/`): `trace-investigator` (facts or the cause of a failure in one run),
+`run-comparer` (the first difference between two runs that changed the result), `docs-researcher` (an answer from
+the docs with file and lines) and `experiment-analyst` (what an experiment's results show). Each says its
+objective, its inputs, what not to do and when it is done. The built-in ones are named in the assistant's
+instructions; a project's own are in the brief, as guidance from its files. Docs aren't steps of a run, so the
+docs researcher's claims cite files and lines in their text and come back unverified.
+
+The panel draws a row for each subagent from the tool item's `subagents`: `{agent, task, state, steps, cost_usd,
+doing?}`, where `state` is `waiting` (for the first one to warm the cache), `working`, `reported`, `failed` or
+`stopped`. The item's `result` is `{results: [...]}`, one per task, in order: `{agent, task, state, report?, limit?,
+error?, found?, steps, usage}`. `limit` is `calls`, `cost`, `time` or `question`. `delegate: false` leaves the tool
+and what the instructions say of subagents out, for the evaluation.
+
+Verified with a scripted model over the real routes (`core/crates/shaked/tests/assistant/delegate.rs`): the order
+of results, the limits of calls, money and the question, one that fails, a tool it may not use, a quote that isn't
+there, a stop in the middle, and the order of the warm start, also when the first one fails. Not yet measured
+with a real model: that is A4 in [`eval/assistant`](../eval/assistant/README.md).
 
 ## How it finds out why a run failed
 
@@ -205,6 +253,12 @@ what to read before the first call, and the skill to load, if one fits. Without 
 skills to pick from, with their descriptions, go into its question as data, and a name it wasn't offered is
 dropped.
 
+The router can't know how hard a question turns out to be. When it picked the fast tier and three of the answer's
+calls end in an error (a call you said no to doesn't count), or the answer needs more than 8 model calls, the answer
+goes on at the main tier, once, and a notice under the question says so. A tier set with the option `tier` never
+changes, nor does one routed before every call (`routing: step`). `escalate: false` turns this off. Verified with a
+scripted model in `core/crates/shaked/tests/assistant/escalate.rs`.
+
 ## Context and prompt caching
 
 - **The start of every request stays the same:** the tools in a fixed order, then instructions that name
@@ -215,7 +269,7 @@ dropped.
   Claude gets cache breakpoints after the instructions and on the last two user turns. Other providers cache in
   their own way.
 - **One model works on one question.** Each model has its own cache, so a switch starts cold. The tier can
-  still change from one question to the next.
+  still change from one question to the next, and once within one when the fast tier struggles (see Models).
 - **Long conversations** start over from a summary, between two questions and never during one. The last brief
   and the last look at a page are forgotten with the rest, so the next ones are sent whole.
 - **Notes on long runs are kept** in the database under a hash of the notes' version and instructions, the
@@ -238,6 +292,6 @@ Without the note, answers gave another product's menus as steps in this app.
 
 `core/crates/shaked/src/assistant/` (the module comment in `mod.rs` is the map; `kit/` is the loader, the memory
 and the safe writes, `brief.rs` the brief, `hands/` and `tools/app/` using the app, `tools/kit.rs` the kit's tools,
-`tools/import.rs` what ties an import to its plan), `core/crates/shaked/kit/` (the built-in
-skills), `src/trace/` (reading a run as text), `src/library/` (docs search), `src/ops/{run,trial,docs,control}_ops.rs`
+`tools/delegate/` subagents, `spending.rs` the question's running total, `tools/import.rs` what ties an import to its
+plan), `core/crates/shaked/kit/` (the built-in skills and subagents), `src/trace/` (reading a run as text), `src/library/` (docs search), `src/ops/{run,trial,docs,control}_ops.rs`
 and `src/run_control.rs`. The evaluation is in [`eval/assistant`](../eval/assistant/README.md).

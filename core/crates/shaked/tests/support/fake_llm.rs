@@ -1,6 +1,7 @@
 //! A scripted OpenAI-compatible server shaped like vLLM's gpt-oss answers (v0.32.0 `ChatMessage`:
 //! the thought in `reasoning`), standing in for a model in tests only.
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -16,6 +17,8 @@ pub struct Seen {
     pub path: String,
     pub authorization: Option<String>,
     pub body: Value,
+    /// When it arrived.
+    pub at: Instant,
 }
 
 /// The server: its base URL (`…/v1`) and what it was asked. It shuts down on drop.
@@ -102,6 +105,7 @@ async fn answer_with(
         path,
         authorization,
         body,
+        at: Instant::now(),
     });
     Json(out).into_response()
 }
@@ -117,6 +121,7 @@ async fn answer(State(s): State<Script>, headers: HeaderMap, Json(body): Json<Va
             path,
             authorization,
             body,
+            at: Instant::now(),
         });
         seen.len() - 1
     };
@@ -157,12 +162,49 @@ async fn stream_answer(
         path: "/v1/chat/completions".into(),
         authorization: None,
         body,
+        at: Instant::now(),
     });
-    let events = pieces(&answer)
-        .into_iter()
-        .map(|e| format!("data: {e}\n\n"));
+    streamed(&answer)
+}
+
+/// A whole 200 answer as server-sent events.
+fn streamed(answer: &Value) -> Response {
+    let events = pieces(answer).into_iter().map(|e| format!("data: {e}\n\n"));
     let text: String = events.chain(["data: [DONE]\n\n".to_string()]).collect();
     ([("content-type", "text/event-stream")], text).into_response()
+}
+
+/// What a scripted streaming server answers to a request's body: how long it waits before its
+/// first byte, then the status and the answer.
+pub type StreamAnswerer = Arc<dyn Fn(&Value) -> (Duration, (u16, Value)) + Send + Sync>;
+
+/// [`fake_streaming_llm`] answering each request with what `answerer` gives for it: for calls
+/// made at the same time, whose order isn't known.
+pub async fn fake_streaming_llm_with(answerer: StreamAnswerer) -> FakeLlm {
+    let seen = Arc::new(Mutex::new(vec![]));
+    let state = (answerer, seen.clone());
+    let app = Router::new()
+        .route("/v1/chat/completions", post(stream_answer_with))
+        .with_state(state);
+    serve(app, seen, Arc::default()).await
+}
+
+async fn stream_answer_with(
+    State((answerer, seen)): State<(StreamAnswerer, Arc<Mutex<Vec<Seen>>>)>,
+    Json(body): Json<Value>,
+) -> Response {
+    let (wait, (status, answer)) = answerer(&body);
+    seen.lock().unwrap().push(Seen {
+        path: "/v1/chat/completions".into(),
+        authorization: None,
+        body,
+        at: Instant::now(),
+    });
+    tokio::time::sleep(wait).await;
+    match status {
+        200 => streamed(&answer),
+        _ => (StatusCode::from_u16(status).unwrap(), Json(answer)).into_response(),
+    }
 }
 
 /// A whole chat completion as the chunks it would stream in.

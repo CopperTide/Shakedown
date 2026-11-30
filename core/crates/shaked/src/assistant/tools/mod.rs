@@ -3,10 +3,12 @@
 //! operation is found by what it does and called by name ([`catalog`]): a list of all their
 //! schemas would fill every prompt. A few tools exist only here: reading a whole run, testing a
 //! fix, waiting for runs, reporting a diagnosis whose evidence is checked, using the app the
-//! person has open, and loading and saving skills ([`kit`]).
+//! person has open, loading and saving skills ([`kit`]), and handing tasks to subagents that
+//! only read ([`delegate`]).
 
 pub(super) mod app;
 mod catalog;
+mod delegate;
 mod diagnosis;
 mod import;
 mod kit;
@@ -21,10 +23,14 @@ use tokio::sync::watch;
 
 use super::{
     hands::Tab,
-    llm::{Model, Usage},
+    llm::{Model, Usage, BAD_INPUT},
+    models::Models,
     notes::Reader,
-    options::{NotesMode, Options},
+    options::{NotesMode, Options, Tier},
+    prompt,
     session::Session,
+    spending::Spending,
+    transcript::Subagent,
 };
 use crate::{
     app::AppState,
@@ -34,6 +40,7 @@ use crate::{
     trace::Trace,
 };
 
+pub use delegate::DELEGATE;
 use diagnosis::DIAGNOSIS;
 pub use stakes::Stakes;
 
@@ -114,6 +121,8 @@ fn kind(options: &Options, name: &str) -> Option<Kind> {
         READ_RUN => (options.notes != NotesMode::Off).then_some(Kind::Reads),
         WAIT | DIAGNOSIS | kit::LOAD => Some(Kind::Reads),
         FIND => (!blind).then_some(Kind::Reads),
+        // Its subagents only read, and each of their calls is checked again when it runs.
+        DELEGATE => options.delegate.then_some(Kind::Reads),
         TEST_FIX => Some(Kind::TestFix),
         USE => (!blind).then_some(Kind::Operation),
         kit::SAVE | kit::DELETE => (!blind).then_some(Kind::Kit),
@@ -139,6 +148,9 @@ fn specs_of(options: &Options) -> Vec<Value> {
     if !options.blind {
         out.extend(kit);
     }
+    if options.delegate {
+        out.push(delegate::spec());
+    }
     out
 }
 
@@ -162,6 +174,14 @@ fn own_specs(options: &Options) -> Vec<Value> {
         out.extend(app::specs());
     }
     out
+}
+
+/// Where a running call says how far it is.
+pub struct Told<'a> {
+    /// What it does now, in a few words.
+    pub doing: &'a (dyn Fn(String) + Sync),
+    /// For `delegate`: a row per subagent, all of them each time one changes.
+    pub subagents: &'a (dyn Fn(Vec<Subagent>) + Sync),
 }
 
 /// What a call needs before it runs.
@@ -191,8 +211,11 @@ pub struct Toolbox {
     pub state: Arc<AppState>,
     pub caller: Arc<Caller>,
     pub options: Options,
-    /// The model that reads runs; another once the answer goes on with another provider.
-    pub helper: Arc<Mutex<Model>>,
+    /// The models of the answer: the fastest reads runs, and subagents use their tier's. They
+    /// are others once the answer goes on with another provider.
+    pub models: Arc<Mutex<Models>>,
+    /// What the question has used so far, subagents included.
+    pub spending: Spending,
     /// True once the person stopped the answer: work in several parts starts no further one.
     pub stopped: watch::Receiver<bool>,
     /// What the person agreed to, for the call that waited for them.
@@ -230,15 +253,21 @@ impl Toolbox {
         *self.stopped.borrow()
     }
 
-    fn helper(&self) -> Model {
-        let helper = self.helper.lock();
-        helper.unwrap_or_else(|e| e.into_inner()).clone()
+    /// The model of `tier`.
+    fn model(&self, tier: Tier) -> Model {
+        let models = self.models.lock().unwrap_or_else(|e| e.into_inner());
+        models.at(tier).clone()
     }
 
-    /// Reads runs with `model` from now on.
-    pub fn use_helper(&self, model: &Model) {
-        let mut helper = self.helper.lock().unwrap_or_else(|e| e.into_inner());
-        *helper = model.clone();
+    fn helper(&self) -> Model {
+        let models = self.models.lock().unwrap_or_else(|e| e.into_inner());
+        models.helper().clone()
+    }
+
+    /// Works with `models` from now on.
+    pub fn use_models(&self, models: &Models) {
+        let mut now = self.models.lock().unwrap_or_else(|e| e.into_inner());
+        *now = models.clone();
     }
 
     /// The tools as the model is offered them. The list depends only on the options, so it
@@ -312,13 +341,15 @@ impl Toolbox {
 
     /// Runs a call. One that needed a yes is given the input that was agreed to; `told` hears
     /// what it is doing.
-    pub async fn run(&self, name: &str, input: Value, told: &(dyn Fn(String) + Sync)) -> Outcome {
+    pub async fn run(&self, name: &str, input: Value, told: &Told<'_>) -> Outcome {
+        let doing = told.doing;
         match name {
-            READ_RUN => self.read_run(&input, told).await,
-            TEST_FIX => Outcome::of(test_fix::run(self, input, told).await),
-            WAIT => Outcome::of(wait::run(self, input, told).await),
+            READ_RUN => self.read_run(&input, doing).await,
+            TEST_FIX => Outcome::of(test_fix::run(self, input, doing).await),
+            WAIT => Outcome::of(wait::run(self, input, doing).await),
             DIAGNOSIS => Outcome::of(diagnosis::check(&self.ctx(), input).await),
             FIND if !self.options.blind => Outcome::of(Ok(catalog::find(&self.options, &input))),
+            DELEGATE if self.options.delegate => delegate::run(self, input, told.subagents).await,
             kit::LOAD => kit::load(self, &input).await,
             _ => match kind(&self.options, name) {
                 Some(Kind::App) => app::run(self, name, &input).await,
@@ -388,6 +419,25 @@ fn of_operation(op: &Operation) -> Value {
         "input_schema": (op.input_schema)()})
 }
 
+/// The block that answers tool call `id`; a failed call is marked for the model.
+pub fn tool_result(id: &str, (ok, text): (bool, String)) -> Value {
+    let mut block = json!({"type": "tool_result", "tool_use_id": id, "content": text});
+    if !ok {
+        block["is_error"] = json!(true);
+    }
+    block
+}
+
+/// Why a call isn't run at all: its input came out wrong, or it was made before.
+pub fn unusable(input: &Value, repeated: bool) -> Option<String> {
+    if let Some(text) = input[BAD_INPUT].as_str() {
+        let why = "the input wasn't a whole JSON object, so nothing ran. Send it again, shorter \
+                   if it was cut off. It was";
+        return Some(format!("{why}: {text}"));
+    }
+    repeated.then(|| prompt::REPEATED.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -427,18 +477,27 @@ mod tests {
     /// default, and a name without one is refused.
     #[test]
     fn every_offered_tool_has_its_own_kind() {
-        let blind = Options {
-            blind: true,
-            ..Options::default()
-        };
-        let no_notes = Options {
-            notes: NotesMode::Off,
-            ..Options::default()
-        };
+        let base = Options::default;
+        let variants = [
+            base(),
+            Options {
+                blind: true,
+                ..base()
+            },
+            Options {
+                notes: NotesMode::Off,
+                ..base()
+            },
+            first_only(),
+            Options {
+                delegate: false,
+                ..base()
+            },
+        ];
         // Every tool there is is offered by default.
         let mut all = names(&Options::default());
         all.push("no_such_tool".into());
-        for options in [Options::default(), blind, no_notes, first_only()] {
+        for options in variants {
             let specs = specs_of(&options);
             for name in &all {
                 let offered = specs.iter().any(|s| s["name"] == *name);
@@ -454,13 +513,39 @@ mod tests {
     #[test]
     fn new_tools_come_after_the_old_ones() {
         let (now, before) = (names(&Options::default()), names(&first_only()));
-        let old = &before[..before.len() - 3];
+        let last = [kit::LOAD, kit::SAVE, kit::DELETE, DELEGATE];
+        let old = &before[..before.len() - last.len()];
         assert_eq!(now[..old.len()], *old);
         assert_eq!(old[0], "runs_list");
         assert_eq!(old[old.len() - app::NAMES.len()..], app::NAMES);
         let new: Vec<&str> = now[old.len()..].iter().map(String::as_str).collect();
         assert_eq!(new[0], "project_status");
-        assert_eq!(new[new.len() - 3..], [kit::LOAD, kit::SAVE, kit::DELETE]);
+        assert_eq!(new[new.len() - last.len()..], last);
+    }
+
+    /// `delegate: false` leaves the tool out, and a call of it is refused like any unknown one.
+    #[test]
+    fn delegate_false_leaves_the_tool_out() {
+        let without = Options {
+            delegate: false,
+            ..Options::default()
+        };
+        assert!(!names(&without).contains(&DELEGATE.to_string()));
+        assert_eq!(kind(&without, DELEGATE), None);
+        assert_eq!(kind(&Options::default(), DELEGATE), Some(Kind::Reads));
+    }
+
+    #[test]
+    fn a_broken_input_never_runs() {
+        let why = unusable(&json!({ BAD_INPUT: "{\"id\": " }), false).unwrap();
+        assert!(why.contains("{\"id\": ") && why.contains("nothing ran"));
+        assert_eq!(unusable(&json!({"id": "b"}), false), None);
+    }
+
+    #[test]
+    fn a_failed_call_is_marked_for_the_model() {
+        assert_eq!(tool_result("t", (false, "no".into()))["is_error"], true);
+        assert!(tool_result("t", (true, "ok".into()))["is_error"].is_null());
     }
 
     /// Each operation is either a tool of its own or found by `find_operations`, never both.

@@ -188,26 +188,40 @@ fn no_folder_on_the_way_is_followed() {
     }
 }
 
-/// Subagents aren't offered yet: a project's kit has none, and lists no problem of theirs.
+/// A project's subagents come after the built-in ones, and its broken subagent files are listed
+/// with their problem, also a tool a subagent may not use.
 #[tokio::test]
-async fn a_project_kit_has_no_subagents_yet() {
+async fn a_project_kit_has_its_subagents_and_their_problems() {
     let dir = tempfile::tempdir().unwrap();
     let state = crate::project_state::ProjectState::unopened(dir.path().to_path_buf());
     state.init("Test", false).await.unwrap().unwrap();
-    let agent = "---\nname: reader\ndescription: Reads.\ntier: fast\ntools: [runs_steps]\n---\nR.";
-    put(dir.path(), "assistant/agents/reader.md", agent);
-    put(dir.path(), "assistant/agents/broken.md", "no front matter");
-    put(
-        dir.path(),
-        "assistant/plugins/acme/agents/x.md",
-        "no front matter",
-    );
-    put_skill(dir.path(), "assistant/skills", "fix-it");
+    put_agent(dir.path(), "reader", "runs_steps");
+    put_agent(dir.path(), "writer", "runs_steps, worlds_put");
+    let plugin = "assistant/plugins/acme/agents/x.md";
+    put(dir.path(), plugin, "no front matter");
     let kit = Kit::of(&state).await;
-    assert!(kit.agents.is_empty(), "{:?}", kit.agents);
-    assert!(kit.problems.is_empty(), "{:?}", kit.problems);
-    assert!(kit.skill("fix-it").is_some());
-    assert!(kit.view().get("agents").is_none());
+    let names: Vec<&str> = kit.agents.iter().map(|a| a.doc.name.as_str()).collect();
+    assert_eq!(names.last(), Some(&"reader"), "{names:?}");
+    assert!(names.contains(&"trace-investigator"));
+    let why = problem(&kit, "assistant/agents/writer.md");
+    let refused = "\"worlds_put\" isn't a tool a subagent may use";
+    assert!(why.contains(refused), "{why}");
+    problem(&kit, plugin);
+    let view = kit.view();
+    let shown = view["agents"].as_array().unwrap().iter();
+    let reader = shown.clone().find(|a| a["name"] == "reader").unwrap();
+    assert_eq!(
+        (&reader["from"], &reader["tier"]),
+        (&json!("project"), &json!("fast"))
+    );
+    assert_eq!(reader["tools"], json!(["runs_steps"]));
+}
+
+/// A project's subagent `name` with `tools`.
+fn put_agent(root: &Path, name: &str, tools: &str) {
+    let text =
+        format!("---\nname: {name}\ndescription: Reads.\ntier: fast\ntools: [{tools}]\n---\nR.");
+    put(root, &format!("assistant/agents/{name}.md"), &text);
 }
 
 #[test]

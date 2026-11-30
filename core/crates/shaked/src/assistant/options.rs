@@ -24,6 +24,13 @@ pub struct Options {
     pub core: bool,
     /// Send a brief on the project with a question, when it changed.
     pub brief: bool,
+    /// Offer `delegate`: subagents that only read, each in its own context.
+    pub delegate: bool,
+    /// Start subagents that share a prompt prefix one after another, so the rest read the
+    /// first one's cache entry. Off: all at once.
+    pub warm: bool,
+    /// Go on at the main tier when the fast tier struggles with a question.
+    pub escalate: bool,
 }
 
 impl Default for Options {
@@ -38,6 +45,9 @@ impl Default for Options {
             full_looks: false,
             core: true,
             brief: true,
+            delegate: true,
+            warm: true,
+            escalate: true,
         }
     }
 }

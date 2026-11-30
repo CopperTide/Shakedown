@@ -6,6 +6,10 @@ mod support;
 
 #[path = "assistant/app.rs"]
 mod app;
+#[path = "assistant/delegate.rs"]
+mod delegate;
+#[path = "assistant/escalate.rs"]
+mod escalate;
 #[path = "assistant/kit.rs"]
 mod kit;
 
@@ -47,7 +51,7 @@ fn text(content: &str) -> (u16, Value) {
     answer(json!({"role": "assistant", "content": content}))
 }
 
-/// The example project with the assistant on model `m` of provider `openai`, a scripted server.
+/// The example project with the assistant on a scripted server, as [`Via`] says.
 struct Fx {
     app: AppFx,
     llm: FakeLlm,
@@ -55,18 +59,49 @@ struct Fx {
     id: String,
 }
 
+/// How the scripted server stands in for the assistant's model.
+enum Via {
+    /// OpenAI's API, with model `m`.
+    OpenAi,
+    /// OpenRouter's, with this model. It reports what each call cost (`usage.cost`), and its
+    /// routers are open models.
+    OpenRouter(&'static str),
+}
+
+impl Via {
+    /// The project's assistant settings, and the providers, for the server at `base`.
+    fn config(&self, base: &str) -> (String, ProviderConfig) {
+        let endpoint = Endpoint::new(base, Some(Secret::new("k")));
+        match self {
+            Via::OpenAi => (
+                "assistant:\n  model: m\n  provider: openai\n".into(),
+                ProviderConfig {
+                    openai: endpoint,
+                    ..ProviderConfig::default()
+                },
+            ),
+            Via::OpenRouter(model) => (
+                format!("assistant:\n  model: {model}\n  provider: openrouter\n"),
+                ProviderConfig {
+                    openrouter: endpoint,
+                    ..ProviderConfig::default()
+                },
+            ),
+        }
+    }
+}
+
 impl Fx {
     async fn new(tag: &str, answers: Vec<(u16, Value)>) -> Fx {
-        let llm = fake_streaming_llm(answers).await;
+        Fx::via(tag, fake_streaming_llm(answers).await, Via::OpenAi).await
+    }
+
+    async fn via(tag: &str, llm: FakeLlm, via: Via) -> Fx {
         let dir = support::project::project_copy();
         let config = dir.path().join("shakedown.yaml");
         let project = std::fs::read_to_string(&config).unwrap();
-        let chosen = "assistant:\n  model: m\n  provider: openai\n";
+        let (chosen, providers) = via.config(&llm.base);
         std::fs::write(config, format!("{project}{chosen}")).unwrap();
-        let providers = ProviderConfig {
-            openai: Endpoint::new(&llm.base, Some(Secret::new("k"))),
-            ..ProviderConfig::default()
-        };
         let app = AppFx::idle("assistant", tag)
             .providers(providers)
             .project(dir.path())
@@ -165,6 +200,19 @@ impl Fx {
     fn scenario(&self) -> String {
         let file = self.dir.path().join("scenarios/supplier-slip.yaml");
         std::fs::read_to_string(file).unwrap()
+    }
+}
+
+/// The same fixture with a new conversation made with `options`.
+async fn with_options(fx: Fx, options: Value) -> Fx {
+    let (status, made) = fx
+        .app
+        .post("/api/assistant/sessions", json!({ "options": options }))
+        .await;
+    assert_eq!(status, 200, "{made}");
+    Fx {
+        id: made["id"].as_str().unwrap().into(),
+        ..fx
     }
 }
 

@@ -9,7 +9,9 @@
 //!   which skill fits.
 //! - [`brief`]: what the project holds, sent with a question when it changed.
 //! - [`kit`]: skills, subagents, plugins and the memory: built in, and the project's own.
-//! - [`tools`]: what it can do. Operations of the registry, and a few tools of its own.
+//! - [`tools`]: what it can do. Operations of the registry, a few tools of its own, and
+//!   subagents that only read.
+//! - [`spending`]: what a question has spent, subagents included, against its limit.
 //! - [`notes`], [`compact`]: making a long run, and a long conversation, short enough to read.
 //! - [`llm`]: streaming model calls laid out for the provider's prompt cache.
 //!
@@ -32,6 +34,7 @@ mod prompt;
 mod router;
 pub mod screen;
 pub mod session;
+mod spending;
 mod tools;
 mod transcript;
 mod turn;
