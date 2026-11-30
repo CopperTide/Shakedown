@@ -310,11 +310,11 @@ context. It uses them for questions that split into independent parts, such as t
   code that checks diagnoses), in at most 60 lines of Shakedown's own docs, or in the experiment's
   `experiments_results`. A report's check after its last call has 30 seconds.
   - A quote holds when it is in what its step recorded, or in the step's text as the steps show it (`called
-    ship_order({"id":"#W2"}) -> ERROR: not allowed`), if it still says something without every word that the text
-    can add: its labels (`called`, `->`, `ERROR:`, `thought:`, `asks for` and the like), the names of kinds of steps
-    (`check:`, `idle:`), and what it writes for something that wasn't recorded (`the next agent`, `null`). Those
-    words don't count even where the step recorded them, so a very short quote with a label can be refused. A
-    step's number and agent, and a model call's request, never count.
+    ship_order({"id":"#W2"}) -> ERROR: not allowed`), if what it has of the
+    record says something. shaked marks which characters of the text were recorded. Its labels (`called`, `->`,
+    `ERROR:`, `check:`), what it writes for something that wasn't recorded (`the next agent`, `null`), a step's
+    number and agent, the model a call went to and a model call's request never count. A quote with a label is
+    judged by its recorded parts: `idle: {"ok":true}` proves as little as `{"ok":true}`.
   - A quote must say something: at least 8 characters and two words. In Chinese, Japanese, Thai, Lao, Khmer,
     Myanmar and Tibetan, written without spaces, each character counts twice toward the length and every two
     characters make a word, so `已经发货` says something and `发货` doesn't.

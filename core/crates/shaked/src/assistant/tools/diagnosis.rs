@@ -13,10 +13,7 @@ use crate::{
     assistant::servers::hide::looks_random,
     model::Event,
     ops::OpCtx,
-    trace::{
-        step::{adds, shown},
-        Trace,
-    },
+    trace::{step::shown, Trace},
 };
 
 pub const DIAGNOSIS: &str = "report_diagnosis";
@@ -161,7 +158,10 @@ fn problems(d: &Diagnosis, trace: &Trace) -> Vec<String> {
     let said = format!("{} {}", d.headline, d.cause);
     if d.evidence.is_empty() {
         out.push("there is no evidence".into());
-    } else if d.evidence.iter().all(|e| proves_nothing(&said, &e.quote)) {
+    } else if d.evidence.iter().all(|e| {
+        let parts = recorded(trace, e.step, &e.quote);
+        !parts.is_empty() && parts_prove_nothing(&said, &parts)
+    }) {
         out.push(ONLY_IDS.into());
     }
     let wrong = d.evidence.iter().filter_map(|e| {
@@ -268,14 +268,8 @@ pub(super) fn only_an_id(quote: &str) -> bool {
 /// True when `quote` can't verify `claim` alone: it is only ids ([`only_an_id`]), or one field
 /// that is in nearly every result. That is a field `type` or `role`, or one whose value is only
 /// `true`, `false`, `null`, `ok`, `yes` or `no` and whose key shares no word with the claim:
-/// `"ok": true` proves nothing of a refund, `"refunded": false` does. The display's own words
-/// don't change that: `idle: {"ok":true}` proves nothing either.
+/// `"ok": true` proves nothing of a refund, `"refunded": false` does.
 pub(super) fn proves_nothing(claim: &str, quote: &str) -> bool {
-    let quote = plain(quote);
-    nothing_alone(claim, &quote) || nothing_alone(claim, &recorded(&quote))
-}
-
-fn nothing_alone(claim: &str, quote: &str) -> bool {
     const BARE: [&str; 6] = ["true", "false", "null", "ok", "yes", "no"];
     if only_an_id(quote) {
         return true;
@@ -361,6 +355,14 @@ fn said_words(quote: &str) -> Vec<String> {
     words.filter(says).map(str::to_string).collect()
 }
 
+/// True when no recorded part of a quote ([`recorded`]) verifies `claim` alone. Of several parts,
+/// only one that says something by itself can.
+pub(super) fn parts_prove_nothing(claim: &str, parts: &[String]) -> bool {
+    let alone = parts.len() == 1;
+    let proves = |p: &String| !proves_nothing(claim, p) && (alone || says_nothing(p).is_none());
+    !parts.iter().any(proves)
+}
+
 /// The value of a field `piece` (after a key of one token and a `:` or `=`), or all of it.
 fn value_of(piece: &str) -> &str {
     match piece.split_once([':', '=']) {
@@ -370,18 +372,55 @@ fn value_of(piece: &str) -> &str {
 }
 
 /// True when `quote` (plain) is in something the step recorded (a text, or a value as JSON), or
-/// in the step's text as the steps show it, if it says something without the words that the
-/// display can add: those, and a step's number and who did it, prove nothing.
+/// in the step's text as the steps show it, if what it has of the record says something. The
+/// display's own words, a step's number and who did it prove nothing.
 fn holds(step: &Event, quote: &str) -> bool {
-    in_a_value(&step.payload, quote)
-        || (plain(&shown(step)).contains(quote) && says_nothing(&recorded(quote)).is_none())
+    in_a_value(&step.payload, quote) || !as_shown(step, quote).is_empty()
 }
 
-/// `quote` (plain) without every word that the display can add ([`adds`]), also where the step
-/// recorded that word: a quote that says something says it with other words too.
-fn recorded(quote: &str) -> String {
-    let words: Vec<&str> = quote.split(' ').filter(|w| !adds(w)).collect();
-    words.join(" ")
+/// What `quote` has of the record of step `step`, part by part: all of it when it is in a value,
+/// else the recorded parts of it where the step's text shows it. Empty when it doesn't hold.
+pub(super) fn recorded(trace: &Trace, step: i64, quote: &str) -> Vec<String> {
+    let quote = plain(quote);
+    match trace.step(step) {
+        Some(step) if in_a_value(&step.payload, &quote) => vec![quote],
+        Some(step) => as_shown(step, &quote),
+        None => vec![],
+    }
+}
+
+/// The recorded parts of `quote` (plain) where the step's text has it, if together they say
+/// something; else none.
+fn as_shown(step: &Event, quote: &str) -> Vec<String> {
+    let (text, recorded) = plain_shown(step);
+    let parts = text.match_indices(quote).map(|(at, _)| {
+        let ours = |i: usize| !recorded[at + i];
+        let kept = quote.char_indices();
+        let kept: String = kept.map(|(i, c)| if ours(i) { '\0' } else { c }).collect();
+        let parts = kept.split('\0').map(str::trim).filter(|p| !p.is_empty());
+        parts.map(str::to_string).collect::<Vec<_>>()
+    });
+    let says = |parts: &Vec<String>| says_nothing(&parts.join(" ")).is_none();
+    parts.into_iter().find(says).unwrap_or_default()
+}
+
+/// The step's text as [`plain`] makes it, and for each of its bytes whether it was recorded.
+fn plain_shown(step: &Event) -> (String, Vec<bool>) {
+    let (mut text, mut recorded) = (String::new(), vec![]);
+    let mut space = None;
+    for (c, r) in shown(step) {
+        if c.is_whitespace() {
+            space = space.or(Some(r));
+            continue;
+        }
+        if let Some(r) = space.take().filter(|_| !text.is_empty()) {
+            text.push(' ');
+            recorded.push(r);
+        }
+        text.extend(c.to_lowercase());
+        recorded.resize(text.len(), r);
+    }
+    (text, recorded)
 }
 
 /// True when `quote` (plain) is in a text of `v`, or in a part of it as JSON.
@@ -460,10 +499,7 @@ mod tests {
     fn a_quote_as_the_step_is_shown_holds() {
         for (step, quote) in [
             (17, "called return_items({\"order\":\"#W1\"}) -> "),
-            (
-                10,
-                "handed off to the next agent: Customer said: \"exchange only\"",
-            ),
+            (10, "handed off to the next agent: Customer said:"),
             (18, "thought: The order can't be cancelled."),
             (18, "asks for cancel_order({\"id\":\"#W2\"})"),
             (18, "ERROR: {\"message\":\"upstream returned 429\"}"),
@@ -512,7 +548,6 @@ mod tests {
     #[test]
     fn parts_of_labels_and_defaults_never_make_a_quote_evidence() {
         use EventKind::*;
-        let nothing = json!({});
         for (kind, payload, quote) in [
             (Finish, json!({"summary": "ok"}), "finished the run"),
             (Finish, json!({"summary": "ok"}), "finished the run: ok"),
@@ -522,8 +557,30 @@ mod tests {
                 "handed off to the next agent",
             ),
             (Handoff, json!({"note": "ok"}), "to the next agent: ok"),
+        ] {
+            assert!(!alone(kind, payload, quote).is_empty(), "{quote}");
+        }
+    }
+
+    /// Nor does a quote that starts or ends in the middle of one of the display's words.
+    #[test]
+    fn pieces_of_the_displays_words_never_make_a_quote_evidence() {
+        use EventKind::*;
+        let nothing = json!({});
+        for (kind, payload, quote) in [
             (RunStart, nothing.clone(), "by , seed 0, scenario null"),
             (RunStart, nothing.clone(), "run of task  by"),
+            (
+                RunStart,
+                nothing.clone(),
+                "un of task  by , seed 0, scenario nul",
+            ),
+            (Handoff, json!({"note": "ok"}), "anded off to the next agen"),
+            (
+                ToolCall,
+                json!({"name": "x", "args": {"ok": true}, "result": {"ok": true}}),
+                "{\"ok\":true}) -> {\"ok\":true}",
+            ),
             (ToolCall, nothing.clone(), "called ?(null) -> null"),
             (ModelCall, nothing, "model ?"),
             (ToolCall, json!({"name": "pay", "result": true}), "-> true"),
@@ -543,6 +600,20 @@ mod tests {
         let failed = json!({"passed": false, "why": "Refund missing for order"});
         let quote = "check: {\"passed\":false,\"why\":\"Refund missing for order\"}";
         assert_eq!(alone(EventKind::Check, failed, quote), Vec::<String>::new());
+        let text = json!({"text": "Check the next task for the agent"});
+        let quote = "thought: Check the next task for the agent";
+        assert_eq!(
+            alone(EventKind::Reasoning, text, quote),
+            Vec::<String>::new()
+        );
+        // A whole call says which tool was called, also when all its arguments are ids.
+        let call =
+            json!({"name": "exchange_order_items", "args": {"order_id": "#W29"}, "result": 1});
+        let quote = "called exchange_order_items({\"order_id\":\"#W29\"})";
+        assert_eq!(
+            alone(EventKind::ToolCall, call, quote),
+            Vec::<String>::new()
+        );
         let ended = json!({"summary": "Refunded the wrong order"});
         let quote = "finished the run: Refunded the wrong order";
         assert_eq!(alone(EventKind::Finish, ended, quote), Vec::<String>::new());
@@ -554,8 +625,6 @@ mod tests {
     fn what_only_the_display_adds_proves_nothing() {
         for (step, quote) in [
             (17, "[resolver] called"),
-            // "said" is a word the display can add, so one word is left: too little.
-            (10, "handed off to the next agent: Customer said:"),
             (17, "#17 [resolver] called return_items"),
             (19, "called -> ERROR:"),
             (19, ") -> ERROR:"),
