@@ -64,10 +64,11 @@ billed isn't known. A router that doesn't answer within its 2.5 seconds, and sai
 its prompt may cost. A call that doesn't fit isn't made: a router's or a summary's is then skipped, and the answer
 goes on without it.
 
-**A question always gets its last answer.** The answer's calls ask for at most 16,000 tokens, and its last call
-for at most 8,000: it only writes the answer from what was found. In the 741 questions of our evaluations
-(`eval/assistant/results`), all the calls of a question together wrote fewer than 8,000 tokens, Claude's thinking
-included, which counts toward it. Each call of the answer's own keeps back what a last call after it can cost:
+**A question gets its last answer, with one known exception (below).** The answer's calls ask for at most 16,000 tokens, and its last call
+for at most 8,000, thinking included: it only writes the answer from what was found. We didn't measure last calls
+on their own. In our evaluations (`eval/assistant/results`), all of an answer's own calls together, without its
+helpers, wrote fewer than 8,000 tokens in all 717 questions not on Kimi K3.1 Pro, and in 100 of the 102 on it (the
+other two wrote 8,832 and 9,219 over many calls). Each call of the answer's own keeps back what a last call after it can cost:
 after a whole answer (16,000 tokens, counted as 96 KB) and a whole result (30 KB) more, at the dearest model the
 answer may use by then. That is every tier with `routing: step`, the main tier too when the fast one may hand
 over, and the same tiers on the backup provider. Helpers and subagents can't use what is kept back. A call for
@@ -79,7 +80,10 @@ one line. Only then are the results of calls that change something or call a too
 a line: each keeps how it ended, the line that says you agreed, and the first 200 characters after it. Results are
 shortened only in what that last call is sent. The conversation keeps them whole, so the next question, and the
 conversation after a restart, reads all of them. Only when not even that fits does the question stop at its limit
-without a last answer. A last answer that runs out of its 8,000 tokens (Claude's thinking counts toward them) keeps
+without a last answer. **The known exception:** what is kept back counts on the provider's cache still being warm.
+When one step takes more than about four minutes near the limit (`delegate`, waiting for runs, or `test_fix`), the
+last call can cost more than that, and the question can then stop without its answer. Pricing it as cold would
+take away more than half of Opus's steps with a long prompt (8 instead of 17 at 150,000 tokens). A last answer that runs out of its 8,000 tokens (Claude's thinking counts toward them) keeps
 the words it wrote, and a notice says that the last answer ran out of room and that you can ask again to go on;
 with no words at all, it says that.
 
