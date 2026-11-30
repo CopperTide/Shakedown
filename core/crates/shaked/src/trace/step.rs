@@ -35,59 +35,83 @@ impl Detail {
 /// The step as text.
 pub fn render(e: &Event, detail: Detail) -> String {
     let who = e.agent.as_deref().unwrap_or("world");
-    format!("#{} [{who}] {}", e.seq, what(e, detail))
+    format!("#{} [{who}] {}", e.seq, what(e, detail, str::to_string))
 }
 
-/// The whole step as [`render`] shows it, without its number and who did it.
-pub fn shown(e: &Event) -> String {
-    what(e, Detail::Whole)
+/// The whole step as [`render`] shows it, without its number and who did it: each character,
+/// and whether the step recorded it. The others are ours: labels, the kind's name, the model a
+/// call went to, and what is written for something that wasn't recorded (`the next agent`).
+pub fn shown(e: &Event) -> Vec<(char, bool)> {
+    let mut recorded = false;
+    let mut out = vec![];
+    for c in what(e, Detail::Whole, marked).chars() {
+        match c {
+            START => recorded = true,
+            END => recorded = false,
+            c => out.push((c, recorded)),
+        }
+    }
+    out
 }
 
-/// The words the steps' text adds to what was recorded, with those for what wasn't recorded
-/// (`the next agent`, `null`). A kind's name is one too ([`adds`]).
-const ADDED: &str = "called -> error model thought said asks for handed off to the next agent \
-                     message delegated reported finished the run of task by seed scenario null";
+/// Around what a step recorded, in [`shown`].
+const START: char = '\u{1}';
+const END: char = '\u{2}';
 
-/// True when the steps' text can add `word` (lower case) itself, whatever was recorded.
-pub fn adds(word: &str) -> bool {
-    let word = word.trim_matches([',', ':', '?', '(', ')']);
-    word.is_empty()
-        || ADDED.split(' ').any(|w| w == word)
-        || EventKind::ALL.iter().any(|k| k.as_str() == word)
+fn marked(recorded: &str) -> String {
+    format!("{START}{}{END}", recorded.replace([START, END], ""))
 }
 
-fn what(e: &Event, detail: Detail) -> String {
+/// Writes a part of the text that the step recorded: as it is, or [`marked`].
+type Recorded = fn(&str) -> String;
+
+fn what(e: &Event, detail: Detail, rec: Recorded) -> String {
     let (value, text) = detail.caps();
-    let long = |key: &str| cut(e.payload[key].as_str().unwrap_or_default(), text);
-    let to = e.payload["to"].as_str().unwrap_or("the next agent");
+    let long = |key: &str| rec(&cut(e.payload[key].as_str().unwrap_or_default(), text));
+    let to = match e.payload["to"].as_str() {
+        Some(to) => rec(to),
+        None => "the next agent".into(),
+    };
     match e.kind {
-        EventKind::ToolCall => tool_call(e, value),
-        EventKind::ModelCall => model_call(e, value, text),
+        EventKind::ToolCall => tool_call(e, value, rec),
+        EventKind::ModelCall => model_call(e, value, text, rec),
         EventKind::Reasoning => format!("thought: {}", long("text")),
         EventKind::Handoff => format!("handed off to {to}: {}", long("note")),
         EventKind::Message => format!("message to {to}: {}", long("text")),
         EventKind::Delegation => format!("delegated to {to}: {}", long("task")),
         EventKind::Report => format!("reported to {to}: {}", long("text")),
         EventKind::Finish => format!("finished the run: {}", long("summary")),
-        EventKind::RunStart => run_start(e, value),
-        other => format!("{}: {}", other.as_str(), cut_json(&e.payload, value)),
+        EventKind::RunStart => run_start(e, value, rec),
+        other => format!("{}: {}", other.as_str(), json(&e.payload, value, rec)),
     }
 }
 
+/// A value the step recorded; `null` is ours, also for one it doesn't have.
+fn json(v: &Value, max: usize, rec: Recorded) -> String {
+    match v {
+        Value::Null => "null".into(),
+        v => rec(&cut_json(v, max)),
+    }
+}
+
+fn named(name: &Value, rec: Recorded) -> String {
+    name.as_str().map_or("?".into(), rec)
+}
+
 /// A call's arguments and what came back: its result, or why it was refused or failed.
-fn tool_call(e: &Event, max: usize) -> String {
+fn tool_call(e: &Event, max: usize, rec: Recorded) -> String {
     let call = &e.payload;
     let outcome = match &call["error"] {
-        Value::Null => cut_json(&call["result"], max),
-        why => format!("ERROR: {}", cut_json(why, max)),
+        Value::Null => json(&call["result"], max, rec),
+        why => format!("ERROR: {}", json(why, max, rec)),
     };
-    let (name, args) = (call["name"].as_str(), cut_json(&call["args"], max));
-    format!("called {}({args}) -> {outcome}", name.unwrap_or("?"))
+    let args = json(&call["args"], max, rec);
+    format!("called {}({args}) -> {outcome}", named(&call["name"], rec))
 }
 
 /// What the model said in a call, and the tools it asked for. Its request is left out: it
 /// repeats the conversation, whose parts are steps of their own.
-fn model_call(e: &Event, value: usize, text: usize) -> String {
+fn model_call(e: &Event, value: usize, text: usize, rec: Recorded) -> String {
     let (request, response) = (&e.payload["request"], &e.payload["response"]);
     let message = &response["choices"][0]["message"];
     let mut out = format!("model {}", request["model"].as_str().unwrap_or("?"));
@@ -96,30 +120,30 @@ fn model_call(e: &Event, value: usize, text: usize) -> String {
         .or(message["reasoning_content"].as_str());
     for (label, said) in [("thought", thought), ("said", message["content"].as_str())] {
         if let Some(said) = said.filter(|s| !s.trim().is_empty()) {
-            out.push_str(&format!("\n  {label}: {}", cut(said, text)));
+            out.push_str(&format!("\n  {label}: {}", rec(&cut(said, text))));
         }
     }
     for call in message["tool_calls"].as_array().into_iter().flatten() {
         let f = &call["function"];
-        let (name, args) = (f["name"].as_str().unwrap_or("?"), &f["arguments"]);
-        out.push_str(&format!("\n  asks for {name}({})", cut_json(args, value)));
+        let (name, args) = (named(&f["name"], rec), json(&f["arguments"], value, rec));
+        out.push_str(&format!("\n  asks for {name}({args})"));
     }
     if let Some(error) = response.get("error").filter(|e| !e.is_null()) {
-        out.push_str(&format!("\n  ERROR: {}", cut_json(error, value)));
+        out.push_str(&format!("\n  ERROR: {}", json(error, value, rec)));
     }
     out
 }
 
 /// What the run is of; the team's prompts and the world's tool list are left to the overview.
-fn run_start(e: &Event, max: usize) -> String {
+fn run_start(e: &Event, max: usize, rec: Recorded) -> String {
     let start: RunStartPayload = e.decode().unwrap_or_default();
-    let team = start.team.map(|t| t.name).unwrap_or_default();
+    let team = rec(&start.team.map(|t| t.name).unwrap_or_default());
     let scenario = start.scenario.unwrap_or(Value::Null);
     format!(
         "run of task {} by {team}, seed {}, scenario {}",
-        start.task_id.unwrap_or_default(),
+        rec(&start.task_id.unwrap_or_default()),
         start.seed,
-        cut_json(&scenario, max)
+        json(&scenario, max, rec)
     )
 }
 
@@ -139,33 +163,55 @@ mod tests {
         );
     }
 
-    /// Whatever the kind of a step, its text adds only words that [`adds`] knows: without them,
-    /// only the recorded one-letter values and a seed of 0 are left. Also for a step that
-    /// recorded nothing.
+    /// The recorded and our own parts of a step's text, with `|` between them.
+    fn parts(kind: EventKind, payload: Value) -> (String, String) {
+        let all = shown(&event(1, Some("a"), kind, payload));
+        let only = |recorded: bool| -> String {
+            all.iter()
+                .map(|(c, r)| if *r == recorded { *c } else { '|' })
+                .collect()
+        };
+        (only(true), only(false))
+    }
+
+    /// Every kind of step: what it recorded is marked, all the rest isn't. The text is the one
+    /// that the steps show.
     #[test]
-    fn the_text_adds_only_words_that_adds_knows() {
-        let message = json!({"reasoning": "R", "content": "C",
-            "tool_calls": [{"function": {"name": "N", "arguments": "A"}}]});
-        let reply = json!({"request": {"model": "M"},
-            "response": {"choices": [{"message": message}], "error": "E"}});
-        let full = json!({"name": "N", "args": "A", "error": "E", "to": "T", "note": "X",
-            "text": "X", "task": "X", "summary": "X", "task_id": "X"});
-        let payloads = [json!({}), reply, full];
+    fn what_a_step_recorded_is_marked_and_nothing_else() {
+        let full = json!({"name": "NNN", "args": "NNN", "result": "NNN", "to": "NNN", "note": "NNN",
+            "text": "NNN", "task": "NNN", "summary": "NNN"});
         for kind in EventKind::ALL {
-            // The other kinds show their payload as it is.
-            let payloads = payloads.iter().filter(|p| {
-                let shows_all =
-                    shown(&event(1, None, *kind, json!({"k": 1}))).ends_with("{\"k\":1}");
-                !shows_all || p.as_object().is_some_and(|o| o.is_empty())
-            });
-            for payload in payloads {
-                let text = shown(&event(1, Some("a"), *kind, payload.clone())).to_lowercase();
-                let rest: Vec<&str> = text.split_whitespace().filter(|w| !adds(w)).collect();
-                let long = |w: &str| w.chars().filter(|c| c.is_alphanumeric()).count() > 2;
-                assert!(!rest.iter().any(|w| long(w)), "{rest:?} of {text}");
-            }
+            let e = event(1, Some("a"), *kind, full.clone());
+            let text: String = shown(&e).into_iter().map(|(c, _)| c).collect();
+            assert_eq!(format!("#1 [a] {text}"), render(&e, Detail::Whole));
+            let (recorded, ours) = parts(*kind, full.clone());
+            assert!(!ours.contains("NNN"), "{ours}");
+            assert!(
+                *kind == EventKind::ModelCall
+                    || *kind == EventKind::RunStart
+                    || recorded.contains("NNN"),
+                "{kind:?}"
+            );
+            let (recorded, _) = parts(*kind, json!({}));
+            let words = recorded.trim_matches(['|', '{', '}']);
+            assert_eq!(words, "", "{kind:?} recorded nothing");
         }
-        assert!(!adds("refund") && !adds("{\"ok\":true}"));
+    }
+
+    #[test]
+    fn a_model_calls_model_is_ours_and_its_words_are_recorded() {
+        let message = json!({"reasoning": "RRR", "content": "CCC",
+            "tool_calls": [{"function": {"name": "TTT", "arguments": "AAA"}}]});
+        let call = json!({"request": {"model": "MMM"},
+            "response": {"choices": [{"message": message}], "error": "EEE"}});
+        let (recorded, ours) = parts(EventKind::ModelCall, call);
+        for said in ["RRR", "CCC", "TTT", "AAA", "EEE"] {
+            assert!(recorded.contains(said) && !ours.contains(said), "{said}");
+        }
+        assert!(ours.contains("MMM") && !recorded.contains("MMM"));
+        // A mark in a recorded text can't end its part, or start one in ours.
+        let (recorded, ours) = parts(EventKind::Reasoning, json!({"text": "a\u{2}b\u{1}c"}));
+        assert!(recorded.ends_with("abc") && ours.ends_with("|||"));
     }
 
     /// A cut value says how much is missing; the whole step has it all.

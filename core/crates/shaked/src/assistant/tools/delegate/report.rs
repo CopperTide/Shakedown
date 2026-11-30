@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::super::diagnosis::{
-    common, in_a_value, list, not_about, plain, proves_nothing, quote_problem, says_nothing, step,
-    strict, text, ONLY_IDS,
+    common, in_a_value, list, not_about, parts_prove_nothing, plain, proves_nothing, quote_problem,
+    recorded, says_nothing, step, strict, text, ONLY_IDS,
 };
 use crate::{
     library::Library, ops::docs_ops::library, ops::OpCtx, text::percent_encoded, trace::Trace,
@@ -103,6 +103,9 @@ pub struct Quote {
     /// True when it holds but is in many of the run's steps, and the claim is about it.
     #[serde(skip_deserializing, skip_serializing_if = "is_false")]
     pub common: bool,
+    /// What it has of the step's record, when it holds.
+    #[serde(skip)]
+    recorded: Vec<String>,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -212,11 +215,12 @@ async fn mark_steps(ctx: &OpCtx<'_>, claims: &mut [Claim]) {
 
 /// Whether `q` holds in its step of `trace`: there, saying something, and specific to it, or
 /// common and what `claim` is about.
-fn in_step(trace: &Result<Trace, String>, q: &Quote, claim: &str) -> Placed {
+fn in_step(trace: &Result<Trace, String>, q: &mut Quote, claim: &str) -> Placed {
     let trace = trace.as_ref().map_err(Clone::clone)?;
     if let Some(why) = quote_problem(trace, q.step, &q.quote) {
         return Err(why);
     }
+    q.recorded = recorded(trace, q.step, &q.quote);
     let common = common(trace, &q.quote);
     if let Some(why) = common.and_then(|c| not_about(claim, &q.quote, c)) {
         return Err(why);
@@ -346,14 +350,16 @@ fn longest_list(v: &Value) -> &[Value] {
 
 impl Claim {
     /// Verified when it has evidence of any kind, every quote holds, and one of them proves
-    /// something alone ([`proves_nothing`]).
+    /// something alone ([`proves_nothing`]; of a step's quote, only what the step recorded).
     fn settle(&mut self) {
-        let steps = self.evidence.iter().map(|q| (&q.problem, &q.quote));
-        let docs = self.docs.iter().map(|q| (&q.problem, &q.quote));
-        let results = self.results.iter().map(|q| (&q.problem, &q.quote));
+        let steps = (self.evidence.iter())
+            .map(|q| (&q.problem, parts_prove_nothing(&self.claim, &q.recorded)));
+        let nothing = |quote: &str| proves_nothing(&self.claim, quote);
+        let docs = self.docs.iter().map(|q| (&q.problem, nothing(&q.quote)));
+        let results = self.results.iter().map(|q| (&q.problem, nothing(&q.quote)));
         let all: Vec<_> = steps.chain(docs).chain(results).collect();
         let hold = all.iter().all(|(p, _)| p.is_none());
-        let says = all.iter().any(|(_, q)| !proves_nothing(&self.claim, q));
+        let says = all.iter().any(|(_, nothing)| !nothing);
         self.verified = !all.is_empty() && hold && says;
         self.problem = match () {
             _ if all.is_empty() => Some(NO_EVIDENCE.into()),
