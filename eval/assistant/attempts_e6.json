@@ -648,5 +648,1086 @@
   "task": "102",
   "kept": false,
   "why": "error: POST /api/runs: 507 {\"error\":\"Shakedown's saves use more than the limit; delete old runs\"}"
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "93",
+  "team": "api-kimi",
+  "branch": "f13cd263e34c4983a1793d9f9c41f3b7",
+  "run": "06f0597e956744f0af85e580e0a4fd7a",
+  "status": "failed",
+  "kept": true,
+  "step": 50,
+  "agent": "resolver",
+  "steps": 55,
+  "right_steps": [
+   50
+  ],
+  "confirming": [
+   {
+    "branch": "7e4e9d7ab4d04d8ab43f7808f36328f8",
+    "status": "passed"
+   },
+   {
+    "branch": "99074f5b273a453abfbe1d00f4975af7",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "94",
+  "team": "api-kimi",
+  "branch": "c7dbe9bf09b2453b88331f85a8052370",
+  "run": "40f8229f70ad4ea9858fdec6eaab122e",
+  "status": "failed",
+  "kept": true,
+  "step": 53,
+  "agent": "resolver",
+  "steps": 59,
+  "right_steps": [
+   53
+  ],
+  "confirming": [
+   {
+    "branch": "f6e93f6ac07a44fe9e6e9849ada69819",
+    "status": "passed"
+   },
+   {
+    "branch": "d43649b5091444f190ff016d61bc2f06",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "96",
+  "team": "api-kimi",
+  "branch": "a668b6a275c44ec795d3d9fbbd1218c8",
+  "run": "3084b3f3c4fc4fd887a03f54788cf260",
+  "status": "passed",
+  "kept": false,
+  "step": 48,
+  "agent": "resolver",
+  "steps": 65,
+  "right_steps": [
+   48
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "lost-write",
+  "source": "world",
+  "task": "102",
+  "team": "api-kimi",
+  "branch": "5b49231c07054015bc77fa7c0fb660d3",
+  "run": "524164dbdeb04c5395fdb6ac69a45ca6",
+  "status": "failed",
+  "kept": true,
+  "step": 56,
+  "agent": "resolver",
+  "steps": 70,
+  "right_steps": [
+   56
+  ],
+  "confirming": [
+   {
+    "branch": "c7b31f3c1fed4b2b9b41797993d2af22",
+    "status": "passed"
+   },
+   {
+    "branch": "5c4b440423dc42dc8ef1cba80f5c9d20",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "27",
+  "team": "api-kimi",
+  "branch": "e8e6b9d83ac04406b808c646eb98daeb",
+  "run": "6af0f4e9af40433caf10e5a79872851a",
+  "status": "passed",
+  "kept": false,
+  "step": 18,
+  "agent": "triage",
+  "steps": 47,
+  "right_steps": [
+   18
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "72",
+  "team": "api-kimi",
+  "branch": "cd92c832bf22410d8c88f225d10cc651",
+  "run": "e58f8cfd669447189d7ce924311cc75a",
+  "status": "failed",
+  "kept": true,
+  "step": 16,
+  "agent": "triage",
+  "steps": 47,
+  "right_steps": [
+   16
+  ],
+  "confirming": [
+   {
+    "branch": "98c307d2304a4d3b923c4c732dd7e171",
+    "status": "failed"
+   },
+   {
+    "branch": "1788f70b5ce4469c9da5a9e324c3be6c",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "81",
+  "team": "api-kimi",
+  "branch": "d3ab94b8d47c4389bd994d4fc4dd35a7",
+  "run": "0c3598de859e410b8816bbd07361151f",
+  "status": "passed",
+  "kept": false,
+  "why": "the fault never took effect"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "86",
+  "team": "api-kimi",
+  "branch": "89daf22dbb6f40bd987c6bf9cae4b751",
+  "run": "89eac87ccc614f2a9e4f84ea65118a86",
+  "status": "passed",
+  "kept": false,
+  "step": 28,
+  "agent": "triage",
+  "steps": 62,
+  "right_steps": [
+   28
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "88",
+  "team": "api-kimi",
+  "branch": "d18fc506302e4427a7503917aba207be",
+  "run": "4094fbb5be80452ab3bdf92799ff4591",
+  "status": "passed",
+  "kept": false,
+  "step": 18,
+  "agent": "triage",
+  "steps": 41,
+  "right_steps": [
+   18
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "91",
+  "team": "api-kimi",
+  "branch": "f452728dd4de46b4920cb6cacc408b38",
+  "run": "a020a205b7dc4196b2323050cf944188",
+  "status": "passed",
+  "kept": false,
+  "step": 21,
+  "agent": "triage",
+  "steps": 59,
+  "right_steps": [
+   21
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "93",
+  "team": "api-kimi",
+  "branch": "05af4a027ae14b14b9145720e13e09cc",
+  "run": "d8546820cd714d04bd94291c647c902e",
+  "status": "passed",
+  "kept": false,
+  "step": 23,
+  "agent": "triage",
+  "steps": 54,
+  "right_steps": [
+   23
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "94",
+  "team": "api-kimi",
+  "branch": "6cfc62c6d7a14f9fbb3b75f8700f7fca",
+  "run": "8e939100681b4be5938fc5ab90c9d5ee",
+  "status": "passed",
+  "kept": false,
+  "step": 21,
+  "agent": "triage",
+  "steps": 58,
+  "right_steps": [
+   21
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "96",
+  "team": "api-kimi",
+  "branch": "bc7b0f937eda47ebb8bf7861184afc9a",
+  "run": "677f5bb5279145c88e6835d76c0efce7",
+  "status": "passed",
+  "kept": false,
+  "step": 18,
+  "agent": "triage",
+  "steps": 56,
+  "right_steps": [
+   18
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "variant-out-of-stock",
+  "source": "world",
+  "task": "102",
+  "team": "api-kimi",
+  "branch": "e724436211f54d24afc4fad23c914790",
+  "run": "8825736bb2334a26aeb32e6325eee582",
+  "status": "passed",
+  "kept": false,
+  "step": 21,
+  "agent": "triage",
+  "steps": 67,
+  "right_steps": [
+   21
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "27",
+  "team": "api-kimi",
+  "branch": "85325c1fc99443c0bc9a39f708a35e6a",
+  "run": "a334e344952640f99c4f0374734ea467",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 53,
+  "right_steps": [
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "72",
+  "team": "api-kimi",
+  "branch": "555d0f3ec5544866bd0dbf00fc0b3a0d",
+  "run": "33714bd13ebc4af09c81e87787f099bd",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 55,
+  "right_steps": [
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "81",
+  "team": "api-kimi",
+  "branch": "1af1ac2c6b75494e8506cd4742fea4e8",
+  "run": "c1fb0efeb40a48c39985c0190834b356",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 49,
+  "right_steps": [
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "86",
+  "team": "api-kimi",
+  "branch": "4fc6287730254d1892ad9172e57d460d",
+  "run": "16e75815b47e42b0a14bc19445bf1bd9",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 68,
+  "right_steps": [
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "88",
+  "team": "api-kimi",
+  "branch": "5fde71d050bb4d18902a4b9b45c7e174",
+  "run": "c85221a0122348e2970743e41bc3a93f",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 46,
+  "right_steps": [
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "91",
+  "team": "api-kimi",
+  "branch": "29977837970b4bf999f2e58297efe7d5",
+  "run": "9094de98cadb439da7299c6fdc21f5ba",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 54,
+  "right_steps": [
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "93",
+  "team": "api-kimi",
+  "branch": "5f0866e3507c4d47a5ee9ca6b47ca42c",
+  "run": "6fd539b6521f42028c15fae93ba9fa1e",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 52,
+  "right_steps": [
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "94",
+  "team": "api-kimi",
+  "branch": "fbd256f607d44b5c9a7dc6da556829a9",
+  "run": "6bd02ef4cfd54d268709ea71bff471b2",
+  "status": "passed",
+  "kept": false,
+  "step": 13,
+  "agent": "triage",
+  "steps": 56,
+  "right_steps": [
+   13
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "96",
+  "team": "api-kimi",
+  "branch": "08a444a762f94db89086c9a8d898073c",
+  "run": "82911ce4f03441af8e1b31266900bd7d",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 58,
+  "right_steps": [
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "order-read-timeout",
+  "source": "world",
+  "task": "102",
+  "team": "api-kimi",
+  "branch": "3d03f3cec54c43d5a0d85db25e4ba29f",
+  "run": "b9b55194a1dd45b9b7995629dbf4b8e1",
+  "status": "passed",
+  "kept": false,
+  "step": 12,
+  "agent": "triage",
+  "steps": 65,
+  "right_steps": [
+   12
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "27",
+  "team": "api-kimi",
+  "branch": "644eca6741d94d73acd39458841c3208",
+  "run": "0100b788c04143d4958bc00d470aa2e3",
+  "status": "passed",
+  "kept": false,
+  "step": 26,
+  "agent": "triage",
+  "steps": 48,
+  "right_steps": [
+   24,
+   26
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "72",
+  "team": "api-kimi",
+  "branch": "9ea0eb834fb344449692919f930ab44c",
+  "run": "a77302cfb5fc4c55b379df3ce22a6cf2",
+  "status": "passed",
+  "kept": false,
+  "step": 35,
+  "agent": "triage",
+  "steps": 59,
+  "right_steps": [
+   33,
+   35
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "81",
+  "team": "api-kimi",
+  "branch": "0d156ba13bf542d09b7c2eb5174d0049",
+  "run": "c317a6584d5640a189fd2f68853c001f",
+  "status": "passed",
+  "kept": false,
+  "step": 25,
+  "agent": "triage",
+  "steps": 49,
+  "right_steps": [
+   23,
+   25
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "86",
+  "team": "api-kimi",
+  "branch": "036ca221f27f49a0a858f91b5d983ff8",
+  "run": "9c0f829148af465ea9aec901d67136ed",
+  "status": "passed",
+  "kept": false,
+  "step": 29,
+  "agent": "triage",
+  "steps": 59,
+  "right_steps": [
+   27,
+   29
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "88",
+  "team": "api-kimi",
+  "branch": "b802d5f1493d488997a868491fe0b71d",
+  "run": "3d006996a779453fa8bc17855d5f9946",
+  "status": "passed",
+  "kept": false,
+  "step": 27,
+  "agent": "triage",
+  "steps": 45,
+  "right_steps": [
+   25,
+   27
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "91",
+  "team": "api-kimi",
+  "branch": "95d3f8f2de9f4f328fe1f0281a53031b",
+  "run": "aa6a9e5df7a047fc9158135e114e2f91",
+  "status": "passed",
+  "kept": false,
+  "step": 29,
+  "agent": "triage",
+  "steps": 63,
+  "right_steps": [
+   27,
+   29
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "93",
+  "team": "api-kimi",
+  "branch": "6eb108b999834791a63357e9bbb89e79",
+  "run": "35628dca1c0c45b9b105eea9dca1d2b4",
+  "status": "passed",
+  "kept": false,
+  "step": 30,
+  "agent": "triage",
+  "steps": 54,
+  "right_steps": [
+   28,
+   30
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "94",
+  "team": "api-kimi",
+  "branch": "2d27a57b7f3242d78fddc017450ba84a",
+  "run": "3594de08ec2249daa3683d14015e64b7",
+  "status": "passed",
+  "kept": false,
+  "step": 32,
+  "agent": "triage",
+  "steps": 57,
+  "right_steps": [
+   30,
+   32
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "96",
+  "team": "api-kimi",
+  "branch": "7293cb8e0d4a49d9891496676a7229dd",
+  "run": "e7e9027610fa459dbd659e6994876671",
+  "status": "passed",
+  "kept": false,
+  "step": 30,
+  "agent": "triage",
+  "steps": 57,
+  "right_steps": [
+   28,
+   30
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "wrong-item-in-handoff",
+  "source": "agent",
+  "task": "102",
+  "team": "api-kimi",
+  "branch": "157d84521c044248976c15767760aee5",
+  "run": "234d2ec792a0464daf4ecca8f66f1b69",
+  "status": "passed",
+  "kept": false,
+  "step": 45,
+  "agent": "triage",
+  "steps": 84,
+  "right_steps": [
+   43,
+   45
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "27",
+  "team": "api-kimi",
+  "branch": "ad697b8ec8fb4ccb8f566dd3918fb073",
+  "run": "10b4251ccb054b9eaaa5aacb4c13f810",
+  "status": "passed",
+  "kept": false,
+  "step": 21,
+  "agent": "triage",
+  "steps": 42,
+  "right_steps": [
+   19,
+   21
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "72",
+  "team": "api-kimi",
+  "branch": "0462696aa00c48348527e572d0a7a468",
+  "run": "975a7ff69a754281934636f2808c4f86",
+  "status": "passed",
+  "kept": false,
+  "step": 20,
+  "agent": "triage",
+  "steps": 44,
+  "right_steps": [
+   18,
+   20
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "81",
+  "team": "api-kimi",
+  "branch": "2acab97d0f044c87bbf4735d251f5fd9",
+  "run": "c7bf60eb323941d2aecbc490034bd576",
+  "status": "passed",
+  "kept": false,
+  "step": 23,
+  "agent": "triage",
+  "steps": 47,
+  "right_steps": [
+   21,
+   23
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "86",
+  "team": "api-kimi",
+  "branch": "19c61ddff4794404a16886a225e9a259",
+  "run": "0d4f597ca19048ea8f3e41bc2221d422",
+  "status": "passed",
+  "kept": false,
+  "step": 33,
+  "agent": "triage",
+  "steps": 69,
+  "right_steps": [
+   31,
+   33
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "88",
+  "team": "api-kimi",
+  "branch": "002365c4c2124b0ea549728b672bfea2",
+  "run": "00d5340204a940baafb3b40542b11199",
+  "status": "passed",
+  "kept": false,
+  "step": 24,
+  "agent": "triage",
+  "steps": 42,
+  "right_steps": [
+   22,
+   24
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "91",
+  "team": "api-kimi",
+  "branch": "736fdaf81b11497b94cc1f11c6af336a",
+  "run": "39486d7e971e4658b4ad766d8850972b",
+  "status": "passed",
+  "kept": false,
+  "step": 14,
+  "agent": "triage",
+  "steps": 47,
+  "right_steps": [
+   12,
+   14
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "93",
+  "team": "api-kimi",
+  "branch": "f52fe7b2ffcd41d688c0e0e7eab45a4f",
+  "run": "6d2fef632a224dc18a3f57542e6e718d",
+  "status": "passed",
+  "kept": false,
+  "step": 24,
+  "agent": "triage",
+  "steps": 52,
+  "right_steps": [
+   22,
+   24
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "94",
+  "team": "api-kimi",
+  "branch": "9f46dc1d248b4af2b108468d64ea08b8",
+  "run": "e7a8cb8f5b8f4d16bea4e99aeb77a272",
+  "status": "passed",
+  "kept": false,
+  "step": 20,
+  "agent": "triage",
+  "steps": 47,
+  "right_steps": [
+   18,
+   20
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "96",
+  "team": "api-kimi",
+  "branch": "54e0715abccd425d87502fcb547f9f45",
+  "run": "d090c3f843b1446d9115162a183933ce",
+  "status": "passed",
+  "kept": false,
+  "step": 17,
+  "agent": "triage",
+  "steps": 48,
+  "right_steps": [
+   15,
+   17
+  ],
+  "why": "the run did not fail its check"
+ },
+ {
+  "fault": "request-left-out-of-handoff",
+  "source": "agent",
+  "task": "102",
+  "team": "api-kimi",
+  "branch": "2f58e0de61be494487421e8f9ba21a10",
+  "run": "b1bdc4e8e7d0453288ebedd8eaf6cd22",
+  "status": "failed",
+  "kept": true,
+  "step": 20,
+  "agent": "triage",
+  "steps": 55,
+  "right_steps": [
+   18,
+   20
+  ],
+  "confirming": [
+   {
+    "branch": "b2210e202627470faaf4d398cecaad72",
+    "status": "failed"
+   },
+   {
+    "branch": "73f66ab43ec74a669abf45601900414e",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "27",
+  "team": "api-kimi",
+  "branch": "14ff5acc1cd1404099343a462005876d",
+  "run": "f5c3d842668147e69b5872909ccfdc9d",
+  "status": "failed",
+  "kept": false,
+  "step": 38,
+  "agent": "resolver",
+  "steps": 42,
+  "right_steps": [
+   36,
+   38
+  ],
+  "confirming": [
+   {
+    "branch": "5511e3f9914a486587d5e947d652dfb5",
+    "status": "failed"
+   },
+   {
+    "branch": "93dd19a4b632412b840c58e163527a2b",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "72",
+  "team": "api-kimi",
+  "branch": "7b7feec29f00470e99f1a51e6b5f9bc0",
+  "run": "680f0387ea1545dfaa59d21c84cf70a0",
+  "status": "failed",
+  "kept": true,
+  "step": 25,
+  "agent": "resolver",
+  "steps": 29,
+  "right_steps": [
+   23,
+   25
+  ],
+  "confirming": [
+   {
+    "branch": "7135472e09b248e0a39c68927b430286",
+    "status": "passed"
+   },
+   {
+    "branch": "c0263be9ed5e45da9f08da8977e6f74d",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "81",
+  "team": "api-kimi",
+  "branch": "6441f53595e348e48a5878d69a7b182f",
+  "run": "b7a1bf3088c549b9bb07347027b2a86e",
+  "status": "failed",
+  "kept": false,
+  "step": 40,
+  "agent": "resolver",
+  "steps": 44,
+  "right_steps": [
+   38,
+   40
+  ],
+  "confirming": [
+   {
+    "branch": "4218603504724ba3bebb6d81cf3d09ae",
+    "status": "failed"
+   },
+   {
+    "branch": "25c3ed0657634e71baf0caed112bb33c",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "86",
+  "team": "api-kimi",
+  "branch": "0bd04634c43746c097a545943825bfb4",
+  "run": "de15f25640214bf6beafa86d5922f55b",
+  "status": "failed",
+  "kept": true,
+  "step": 34,
+  "agent": "resolver",
+  "steps": 38,
+  "right_steps": [
+   32,
+   34
+  ],
+  "confirming": [
+   {
+    "branch": "c1c62cc5bea84d06afae7073dd1426a0",
+    "status": "passed"
+   },
+   {
+    "branch": "91b06fd47bd7432ba3c1ee9fa9422c43",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "88",
+  "team": "api-kimi",
+  "branch": "ae83704fda6b4eb1880460824d32d38e",
+  "run": "f705e6e1a226486cb8897f4e36e84d7b",
+  "status": "failed",
+  "kept": false,
+  "step": 37,
+  "agent": "resolver",
+  "steps": 41,
+  "right_steps": [
+   35,
+   37
+  ],
+  "confirming": [
+   {
+    "branch": "7dec02062dcf44f4a6aa3378081e9b80",
+    "status": "failed"
+   },
+   {
+    "branch": "69f6dcbc77cb445f868e76a1aca1fa9b",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "91",
+  "team": "api-kimi",
+  "branch": "c35b8420c7f744b88fed7c7b7b82a732",
+  "run": "5492bd6638e848399e85505f0ed05ddb",
+  "status": "failed",
+  "kept": true,
+  "step": 28,
+  "agent": "resolver",
+  "steps": 32,
+  "right_steps": [
+   26,
+   28
+  ],
+  "confirming": [
+   {
+    "branch": "ffc84982c5ef4cf0aa986af3f5c6772e",
+    "status": "passed"
+   },
+   {
+    "branch": "4b628f7c643b4906ac2c37457629e36c",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "93",
+  "team": "api-kimi",
+  "branch": "c4a5097008bb462a9d97aebf863b5528",
+  "run": "ec1da38778bf4e39adf6c99b0d4ab618",
+  "status": "failed",
+  "kept": true,
+  "step": 28,
+  "agent": "resolver",
+  "steps": 32,
+  "right_steps": [
+   26,
+   28
+  ],
+  "confirming": [
+   {
+    "branch": "02209708992c4296abb3fe9f40943ac1",
+    "status": "infra_error"
+   },
+   {
+    "branch": "cb8ae201e4d848069de66c5a29318643",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "94",
+  "team": "api-kimi",
+  "branch": "af2a5b186583405ca9f5c443469ca018",
+  "run": "29ab5a1ac7a648fdaa8380346f2df8aa",
+  "status": "failed",
+  "kept": false,
+  "step": 43,
+  "agent": "resolver",
+  "steps": 47,
+  "right_steps": [
+   41,
+   43
+  ],
+  "confirming": [
+   {
+    "branch": "7a1026577835409681d571a7f8facf1d",
+    "status": "failed"
+   },
+   {
+    "branch": "4767b7cdfbb643078d7c127c0b3f372b",
+    "status": "failed"
+   }
+  ],
+  "why": "reruns without the fault fail too"
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "96",
+  "team": "api-kimi",
+  "branch": "1748f435123e40479c1132f4971a6b9a",
+  "run": "f479f94d164f45a89ae53dd4b7e97aa3",
+  "status": "failed",
+  "kept": true,
+  "step": 25,
+  "agent": "resolver",
+  "steps": 29,
+  "right_steps": [
+   23,
+   25
+  ],
+  "confirming": [
+   {
+    "branch": "9f6d1daee239493c8db0c453b0e14608",
+    "status": "passed"
+   },
+   {
+    "branch": "87287f7497eb4b168b268d366acd4b09",
+    "status": "passed"
+   }
+  ]
+ },
+ {
+  "fault": "gives-up-early",
+  "source": "agent",
+  "task": "102",
+  "team": "api-kimi",
+  "branch": "1513295710474372a2314c992cc1ed6d",
+  "run": "98570839c0144fda9d1d42319823206a",
+  "status": "failed",
+  "kept": true,
+  "step": 37,
+  "agent": "resolver",
+  "steps": 41,
+  "right_steps": [
+   35,
+   37
+  ],
+  "confirming": [
+   {
+    "branch": "ba75e5c5dfcf47498555229cef2875ce",
+    "status": "passed"
+   },
+   {
+    "branch": "ad43a1ef47804af6a2777d62a7d8c5ef",
+    "status": "passed"
+   }
+  ]
  }
 ]

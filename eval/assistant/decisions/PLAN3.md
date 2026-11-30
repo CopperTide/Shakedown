@@ -89,3 +89,12 @@ case). What I do about it:
   new attempt counts, whatever it shows. The first run isn't used.
 - A model has only one script at a time. No decision model has been asked anything in this
   experiment.
+
+**30 Nov, after all runs and before any decision model was asked:** every attempt without a result was
+made again. Each model now has exactly one result for each of its 70 fault and task pairs. The 114
+error rows stay in the files. Kept: 17 cases for Kimi (9 lost writes, 6 gives-up-early, 1
+variant-out-of-stock and 1 request-left-out-of-handoff) and 8 for Hydrogen (7 lost writes, 1 gives-up-early).
+In the 13 other failed runs, both reruns without the fault failed too. All of them were
+gives-up-early. One confirming rerun ended with an infrastructure error (Kimi, `gives-up-early`, task 93).
+The other one passed, so its case is kept by the rule. Only two cases have a fault away from a write,
+so **test B will have too few cases** (8 were needed).
