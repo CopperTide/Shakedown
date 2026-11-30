@@ -106,7 +106,8 @@
   turns this off. This notice, and the one for a switch of provider, name the model in `switched: {tier, model}`.
   One model's thinking is never sent to another, and Claude that takes over mid-answer gets the open calls and
   results as words, so no call is left without the thinking that made it.
-- **A question's $3.00 holds before each call, and it always gets its last answer.** Every model call of the
+- **A question's $3.00 holds before each call, and it gets its last answer (one known exception is in
+  [docs/assistant.md](docs/assistant.md)).** Every model call of the
   answer, its routers, the summary of a long chat, its subagents and the helpers that read runs first holds the
   most it can cost from the question's total, in one step. What the cache can still hold is priced as a read. The
   answer keeps back its last call at the dearest model it may use, and that call is made without the last results
