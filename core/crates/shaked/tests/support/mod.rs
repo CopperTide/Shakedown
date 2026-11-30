@@ -6,6 +6,7 @@
 pub mod app;
 pub mod driven;
 pub mod fake_apis;
+pub mod fake_claude;
 pub mod fake_decisions;
 pub mod fake_llm;
 pub mod fake_prices;

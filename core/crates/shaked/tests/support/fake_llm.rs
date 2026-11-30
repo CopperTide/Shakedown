@@ -12,6 +12,7 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
 
+use super::fake_claude::FakeClaude;
 use super::fake_decisions::Decisions;
 use super::fake_prices::Prices;
 
@@ -36,7 +37,7 @@ pub struct FakeLlm {
     /// Its lists of the hosts of a model and their prices; in none of the above either.
     pub prices: Prices,
     /// The status Claude's own API (`/v1/messages`) answers with, for [`fake_streaming_llm`]:
-    /// 401 until it is set.
+    /// 401 until it is set. [`fake_streaming_llm_and_claude`] doesn't use it.
     pub claude: Arc<AtomicU16>,
     _stop: oneshot::Sender<()>,
 }
@@ -163,12 +164,6 @@ async fn answer(State(s): State<Script>, headers: HeaderMap, Json(body): Json<Va
 /// (`/v1/messages`) refuses the key (401), as a provider does before it runs the model, or
 /// fails with the status [`FakeLlm::claude`] is set to.
 pub async fn fake_streaming_llm(answers: Vec<(u16, Value)>) -> FakeLlm {
-    let seen = Arc::new(Mutex::new(vec![]));
-    let script = Script {
-        answers: Arc::new(Mutex::new(answers)),
-        seen: seen.clone(),
-    };
-    let answers = script.answers.clone();
     let claude = Arc::new(AtomicU16::new(401));
     let status = claude.clone();
     let refused = move || async move {
@@ -178,10 +173,36 @@ pub async fn fake_streaming_llm(answers: Vec<(u16, Value)>) -> FakeLlm {
         // Tried again at once, so a test doesn't wait out the backoff.
         (status, [("retry-after", "0")], Json(error))
     };
+    let messages = Router::new().route("/v1/messages", post(refused));
+    serve_streaming(answers, messages, claude).await
+}
+
+/// [`fake_streaming_llm`] with Claude's own API served by `claude`, which keeps its own requests
+/// ([`FakeClaude::seen`]); [`FakeLlm::seen`] has the others.
+pub async fn fake_streaming_llm_and_claude(
+    answers: Vec<(u16, Value)>,
+    claude: &FakeClaude,
+) -> FakeLlm {
+    let unused = Arc::new(AtomicU16::new(401));
+    serve_streaming(answers, claude.router(), unused).await
+}
+
+/// A server streaming `answers` at `…/chat/completions`, with `messages` at `…/messages`.
+async fn serve_streaming(
+    answers: Vec<(u16, Value)>,
+    messages: Router,
+    claude: Arc<AtomicU16>,
+) -> FakeLlm {
+    let seen = Arc::new(Mutex::new(vec![]));
+    let script = Script {
+        answers: Arc::new(Mutex::new(answers)),
+        seen: seen.clone(),
+    };
+    let answers = script.answers.clone();
     let app = Router::new()
         .route("/v1/chat/completions", post(stream_answer))
-        .route("/v1/messages", post(refused))
-        .with_state(script);
+        .with_state(script)
+        .merge(messages);
     serve_with(app, seen, answers, claude).await
 }
 
