@@ -1,0 +1,56 @@
+# Decision models, second experiment: plan
+
+Written on 30 Nov 2026 before any of its runs were made. Git's commit time shows when. Experiment 1
+(PLAN.md, RESULTS.md) showed no real gain over "last write first". Looking at each kind of fault
+afterwards, its questions found 2 of the 3 faults away from a write, and the rule found none.
+That pattern was found after the fact, so it's only a guess. This experiment tests it.
+
+## New data
+
+- **New failed runs** from `make_cases.py` (`CASES_SET=_e4`, `CASES_TASKS` = all 10 tasks, team
+  `api-sonnet`), for five faults that aren't a lost write: `wrong-item-in-handoff`,
+  `request-left-out-of-handoff` (new), `order-read-timeout`, `stale-order-status` and
+  `variant-out-of-stock`. A case is kept by the same rule as before: the fault took effect, the
+  run failed, and at least one of two reruns without the fault passed. Every attempt is recorded
+  in `attempts_e4.json`. No case is dropped for any other reason. `gives-up-early` isn't
+  included, because its transfer tool counts as a write for the rule.
+- **Passed runs from the start** (`make_passed.py`, 2 per task). They are no forks, so where they
+  first differ from a failed run doesn't give the planted step away.
+- **Held-out** is every new case on tasks 81, 86, 88, 91, 93, 94 and 96. Cases of 81, 86 and 96
+  are new tasks. Tasks 88, 91, 93 and 94 were in experiment 1's held-out set, and I have seen its
+  results. The runs are new, and nothing in C1 or the rule was changed after those results. Both
+  groups will be reported, also apart. **Development** is the 7 old development cases and new cases
+  on tasks 27, 72 and 102.
+- **If fewer than 8 held-out cases are kept**, test 1 is still run and reported, but it is called
+  "too few cases" whatever it shows.
+
+## Test 1 (the main one): do C1's questions find faults that aren't at a write?
+
+- **Method:** C1 with Jev, unchanged from experiment 1 (3 seeds). **Baseline:** `last_write`,
+  unchanged. **Metric:** recall@3 on the held-out new cases, paired by case, seeds averaged.
+- **A real gain:** a difference of at least +0.20 and a 95% range (drawing whole tasks) above 0.
+  Otherwise: "no real gain shown".
+- **What it can't say:** these faults were chosen because the rule can't find them easily. A win
+  means "better on faults away from a write", never "better on all failures". The table of all
+  faults in experiment 1 must be shown next to it.
+
+## Test 2: does a passed run of the same task help?
+
+- **E1 (new):** C1's questions about the failed run, with an independent passed run of the same
+  task and team in the state, and a note: "`passed_run` is another run of the same task by the same
+  team, which passed. Not every difference matters." The wording will be fixed on development, and
+  at most two wordings may be tried.
+- **Compare:** E1 with C1, both with Jev on the same cases, only where an independent match exists.
+  **Metric:** recall@1. The bar for a real gain is the same. B (design A with the passed run,
+  version B1, unchanged) is description only.
+- The chosen wording goes into `second_comparison.json` and is committed **before** any
+  held-out call. Nothing else may be tuned.
+
+## Costs and limits
+
+- Runs: at most about $12 in all (Anthropic, each run limited to $0.50).
+- Decision models: under $0.50. The $5 limit from experiment 1 still counts for everything.
+- Labels, the leak test and the rule about who may read labels stay as in PLAN.md. The new cases
+  go into their own trace file, and experiment 1's files aren't rebuilt.
+- The risks in PLAN.md still hold, above all: few tasks, planted faults, short runs, and questions
+  written with faults like ours in mind.
