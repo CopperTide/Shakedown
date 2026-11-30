@@ -69,7 +69,7 @@ def outside(view):
 
 
 def state_of(item):
-    return {"state": item["state"], "outcome": item.get("outcome"), "approved": bool(item.get("approval"))}
+    return {"state": item["state"], "outcome": item.get("outcome"), "had_a_card": bool(item.get("approval"))}
 
 
 def check(name, question, allow, judge, **how):

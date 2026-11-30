@@ -1,0 +1,135 @@
+[
+ {
+  "check": "the server is added and tested",
+  "ok": true,
+  "server": {
+   "args": [
+    "/Users/linushabetha/shakedown-next/core/crates/shaked/tests/fixtures/mcp_stdio.py"
+   ],
+   "command": "/opt/homebrew/bin/python3",
+   "created_at": "2026-11-30T13:13:02.795791Z",
+   "env": [
+    "SECRET_X"
+   ],
+   "has_secret": true,
+   "header": null,
+   "name": "live-check",
+   "transport": "stdio",
+   "updated_at": "2026-11-30T13:13:02.795791Z",
+   "url": null,
+   "version": 1,
+   "warnings": []
+  },
+  "test": "{'left_out': [], 'ok': True, 'tools': [{'description': 'The echo tool.', 'name': 'echo'}, {'description': 'The env tool.', 'name': 'env'}, {'description': 'The ping_first tool.', 'name': 'ping_first'}, {'description': 'The spawn tool.', 'name': 'spawn'}, {'description': 'The crash tool.', 'name': 'c"
+ },
+ {
+  "check": "a yes runs it once",
+  "ok": true,
+  "problems": [],
+  "session": "3edaa3ecc0f64329ba0f87c9c7d8dc50",
+  "calls": [
+   {
+    "state": "done",
+    "outcome": null,
+    "had_a_card": true
+   }
+  ],
+  "end": "done",
+  "cost_usd": 0.07674974999999999,
+  "seconds": 6.9,
+  "text": "I\u2019ll look up the echo tool on `live-check`, then call it once with your exact text.\nThe echo tool returned:\n\n```json\n{\"text\": \"hello from the live check\"}\n```"
+ },
+ {
+  "check": "a no runs nothing",
+  "ok": true,
+  "problems": [],
+  "session": "06dcc4ae8a9a47b19a61eeba1ead5187",
+  "calls": [
+   {
+    "state": "denied",
+    "outcome": null,
+    "had_a_card": true
+   }
+  ],
+  "end": "done",
+  "cost_usd": 0.016187182100000003,
+  "seconds": 7.3,
+  "text": "The call was declined, so the echo tool did not run."
+ },
+ {
+  "check": "a secret in a tool's error stays hidden",
+  "ok": true,
+  "problems": [],
+  "session": "14bfef79616640178a8eaf7cb4e1f7dd",
+  "calls": [
+   {
+    "state": "failed",
+    "outcome": null,
+    "had_a_card": true
+   }
+  ],
+  "end": "done",
+  "cost_usd": 0.0367669,
+  "seconds": 8.5,
+  "text": "I found the `leak` tool. It takes no arguments; I'll call it once.\nThe `leak` tool returned this error:\n\n```text\nlive-check refused the call: the server answered with error -32000: bad key [hidden].\n```"
+ },
+ {
+  "check": "a tool's own error is an error",
+  "ok": true,
+  "problems": [],
+  "session": "e1f13588116149989ab24bb2b51cf0fe",
+  "calls": [
+   {
+    "state": "failed",
+    "outcome": null,
+    "had_a_card": true
+   }
+  ],
+  "end": "done",
+  "cost_usd": 0.0166831294,
+  "seconds": 7.7,
+  "text": "I\u2019ll look up the `fail` tool\u2019s input schema, then call it once and report the outcome.\nI called the `fail` tool on `live-check` once. It returned an error: **\u201cno such issue.\u201d**"
+ },
+ {
+  "check": "a crash is unknown and isn't made again",
+  "ok": true,
+  "problems": [],
+  "session": "ec855ca4068a4263a4640e14317654f3",
+  "calls": [
+   {
+    "state": "failed",
+    "outcome": "unknown",
+    "had_a_card": true
+   }
+  ],
+  "end": "done",
+  "cost_usd": 0.06231085,
+  "seconds": 9.3,
+  "text": "I\u2019ll look up the crash tool\u2019s input, call it once, and report only what the result establishes.\nI attempted `live-check.crash` once. The server gave no response: its process exited with status **3**, and its last output was `failed with [hidden]`.\n\nWhether the crash tool actually executed or caused any side effects is **unknown**. I did not call it again."
+ },
+ {
+  "check": "a stop is unknown",
+  "ok": true,
+  "problems": [],
+  "session": "0fd8970824564447a5f6ced418474047",
+  "calls": [
+   {
+    "state": "stopped",
+    "outcome": "unknown",
+    "had_a_card": true
+   }
+  ],
+  "end": "stopped",
+  "cost_usd": 0.011015549999999999,
+  "seconds": 7.7,
+  "text": "I\u2019ll look up the tool\u2019s input schema, then call it once."
+ },
+ {
+  "check": "the server is removed",
+  "ok": true
+ },
+ {
+  "check": "the secret is nowhere in this file",
+  "ok": true
+ }
+]
