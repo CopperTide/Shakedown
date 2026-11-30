@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 import { StatusMark } from '@/components/ui/status';
 import { cn } from '@/lib/cn';
@@ -24,6 +25,19 @@ function Zone({ z, height }: { z: ZoneBox; height: number }) {
   );
 }
 
+/** A flow's label on its arrow; an abnormal one with the alert icon and its status, in the alarm colour. */
+function FlowLabel({ flow, at, fresh }: { flow: TwinFlow; at: { x: number; y: number }; fresh: boolean }) {
+  if (flow.abnormal) {
+    return (
+      <>
+        <TriangleAlert x={at.x} y={at.y - 11} width={12} height={12} className="text-alarm" aria-hidden="true" />
+        <text x={at.x + 15} y={at.y} className="fill-alarm text-xs font-semibold">{`${flow.label} · ${flow.status}`}</text>
+      </>
+    );
+  }
+  return <text x={at.x} y={at.y} className={cn('text-xs', fresh ? 'fill-accent font-semibold' : 'fill-muted')}>{flow.label}</text>;
+}
+
 function Arrows({ l, fresh }: { l: TwinLayout; fresh: Set<string> }) {
   const color = (f: TwinFlow) => (f.abnormal ? 'var(--alarm)' : fresh.has(f.id) ? 'var(--accent)' : 'var(--flow-strong)');
   return (
@@ -41,7 +55,7 @@ function Arrows({ l, fresh }: { l: TwinLayout; fresh: Set<string> }) {
           strokeDasharray={a.flow.abnormal ? '6 3' : undefined} markerEnd={`url(#twin-head-${a.flow.abnormal ? 'alarm' : fresh.has(a.flow.id) ? 'accent' : 'flow'})`}>
           <title>{`${a.flow.label}: ${a.flow.status} (${a.flow.id})`}</title>
         </path>
-        {a.label && <text x={a.label.x} y={a.label.y} className={cn('text-xs', a.flow.abnormal ? 'fill-alarm font-semibold' : fresh.has(a.flow.id) ? 'fill-accent font-semibold' : 'fill-muted')}>{a.flow.abnormal ? `⚠ ${a.flow.label} · ${a.flow.status}` : a.flow.label}</text>}
+        {a.label && <FlowLabel flow={a.flow} at={a.label} fresh={fresh.has(a.flow.id)} />}
         </g>
       ))}
     </svg>

@@ -5,15 +5,13 @@ import { useState } from 'react';
 import { putItem } from '@/api/project';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions, DialogContent } from '@/components/ui/dialog';
-import { Hint } from '@/components/ui/hint';
-import { Input } from '@/components/ui/input';
 import { errorMessage } from '@/lib/errors';
 import { CREATED, track } from '@/lib/productAnalytics';
 import type { ItemKind } from '@/model/project';
 import { ID_RULE, idFor, isValidId } from './idRule';
 import { KINDS } from './kinds';
 import { TEMPLATES } from './templates';
-import { ChoiceField } from './fields';
+import { ChoiceField, FieldError, TextField } from './fields';
 import { runtimeOptions, useRuntimes } from './world/RuntimeSection';
 
 /** A new world's runtime: one of the installed ones, or none yet. */
@@ -25,7 +23,7 @@ function RuntimeChoice({ value, onChange }: { value: string; onChange: (v: strin
 /** Why `id` can't be used, or null when it can. */
 export function idProblem(kind: ItemKind, id: string, taken: string[]): string | null {
   if (!isValidId(id)) return ID_RULE;
-  if (taken.includes(id)) return `A ${KINDS[kind].one} named ${id} already exists.`;
+  if (taken.includes(id)) return `A ${KINDS[kind].one} named ${id} already exists. Choose another id.`;
   return null;
 }
 
@@ -33,11 +31,13 @@ export default function NewItemDialog({ kind, taken, onCreated }: { kind: ItemKi
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
   const [id, setId] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [runtime, setRuntime] = useState('');
   const create = async () => {
-    const problem = idProblem(kind, id, taken);
-    if (problem) { setError(problem); return; }
+    const bad = idProblem(kind, id, taken);
+    setProblem(bad);
+    if (bad) return;
     try {
       const body = TEMPLATES[kind](label);
       await putItem(kind, id, kind === 'worlds' && runtime ? { ...body, package: runtime } : body, true);
@@ -49,14 +49,14 @@ export default function NewItemDialog({ kind, taken, onCreated }: { kind: ItemKi
     }
   };
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setProblem(null); setError(null); }}>
       <Button variant="primary" onClick={() => setOpen(true)}><Plus />New {KINDS[kind].one}</Button>
       <DialogContent title={`New ${KINDS[kind].one}`}>
-        <div className="grid gap-3 px-4 py-3 text-sm">
-          <label className="grid gap-1"><span>Name</span><Input aria-label="Name" value={label} onChange={(e) => { setLabel(e.target.value); setId(idFor(e.target.value)); }} placeholder={KINDS[kind].example} /></label>
-          <label className="grid gap-1"><span><Hint hint={ID_RULE}>Id</Hint></span><Input aria-label="Id" value={id} onChange={(e) => setId(e.target.value)} className="font-mono" /></label>
+        <div className="grid gap-4 px-4 py-4 text-sm">
+          <TextField label="Name" value={label} onChange={(v) => { setLabel(v); setId(idFor(v)); }} placeholder={KINDS[kind].example} />
+          <TextField label="Id" hint={ID_RULE} mono value={id} onChange={setId} error={problem} />
           {kind === 'worlds' && <RuntimeChoice value={runtime} onChange={setRuntime} />}
-          {error && <p role="alert" className="text-alarm">{error}</p>}
+          {error && <FieldError>{error}</FieldError>}
         </div>
         <DialogActions onCancel={() => setOpen(false)} onGo={() => { void create(); }} disabled={!label.trim()} label="Create" />
       </DialogContent>

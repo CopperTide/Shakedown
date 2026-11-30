@@ -33,7 +33,7 @@ const Spacer = () => <span className="size-6 shrink-0" aria-hidden="true" />;
 const remove = (kind: ItemKind, item: ItemSummary) => <DeleteItemDialog compact kind={kind} id={item.id} label={item.label} onDeleted={() => {}} />;
 
 function Empty({ depth, children }: { depth: number; children: ReactNode }) {
-  return <li className="py-2 pr-3 text-xs text-faint" style={{ paddingLeft: 18 + depth * 24 + 30 }}>{children}</li>;
+  return <li className="py-2 pr-3 text-xs text-muted" style={{ paddingLeft: 16 + depth * 24 + 32 }}>{children}</li>;
 }
 
 function ScenarioRows({ scenario, experiments }: { scenario: ItemSummary; experiments: ItemSummary[] }) {
@@ -71,7 +71,7 @@ function GroupHeader({ group, groups, onDrop }: { group: WorldGroup; groups: str
     <div data-group={name} className={cn('flex items-center gap-2 border-b border-line bg-sunken px-4 py-2 transition-colors', over && 'bg-accent-soft')}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); onDrop(); }}>
-      <h3 className="font-display text-lg leading-tight">{name}</h3>
+      <h3 className="text-sm font-semibold">{name}</h3>
       <span className="text-xs text-faint">{group.worlds.length} world{group.worlds.length === 1 ? '' : 's'}</span>
       {group.name && <RenameGroupDialog name={group.name} count={group.worlds.length} groups={groups} />}
     </div>

@@ -2,7 +2,7 @@
 // whether each has run.
 import { CornerDownRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Card } from '@/components/ui/card';
+import { Section } from '@/components/ui/card';
 import { SaidMark } from '@/components/marks';
 import { ordered, rowOf } from '@/features/experiments/list';
 import { useRunStatuses } from '@/features/experiments/useRunStatuses';
@@ -13,11 +13,11 @@ export default function ScenarioExperiments({ experiments }: { experiments: Item
   const rows = ordered(experiments.map(rowOf));
   const n = rows.length;
   return (
-    <Card title="Experiments" description={n ? `${n} experiment${n === 1 ? '' : 's'}` : undefined}>
+    <Section title="Experiments" description={n ? `${n} experiment${n === 1 ? '' : 's'}` : undefined}>
       {n === 0
-        ? <p className="px-4 py-3 text-sm text-faint">No experiments yet.</p>
+        ? <p className="text-sm text-muted">No experiments yet.</p>
         : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
             {rows.map((r) => (
               <li key={r.id}>
                 <Link to={`/experiments/file/${r.id}`} className="flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-hover">
@@ -32,6 +32,6 @@ export default function ScenarioExperiments({ experiments }: { experiments: Item
             ))}
           </ul>
         )}
-    </Card>
+    </Section>
   );
 }

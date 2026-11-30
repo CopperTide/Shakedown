@@ -4,12 +4,10 @@ import { useState } from 'react';
 import { putWorldData } from '@/api/project';
 import { base64Of } from '@/api/runtimes';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Hint } from '@/components/ui/hint';
 import { Toggle } from '@/components/ui/toggle';
 import { errorMessage } from '@/lib/errors';
 import type { DataSource } from '@/model/project';
-import { ChoiceField, TextField } from '../fields';
+import { ChoiceField, FieldError, FieldLabel, FormSection, TextField } from '../fields';
 
 type Kind = 'file' | 'database' | 'import';
 const KINDS = [{ value: 'file', label: 'A file (upload)' }, { value: 'database', label: 'A database' }, { value: 'import', label: 'A connector import' }] as const;
@@ -35,7 +33,7 @@ function Fields({ kind, field, onFile, starts, onStarts }: {
   if (kind === 'file') {
     return (
       <>
-        <label className="grid gap-1 text-sm"><span className="text-muted"><Hint hint="JSON, CSV, YAML or text; at most 10 MiB.">File</Hint></span><input aria-label="Data file" type="file" accept={DATA_FILES} className="text-sm" onChange={(e) => onFile(e.target.files?.[0] ?? null)} /></label>
+        <label className="grid content-start gap-1"><FieldLabel hint="JSON, CSV, YAML or text; at most 10 MiB.">File</FieldLabel><input aria-label="Data file" type="file" accept={DATA_FILES} className="text-sm" onChange={(e) => onFile(e.target.files?.[0] ?? null)} /></label>
         <TextField label="Seeds connector" hint="Optional: the connector this file fills." mono placeholder="erp" {...field('seeds')} />
         <Toggle label="Every run starts from this" description="Each run's parts get the file when they start." checked={starts} onChange={onStarts} />
       </>
@@ -76,16 +74,13 @@ export default function AddDataSource({ world, taken = [], onAdd }: { world: str
   };
   const isFile = kind === 'file';
   return (
-    <Card title="Add data">
-      <div className="grid gap-3 p-4 md:grid-cols-2">
-        <ChoiceField label="Kind of data" value={kind} options={[...KINDS]} onChange={(k) => { setKind(k); setError(''); }} />
-        <Fields kind={kind} field={field} onFile={setFile} starts={starts} onStarts={setStarts} />
-      </div>
-      {error && <p role="alert" className="px-4 pb-2 text-sm text-alarm">{error}</p>}
-      <div className="flex items-center justify-end gap-3 border-t border-line px-4 py-3">
-        {isFile && file && <span className="text-xs text-muted">Uploads to <span className="font-mono">{uploadPath(file.name)}</span></span>}
-        <Button disabled={(isFile ? !file : !f.name) || busy} onClick={() => { void add(); }}>{busy ? 'Uploading…' : isFile ? 'Upload' : 'Add data'}</Button>
-      </div>
-    </Card>
+    <FormSection title="Add data" actions={<>
+      <Button disabled={(isFile ? !file : !f.name) || busy} onClick={() => { void add(); }}>{busy ? 'Uploading…' : isFile ? 'Upload' : 'Add data'}</Button>
+      {isFile && file && <span className="text-xs text-muted">Uploads to <span className="font-mono">{uploadPath(file.name)}</span></span>}
+    </>}>
+      <ChoiceField label="Kind of data" value={kind} options={[...KINDS]} onChange={(k) => { setKind(k); setError(''); }} />
+      <Fields kind={kind} field={field} onFile={setFile} starts={starts} onStarts={setStarts} />
+      {error && <div className="md:col-span-2"><FieldError>{error}</FieldError></div>}
+    </FormSection>
   );
 }

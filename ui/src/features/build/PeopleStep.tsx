@@ -1,11 +1,11 @@
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
 import { Input } from '@/components/ui/input';
-import { Panel, PanelHeader } from '@/components/ui/panel';
-import { Segmented } from '@/components/ui/segmented';
+import { Section } from '@/components/ui/card';
 import { Table, Td, Th, Tr } from '@/components/ui/table';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { Person, RoleForm, TemplateForm } from '@/model/world';
 import { type Draft, keptRoles, roleCount } from './builder';
 
@@ -53,7 +53,7 @@ function Names({ role, people, d, onDraft }: { role: RoleForm; people: Person[];
   const add = () => onDraft({ ...d, added: [...d.added, { name: `New person ${added.length + 1}`, role: role.id }] });
   const setAdded = (i: number, name: string) => onDraft({ ...d, added: d.added.map((a, j) => (j === i ? { ...a, name } : a)) });
   return (
-    <div className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {drawn.map((p) => (
         <Name key={p.id} name={d.edits[p.id]?.name ?? p.name} login={p.login} onName={(name) => onDraft({ ...d, edits: { ...d.edits, [p.id]: { name } } })}
           onRemove={() => onDraft({ ...d, removed: [...d.removed, p.id] })} />
@@ -61,7 +61,7 @@ function Names({ role, people, d, onDraft }: { role: RoleForm; people: Person[];
       {added.map((a, k) => (
         <Name key={`added-${a.i}`} name={a.name} login={logins[k]} onName={(name) => setAdded(a.i, name)} onRemove={() => onDraft({ ...d, added: d.added.filter((_, j) => j !== a.i) })} />
       ))}
-      <button type="button" onClick={add} className="h-7 rounded-md border border-dashed border-line-strong text-sm text-muted hover:border-accent hover:text-fg">+ Add person</button>
+      <Button variant="ghost" size="sm" className="justify-start" onClick={add}><Plus />Add person</Button>
     </div>
   );
 }
@@ -72,18 +72,24 @@ export default function PeopleStep({ form, d, onDraft, people, error = null }: E
   const [shown, setShown] = useState<string | null>(null);
   const role = roles.find((r) => r.id === shown) ?? roles[0];
   const total = roles.reduce((n, r) => n + roleCount(form, d, r.id), 0);
-  const waiting = error ? <div className="p-3 text-sm text-alarm">{`Can't draw the names: ${error}`}</div> : <div className="p-3 text-sm text-muted">Drawing the names…</div>;
+  const waiting = error ? <p className="text-sm text-alarm">{`Can't draw the names: ${error}`}</p> : <p className="text-sm text-muted">Drawing the names…</p>;
   return (
-    <>
-      <Panel><PanelHeader title="Simulated people" meta={total} /><Roles form={form} d={d} onDraft={onDraft} /></Panel>
+    <div className="grid gap-8">
+      <Section title="Simulated people" description={String(total)}>
+        <div className="overflow-hidden rounded-lg border border-line bg-surface"><Roles form={form} d={d} onDraft={onDraft} /></div>
+      </Section>
       {role && (
-        <Panel>
-          <PanelHeader title={role.label} meta={people?.filter((p) => p.role === role.id).length}>
-            {roles.length > 1 && <Segmented label="Role shown" value={role.id} options={roles.map((r) => ({ id: r.id, label: r.label }))} onChange={setShown} />}
-          </PanelHeader>
+        <Section title={roles.length > 1 ? 'Names' : role.label} description={people ? String(people.filter((p) => p.role === role.id).length) : undefined}>
+          {roles.length > 1 && (
+            <Tabs value={role.id} onValueChange={setShown}>
+              <TabsList aria-label="Role shown" className="mb-3">
+                {roles.map((r) => <TabsTrigger key={r.id} value={r.id} onClick={() => setShown(r.id)}>{r.label}</TabsTrigger>)}
+              </TabsList>
+            </Tabs>
+          )}
           {people ? <Names role={role} people={people} d={d} onDraft={onDraft} /> : waiting}
-        </Panel>
+        </Section>
       )}
-    </>
+    </div>
   );
 }

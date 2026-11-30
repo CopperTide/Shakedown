@@ -36,7 +36,7 @@ export default function ConnectorDetails({ entry, connector, onChoose, onUpdate 
       <section><h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Cable className="size-4" />Interfaces</h3><div className="flex flex-wrap gap-2">{entry.protocols.map((p) => <span key={p} className="rounded border border-line px-2 py-1 text-xs">{p}</span>)}</div></section>
       <section><h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Code2 className="size-4" /><Hint hint="A scope preview, not the agent's installed tools. Exact operations and permissions depend on the vendor and your deployment.">API areas</Hint></h3><ul className="divide-y divide-line rounded-md border border-line">{entry.areas.map((a) => <li key={a} className="px-3 py-2 text-sm">{a}</li>)}</ul></section>
       <section><h3 className="mb-2 text-sm font-semibold">Industries</h3><p className="text-sm text-muted">{entry.industries.join(' · ')}</p></section>
-      <a href={entry.docs} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-accent underline">Vendor API documentation<ExternalLink className="size-3" /></a>
+      <a href={entry.docs} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-fg underline underline-offset-2">Vendor API documentation<ExternalLink className="size-3" /></a>
     </>}
     {connector && <Configuration connector={connector} />}
     {connector?.mcp && <ConnectAccount url={connector.mcp} protocol="mcp" keyName={connector.auth?.key} />}

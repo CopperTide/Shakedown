@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions, DialogContent } from '@/components/ui/dialog';
 import { Hint } from '@/components/ui/hint';
 import { Field, Input } from '@/components/ui/input';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { errorMessage } from '@/lib/errors';
 
 const ACTION: Record<GitImport['items'][number]['action'], string> = {
@@ -65,7 +66,7 @@ function Imported({ done }: { done: GitImport }) {
   const how = done.registered ? 'registered' : 'installed';
   const removed = done.removed?.length ? ` · ${done.removed.length} removed` : '';
   const hint = `${done.registered ? '' : 'Packages are registered at the next start. '}Files are written into the project${done.removed?.length ? '; files no longer in the repo went to the trash' : ''}.`;
-  return <p role="status" className="text-xs"><Hint hint={hint}>{`✓ Imported · ${done.packages.length} packages ${how}${removed}`}</Hint></p>;
+  return <p role="status" className="flex items-center gap-1 text-xs"><MarkIcon glyph="✓" className="size-3.5 text-ok" /><Hint hint={hint}>{`Imported · ${done.packages.length} packages ${how}${removed}`}</Hint></p>;
 }
 
 export default function ImportFromGit({ onImported }: { onImported: () => void }) {

@@ -1,3 +1,4 @@
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { cn } from '@/lib/cn';
 import { STEP_LABEL, STEPS, type Step } from './builder';
 
@@ -10,7 +11,7 @@ export default function Stepper({ step, onStep }: { step: Step; onStep: (s: Step
         {STEPS.map((s, i) => {
           const done = i < at;
           const dot = <span aria-hidden="true" className={cn('grid size-[18px] place-items-center rounded-full border text-xs',
-            done ? 'border-transparent bg-fg text-bg' : i === at ? 'border-accent text-accent' : 'border-line-strong')}>{done ? '✓' : i + 1}</span>;
+            done ? 'border-transparent bg-fg text-bg' : i === at ? 'border-accent text-accent' : 'border-line-strong')}>{done ? <MarkIcon glyph="✓" className="size-3" /> : i + 1}</span>;
           const cls = cn('flex h-8 min-w-max flex-1 items-center gap-2 rounded-sm px-3 text-sm whitespace-nowrap',
             i === at ? 'bg-raised font-medium text-fg shadow-panel' : 'text-muted', done && 'hover:text-fg');
           return done

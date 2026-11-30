@@ -5,6 +5,7 @@ import { putWorldData, worldDataFile, worldDataFiles } from '@/api/project';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { errorMessage } from '@/lib/errors';
 import { type Row, type Table, cellText, matching, parsedCell, segment, tablesOf } from './jsonTables';
 
@@ -74,9 +75,11 @@ function Tables({ world, file, tables }: { world: string; file: string; tables: 
   return (
     <div className="grid min-h-0 flex-1 grid-rows-[auto_auto_minmax(0,1fr)] content-start gap-2 py-3">
       {tables.length > 1 && (
-        <div role="tablist" aria-label="Tables" className="flex flex-wrap gap-1 px-4">
-          {tables.map((x, i) => <Button key={x.title} size="sm" variant={i === at ? 'primary' : 'default'} role="tab" aria-selected={i === at} onClick={() => setAt(i)}>{x.title} · {x.rows.length}</Button>)}
-        </div>
+        <Tabs value={String(at)} onValueChange={(v) => setAt(Number(v))}>
+          <TabsList aria-label="Tables" className="px-4">
+            {tables.map((x, i) => <TabsTrigger key={x.title} value={String(i)} onClick={() => setAt(i)}>{x.title} · {x.rows.length}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
       )}
       <p role="status" className="px-4 text-xs text-muted">{note}</p>
       <TableView key={t.title} table={t} onSet={set} />
@@ -89,7 +92,7 @@ function FileContents({ world, file }: { world: string; file: string }) {
   const [error, setError] = useState('');
   useEffect(() => { worldDataFile(world, file, true).then(setShown, (e: unknown) => setError(errorMessage(e))); }, [world, file]);
   if (error) return <p role="alert" className="p-4 text-sm text-alarm">{error}</p>;
-  if (!shown) return <p className="p-4 text-sm text-faint">Loading…</p>;
+  if (!shown) return <p className="p-4 text-sm text-muted">Loading…</p>;
   if (shown.binary) return <p className="p-4 text-sm text-muted">Binary file · {kb(shown.size)}</p>;
   if (file.toLowerCase().endsWith('.json') && !shown.truncated) {
     let doc: unknown;
@@ -120,7 +123,7 @@ function Files({ world, source }: { world: string; source: string }) {
   }, [world, source]);
   if (error) return <p role="alert" className="p-4 text-sm text-alarm">{error}</p>;
   if (file) return <FileContents world={world} file={file} />;
-  if (!files) return <p className="p-4 text-sm text-faint">Loading…</p>;
+  if (!files) return <p className="p-4 text-sm text-muted">Loading…</p>;
   if (files.length === 0) return <p className="p-4 text-sm text-muted">No files yet.</p>;
   return (
     <ul className="min-h-0 flex-1 overflow-auto p-2">
@@ -138,7 +141,7 @@ export default function DataFileViewer({ world, source }: { world: string; sourc
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <button type="button" className="text-xs text-primary" onClick={() => setOpen(true)}>View</button>
+      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>View</Button>
       <DialogContent title={source} hint="Click a value to change it. A change is saved at once; the next run starts from it." className="top-[6vh] flex h-[88vh] w-[min(1100px,calc(100vw-24px))] flex-col">
         <Files world={world} source={source} />
       </DialogContent>

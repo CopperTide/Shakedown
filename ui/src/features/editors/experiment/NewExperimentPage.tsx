@@ -11,6 +11,7 @@ import { useQuery } from '@/hooks/useQuery';
 import { errorMessage } from '@/lib/errors';
 import { track } from '@/lib/productAnalytics';
 import type { ExperimentBody } from '@/model/project';
+import { FieldLabel } from '../fields';
 import { idFor } from '../idRule';
 import { KINDS } from '../kinds';
 import { capProblem } from './budget';
@@ -36,13 +37,15 @@ export default function NewExperimentPage() {
   return (
     <>
       <PageHeader title="New experiment" meta="Pick a world, a scenario in it and the setups to compare. Nothing runs until you deploy." width="default" />
-      <PageBody width="default">
+      <PageBody width="default" className="gap-6">
         {choices.error && <ErrorState error={choices.error} onRetry={choices.reload} />}
-        <label className="grid gap-1 text-sm"><span className="text-muted">Name</span>
+        <label className="grid max-w-md gap-1 text-sm"><FieldLabel>Name</FieldLabel>
           <Input aria-label="Name" value={body.label} onChange={(e) => setBody({ ...body, label: e.target.value })} placeholder={KINDS.experiments.example} /></label>
         {choices.data && <ExperimentFields body={body} choices={choices.data} onChange={setBody} />}
-        {error && <p role="alert" className="text-sm text-alarm">{error}</p>}
-        <div className="flex justify-end"><Button variant="primary" disabled={!ready} onClick={() => { void create(); }}>Create experiment</Button></div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" disabled={!ready} onClick={() => { void create(); }}>Create experiment</Button>
+          {error && <p role="alert" className="text-label text-alarm">{error}</p>}
+        </div>
       </PageBody>
     </>
   );

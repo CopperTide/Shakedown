@@ -38,8 +38,8 @@ export default function ConnectAccount(props: Props) {
     <h3 className="text-sm font-semibold">Connect and inspect · {props.protocol === 'mcp' ? 'MCP' : 'OpenAPI'}</h3>
     <p className="break-all font-mono text-xs text-muted">{props.url}</p>
     {props.onKey && <details><summary className="cursor-pointer text-xs">Save a new access token</summary><div className="mt-3 grid gap-2">
-      <label className="grid gap-1 text-xs">Credential name<Input value={s.name} disabled={s.busy} onChange={(e) => s.setName(e.target.value)} placeholder="netsuite-sandbox" autoComplete="off" /></label>
-      <label className="grid gap-1 text-xs">Bearer access token<Input type="password" value={s.secret} disabled={s.busy} onChange={(e) => s.setSecret(e.target.value)} autoComplete="new-password" /></label>
+      <label className="grid gap-1"><span className="text-label font-medium text-muted">Credential name</span><Input value={s.name} disabled={s.busy} onChange={(e) => s.setName(e.target.value)} placeholder="netsuite-sandbox" autoComplete="off" /></label>
+      <label className="grid gap-1"><span className="text-label font-medium text-muted">Bearer access token</span><Input type="password" value={s.secret} disabled={s.busy} onChange={(e) => s.setSecret(e.target.value)} autoComplete="new-password" /></label>
       <p className="text-xs text-muted">Encrypted in your key store. Only its name is saved with the world. Use an account-issued access token; automatic OAuth sign-in and refresh are not configured.</p>
     </div></details>}
     <p className="text-xs text-muted">{props.keyName ? `Credential: ${props.keyName}` : 'No stored credential selected; public discovery is available.'} This sends the selected credential only to the endpoint above and reads its advertised schemas.</p>

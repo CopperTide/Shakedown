@@ -21,12 +21,12 @@ export default function ExperimentSettings({ id, body, revision, onSaved }: { id
   if (choices.error) return <ErrorState error={choices.error} onRetry={choices.reload} />;
   if (!choices.data) return null;
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-6">
       <ExperimentFields body={draft} choices={choices.data} onChange={setDraft} />
-      {error && <p role="alert" className="text-sm text-alarm">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button disabled={!dirty} onClick={() => setDraft(body)}>Discard</Button>
-        <Button variant="primary" disabled={!dirty || !!capProblem(draft)} onClick={() => { void save(); }}>Save</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button disabled={!dirty || !!capProblem(draft)} onClick={() => { void save(); }}>Save</Button>
+        <Button variant="ghost" disabled={!dirty} onClick={() => setDraft(body)}>Discard</Button>
+        {error && <p role="alert" className="text-label text-alarm">{error}</p>}
       </div>
     </div>
   );

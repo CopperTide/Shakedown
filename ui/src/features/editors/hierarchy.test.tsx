@@ -59,7 +59,7 @@ describe('hierarchy', () => {
   it('scenario_page_lists_its_experiments', async () => {
     mockFetch();
     show('/scenarios/jam');
-    expect(await screen.findByText('Experiments', { selector: 'h3' })).toBeTruthy();
+    expect(await screen.findByText('Experiments', { selector: 'h2' })).toBeTruthy();
     const link = await screen.findByRole('link', { name: /^Jam: solo vs team/ });
     expect(link.getAttribute('href')).toBe('/experiments/file/e1');
     expect(screen.queryByRole('link', { name: /^Leak test/ })).toBeNull();

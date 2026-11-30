@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Hint } from '@/components/ui/hint';
 import { Input, NativeSelect } from '@/components/ui/input';
+import { Tag } from '@/components/ui/status';
 import type { Connector } from '@/model/project';
 import AddConnector from '../AddConnector';
 import { CATALOG, type CatalogEntry } from './catalog';
@@ -17,13 +18,13 @@ function Filters({ filter, set, inputRef }: { filter: CatalogFilter; set: (f: Ca
   const labels = { category: 'Category', industry: 'Industry', vendor: 'Company', protocol: 'Interface' };
   return <div className="grid gap-3 border-b border-line bg-raised/40 p-4">
     <label className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted" /><Input ref={inputRef} autoFocus aria-label="Search connector catalog" placeholder="Search connectors…" className="pl-10" value={filter.query} onChange={(e) => set({ ...filter, query: e.target.value })} /></label>
-    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{(Object.keys(options) as (keyof typeof options)[]).map((key) => <label key={key} className="grid gap-1 text-xs text-muted">{labels[key]}<NativeSelect aria-label={labels[key]} value={filter[key]} onChange={(e) => set({ ...filter, [key]: e.target.value })}><option value="">{allLabels[key]}</option>{[...new Set(options[key])].sort().map((v) => <option key={v}>{v}</option>)}</NativeSelect></label>)}</div>
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{(Object.keys(options) as (keyof typeof options)[]).map((key) => <label key={key} className="grid gap-1"><span className="text-label font-medium text-muted">{labels[key]}</span><NativeSelect aria-label={labels[key]} value={filter[key]} onChange={(e) => set({ ...filter, [key]: e.target.value })}><option value="">{allLabels[key]}</option>{[...new Set(options[key])].sort().map((v) => <option key={v}>{v}</option>)}</NativeSelect></label>)}</div>
   </div>;
 }
 
 function CatalogCard({ entry, selected, onSelect }: { entry: CatalogEntry; selected: boolean; onSelect: () => void }) {
   return <button onClick={onSelect} aria-pressed={selected} className={`flex w-full gap-3 rounded-lg border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent ${selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:bg-hover'}`}>
-    <ConnectorBrand entry={entry} /><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{entry.name}</h3><p className="mt-1 text-xs text-muted">{entry.vendor} · {entry.category}</p><p className="mt-2 text-xs text-muted">{entry.areas.join(' · ')}</p><div className="mt-3 flex flex-wrap gap-2 text-xs text-muted"><span className="rounded bg-sunken px-2 py-1">Planned</span><span>{entry.protocols.join(' · ')}</span></div></div>
+    <ConnectorBrand entry={entry} /><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{entry.name}</h3><p className="mt-1 text-xs text-muted">{entry.vendor} · {entry.category}</p><p className="mt-2 text-xs text-muted">{entry.areas.join(' · ')}</p><div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted"><Tag>Planned</Tag><span>{entry.protocols.join(' · ')}</span></div></div>
   </button>;
 }
 

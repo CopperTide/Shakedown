@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { PageBody, PageHeader } from '@/components/ui/page';
 import { ErrorState, LoadingState } from '@/components/ui/state';
 import { Panel } from '@/components/ui/panel';
@@ -48,12 +49,12 @@ function Bar(p: ViewProps) {
   const problem = p.error ?? failed ?? stepProblem(p.draft, p.form, p.step, p.preview);
   const next = () => (last ? p.onBuild() : p.onStep(STEPS[at + 1]));
   return (
-    <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-bg/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+    <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-bg px-4 py-3 sm:-mx-8 sm:px-8">
       {at > 0 && <Button variant="ghost" onClick={() => p.onStep(STEPS[at - 1])}>Back</Button>}
       {problem
-        ? <span role="status" className="min-w-0 text-sm font-medium text-alarm">{`⚠ ${problem}`}</span>
+        ? <span role="status" className="flex min-w-0 items-center gap-1 text-sm font-medium text-alarm"><MarkIcon glyph="⚠" />{problem}</span>
         : p.form && <span className="min-w-0 text-sm text-muted">{summary(p, p.form)}</span>}
-      <Button variant="primary" className="ml-auto h-9 px-6 text-sm" disabled={!!stepProblem(p.draft, p.form, p.step, p.preview) || p.busy} onClick={next}>{last ? (p.busy ? 'Building…' : 'Build world') : 'Next'}</Button>
+      <Button variant="primary" className="ml-auto" disabled={!!stepProblem(p.draft, p.form, p.step, p.preview) || p.busy} onClick={next}>{last ? (p.busy ? 'Building…' : 'Build world') : 'Next'}</Button>
     </div>
   );
 }
@@ -80,7 +81,7 @@ export function BuildView(p: ViewProps) {
         <Stepper step={p.step} onStep={p.onStep} />
         {p.form || p.step === 'template'
           ? <StepPanel {...p} form={p.form ?? ({ systems: [], roles: [], events: [] } as unknown as TemplateForm)} />
-          : <Panel><LoadingState label="Loading the template" /></Panel>}
+          : <LoadingState label="Loading the template" />}
         <Bar {...p} />
       </PageBody>
     </>

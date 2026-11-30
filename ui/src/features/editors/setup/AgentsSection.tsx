@@ -2,11 +2,10 @@
 // agent, or edits the one picked from the list in place.
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/state';
 import type { BuiltinAgent, SetupBody } from '@/model/project';
 import { addTo, removeAt, replaceAt } from '../edit';
-import { ItemRows, SectionHead, TextField } from '../fields';
+import { EditorSection, FormSection, ItemRows, TextField } from '../fields';
 
 const EMPTY = { id: '', role: '', model: '', key: '', tools: '*' };
 type AgentForm = typeof EMPTY;
@@ -29,32 +28,28 @@ const afterRemove = (editing: number | null, removed: number) =>
   editing == null || editing === removed ? null : editing > removed ? editing - 1 : editing;
 
 /** The add-or-edit form: `editing` names the agent being edited, null when adding one. */
-function AgentFormCard({ f, setF, editing, taken, onCancel, onSubmit }: {
+function AgentForm({ f, setF, editing, taken, onCancel, onSubmit }: {
   f: AgentForm; setF: (f: AgentForm) => void; editing: string | null; taken: boolean; onCancel: () => void; onSubmit: () => void;
 }) {
   const field = (k: keyof AgentForm) => ({ value: f[k], onChange: (v: string) => setF({ ...f, [k]: v }) });
   return (
-    <Card title={editing == null ? 'Add an agent' : `Edit ${editing}`}>
-      <div className="grid gap-3 p-4 md:grid-cols-2">
-        <TextField label="Agent id" mono {...field('id')} />
-        <TextField label="Model" mono placeholder="claude-sonnet" {...field('model')} />
-        <TextField label="Role prompt" multiline {...field('role')} />
-        <TextField label="Model key name" mono hint="A name from the key store, never the key itself." placeholder="anthropic-key" {...field('key')} />
-        <TextField label="Tools" mono hint="* for every tool, or names separated by commas." placeholder="*" {...field('tools')} />
-      </div>
-      <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
-        {taken && <p role="alert" className="mr-auto text-sm text-alarm">Another agent is already called {f.id}.</p>}
-        {editing != null && <Button variant="ghost" onClick={onCancel}>Cancel</Button>}
-        <Button disabled={!f.id || !f.model || !f.key || taken} onClick={onSubmit}>{editing == null ? 'Add agent' : 'Save agent'}</Button>
-      </div>
-    </Card>
+    <FormSection title={editing == null ? 'Add an agent' : `Edit ${editing}`} actions={<>
+      <Button disabled={!f.id || !f.model || !f.key || taken} onClick={onSubmit}>{editing == null ? 'Add agent' : 'Save agent'}</Button>
+      {editing != null && <Button variant="ghost" onClick={onCancel}>Cancel</Button>}
+    </>}>
+      <TextField label="Agent id" mono error={taken ? `Another agent is already called ${f.id}. Choose another id.` : null} {...field('id')} />
+      <TextField label="Model" mono placeholder="claude-sonnet" {...field('model')} />
+      <TextField label="Role prompt" multiline {...field('role')} />
+      <TextField label="Model key name" mono hint="A name from the key store, never the key itself." placeholder="anthropic-key" {...field('key')} />
+      <TextField label="Tools" mono hint="* for every tool, or names separated by commas." placeholder="*" {...field('tools')} />
+    </FormSection>
   );
 }
 
 export default function AgentsSection({ setup, onChange }: { setup: SetupBody; onChange: (s: SetupBody) => void }) {
   const [f, setF] = useState(EMPTY);
   const [editing, setEditing] = useState<number | null>(null);
-  if (setup.team.kind !== 'builtin') return <div className="grid gap-4"><SectionHead title="Agents" /><EmptyState title="Nothing to set" hint="This team brings its own agents." /></div>;
+  if (setup.team.kind !== 'builtin') return <EditorSection title="Agents"><EmptyState title="Nothing to set" hint="This team brings its own agents." /></EditorSection>;
   const team = setup.team;
   const setAgents = (agents: BuiltinAgent[]) => onChange({ ...setup, team: { ...team, agents } });
   const done = () => { setF(EMPTY); setEditing(null); };
@@ -69,13 +64,10 @@ export default function AgentsSection({ setup, onChange }: { setup: SetupBody; o
     setEditing(next);
   };
   return (
-    <div className="grid gap-4">
-      <SectionHead title="Agents" about="Each agent's role and model. Keys are names from the key store; the key itself never goes in a file." />
-      <Card>
-        <ItemRows items={team.agents} empty="No agents yet." onRemove={remove} onEdit={(i) => { setF(formOf(team.agents[i])); setEditing(i); }} editing={editing}
-          render={(a) => <span><span className="font-medium">{a.id}</span> <span className="text-faint">· {a.model} · key {a.key}</span></span>} />
-      </Card>
-      <AgentFormCard f={f} setF={setF} editing={editing == null ? null : team.agents[editing].id} taken={idTaken(f, team.agents, editing)} onCancel={done} onSubmit={submit} />
-    </div>
+    <EditorSection title="Agents" about="Each agent's role and model. Keys are names from the key store; the key itself never goes in a file.">
+      <ItemRows items={team.agents} empty="No agents yet." onRemove={remove} onEdit={(i) => { setF(formOf(team.agents[i])); setEditing(i); }} editing={editing}
+        render={(a) => <span><span className="font-medium">{a.id}</span> <span className="text-muted">· {a.model} · key {a.key}</span></span>} />
+      <AgentForm f={f} setF={setF} editing={editing == null ? null : team.agents[editing].id} taken={idTaken(f, team.agents, editing)} onCancel={done} onSubmit={submit} />
+    </EditorSection>
   );
 }

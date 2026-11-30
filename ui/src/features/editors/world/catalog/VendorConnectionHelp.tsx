@@ -16,7 +16,7 @@ const GUIDANCE: Record<string, string> = {
 export default function VendorConnectionHelp({ product, onUrl }: { product?: string; onUrl: (url: string) => void }) {
   const [account, setAccount] = useState('');
   if (product === 'oracle-netsuite') return <div className="grid gap-2 rounded border border-line p-3 text-xs">
-    <label className="grid gap-1">NetSuite account ID<Input placeholder="1234567_SB1" value={account} onChange={(e) => setAccount(e.target.value)} /></label>
+    <label className="grid gap-1"><span className="text-label font-medium text-muted">NetSuite account ID</span><Input placeholder="1234567_SB1" value={account} onChange={(e) => setAccount(e.target.value)} /></label>
     <Button size="sm" disabled={!netsuiteMetadata(account)} onClick={() => onUrl(netsuiteMetadata(account)!)}>Use NetSuite metadata endpoint</Button>
     <p className="text-muted">Starts with customers and sales orders. Enable REST Web Services and use an OAuth 2.0 bearer access token with the required record permissions.</p>
   </div>;

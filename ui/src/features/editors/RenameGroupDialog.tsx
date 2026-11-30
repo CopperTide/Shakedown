@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { renameGroup } from '@/api/project';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions, DialogContent } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { projectChanged } from '@/hooks/useProjectItems';
 import { errorMessage } from '@/lib/errors';
+import { FieldError, TextField } from './fields';
 
 /** `count` worlds are in group `name`; `groups` are every group's name. */
 export default function RenameGroupDialog({ name, count, groups }: { name: string; count: number; groups: string[] }) {
@@ -28,10 +28,10 @@ export default function RenameGroupDialog({ name, count, groups }: { name: strin
     <Dialog open={open} onOpenChange={show}>
       <Button variant="ghost" size="sm" aria-label={`Rename group ${name}`} title="Rename group" onClick={() => show(true)}><Pencil /></Button>
       <DialogContent title={`Rename ${name}`} hint="Every world in the group moves to the new name. An empty name takes them out of any group.">
-        <div className="grid gap-3 px-4 py-3 text-sm">
-          <label className="grid gap-1"><span>Group name</span><Input aria-label="Group name" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <div className="grid gap-3 px-4 py-4 text-sm">
+          <TextField label="Group name" value={to} onChange={setTo} />
           {into && <p className="text-xs text-muted">Moves {count} world{count === 1 ? '' : 's'} into {into}, which already exists.</p>}
-          {error && <p role="alert" className="text-alarm">{error}</p>}
+          {error && <FieldError>{error}</FieldError>}
         </div>
         <DialogActions onCancel={() => show(false)} onGo={() => { void rename(); }} disabled={to.trim() === name} label="Rename" />
       </DialogContent>
