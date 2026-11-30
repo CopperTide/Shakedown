@@ -4,6 +4,8 @@ import { asRecord } from '@/lib/record';
 import type { ToolItem } from '@/model/assistant';
 import { changeLines } from './changes';
 import ChangeList from './ChangeList';
+import { Part } from './disclosure';
+import { externalResult } from './ExternalResult';
 import Readable from './Readable';
 import { type DocSection, asDocSections } from './results';
 
@@ -22,10 +24,6 @@ function Sections({ sections }: { sections: DocSection[] }) {
   );
 }
 
-function Part({ label, children }: { label: string; children: React.ReactNode }) {
-  return <section className="grid min-w-0 gap-1"><h4 className="text-2xs font-medium text-faint">{label}</h4>{children}</section>;
-}
-
 function Input({ input }: { input: unknown }) {
   const { changes, ...rest } = asRecord(input);
   const lines = changeLines(changes);
@@ -40,13 +38,22 @@ function Input({ input }: { input: unknown }) {
 
 export default function ToolDetails({ tool }: { tool: ToolItem }) {
   const sections = asDocSections(tool.result);
+  const external = externalResult(tool);
   return (
     <div className="my-1 ml-1.5 grid gap-3 border-l border-line py-1 pl-3.5">
       <Input input={tool.input} />
+      {external ?? <Outcome tool={tool} sections={sections} />}
+    </div>
+  );
+}
+
+function Outcome({ tool, sections }: { tool: ToolItem; sections: DocSection[] | null }) {
+  return (
+    <>
       {tool.state === 'failed' && <Part label="Error"><p className="text-xs break-words whitespace-pre-wrap text-alarm">{typeof tool.result === 'string' ? tool.result : 'It failed without saying why.'}</p></Part>}
       {tool.state === 'done' && tool.result !== undefined && (
         <Part label="Result">{sections ? <Sections sections={sections} /> : <Readable value={tool.result} label="Result" />}</Part>
       )}
-    </div>
+    </>
   );
 }

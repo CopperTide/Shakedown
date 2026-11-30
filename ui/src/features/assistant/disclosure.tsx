@@ -18,6 +18,11 @@ export function useOpened(id: number, members: number[] = []): [boolean, () => v
   return [open, toggle];
 }
 
+/** A labelled part of an opened call: its input, result or error. */
+export function Part({ label, children }: { label: string; children: ReactNode }) {
+  return <section className="grid min-w-0 gap-1"><h4 className="text-2xs font-medium text-faint">{label}</h4>{children}</section>;
+}
+
 /** One quiet line that opens and closes what is under it. */
 export function Disclosure({ open, onToggle, icon, title, meta, className }: {
   open: boolean; onToggle: () => void; icon?: ReactNode; title: ReactNode; meta?: ReactNode; className?: string;

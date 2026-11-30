@@ -16,8 +16,8 @@ export interface Usage {
   first_token_seconds: number | null;
 }
 
-/** `app`: the assistant uses the page the person looks at. */
-export type Access = 'edit' | 'spend' | 'delete' | 'app';
+/** `app`: the assistant uses the page the person looks at. `external`: it sends data to a tool server. */
+export type Access = 'edit' | 'spend' | 'delete' | 'app' | 'external';
 export type ToolState = 'waiting' | 'running' | 'done' | 'failed' | 'denied' | 'stopped';
 
 export interface UserItem { id: number; kind: 'user'; text: string; seeing: string | null; at: string }
@@ -106,6 +106,38 @@ export interface Kit { folder: string | null; skills: KitSkill[]; agents: KitAge
 
 /** What the assistant keeps for the open project folder. `version` is 0 while nothing was kept; `folder` null while none is open. */
 export interface Memory { folder: string | null; text: string; version: number }
+
+// ------------------------------------------------------------ tool servers (MCP)
+
+/** `http`: a URL, with a secret sent as a header. `stdio`: a program on this computer, with variables. */
+export type Transport = 'http' | 'stdio';
+
+/**
+ * A tool server as shaked lists it: never its secret. `env`: the names of a program's variables,
+ * whose values are the secret. `version` goes up with each change.
+ */
+export interface ToolServer {
+  id: string; name: string; transport: Transport;
+  url: string | null; header: string | null;
+  command: string | null; args: string[]; env: string[];
+  has_secret: boolean; version: number; created_at: string; updated_at: string;
+}
+
+/**
+ * What adding or changing a server sends. A left-out `secret` or `env` keeps the saved one; an
+ * empty one removes it. `version`: for a change, the version it is based on.
+ */
+export interface ServerSettings {
+  name: string; transport: Transport;
+  url?: string; header?: string; secret?: string;
+  command?: string; args?: string[]; env?: Record<string, string>;
+  version?: number;
+}
+
+/** What a test found: the tools, and those left out with why; or why it couldn't connect. */
+export type ServerTest =
+  | { ok: true; tools: { name: string; description: string }[]; left_out?: string[] }
+  | { ok: false; error: string };
 
 export type AssistantStatus =
   | { ready: true; models: { fast: string; main: string; deep: string; router: string | null } }

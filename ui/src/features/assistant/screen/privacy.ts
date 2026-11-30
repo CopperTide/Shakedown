@@ -7,8 +7,8 @@ const PRIVATE_PAGES = ['/settings/models', '/settings/tokens', '/settings/observ
 /** What those pages call, wherever the call is made from: a refusal could repeat what was typed. */
 const PRIVATE_CALLS = [
   '/api/models', '/api/tokens', '/api/connections', '/api/agents/check', '/api/observability', '/api/secrets',
-  // Settings › Assistant: the person's memory, and the assistant's own kit.
-  '/api/assistant/memory', '/api/assistant/kit',
+  // Settings › Assistant: the person's memory, the assistant's own kit, and its tool servers.
+  '/api/assistant/memory', '/api/assistant/kit', '/api/assistant/servers',
 ];
 
 /** A page about keys, however its path is written: the router shows the same page. */

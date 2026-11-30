@@ -27,6 +27,9 @@ const KIT = {
 
 afterEach(() => { cleanup(); forgetShared(); vi.unstubAllGlobals(); });
 
+/** The page's answers, with no tool servers (their card has tests of its own). */
+const api = (answers: Parameters<typeof mockApi>[0]) => mockApi({ 'GET /api/assistant/servers': { servers: [] }, ...answers });
+
 const show = () => render(<MemoryRouter initialEntries={['/settings/assistant']}><AssistantSettingsPage /></MemoryRouter>);
 const field = () => screen.findByRole<HTMLTextAreaElement>('textbox', { name: /Memory|Yours/ });
 const type = async (text: string) => fireEvent.change(await field(), { target: { value: text } });
@@ -53,7 +56,7 @@ describe('the memory', () => {
   });
 
   it('is edited with the save bar, saved with its version, and says it is unsaved meanwhile', async () => {
-    const calls = mockApi({ [`GET ${M}`]: memory('Prefer cheap models.', 2), [`PUT ${M}`]: (b: unknown) => memory((b as Memory).text, 3), 'GET /api/assistant/kit': KIT });
+    const calls = api({ [`GET ${M}`]: memory('Prefer cheap models.', 2), [`PUT ${M}`]: (b: unknown) => memory((b as Memory).text, 3), 'GET /api/assistant/kit': KIT });
     show();
     expect((await field()).value).toBe('Prefer cheap models.');
     expect(screen.getByText('20 of 4,096 bytes')).toBeTruthy();
@@ -70,7 +73,7 @@ describe('the memory', () => {
 
   it('keeps what is typed while a save is on its way, against the version that was saved', async () => {
     let answer: (m: Memory) => void = () => {};
-    const calls = mockApi({
+    const calls = api({
       [`GET ${M}`]: memory('Old.', 2),
       [`PUT ${M}`]: (b: unknown) => ((b as Memory).version === 2 ? new Promise<Memory>((done) => { answer = done; }) : memory((b as Memory).text, 4)),
       'GET /api/assistant/kit': KIT,
@@ -92,7 +95,7 @@ describe('the memory', () => {
   it('keeps what is typed while a refused save reads the newer text, beside it', async () => {
     let reads = 0;
     let answer: (m: Memory) => void = () => {};
-    mockApi({
+    api({
       [`GET ${M}`]: () => (reads++ ? new Promise<Memory>((done) => { answer = done; }) : memory('Old.', 3)),
       [`PUT ${M}`]: [409, { error: 'The memory changed since it was read, so nothing was saved.' }],
       'GET /api/assistant/kit': KIT,
@@ -108,7 +111,7 @@ describe('the memory', () => {
   });
 
   it('Discard puts back what was saved', async () => {
-    const calls = mockApi({ [`GET ${M}`]: memory('Keep this.', 1), 'GET /api/assistant/kit': KIT });
+    const calls = api({ [`GET ${M}`]: memory('Keep this.', 1), 'GET /api/assistant/kit': KIT });
     show();
     await type('Something else');
     fireEvent.click(within(saveBar()!).getByRole('button', { name: 'Discard' }));
@@ -119,7 +122,7 @@ describe('the memory', () => {
 
   it('a change that came first is never overwritten: both show, and the person picks', async () => {
     let reads = 0;
-    const calls = mockApi({
+    const calls = api({
       [`GET ${M}`]: () => (reads++ ? memory('Theirs, saved by the assistant.', 4) : memory('Old.', 3)),
       [`PUT ${M}`]: (b: unknown) => ((b as Memory).version === 3 ? [409, { error: 'The memory changed since it was read, so nothing was saved.' }] : memory((b as Memory).text, 5)),
       'GET /api/assistant/kit': KIT,
@@ -142,7 +145,7 @@ describe('the memory', () => {
 
   it('the newer text can be taken instead, which drops the draft', async () => {
     let reads = 0;
-    mockApi({
+    api({
       [`GET ${M}`]: () => (reads++ ? memory('Theirs.', 4) : memory('Old.', 3)),
       [`PUT ${M}`]: [409, { error: 'The memory changed since it was read, so nothing was saved.' }],
       'GET /api/assistant/kit': KIT,
@@ -157,7 +160,7 @@ describe('the memory', () => {
   });
 
   it('a refusal for another reason is said as shaked says it, and the draft stays', async () => {
-    mockApi({
+    api({
       [`GET ${M}`]: memory('Old.', 3),
       [`PUT ${M}`]: [409, { error: 'The memory is kept for a project folder, and none is open.' }],
       'GET /api/assistant/kit': KIT,
@@ -171,7 +174,7 @@ describe('the memory', () => {
   });
 
   it('more than 4 KB is shown as too long and never sent', async () => {
-    const calls = mockApi({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': KIT });
+    const calls = api({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': KIT });
     show();
     expect(await screen.findByText('Nothing kept yet')).toBeTruthy();
     await type('€'.repeat(1366));
@@ -184,7 +187,7 @@ describe('the memory', () => {
 
   it('says why it can’t load, and tries again; without a project folder there is nothing to edit', async () => {
     let fail = true;
-    mockApi({ [`GET ${M}`]: () => (fail ? [403, { error: 'The assistant is for people on their own shaked.' }] : memory('', 0, null)), 'GET /api/assistant/kit': KIT });
+    api({ [`GET ${M}`]: () => (fail ? [403, { error: 'The assistant is for people on their own shaked.' }] : memory('', 0, null)), 'GET /api/assistant/kit': KIT });
     show();
     expect(await screen.findByText('The assistant is for people on their own shaked.')).toBeTruthy();
     fail = false;
@@ -196,7 +199,7 @@ describe('the memory', () => {
 
 describe('skills', () => {
   it('lists each with where it is, and the files left out with their problem', async () => {
-    mockApi({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': KIT });
+    api({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': KIT });
     show();
     expect(await screen.findByText('Project files in /home/me/shop/assistant')).toBeTruthy();
     expect(screen.getByText('/diagnose-run')).toBeTruthy();
@@ -208,7 +211,7 @@ describe('skills', () => {
     expect(screen.queryByRole('button', { name: /Delete|Edit/ })).toBeNull();
   });
   it('lists subagents with their file, tier and tools, and says what they are', async () => {
-    mockApi({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': KIT });
+    api({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': KIT });
     show();
     expect(await screen.findByText('tracer')).toBeTruthy();
     expect(screen.getByText('assistant/agents/tracer.md · fast tier · tools: runs_steps, read_run')).toBeTruthy();
@@ -220,7 +223,7 @@ describe('skills', () => {
   });
   it('without a project, only the built-in ones; and loading, empty and failed say so', async () => {
     let answer: (v: unknown) => void = () => {};
-    mockApi({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': () => new Promise((r) => { answer = r; }) });
+    api({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': () => new Promise((r) => { answer = r; }) });
     show();
     expect(await screen.findByText('Loading skills and subagents…')).toBeTruthy();
     // A kit from an older shaked has no subagents at all.
@@ -229,7 +232,7 @@ describe('skills', () => {
     expect(screen.getByText('No subagents.')).toBeTruthy();
     expect(screen.queryByText('Left out')).toBeNull();
     cleanup();
-    mockApi({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': [500, { error: 'The disk is full' }] });
+    api({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': [500, { error: 'The disk is full' }] });
     show();
     expect(await screen.findByText('The disk is full')).toBeTruthy();
   });
@@ -241,7 +244,7 @@ describe('skills', () => {
 
 describe('the page', () => {
   it('is a tab of the settings, marked as the one open', async () => {
-    mockApi({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': KIT });
+    api({ [`GET ${M}`]: memory('', 0), 'GET /api/assistant/kit': KIT });
     show();
     expect(screen.getByRole('link', { name: 'Assistant' }).getAttribute('aria-current')).toBe('page');
     await screen.findByText('Nothing kept yet');

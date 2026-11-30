@@ -3,12 +3,14 @@
 import KitList from './KitList';
 import MemoryEditor from './MemoryEditor';
 import SettingsPage from './SettingsPage';
+import ToolServers from './ToolServers';
 
 export default function AssistantSettingsPage() {
   return (
     <SettingsPage>
       <MemoryEditor />
       <KitList />
+      <ToolServers />
     </SettingsPage>
   );
 }

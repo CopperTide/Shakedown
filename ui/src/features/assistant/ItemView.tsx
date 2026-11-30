@@ -11,6 +11,7 @@ import { DELEGATE, hasSubagents } from './delegation';
 import DiagnosisCard from './DiagnosisCard';
 import EndLine from './EndLine';
 import { switchedTo } from './events';
+import { unknownSinceAsked } from './external';
 import FixResultCard from './FixResultCard';
 import { asDiagnosis, asFixResult } from './results';
 import Thinking from './Thinking';
@@ -51,10 +52,14 @@ function NoticeLine({ item }: { item: NoticeItem }) {
   const busy = useBusy();
   // "Try again" sends the last question, so only the notices after it offer that.
   const isLast = useAssistant((s) => !s.items.some((i) => i.kind === 'user' && i.id > item.id));
+  // Asking again could make a call whose outcome is unknown a second time: the person decides, by asking anew.
+  const unsure = useAssistant((s) => unknownSinceAsked(s.items));
   return (
     <div className={cn('flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-xs', item.error ? 'bg-alarm-soft text-alarm' : 'bg-sunken text-muted')}>
       <span className="min-w-0 flex-1 break-words">{item.error && <span aria-hidden="true">⚠ </span>}{item.text}</span>
-      {item.retry && isLast && <Button size="sm" disabled={busy} onClick={() => { void retryHere(); }}>Try again</Button>}
+      {item.retry && isLast && (unsure
+        ? <span className="basis-full text-muted">A call’s outcome is unknown, so it isn’t offered again. Check what it did, then ask.</span>
+        : <Button size="sm" disabled={busy} onClick={() => { void retryHere(); }}>Try again</Button>)}
     </div>
   );
 }

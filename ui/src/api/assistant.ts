@@ -1,10 +1,13 @@
 // The assistant: its conversations, asking in one, following the answer, deciding on a call that
 // waits, and stopping; its kit and its memory. shaked works on the answer itself, so a page that
 // leaves changes nothing.
-import type { AssistantStatus, Memory, Screen, SessionSummary, SessionView, UiResult, UiTake } from '@/model/assistant';
+import type {
+  AssistantStatus, Memory, Screen, ServerSettings, ServerTest, SessionSummary, SessionView, ToolServer, UiResult, UiTake,
+} from '@/model/assistant';
 import { del, get, path, post, request } from './client';
 import { api } from './core';
 
+const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const at = (id: string, what = '') => path`/api/assistant/sessions/${id}` + what;
 
 export const status = () => get<AssistantStatus>('/api/assistant');
@@ -43,5 +46,16 @@ export const getKit = () => get<unknown>('/api/assistant/kit');
 
 export const getMemory = () => get<Memory>('/api/assistant/memory');
 /** Replaces the memory; refused (409) when it is no longer at `version`, so one change never overwrites another. */
-export const putMemory = (text: string, version: number) =>
-  request<Memory>('/api/assistant/memory', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, version }) });
+export const putMemory = (text: string, version: number) => request<Memory>('/api/assistant/memory', json('PUT', { text, version }));
+
+const server = (id: string, what = '') => path`/api/assistant/servers/${id}` + what;
+
+/** The tool servers, by name, without their secrets. A private call (`privacy.ts`): it holds keys. */
+export const listServers = () => get<{ servers: ToolServer[] }>('/api/assistant/servers');
+/** Adds a server; refused (409) when its name is taken. */
+export const addServer = (settings: ServerSettings) => request<ToolServer>('/api/assistant/servers', json('POST', settings));
+/** Changes a server; refused (409) when it changed since `settings.version`, so one change never overwrites another. */
+export const changeServer = (id: string, settings: ServerSettings) => request<ToolServer>(server(id), json('PUT', settings));
+export const deleteServer = (id: string) => del<{ deleted: string }>(server(id));
+/** Connects and lists its tools: the person's yes to contacting it. */
+export const testServer = (id: string) => post<ServerTest>(server(id, '/test'), {});

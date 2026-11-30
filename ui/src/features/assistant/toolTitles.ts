@@ -109,10 +109,13 @@ const TITLES: Record<string, (i: Input) => Title> = {
   delegate: (i) => going(asked(i), 'Ask'),
   // Without `confirm` it only reads the repository's plan.
   project_import_git: (i) => (i.confirm === true ? 'Import from git' : going('a git repository', 'Check')),
+  tools_find: (i) => going(`${str(i.server) ? `tools of ${str(i.server)}` : 'tools'}${str(i.query).trim() ? ` for ${quoted(i.query)}` : ''}`, 'Look up'),
+  // It acts outside Shakedown: named by what it does, whatever came of it.
+  tools_call: (i) => (str(i.tool) ? `Call ${str(i.tool)}${str(i.server) && ` on ${str(i.server)}`}` : 'Call a tool'),
 };
 
 /** Operations whose title can't be told (their name is missing), by what they may do. */
-const BY_ACCESS = { edit: 'Make a change', spend: 'Start something that costs money', delete: 'Delete', app: 'Use the page' } as const;
+const BY_ACCESS = { edit: 'Make a change', spend: 'Start something that costs money', delete: 'Delete', app: 'Use the page', external: 'Send data out' } as const;
 
 const VERBS = Object.keys(FORMS) as Verb[];
 
@@ -146,6 +149,7 @@ const RUN_READS = ['runs_list', 'runs_overview', 'runs_steps', 'runs_find', 'run
 const ABOUT: Record<string, string> = {
   ...Object.fromEntries(RUN_READS.map((n) => [n, 'runs'])),
   experiments_results: 'results', docs_search: 'docs', docs_read: 'docs', find_operations: 'operations', app_look: 'the page', load_skill: 'skills',
+  tools_find: 'tool servers',
 };
 
 /** What a call that only reads is about ("runs", "docs"); null for a call that may do more, or whose result matters on its own. */
@@ -155,8 +159,8 @@ export function readsAbout(t: ToolItem): string | null {
   return !t.approval && name && operationReads(name) ? 'the project' : null;
 }
 
-/** Tools that aren't operations but change the project. */
-const CHANGES = new Set(['test_fix', 'kit_save', 'kit_delete']);
+/** Tools that aren't operations but change the project, or may change anything outside it. */
+const CHANGES = new Set(['test_fix', 'kit_save', 'kit_delete', 'tools_call']);
 
 /** Whether a call may have changed or started something in the project: a core operation may, without asking first. */
 export const mayChange = (t: ToolItem) =>
