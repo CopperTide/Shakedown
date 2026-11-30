@@ -278,5 +278,141 @@
   "branch": "e199ccf640894a1292542d835839807c",
   "run": "7b90c4ab2d394bfe90a7448ca4e88b3a",
   "status": "passed"
+ },
+ {
+  "task": "27",
+  "team": "api-kimi",
+  "branch": "0e491e95762649848bb58115104ad13b",
+  "run": "968120827976458f858d889dabf084ee",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "27",
+  "team": "api-kimi",
+  "branch": "e83a7ff41c8040618b96983ce0ee7601",
+  "run": "a965443b183a42f49b352c7ca6beae20",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "72",
+  "team": "api-kimi",
+  "branch": "4f7e20553aa04838b4b13aad809436df",
+  "run": "e0a1cc7144834693bab941dcaf206d96",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "72",
+  "team": "api-kimi",
+  "branch": "9c02421190f741fc987978dc9542484b",
+  "run": "870e342c2c974436b6f387a0f4a36090",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "81",
+  "team": "api-kimi",
+  "branch": "1036fc14be084850a3018e94facc85a6",
+  "run": "92f411554b1b47e09c40247e53307126",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "81",
+  "team": "api-kimi",
+  "branch": "af9c6c84653f47b39bb5d9cfeb4c45af",
+  "run": "e92c0319721f47e09a3782c6248a148e",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "86",
+  "team": "api-kimi",
+  "branch": "2d58182b873b45089a6dd2c0aaa58292",
+  "run": "ab0008c5877d4b5ba0633cc01a20e06c",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "86",
+  "team": "api-kimi",
+  "branch": "1e5133e5fc2f4b988b56764c1b0f9634",
+  "run": "3860a23691f04d35999b618252b9d6cc",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "88",
+  "team": "api-kimi",
+  "branch": "8a2c5ba1d15b44b8b98ea0d57f9aad1f",
+  "run": "9c88611a8a7942c0acb8d2c4196d2dae",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "88",
+  "team": "api-kimi",
+  "branch": "6dac83a91b7e4cfdbb70cf3a77e44f37",
+  "run": "37d988e389354b308fece507cd8ffe11",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "91",
+  "team": "api-kimi",
+  "branch": "2a155397527a4e0986b94d913d7f338c",
+  "run": "0a28f8d62af447fea7ca7cb6d9b439b6",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "91",
+  "team": "api-kimi",
+  "branch": "cf91faa380bb4367bfd522a8ed03f7d3",
+  "run": "a4ee37a24ac54825b2f505d4b64717dd",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "93",
+  "team": "api-kimi",
+  "branch": "d312418da79c4947b71b1fb69fc161d5",
+  "run": "f310b0a7fa5b4be8a27fae05e398056e",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "93",
+  "team": "api-kimi",
+  "branch": "e8595d80a8c2423a95c3a7b3a0c293d1",
+  "run": "9b848a7320074c9987f8f256e0bc2d44",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "94",
+  "team": "api-kimi",
+  "branch": "3b718ddacaeb49de90def2dd47227e4d",
+  "run": "f829debba0a34ad0a89d0353d6544bfd",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "94",
+  "team": "api-kimi",
+  "branch": "431a20f208e1415ab3be8d7ffb5480d8",
+  "run": "ef360845bb4e4aceaf3b1706b1004279",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
+ },
+ {
+  "task": "96",
+  "team": "api-kimi",
+  "branch": "f9da262818c041e8b3825d72396fcb36",
+  "run": "bce605d3aa0a48dab3f0b4bdae9ad7b5",
+  "status": "passed",
+  "recovered": "the script was stopped, and this row was read from the database afterwards"
  }
 ]

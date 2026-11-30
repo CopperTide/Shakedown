@@ -58,3 +58,14 @@ each fault and each team.
 - The leak test, the labels and the rule about who may read them stay as in PLAN.md. This
   experiment has its own files (`EXPERIMENT=3`: `data3/`, `results3/`, `split3.json` and
   `third_comparison.json`).
+
+## Notes added later
+
+**30 Nov, before any failed run was made:** OpenRouter turned down 71 Kimi calls with 429: "new
+accounts are limited to 20 requests per minute for this model". We started 4 Kimi runs at once, and
+each run makes about 20 calls. I stopped the script, not the runs. All 17 Kimi runs it had started
+passed, and they were read back from the database (`recovered` in `passed_runs.json`). Kimi now runs
+one at a time. We won't work around the limit, so Kimi's failed runs may take some hours. Hydrogen
+runs in its own script at the same time. If a run ends with an error of the provider, it isn't
+a failed run. If a confirming rerun ends that way, it counts as not passed, so a case could be
+dropped for the wrong reason. Any such rerun will be listed with the results.
