@@ -417,10 +417,13 @@ fn plain_shown(step: &Event) -> (String, Vec<bool>) {
             text.push(' ');
             recorded.push(r);
         }
-        text.extend(c.to_lowercase());
-        recorded.resize(text.len(), r);
+        text.push(c);
+        let bytes: usize = c.to_lowercase().map(char::len_utf8).sum();
+        recorded.resize(recorded.len() + bytes, r);
     }
-    (text, recorded)
+    // All at once, as `plain` does: a sigma's form depends on its place in the word, its length
+    // doesn't.
+    (text.to_lowercase(), recorded)
 }
 
 /// True when `quote` (plain) is in a text of `v`, or in a part of it as JSON.
@@ -602,6 +605,13 @@ mod tests {
         assert_eq!(alone(EventKind::Check, failed, quote), Vec::<String>::new());
         let text = json!({"text": "Check the next task for the agent"});
         let quote = "thought: Check the next task for the agent";
+        assert_eq!(
+            alone(EventKind::Reasoning, text, quote),
+            Vec::<String>::new()
+        );
+        // Lower case depends on the place in the word: a capital sigma at its end.
+        let text = json!({"text": "ΟΔΟΣ ΚΛΕΙΣΤΟΣ İİ"});
+        let quote = "thought: ΟΔΟΣ ΚΛΕΙΣΤΟΣ";
         assert_eq!(
             alone(EventKind::Reasoning, text, quote),
             Vec::<String>::new()

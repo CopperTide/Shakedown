@@ -314,7 +314,8 @@ context. It uses them for questions that split into independent parts, such as t
     record says something. shaked marks which characters of the text were recorded. Its labels (`called`, `->`,
     `ERROR:`, `check:`), what it writes for something that wasn't recorded (`the next agent`, `null`), a step's
     number and agent, the model a call went to and a model call's request never count. A quote with a label is
-    judged by its recorded parts: `idle: {"ok":true}` proves as little as `{"ok":true}`.
+    judged by its recorded parts: `idle: {"ok":true}` proves as little as `{"ok":true}`. The parts
+    together decide whether it holds. To verify a claim alone, one part must say something by itself.
   - A quote must say something: at least 8 characters and two words. In Chinese, Japanese, Thai, Lao, Khmer,
     Myanmar and Tibetan, written without spaces, each character counts twice toward the length and every two
     characters make a word, so `已经发货` says something and `发货` doesn't.
