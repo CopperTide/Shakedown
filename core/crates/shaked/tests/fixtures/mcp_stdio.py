@@ -1,9 +1,11 @@
 """A small MCP server over stdio, for the assistant's tests: one JSON message per line.
 
-Tools: `echo` (gives back its arguments), `env` (the names of the variables it got, and HOME),
-`ping_first` (pings the client and waits for the answer first), `spawn` (starts a child that
-sleeps, and gives its pid), `crash` (says a secret on stderr and exits), `long` (a line over 5 MB),
-`fail` (a result with isError) and `hang` (never answers).
+Tools: `echo` (gives back its arguments), `env` (the names of the variables it got, the length
+of each value, and HOME), `ping_first` (pings the client and waits for the answer first), `spawn`
+(starts a child that sleeps, and gives its pid), `crash` (says a secret on stderr and exits),
+`long` (a line over 5 MB), `fail` (a result with isError), `hang` (never answers), `cwd` (its
+working folder and what is in it), `leak` (an error that names the secret) and `chatty` (answers,
+then writes a lot before it reads again).
 """
 
 import json
@@ -11,6 +13,15 @@ import os
 import subprocess
 import sys
 import time
+
+# What to do after the next answer is sent.
+LATER = []
+NAMES = ["echo", "env", "ping_first", "spawn", "crash", "long", "fail", "hang", "cwd", "leak",
+         "chatty"]
+
+
+class Leak(Exception):
+    pass
 
 
 def send(message):
@@ -29,11 +40,18 @@ def text(t):
     return {"content": [{"type": "text", "text": t}]}
 
 
+def flood():
+    sys.stdout.write(("not a message, " * 10 + "\n") * 3000)
+    sys.stdout.flush()
+
+
 def tool(name, args):
     if name == "echo":
         return text(json.dumps(args, sort_keys=True))
     if name == "env":
-        return text(json.dumps({"names": sorted(os.environ), "home": os.environ.get("HOME")}))
+        lengths = {k: len(v) for k, v in os.environ.items()}
+        return text(json.dumps({"names": sorted(os.environ), "lengths": lengths,
+                                "home": os.environ.get("HOME")}))
     if name == "ping_first":
         send({"jsonrpc": "2.0", "id": "srv-1", "method": "ping"})
         answer = read()
@@ -53,22 +71,32 @@ def tool(name, args):
         return {"content": [{"type": "text", "text": "no such issue"}], "isError": True}
     if name == "hang":
         time.sleep(300)
+    if name == "cwd":
+        return text(json.dumps({"cwd": os.getcwd(), "files": os.listdir(".")}))
+    if name == "leak":
+        raise Leak("bad key " + os.environ.get("SECRET_X", ""))
+    if name == "chatty":
+        LATER.append(flood)
+        return text("chatty")
     return None
 
 
 def answer(message):
-    method, mid = message.get("method"), message.get("id")
+    method = message.get("method")
     if method == "initialize":
         return {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}},
                 "serverInfo": {"name": "fixture", "version": "1"}}
     if method == "tools/list":
-        names = ["echo", "env", "ping_first", "spawn", "crash", "long", "fail", "hang"]
         return {"tools": [{"name": n, "description": "The " + n + " tool.",
-                           "inputSchema": {"type": "object"}} for n in names]}
+                           "inputSchema": {"type": "object"}} for n in NAMES]}
     if method == "tools/call":
         params = message["params"]
         return tool(params["name"], params.get("arguments", {}))
     return None
+
+
+def error(mid, code, why):
+    send({"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": why}})
 
 
 def main():
@@ -78,12 +106,17 @@ def main():
         message = read()
         if "id" not in message or "method" not in message:
             continue
-        result = answer(message)
+        try:
+            result = answer(message)
+        except Leak as e:
+            error(message["id"], -32000, str(e))
+            continue
         if result is None:
-            send({"jsonrpc": "2.0", "id": message["id"],
-                  "error": {"code": -32601, "message": "unknown"}})
+            error(message["id"], -32601, "unknown")
         else:
             send({"jsonrpc": "2.0", "id": message["id"], "result": result})
+        while LATER:
+            LATER.pop()()
 
 
 main()

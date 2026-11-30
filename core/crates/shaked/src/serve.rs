@@ -69,10 +69,22 @@ pub async fn run(store: Store, opts: ServeOptions) -> anyhow::Result<()> {
     }
     let line = listening_line(&state, &opts.bind, bench.as_ref(), opts.ui_dist.as_deref());
     println!("{line}");
-    axum::serve(listener, router)
-        .with_graceful_shutdown(shutdown_on_ctrl_c(state))
-        .await?;
-    Ok(())
+    serve_until_stopped(listener, router, state).await
+}
+
+/// Serves until a stop is asked. Tool servers start only for requests, so none runs before;
+/// however serving ends, an error included, none outlives it.
+async fn serve_until_stopped(
+    listener: tokio::net::TcpListener,
+    router: axum::Router,
+    state: Arc<AppState>,
+) -> anyhow::Result<()> {
+    let stop = stop_asked()?;
+    let served = axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown_on(stop, state.clone()))
+        .await;
+    state.assistant.servers.stop_all();
+    Ok(served?)
 }
 
 /// Registers the configured project's git imports; done before the benchmark is chosen, which
@@ -214,14 +226,31 @@ fn available_modes(state: &AppState) -> Vec<&'static str> {
     .collect()
 }
 
-/// Ends the SSE streams on ctrl-c so graceful shutdown can finish; exits anyway after 5 s.
-async fn shutdown_on_ctrl_c(state: Arc<AppState>) {
-    let _ = tokio::signal::ctrl_c().await;
+/// Waits for ctrl-c (SIGINT) or SIGTERM, which `kill`, launchd and Docker send. Both are
+/// listened for from this call on, so one that comes before the wait begins isn't lost.
+fn stop_asked() -> std::io::Result<impl std::future::Future<Output = ()>> {
+    use tokio::signal::unix::{signal, SignalKind};
+    let mut term = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    Ok(async move {
+        tokio::select! {
+            _ = term.recv() => {}
+            _ = interrupt.recv() => {}
+        }
+    })
+}
+
+/// Ends the SSE streams once a stop is asked, so graceful shutdown can finish; exits anyway after
+/// 5 s. Tool servers are stopped at once, and none starts after; they are killed once more just
+/// before the exit, which runs no destructor.
+async fn shutdown_on(stop: impl std::future::Future<Output = ()>, state: Arc<AppState>) {
+    stop.await;
     let _ = state.shutdown.send(true);
     state.proxy.cas.clear();
     state.assistant.servers.stop_all();
-    tokio::spawn(async {
+    tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        state.assistant.servers.stop_all();
         std::process::exit(0);
     });
 }
@@ -306,8 +335,20 @@ async fn local_start(state: &AppState) -> anyhow::Result<Option<BenchDescribe>> 
 
 #[cfg(test)]
 mod tests {
-    use super::path_or;
+    use super::{path_or, stop_asked};
     use std::path::PathBuf;
+
+    /// `kill`, launchd and Docker stop shaked with SIGTERM: it stops as for ctrl-c, so its tool
+    /// servers are stopped too.
+    #[tokio::test]
+    async fn a_sigterm_asks_shaked_to_stop() {
+        let stop = stop_asked().unwrap();
+        // SAFETY: the signal goes to this process, which listens for it from now on, so it
+        // doesn't end it.
+        unsafe { libc::kill(libc::getpid(), libc::SIGTERM) };
+        let waited = tokio::time::timeout(std::time::Duration::from_secs(5), stop);
+        waited.await.expect("a SIGTERM ends the wait");
+    }
 
     #[test]
     fn a_set_folder_overrides_the_default_and_an_empty_one_does_not() {

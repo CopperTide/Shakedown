@@ -6,13 +6,20 @@
 //! tried once more on a new connection. A tool's call never is: once it was sent, whether it
 //! was done is unknown, and only the person or the model may decide to call again.
 
+use std::time::Duration;
+
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
 
-use super::{Listed, MAX_CALL, PROTOCOL, SPOKEN};
+use super::{hide::Hider, Listed, MAX_CALL, PROTOCOL, SPOKEN};
+use crate::text::one_line;
 
 /// How many pages of `tools/list` are read at most.
 const MAX_PAGES: usize = 20;
+/// The longest a server's whole list of tools may take: every page, and the one try more.
+pub const MAX_LIST: Duration = Duration::from_secs(60);
+/// The most of a short field of the server's (an error's code, a version) put in a message.
+const MAX_FIELD: usize = 60;
 /// The JSON-RPC code for a method this client doesn't have.
 const NO_METHOD: i64 = -32601;
 
@@ -31,13 +38,22 @@ pub enum Failure {
 }
 
 impl Failure {
-    /// The same failure, once the request went out: what didn't go out now is a reply of
-    /// ours, and the request's outcome is unknown.
-    fn after_sending(self) -> Failure {
+    /// The failure to send a request. Once it may have reached the server, only the server's
+    /// own answer to it says what became of it, so an HTTP status (a gateway's 502, a 401) leaves
+    /// it unknown. Not sent is only a connection that was never made, and a 404 to the request
+    /// itself: the server has no session to run it in (see [`exchange`]).
+    fn sending(self) -> Failure {
         match self {
-            Failure::NotSent(why) => Failure::Lost(why),
+            Failure::Refused(why) => Failure::Lost(why),
             other => other,
         }
+    }
+
+    /// The same failure, once the request went out: anything but the server's answer to it
+    /// (a stream that breaks or can't be read, an answer too big, a 404 to our reply to its
+    /// ping) leaves the request's outcome unknown.
+    fn after_sending(self) -> Failure {
+        Failure::Lost(self.said())
     }
 
     /// A short sentence on what happened, for an error message.
@@ -45,6 +61,16 @@ impl Failure {
         match self {
             Failure::NotSent(why) | Failure::Lost(why) | Failure::Refused(why) => why.clone(),
             Failure::Expired => "the server had ended the session".into(),
+        }
+    }
+
+    /// The same failure with the server's secret values hidden.
+    fn hidden(self, hider: &Hider) -> Failure {
+        match self {
+            Failure::NotSent(why) => Failure::NotSent(hider.text(&why)),
+            Failure::Lost(why) => Failure::Lost(hider.text(&why)),
+            Failure::Refused(why) => Failure::Refused(hider.text(&why)),
+            Failure::Expired => Failure::Expired,
         }
     }
 }
@@ -68,6 +94,7 @@ pub struct Client {
     connect: Connect,
     live: Option<Box<dyn Transport>>,
     last_id: u64,
+    hider: Hider,
 }
 
 impl Client {
@@ -76,11 +103,38 @@ impl Client {
             connect,
             live: None,
             last_id: 0,
+            hider: Hider::default(),
         }
     }
 
-    /// Every tool of the server, page by page, checked and bounded.
+    /// The same client, hiding the server's secret values in all it gives back.
+    pub fn hiding(self, hider: Hider) -> Client {
+        Client { hider, ..self }
+    }
+
+    /// Every tool of the server, page by page, checked and bounded, within [`MAX_LIST`].
     pub async fn tools(&mut self) -> Result<Listed, Failure> {
+        self.tools_within(MAX_LIST).await
+    }
+
+    /// Every tool of the server, or why not, within `limit`. One server takes one request at a
+    /// time, so a slow listing would hold back every call to it.
+    async fn tools_within(&mut self, limit: Duration) -> Result<Listed, Failure> {
+        let listed = match tokio::time::timeout(limit, self.pages()).await {
+            Ok(listed) => listed,
+            Err(_) => {
+                // A request may have been cut off half read.
+                self.live = None;
+                Err(Failure::Lost(format!(
+                    "listing the server's tools took over {} seconds",
+                    limit.as_secs()
+                )))
+            }
+        };
+        listed.map_err(|f| f.hidden(&self.hider))
+    }
+
+    async fn pages(&mut self) -> Result<Listed, Failure> {
         let mut listed = Listed::default();
         let mut cursor: Option<String> = None;
         for _ in 0..MAX_PAGES {
@@ -89,6 +143,7 @@ impl Client {
                 None => json!({}),
             };
             let page = self.again_once("tools/list", params).await?;
+            let page = self.hider.value(page);
             let tools = page["tools"].as_array().map(Vec::as_slice).unwrap_or(&[]);
             listed.add_page(tools);
             cursor = page["nextCursor"].as_str().map(str::to_string);
@@ -110,7 +165,9 @@ impl Client {
         if done == Err(Failure::Expired) {
             self.live = self.begin().await.ok();
         }
-        done
+        let hider = &self.hider;
+        done.map(|result| hider.value(result))
+            .map_err(|f| f.hidden(hider))
     }
 
     /// A request that may be tried once more, on a new connection, when the first try didn't
@@ -179,16 +236,23 @@ fn agreed_version(answer: &Value) -> Result<String, Failure> {
     match SPOKEN.contains(&version) {
         true => Ok(version.to_string()),
         false => Err(Failure::NotSent(format!(
-            "the server speaks MCP version {version:?}, and shaked speaks {PROTOCOL}: update the \
-             server, or use another"
+            "the server speaks MCP version {:?}, and shaked speaks {PROTOCOL}: update the \
+             server, or use another",
+            one_line(version, MAX_FIELD)
         ))),
     }
 }
 
 /// Sends request `id` and reads until its answer comes, answering what the server asks
 /// meanwhile.
+///
+/// A request is sent once, in this one message, and only the answer [`answer_to`] reads says
+/// what became of it. A 404 to the message itself means its session had ended: under MCP's
+/// transport (2025-06-18) a server answers 404 to a session id it no longer has, and handles
+/// no message in it. Nothing else can run the request: this client never resumes a stream, and
+/// a new session never sends an old request again. So a 404 to a call means it wasn't taken.
 async fn exchange(live: &mut dyn Transport, message: &Value, id: u64) -> Result<Value, Failure> {
-    live.send(message).await?;
+    live.send(message).await.map_err(Failure::sending)?;
     loop {
         let got = live.next().await.map_err(Failure::after_sending)?;
         if let Some(answer) = answer_to(&got, id) {
@@ -208,11 +272,14 @@ fn answer_to(got: &Value, id: u64) -> Option<Result<Value, Failure>> {
     }
     Some(match (&got["error"], got.get("result")) {
         (Value::Null, Some(result)) => Ok(result.clone()),
-        (Value::Null, None) => Err(Failure::Refused("the server's answer had no result".into())),
+        // It says neither that it was done nor that it wasn't.
+        (Value::Null, None) => Err(Failure::Lost(
+            "the server's answer had neither a result nor an error".into(),
+        )),
         (error, _) => Err(Failure::Refused(format!(
             "the server answered with error {}: {}",
-            error["code"],
-            crate::text::one_line(error["message"].as_str().unwrap_or_default(), 300)
+            one_line(&error["code"].to_string(), MAX_FIELD),
+            one_line(error["message"].as_str().unwrap_or_default(), 300)
         ))),
     })
 }
@@ -240,9 +307,9 @@ mod tests {
 
     use super::*;
 
-    /// A server that always has one more page of tools.
+    /// A server that always has one more page of tools, each after `slow`.
     #[derive(Default)]
-    struct Endless(VecDeque<Value>);
+    struct Endless(VecDeque<Value>, Duration);
 
     impl Transport for Endless {
         fn send<'a>(&'a mut self, message: &'a Value) -> BoxFuture<'a, Result<(), Failure>> {
@@ -259,8 +326,12 @@ mod tests {
         }
 
         fn next(&mut self) -> BoxFuture<'_, Result<Value, Failure>> {
-            let next = self.0.pop_front();
-            async { next.ok_or_else(|| Failure::Lost("nothing more".into())) }.boxed()
+            let (next, slow) = (self.0.pop_front(), self.1);
+            async move {
+                tokio::time::sleep(slow).await;
+                next.ok_or_else(|| Failure::Lost("nothing more".into()))
+            }
+            .boxed()
         }
 
         fn agreed(&mut self, _version: &str) {}
@@ -275,6 +346,33 @@ mod tests {
         assert_eq!(listed.tools.len(), MAX_PAGES);
         let note = format!("only the first {MAX_PAGES} pages of tools are read");
         assert_eq!(listed.left_out, [note]);
+    }
+
+    /// A slow server can't hold its lock for minutes: all of a listing has one deadline.
+    #[tokio::test]
+    async fn a_listing_has_one_deadline_for_all_its_pages() {
+        let slow = Duration::from_millis(30);
+        let connect: Connect = Box::new(move || {
+            async move { Ok(Box::new(Endless(VecDeque::new(), slow)) as Box<dyn Transport>) }
+                .boxed()
+        });
+        let mut client = Client::new(connect);
+        let started = std::time::Instant::now();
+        let listed = client.tools_within(Duration::from_millis(200)).await;
+        assert!(matches!(listed, Err(Failure::Lost(_))), "{listed:?}");
+        assert!(started.elapsed() < Duration::from_secs(1));
+        assert_eq!(MAX_LIST, Duration::from_secs(60));
+    }
+
+    #[test]
+    fn a_servers_fields_are_cut_short_in_messages() {
+        let long = "9".repeat(100_000);
+        let Err(Failure::NotSent(why)) = agreed_version(&json!({ "protocolVersion": long })) else {
+            panic!("an unknown version is refused");
+        };
+        assert!(why.len() < 300, "{} bytes", why.len());
+        let unsure = answer_to(&json!({"id": 1, "jsonrpc": "2.0"}), 1);
+        assert!(matches!(unsure, Some(Err(Failure::Lost(_)))), "{unsure:?}");
     }
 
     /// A call may take a minute, as the design says, and no longer.

@@ -75,6 +75,8 @@ pub struct Outcome {
     /// For the person: what to draw.
     pub shown: Value,
     pub ok: bool,
+    /// The call may have done something, or all of it, but no answer says so.
+    pub unknown: bool,
 }
 
 impl Outcome {
@@ -84,17 +86,28 @@ impl Outcome {
                 text: cut(&v.to_string(), MAX_RESULT),
                 shown: v,
                 ok: true,
+                unknown: false,
             },
             Err(why) => Outcome::error(why),
         }
     }
 
+    /// A call that failed. Its error is cut to [`MAX_RESULT`], whoever wrote it.
     pub fn error(why: impl Into<String>) -> Outcome {
-        let why = why.into();
+        let why = cut(&why.into(), MAX_RESULT);
         Outcome {
             text: format!("Error: {why}"),
             shown: Value::String(why),
             ok: false,
+            unknown: false,
+        }
+    }
+
+    /// A call that may have done something, though no answer says so: `why` says what to do.
+    pub fn unknown(why: impl Into<String>) -> Outcome {
+        Outcome {
+            unknown: true,
+            ..Outcome::error(why)
         }
     }
 }
@@ -423,6 +436,7 @@ impl Toolbox {
             shown: json!({"how": short.how, "page": trace.page(None)}),
             text: short.text,
             ok: true,
+            unknown: false,
         }
     }
 }

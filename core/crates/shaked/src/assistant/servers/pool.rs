@@ -10,18 +10,22 @@ use std::{
 
 use futures_util::FutureExt;
 use serde_json::Value;
+use tokio::sync::MutexGuard;
 use uuid::Uuid;
 
 use super::{
     client::{Client, Connect, Transport},
     http::{self, Http},
-    stdio::{Groups, Stdio},
-    Failure, Listed, Reach, Spec, IDLE, TOOLS_KEPT,
+    stdio::{stopping, Groups, Stdio},
+    Failure, Listed, Reach, Spec, IDLE, MAX_CALL, TOOLS_KEPT,
 };
 use crate::layer::Policy;
 
 /// How often idle servers are looked for.
 const SWEEP: Duration = Duration::from_secs(30);
+/// The longest a request waits for the one before it to the same server, which takes at most
+/// as long.
+const MAX_WAIT: Duration = MAX_CALL;
 
 #[derive(Default)]
 pub struct Pool {
@@ -60,6 +64,17 @@ impl Entry {
         let fresh = kept.as_ref().filter(|(at, _)| at.elapsed() < TOOLS_KEPT);
         fresh.map(|(_, listed)| listed.clone())
     }
+
+    /// The client, once the request before is done, waiting at most `wait`.
+    async fn client(&self, wait: Duration) -> Result<MutexGuard<'_, Client>, Failure> {
+        let locked = tokio::time::timeout(wait, self.client.lock()).await;
+        locked.map_err(|_| {
+            Failure::NotSent(format!(
+                "the server was busy with another request for {} seconds: try again later",
+                wait.as_secs()
+            ))
+        })
+    }
 }
 
 impl Pool {
@@ -74,7 +89,7 @@ impl Pool {
         if let Some(kept) = entry.kept_tools().filter(|_| !fresh) {
             return Ok(kept);
         }
-        let listed = entry.client.lock().await.tools().await;
+        let listed = entry.client(MAX_WAIT).await?.tools().await;
         entry.touch();
         let listed = listed?;
         let mut kept = entry.tools.lock().unwrap_or_else(|e| e.into_inner());
@@ -91,7 +106,7 @@ impl Pool {
         arguments: &Value,
     ) -> Result<Value, Failure> {
         let entry = self.entry(policy, spec);
-        let done = entry.client.lock().await.call(tool, arguments).await;
+        let done = entry.client(MAX_WAIT).await?.call(tool, arguments).await;
         entry.touch();
         done
     }
@@ -116,7 +131,8 @@ impl Pool {
             entry.touch();
             return entry.clone();
         }
-        let client = Client::new(self.connector(policy, Arc::new(spec)));
+        let hider = spec.hider();
+        let client = Client::new(self.connector(policy, Arc::new(spec))).hiding(hider);
         let entry = Arc::new(Entry {
             version,
             client: tokio::sync::Mutex::new(client),
@@ -154,19 +170,24 @@ impl Pool {
     }
 }
 
-/// A new connection to the server of `spec`.
+/// A new connection to the server of `spec`; none once shaked is stopping.
 fn connect(
     spec: &Spec,
     http: reqwest::Client,
     policy: &Policy,
     groups: &Groups,
 ) -> Result<Box<dyn Transport>, Failure> {
+    if groups.stopping() {
+        return Err(stopping());
+    }
     Ok(match &spec.reach {
         Reach::Http { url, header } => {
             let secret = (header.as_deref()).zip(spec.secret.as_deref().map(|s| &**s));
             Box::new(Http::new(http, url, policy, secret)?)
         }
-        Reach::Stdio { command, args, env } => Box::new(Stdio::start(command, args, env, groups)?),
+        Reach::Stdio { command, args, env } => {
+            Box::new(Stdio::start(command, args, env, &spec.hider(), groups)?)
+        }
     })
 }
 
@@ -193,6 +214,19 @@ mod tests {
         assert!(!recent.idle() && recent.kept_tools().is_some());
         let old = entry(5 * minute, 10 * minute);
         assert!(old.idle() && old.kept_tools().is_none());
+    }
+
+    /// A request behind another to the same server waits only so long.
+    #[tokio::test]
+    async fn a_request_waits_for_a_busy_server_only_so_long() {
+        let busy = entry(Duration::ZERO, Duration::ZERO);
+        let _call = busy.client.lock().await;
+        let waited = busy.client(Duration::from_millis(50)).await;
+        let Err(Failure::NotSent(why)) = waited.map(|_| ()) else {
+            panic!("nothing was sent");
+        };
+        assert!(why.contains("busy"), "{why}");
+        assert_eq!(MAX_WAIT, MAX_CALL);
     }
 
     /// A server in the middle of a call is never stopped for being idle.

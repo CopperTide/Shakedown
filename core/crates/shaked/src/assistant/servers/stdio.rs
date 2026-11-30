@@ -1,99 +1,55 @@
-//! A server that is a program: started without a shell, in a process group of its own, with a
-//! clean environment (`PATH`, `HOME` and what the person set, never shaked's own keys). Messages
-//! are one JSON text per line, each line at most [`MAX_RESPONSE`]. Its error output is kept only as
-//! a short tail, with the person's values taken out, for error messages. However the connection
-//! ends, and when shaked stops, the whole process group is killed.
+//! A server that is a program: started without a shell, in a process group and an empty folder
+//! of its own ([`group`]), with a clean environment (`PATH`, `HOME` and what the person set,
+//! never shaked's own keys). Messages are one JSON text per line, each line at most
+//! [`MAX_RESPONSE`]. Its error output is kept only as a short tail, with the server's secret
+//! values hidden, for error messages. However the connection ends, and when shaked stops, the
+//! whole process group is killed.
+
+mod group;
 
 use std::{
-    collections::HashSet,
+    collections::VecDeque,
+    ffi::OsString,
+    path::{Path, PathBuf},
     process::Stdio as Piped,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use futures_util::{future::BoxFuture, FutureExt};
 use serde_json::Value;
 use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::{Child, ChildStdin, ChildStdout, Command},
 };
 
-use super::{client::Transport, Failure, MAX_RESPONSE, MAX_STDERR};
-use crate::{auth::tokens::redact_tokens, text::last_bytes};
+pub use group::{stopping, Groups};
 
-/// What a value of the person's reads as in a program's error output.
-const HIDDEN: &str = "[hidden]";
-/// Values shorter than this are left in error output: hiding `1` would hide every digit.
-const MIN_HIDDEN: usize = 4;
+use super::{client::Transport, hide::Hider, Failure, MAX_RESPONSE, MAX_STDERR};
+use crate::text::last_bytes;
+use group::Group;
+
+/// How long the end of a program's output and its exit are waited for, for an error message.
+const LAST_WORDS: Duration = Duration::from_millis(500);
 
 /// A program that serves MCP over its stdin and stdout.
 pub struct Stdio {
-    // Only held, and dropped first, so the group dies before the pipes close.
-    _group: Group,
+    // Dropped first, so the group dies before the pipes close.
+    group: Group,
     child: Child,
     stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    stdout: Lines<BufReader<ChildStdout>>,
     stderr: Tail,
     /// Until the program closes its stderr.
     stderr_read: Option<tokio::task::JoinHandle<()>>,
-    queued: std::collections::VecDeque<Value>,
+    queued: VecDeque<Value>,
 }
 
-/// How long the end of a program's output and its exit are waited for, for an error message.
-const LAST_WORDS: std::time::Duration = std::time::Duration::from_millis(500);
-
-/// The process groups of the programs a pool started. When shaked stops, they are all killed,
-/// also one in the middle of a call, which the pool doesn't hold then.
-#[derive(Clone, Default)]
-pub struct Groups(Arc<Mutex<HashSet<u32>>>);
-
-impl Groups {
-    fn ids(&self) -> std::sync::MutexGuard<'_, HashSet<u32>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// Kills every group still running.
-    pub fn kill_all(&self) {
-        let ids: Vec<u32> = self.ids().drain().collect();
-        ids.into_iter().for_each(kill);
-    }
-}
-
-/// Kills a process group when dropped: on every way a connection ends. A group already killed
-/// is not signalled again, since its id may be another's by then.
-struct Group {
-    pid: Option<u32>,
-    groups: Groups,
-}
-
-impl Group {
-    fn of(pid: Option<u32>, groups: &Groups) -> Group {
-        let pid = pid.filter(|p| libc::pid_t::try_from(*p).is_ok_and(|p| p > 0));
-        if let Some(pid) = pid {
-            groups.ids().insert(pid);
-        }
-        let groups = groups.clone();
-        Group { pid, groups }
-    }
-}
-
-impl Drop for Group {
-    fn drop(&mut self) {
-        if let Some(pid) = self.pid.filter(|p| self.groups.ids().remove(p)) {
-            kill(pid);
-        }
-    }
-}
-
-fn kill(group: u32) {
-    // SAFETY: killpg only sends a signal; the group is the one the program leads.
-    unsafe { libc::killpg(group as libc::pid_t, libc::SIGKILL) };
-}
-
-/// The end of a program's error output, with the person's values hidden.
+/// The end of a program's error output, with the server's secret values hidden.
 #[derive(Clone)]
 struct Tail {
     kept: Arc<Mutex<Vec<u8>>>,
-    hidden: Arc<Vec<String>>,
+    hider: Hider,
 }
 
 impl Tail {
@@ -105,51 +61,50 @@ impl Tail {
         kept.drain(..over);
     }
 
-    /// The last [`MAX_STDERR`] bytes, the person's values and shaked's tokens hidden.
+    /// The last [`MAX_STDERR`] bytes, hidden before they are cut.
     fn said(&self) -> String {
         let kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
-        let mut text = String::from_utf8_lossy(&kept).into_owned();
-        for value in self.hidden.iter().filter(|v| v.len() >= MIN_HIDDEN) {
-            text = text.replace(value.as_str(), HIDDEN);
-        }
-        let text = redact_tokens(&text);
+        let text = self.hider.text(&String::from_utf8_lossy(&kept));
         last_bytes(text.trim(), MAX_STDERR).to_string()
     }
 }
 
 impl Stdio {
-    /// Starts `command` with `args`, and `env` besides `PATH` and `HOME`, its process group one
-    /// of `groups`.
+    /// Starts `command` with `args`, and `env` besides `PATH` and `HOME`, in a folder of its
+    /// own, its process group one of `groups`. `hider` hides the values in its error output.
     pub fn start(
         command: &str,
         args: &[String],
         env: &[(String, String)],
+        hider: &Hider,
         groups: &Groups,
     ) -> Result<Stdio, Failure> {
-        let started = command_for(command, args, env).spawn();
-        let mut child = started
-            .map_err(|e| Failure::NotSent(format!("{command:?} could not be started: {e}")))?;
-        let _group = Group::of(child.id(), groups);
+        if groups.stopping() {
+            return Err(stopping());
+        }
+        let folder = group::folder()?;
+        let started = command_for(command, args, env, folder.path()).spawn();
+        let mut child = started.map_err(|e| not_started(command, e))?;
+        let group = Group::of(child.id(), folder, groups)?;
         let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
         let (Some(stdin), Some(stdout), Some(stderr)) = pipes else {
             return Err(Failure::NotSent(
                 "the program's pipes could not be opened".into(),
             ));
         };
-        let hidden = env.iter().map(|(_, v)| v.clone()).collect();
         let tail = Tail {
             kept: Arc::default(),
-            hidden: Arc::new(hidden),
+            hider: hider.clone(),
         };
         let stderr_read = Some(tokio::spawn(keep_tail(stderr, tail.clone())));
         Ok(Stdio {
-            _group,
+            group,
             child,
             stdin,
-            stdout: BufReader::new(stdout),
+            stdout: Lines::new(BufReader::new(stdout)),
             stderr: tail,
             stderr_read,
-            queued: Default::default(),
+            queued: VecDeque::new(),
         })
     }
 
@@ -157,13 +112,30 @@ impl Stdio {
         // Compact JSON has no line breaks, so a message is one line.
         let mut line = message.to_string().into_bytes();
         line.push(b'\n');
-        let written = async {
-            self.stdin.write_all(&line).await?;
-            self.stdin.flush().await
-        };
-        match written.await {
+        match self.write_reading(&line).await {
             Ok(()) => Ok(()),
+            // The program closed its end: it can't have read the whole line, nor act on it.
             Err(_) => Err(Failure::NotSent(self.ended().await)),
+        }
+    }
+
+    /// Writes `line`, reading what the program writes meanwhile. One that writes before it reads
+    /// again would otherwise wait for us while we wait for it.
+    async fn write_reading(&mut self, line: &[u8]) -> std::io::Result<()> {
+        let (stdin, stdout, queued) = (&mut self.stdin, &mut self.stdout, &mut self.queued);
+        let mut writing = std::pin::pin!(async move {
+            stdin.write_all(line).await?;
+            stdin.flush().await
+        });
+        loop {
+            tokio::select! {
+                done = &mut writing => return done,
+                read = stdout.next() => match read {
+                    Ok(Some(line)) => queue(queued, &line),
+                    // Its end, or a line too long, is read again after the write.
+                    Ok(None) | Err(_) => return writing.await,
+                },
+            }
         }
     }
 
@@ -172,26 +144,21 @@ impl Stdio {
             if let Some(message) = self.queued.pop_front() {
                 return Ok(message);
             }
-            let line = match bounded_line(&mut self.stdout).await {
-                Ok(Some(line)) => line,
+            match self.stdout.next().await {
+                Ok(Some(line)) => queue(&mut self.queued, &line),
                 Ok(None) => return Err(Failure::Lost(self.ended().await)),
                 Err(why) => return Err(Failure::Lost(why)),
-            };
-            // A line that isn't JSON (a program that logs to stdout) is no message: skip it.
-            match serde_json::from_slice::<Value>(&line) {
-                Ok(Value::Array(all)) => self.queued.extend(all),
-                Ok(one) => self.queued.push_back(one),
-                Err(_) => continue,
             }
         }
     }
 
     /// That the program ended, how, and the end of what it said on stderr, which may still be
-    /// on its way.
+    /// on its way. Its group is killed before it is reaped (see [`Group::kill`]).
     async fn ended(&mut self) -> String {
         if let Some(reading) = self.stderr_read.take() {
             let _ = tokio::time::timeout(LAST_WORDS, reading).await;
         }
+        self.group.kill();
         let status = match tokio::time::timeout(LAST_WORDS, self.child.wait()).await {
             Ok(Ok(status)) => format!(" ({status})"),
             _ => String::new(),
@@ -204,20 +171,53 @@ impl Stdio {
     }
 }
 
-/// The command that starts the program: no shell, its own process group, piped, and only
-/// `PATH`, `HOME` and `env` in its environment.
-fn command_for(command: &str, args: &[String], env: &[(String, String)]) -> Command {
-    let mut cmd = Command::new(command);
-    cmd.args(args).env_clear();
-    for name in ["PATH", "HOME"] {
-        cmd.envs(parts::settings::passed(name));
+/// The messages of one line of the program's. A line that isn't JSON (a program that logs to
+/// stdout) is no message: it is skipped.
+fn queue(queued: &mut VecDeque<Value>, line: &[u8]) {
+    match serde_json::from_slice::<Value>(line) {
+        Ok(Value::Array(all)) => queued.extend(all),
+        Ok(one) => queued.push_back(one),
+        Err(_) => {}
     }
+}
+
+/// Why `command` didn't start, and what a command may be.
+fn not_started(command: &str, e: std::io::Error) -> Failure {
+    Failure::NotSent(match e.kind() {
+        std::io::ErrorKind::NotFound => format!(
+            "{command:?} wasn't found. A command is the name of a program found in PATH, such as \
+             `npx`, or an absolute path such as /usr/local/bin/server"
+        ),
+        _ => format!("{command:?} could not be started: {e}"),
+    })
+}
+
+/// The command that starts the program: no shell, its own process group and `folder`, piped,
+/// and only `PATH`, `HOME` and `env` in its environment. Nothing resolves against shaked's
+/// working folder: a relative folder of `PATH`, or a relative `HOME`, would be found in the
+/// program's.
+fn command_for(command: &str, args: &[String], env: &[(String, String)], folder: &Path) -> Command {
+    let mut cmd = Command::new(command);
+    cmd.args(args).env_clear().current_dir(folder);
+    let path = parts::settings::var_os("PATH").and_then(|p| absolute_only(&p));
+    let home = parts::settings::var_os("HOME").filter(|h| Path::new(h).is_absolute());
+    cmd.envs(path.map(|p| ("PATH", p)));
+    cmd.envs(home.map(|h| ("HOME", h)));
     cmd.envs(env.iter().map(|(k, v)| (k, v)));
     cmd.stdin(Piped::piped())
         .stdout(Piped::piped())
         .stderr(Piped::piped());
     cmd.process_group(0).kill_on_drop(true);
     cmd
+}
+
+/// The absolute folders of `path`; `None` when it has none.
+fn absolute_only(path: &OsString) -> Option<OsString> {
+    let folders: Vec<PathBuf> = std::env::split_paths(path)
+        .filter(|p| p.is_absolute())
+        .collect();
+    let joined = std::env::join_paths(folders).ok()?;
+    (!joined.is_empty()).then_some(joined)
 }
 
 impl Transport for Stdio {
@@ -240,34 +240,52 @@ async fn keep_tail(mut stderr: tokio::process::ChildStderr, tail: Tail) {
     }
 }
 
-/// The next line, without its line break; `None` at the end. A line over [`MAX_RESPONSE`] is
-/// refused before more of it is read.
-async fn bounded_line(
-    reader: &mut (impl tokio::io::AsyncBufRead + Unpin),
-) -> Result<Option<Vec<u8>>, String> {
-    let mut line = vec![];
-    loop {
-        let buf = reader
-            .fill_buf()
-            .await
-            .map_err(|e| format!("reading the program's output failed: {e}"))?;
-        if buf.is_empty() {
-            return Ok((!line.is_empty()).then_some(line));
+/// A program's output, a line at a time. A line read in part is kept, so a read may stop at
+/// any point and go on later.
+struct Lines<R> {
+    reader: R,
+    line: Vec<u8>,
+    /// Why the output can't be read on; every read after says so.
+    broken: Option<String>,
+}
+
+impl<R: AsyncBufRead + Unpin> Lines<R> {
+    fn new(reader: R) -> Lines<R> {
+        Lines {
+            reader,
+            line: vec![],
+            broken: None,
         }
-        let (part, used, whole) = match buf.iter().position(|b| *b == b'\n') {
-            Some(at) => (&buf[..at], at + 1, true),
-            None => (buf, buf.len(), false),
-        };
-        line.extend_from_slice(part);
-        reader.consume(used);
-        if line.len() > MAX_RESPONSE {
-            return Err(format!(
-                "the server sent a line over {} MB, the most that is read",
-                MAX_RESPONSE / 1024 / 1024
-            ));
-        }
-        if whole {
-            return Ok(Some(line));
+    }
+
+    /// The next line, without its line break; `None` at the end. A line over [`MAX_RESPONSE`]
+    /// is refused before more of it is read.
+    async fn next(&mut self) -> Result<Option<Vec<u8>>, String> {
+        loop {
+            if let Some(why) = &self.broken {
+                return Err(why.clone());
+            }
+            let buf = self.reader.fill_buf().await;
+            let buf = buf.map_err(|e| format!("reading the program's output failed: {e}"))?;
+            if buf.is_empty() {
+                let rest = std::mem::take(&mut self.line);
+                return Ok((!rest.is_empty()).then_some(rest));
+            }
+            let (part, used, whole) = match buf.iter().position(|b| *b == b'\n') {
+                Some(at) => (&buf[..at], at + 1, true),
+                None => (buf, buf.len(), false),
+            };
+            self.line.extend_from_slice(part);
+            self.reader.consume(used);
+            if self.line.len() > MAX_RESPONSE {
+                self.line = vec![];
+                self.broken = Some(format!(
+                    "the server sent a line over {} MB, the most that is read",
+                    MAX_RESPONSE / 1024 / 1024
+                ));
+            } else if whole {
+                return Ok(Some(std::mem::take(&mut self.line)));
+            }
         }
     }
 }

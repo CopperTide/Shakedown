@@ -314,6 +314,8 @@ fn outcome(tasks: &[(&Agent, String)], ended: Vec<Ended>) -> Outcome {
         text: told.join("\n"),
         shown: json!({ "results": shown }),
         ok,
+        // Subagents only read.
+        unknown: false,
     }
 }
 

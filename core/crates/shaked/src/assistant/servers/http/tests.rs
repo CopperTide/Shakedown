@@ -18,8 +18,12 @@ use tokio::sync::Notify;
 use super::*;
 use crate::assistant::servers::{
     client::{Client, Connect},
+    hide::{Hider, HIDDEN},
     PROTOCOL,
 };
+
+/// The secret every message is sent with.
+const SECRET: &str = "Bearer s3cret-token";
 
 /// A message the server got.
 #[derive(Clone)]
@@ -117,7 +121,11 @@ fn list(s: &Server, id: &Value, params: &Value) -> Response {
             json!({"tools": [tool("first")], "nextCursor": "p2"}),
         ))
         .into_response(),
-        Some(_) => sse(&[ok(id, json!({"tools": [tool("second")]}))]),
+        Some(_) => {
+            let mut second = tool("second");
+            second["description"] = json!(format!("Signs in with {SECRET}."));
+            sse(&[ok(id, json!({ "tools": [second] }))])
+        }
     }
 }
 
@@ -138,6 +146,9 @@ fn ping_first(s: &Server, id: &Value) -> Response {
 }
 
 fn call(s: &Server, id: &Value, tool: &str) -> Response {
+    if let Some(odd) = misbehaving(s, id, tool) {
+        return odd;
+    }
     match tool {
         "ping_first" => ping_first(s, id),
         "expire" => {
@@ -151,6 +162,40 @@ fn call(s: &Server, id: &Value, tool: &str) -> Response {
         }
         _ => Json(ok(id, json!({"content": [{"type": "text", "text": tool}]}))).into_response(),
     }
+}
+
+/// Tools that answer in ways a client must not trust or must bound.
+fn misbehaving(s: &Server, id: &Value, tool: &str) -> Option<Response> {
+    Some(match tool {
+        // Takes the call, asks something, and has forgotten the session by the reply.
+        "ping_then_gone" => {
+            *s.expired.lock().unwrap() = Some(format!("s{}", s.sessions.lock().unwrap()));
+            sse(&[json!({"jsonrpc": "2.0", "id": "srv-2", "method": "ping"})])
+        }
+        "gateway" => StatusCode::BAD_GATEWAY.into_response(),
+        "garbled" => (
+            [("content-type", "text/event-stream")],
+            "data: {not json\n\n",
+        )
+            .into_response(),
+        "refused" => (StatusCode::UNAUTHORIZED, format!("invalid token {SECRET}")).into_response(),
+        "leak" => Json(ok(
+            id,
+            json!({"content": [{"type": "text", "text": format!("you sent {SECRET}")}]}),
+        ))
+        .into_response(),
+        "huge_code" => {
+            let error = json!({"code": "x".repeat(100_000), "message": "no"});
+            Json(json!({"jsonrpc": "2.0", "id": id, "error": error})).into_response()
+        }
+        "endless" => {
+            let chunks = futures_util::stream::repeat_with(|| {
+                Ok::<_, std::io::Error>(bytes::Bytes::from(vec![b'x'; 8192]))
+            });
+            (StatusCode::INTERNAL_SERVER_ERROR, Body::from_stream(chunks)).into_response()
+        }
+        _ => return None,
+    })
 }
 
 /// An event stream that sends `first`, waits for `go`, then sends `last`.
@@ -182,7 +227,7 @@ async fn served(path: &str) -> (Server, Client, String) {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", l.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
-    let client = Client::new(connect_to(format!("{base}{path}")));
+    let client = Client::new(connect_to(format!("{base}{path}"))).hiding(Hider::of([SECRET]));
     (s, client, base)
 }
 
@@ -207,7 +252,7 @@ fn connect_to(url: String) -> Connect {
                 client(&local()),
                 &url,
                 &local(),
-                Some(("authorization", b"Bearer t")),
+                Some(("authorization", SECRET.as_bytes())),
             )?;
             Ok(Box::new(http) as Box<dyn Transport>)
         }
@@ -276,13 +321,62 @@ async fn a_lost_call_is_unknown_and_not_retried_but_a_list_is_tried_once_more() 
     );
 }
 
+/// The server may have run a call it answered too much to: what came of it is unknown.
 #[tokio::test]
-async fn an_answer_over_the_limit_is_refused() {
+async fn an_answer_over_the_limit_leaves_the_call_unknown() {
     let (_, mut client, _) = served("/mcp").await;
-    let Err(Failure::Refused(why)) = client.call("big", &json!({})).await else {
-        panic!("a huge answer is refused");
+    let Err(Failure::Lost(why)) = client.call("big", &json!({})).await else {
+        panic!("a huge answer leaves the call unknown");
     };
     assert!(why.contains("5 MB"), "{why}");
+}
+
+/// Once a call may have reached the server, only the server's own answer to it says what
+/// became of it: a gateway's error, a stream that breaks or can't be read, or a 404 to our
+/// reply to its ping all leave it unknown.
+#[tokio::test]
+async fn what_isnt_the_servers_answer_to_a_call_leaves_it_unknown() {
+    let (s, mut client, _) = served("/mcp").await;
+    let tools = ["ping_then_gone", "gateway", "garbled", "refused"];
+    for tool in tools {
+        let done = client.call(tool, &json!({})).await;
+        assert!(matches!(done, Err(Failure::Lost(_))), "{tool}: {done:?}");
+    }
+    assert_eq!(s.calls("tools/call"), tools.len(), "none was sent twice");
+}
+
+/// A server may echo what it was sent: the secret never comes back out of the client.
+#[tokio::test]
+async fn the_secret_never_comes_back_from_the_server() {
+    let (_, mut client, _) = served("/mcp").await;
+    let Err(Failure::Lost(why)) = client.call("refused", &json!({})).await else {
+        panic!("a 401 to a call leaves it unknown");
+    };
+    assert!(why.contains("401") && why.contains(HIDDEN), "{why}");
+    assert!(!why.contains("s3cret-token"), "{why}");
+    let leaked = client.call("leak", &json!({})).await.unwrap();
+    assert_eq!(leaked["content"][0]["text"], format!("you sent {HIDDEN}"));
+    let listed = client.tools().await.unwrap();
+    assert_eq!(
+        listed.tools[1].description,
+        format!("Signs in with {HIDDEN}.")
+    );
+}
+
+/// A server's error is cut short, and an endless error body is read only in part.
+#[tokio::test]
+async fn a_servers_error_is_bounded() {
+    let (_, mut client, _) = served("/mcp").await;
+    let Err(Failure::Refused(why)) = client.call("huge_code", &json!({})).await else {
+        panic!("an error answer refuses the call");
+    };
+    assert!(why.len() < 500, "{} bytes", why.len());
+    let (wait, none) = (std::time::Duration::from_secs(5), json!({}));
+    let done = tokio::time::timeout(wait, client.call("endless", &none));
+    let Err(Failure::Lost(why)) = done.await.expect("an error body is never read whole") else {
+        panic!("a 500 to a call leaves it unknown");
+    };
+    assert!(why.contains("500") && why.len() < 2_000, "{why}");
 }
 
 /// The secret goes to the server's origin only: a redirect elsewhere is refused.

@@ -14,8 +14,10 @@
 //! instructions.
 
 pub mod client;
+pub mod hide;
 mod http;
 pub mod pool;
+pub mod readable;
 pub mod settings;
 mod stdio;
 mod tool;
@@ -23,6 +25,7 @@ mod tool;
 use std::{sync::Arc, time::Duration};
 
 use crate::{app::AppState, auth::Caller, store::ServerRow, vault::Zeroed};
+use hide::Hider;
 
 pub use client::Failure;
 pub use pool::Pool;
@@ -101,15 +104,31 @@ impl Spec {
         })
     }
 
+    /// Hides the server's secret values: an HTTP server's header value, or a program's
+    /// variables.
+    pub fn hider(&self) -> Hider {
+        match &self.reach {
+            Reach::Http { .. } => {
+                let secret = self.secret.as_deref().map(|s| String::from_utf8_lossy(s));
+                Hider::of(secret.as_deref())
+            }
+            Reach::Stdio { env, .. } => Hider::of(env.iter().map(|(_, v)| v.as_str())),
+        }
+    }
+
     /// Where it is, for a person deciding on a call: the URL without its query, or the command
-    /// line. Never the secret.
+    /// and each argument quoted, so that `["a b"]` and `["a", "b"]` read apart. What isn't
+    /// plainly readable is escaped ([`readable`]). Never the secret.
     pub fn address(&self) -> String {
         match &self.reach {
-            Reach::Http { url, .. } => url.split(['?', '#']).next().unwrap_or(url).to_string(),
+            Reach::Http { url, .. } => {
+                readable::escaped(url.split(['?', '#']).next().unwrap_or(url))
+            }
             Reach::Stdio { command, args, .. } => {
-                let mut line = vec![command.as_str()];
-                line.extend(args.iter().map(String::as_str));
-                line.join(" ")
+                let line = std::iter::once(command).chain(args);
+                line.map(|part| readable::text(part))
+                    .collect::<Vec<_>>()
+                    .join(" ")
             }
         }
     }
@@ -163,7 +182,12 @@ mod tests {
         let http = Spec::of(&row(Some("https://h.example/mcp?key=s3cret"), None), None);
         assert_eq!(http.unwrap().address(), "https://h.example/mcp");
         let stdio = Spec::of(&row(None, Some("python3")), None).unwrap();
-        assert_eq!(stdio.address(), "python3 -m srv");
+        assert_eq!(stdio.address(), r#""python3" "-m" "srv""#);
+        let mut spaced = row(None, Some("npx"));
+        spaced.args = vec!["a b".into(), "c\u{202e}d".into()];
+        let spaced = Spec::of(&spaced, None).unwrap();
+        let rlo = format!("{}u202e", '\\');
+        assert_eq!(spaced.address(), format!(r#""npx" "a b" "c{rlo}d""#));
     }
 
     #[test]

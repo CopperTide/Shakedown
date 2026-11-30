@@ -23,7 +23,7 @@ use crate::{
         servers::{self, settings::Settings, Spec},
     },
     auth::{Caller, Who},
-    store::{ServerNameTaken, ServerRow},
+    store::{ServerNameTaken, ServerRow, ValueNotKept},
 };
 
 pub(super) fn router() -> Router<Arc<AppState>> {
@@ -55,7 +55,7 @@ async fn add(
         .at(&caller)
         .add_assistant_server(&vault, &put)
         .await;
-    Ok(Json(added.map_err(taken)?))
+    Ok(Json(added.map_err(refused)?))
 }
 
 /// Changes a server if it is still at `version`; 409 when it changed meanwhile. A new URL or
@@ -80,7 +80,7 @@ async fn change(
     let changed = records
         .change_assistant_server(&vault, id, seen, &put)
         .await;
-    let changed = changed.map_err(taken)?;
+    let changed = changed.map_err(refused)?;
     state.assistant.servers.forget(id);
     match changed {
         Some(row) => Ok(Json(row)),
@@ -150,8 +150,11 @@ fn vault_error(e: String) -> ApiError {
     ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e)
 }
 
-/// 409 for a name another server has.
-fn taken(e: anyhow::Error) -> ApiError {
+/// 409 for a name another server has; 400 for a saved value that can't be kept.
+fn refused(e: anyhow::Error) -> ApiError {
+    if let Some(not_kept) = e.downcast_ref::<ValueNotKept>() {
+        return ApiError::bad(not_kept.to_string());
+    }
     match e.downcast_ref::<ServerNameTaken>() {
         Some(taken) => ApiError::conflict(taken.to_string()),
         None => e.into(),

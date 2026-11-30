@@ -85,6 +85,7 @@ pub(super) async fn load(tools: &Toolbox, input: &Value) -> Outcome {
             text: skill.given(),
             shown: json!({"name": skill.name, "from": skill.from.label()}),
             ok: true,
+            unknown: false,
         },
         None => {
             let names: Vec<&str> = kit.skills.iter().map(|s| s.name.as_str()).collect();

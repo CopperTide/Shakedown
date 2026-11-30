@@ -21,6 +21,8 @@ pub const MAX_ARGS: usize = 50;
 /// The longest command and URL.
 const MAX_COMMAND: usize = 1_024;
 const MAX_URL: usize = 2_048;
+/// The longest name of a header, as the database keeps it.
+const MAX_HEADER: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -46,20 +48,25 @@ pub struct Settings {
     pub command: Option<String>,
     #[serde(default)]
     pub args: Vec<String>,
-    /// Left out: keep them; empty: remove them.
+    /// Left out: keep them all. Given: a value for each name, or `null` to keep the saved one;
+    /// a name left out is removed, and an empty map removes them all.
     #[serde(default)]
-    pub env: Option<BTreeMap<String, String>>,
+    pub env: Option<Env>,
     /// For a change: the version it is based on.
     #[serde(default)]
     pub version: Option<i64>,
 }
 
+/// A program's variables as a person sends them: a value, or `None` to keep the saved one.
+pub type Env = BTreeMap<String, Option<String>>;
+
 /// Settings that passed their checks, ready to keep.
 pub struct Checked<'a> {
     settings: &'a Settings,
     header: Option<&'a str>,
-    /// A program's variables as the JSON object that is sealed.
-    env: Option<(Vec<u8>, Vec<String>)>,
+    /// A program's variables as the JSON object that is sealed, and their names; `None` when
+    /// some are to be kept, which only the store can do.
+    env: Option<(Option<Vec<u8>>, Vec<String>)>,
 }
 
 impl Settings {
@@ -101,6 +108,11 @@ impl Settings {
     fn secret_header(&self) -> Result<&str, String> {
         let named = self.header.as_deref().map(str::trim);
         let header = named.filter(|h| !h.is_empty()).unwrap_or(DEFAULT_HEADER);
+        if header.len() > MAX_HEADER {
+            return Err(format!(
+                "a header's name has at most {MAX_HEADER} characters"
+            ));
+        }
         if reqwest::header::HeaderName::try_from(header).is_err() {
             return Err(format!("{header:?} can't be the name of a header"));
         }
@@ -127,6 +139,13 @@ impl Settings {
                 "a program needs its command, such as `npx`, at most {MAX_COMMAND} characters"
             ));
         }
+        // A relative path would be found in whatever folder the program starts in.
+        if command.contains('/') && !command.starts_with('/') {
+            return Err(format!(
+                "{command:?} is a relative path. A command is the name of a program found in \
+                 PATH, such as `npx`, or an absolute path such as /usr/local/bin/server"
+            ));
+        }
         if self.args.len() > MAX_ARGS || self.args.iter().any(|a| bad_value(a)) {
             return Err(format!(
                 "a program may have {MAX_ARGS} arguments, each at most {MAX_VALUE} bytes"
@@ -141,8 +160,8 @@ impl Settings {
     }
 }
 
-/// The variables as the sealed JSON object, and their names.
-fn variables(env: &BTreeMap<String, String>) -> Result<(Vec<u8>, Vec<String>), String> {
+/// The variables as the sealed JSON object (`None` when some are to be kept), and their names.
+fn variables(env: &Env) -> Result<(Option<Vec<u8>>, Vec<String>), String> {
     let named = |n: &String| {
         let mut chars = n.chars();
         let first = chars
@@ -158,10 +177,12 @@ fn variables(env: &BTreeMap<String, String>) -> Result<(Vec<u8>, Vec<String>), S
             "{name:?} can't be a variable's name: letters, digits and '_'"
         ));
     }
-    if env.values().any(|v| bad_value(v)) {
+    if env.values().flatten().any(|v| bad_value(v)) {
         return Err(format!("a variable's value is at most {MAX_VALUE} bytes"));
     }
-    let sealed = serde_json::to_vec(env).expect("a map of strings is JSON");
+    let given: Option<BTreeMap<&String, &String>> =
+        env.iter().map(|(k, v)| Some((k, v.as_ref()?))).collect();
+    let sealed = given.map(|all| serde_json::to_vec(&all).expect("a map of strings is JSON"));
     Ok((sealed, env.keys().cloned().collect()))
 }
 
@@ -183,7 +204,8 @@ impl Checked<'_> {
         // A program's settings never hold `secret`, and an HTTP server's never `env`.
         let secret = match (&self.env, s.secret.as_deref()) {
             (Some((_, names)), _) if names.is_empty() => SecretChange::Clear,
-            (Some((plain, env)), _) => SecretChange::Set { plain, env },
+            (Some((Some(plain), env)), _) => SecretChange::Set { plain, env },
+            (Some((None, _)), _) => SecretChange::Merge(s.env.as_ref().expect("checked")),
             (None, Some("")) => SecretChange::Clear,
             (None, Some(secret)) => SecretChange::Set {
                 plain: secret.as_bytes(),
@@ -245,6 +267,36 @@ mod tests {
         assert!(why(none).contains("needs its command"));
     }
 
+    /// A relative command would be found in whatever folder the program starts in.
+    #[test]
+    fn a_command_is_a_name_found_in_path_or_an_absolute_path() {
+        let program =
+            |command: &str| json!({"name": "fs", "transport": "stdio", "command": command});
+        for relative in ["bin/server", "./srv", "../x", "srv/"] {
+            let why = why(program(relative));
+            assert!(
+                why.contains("found in PATH") && why.contains("absolute path"),
+                "{why}"
+            );
+        }
+        for fine in ["npx", "/usr/local/bin/server", "uvx"] {
+            let s = settings(program(fine));
+            assert!(s.checked(&Policy::LOCAL).is_ok(), "{fine}");
+        }
+    }
+
+    /// The database keeps a header's name to 100 characters: a longer one is the person's to
+    /// change, not a failure of shaked's.
+    #[test]
+    fn a_header_name_has_at_most_100_characters() {
+        let named = |header: String| json!({"name": "gh", "transport": "http", "url": "https://h.example/mcp", "header": header});
+        let why = why(named("X".repeat(MAX_HEADER + 1)));
+        assert!(why.contains("100"), "{why}");
+        assert!(settings(named("X".repeat(MAX_HEADER)))
+            .checked(&Policy::LOCAL)
+            .is_ok());
+    }
+
     /// Left out, a secret is kept; empty, it goes; given, it is set, with a header to go in.
     #[test]
     fn a_secret_is_kept_removed_or_set() {
@@ -277,5 +329,18 @@ mod tests {
         };
         assert_eq!(env, ["B", "TOKEN"]);
         assert_eq!(plain, br#"{"B":"2","TOKEN":"t"}"#);
+    }
+
+    /// `null` keeps a saved value: only the store, which holds it, can merge.
+    #[test]
+    fn a_variable_sent_as_null_keeps_its_saved_value() {
+        let keep = json!({"name": "fs", "transport": "stdio", "command": "npx",
+            "env": {"TOKEN": null, "B": "2"}});
+        let s = settings(keep);
+        let checked = s.checked(&Policy::LOCAL).unwrap();
+        let SecretChange::Merge(env) = checked.put().secret else {
+            panic!("a merge");
+        };
+        assert_eq!(env["TOKEN"], None);
     }
 }

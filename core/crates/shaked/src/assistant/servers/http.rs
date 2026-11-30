@@ -19,6 +19,8 @@ const SESSION: &str = "mcp-session-id";
 const VERSION: &str = "mcp-protocol-version";
 /// The most redirects followed, all within the server's origin.
 const MAX_REDIRECTS: usize = 5;
+/// The most of an error's body that is read, in bytes.
+const MAX_ERROR_BODY: usize = 1_024;
 
 /// The client every HTTP server is reached with: guarded like every client that carries a URL a
 /// person gave, and never redirected away from the server's origin, where its secret would go.
@@ -148,10 +150,19 @@ fn short(e: reqwest::Error) -> String {
     one_line(&e, 200)
 }
 
-/// An answer that isn't a success: its status, and the start of its body.
-async fn refused(response: reqwest::Response) -> Failure {
+/// An answer that isn't a success: its status, and the start of its body. Only the start is
+/// read; dropping the answer closes its connection.
+async fn refused(mut response: reqwest::Response) -> Failure {
     let status = response.status();
-    let body = response.text().await.unwrap_or_default();
+    let mut body = vec![];
+    while body.len() < MAX_ERROR_BODY {
+        match response.chunk().await {
+            Ok(Some(chunk)) => body.extend_from_slice(&chunk),
+            _ => break,
+        }
+    }
+    body.truncate(MAX_ERROR_BODY);
+    let body = String::from_utf8_lossy(&body);
     let what = match status {
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
             " (check the server's secret and its header in Settings › Assistant)"

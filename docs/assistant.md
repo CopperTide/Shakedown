@@ -282,19 +282,35 @@ Under **Settings › Assistant › Tool servers** you can connect MCP servers (p
 tools, such as an issue tracker:
 
 - **Streamable HTTP:** a URL, and an optional secret sent as a header (`Authorization` unless you name another).
-- **A program (stdio):** a command with arguments and environment variables. It is started without a shell, in a
-  process group of its own. Its environment holds only `PATH`, `HOME` and the variables you set, never shaked's
-  own keys.
+- **A program (stdio):** a command with arguments and environment variables. The command is the name of a
+  program found in `PATH`, such as `npx`, or an absolute path. It is started without a shell, in a process group
+  of its own, in an empty folder of its own (readable only by you, removed when the program ends), never in
+  shaked's working folder: there, a project's files could change what it runs (`python3 -m srv` would find a
+  planted `srv.py`, `npx` the project's `node_modules`). Its environment holds only `PATH` (its absolute folders),
+  `HOME` and the variables you set, never shaked's own keys.
 
 They are kept in shaked's database, never in a project file: a project from git must not be able to start
-programs or send data away. A secret and the variables' values are sealed in the vault and never shown again. A new
-URL, command or argument list removes them, so they never go to another address or program. Only a person on
-their own shaked can do this ([routes](reference.md)); a token or an MCP client can't.
+programs or send data away. A secret and the variables' values are sealed in the vault and never shown again. A
+change can keep a variable's saved value (`null`, see the [routes](reference.md)). A new URL, command or argument
+list removes them all, so they never go to another address or program. Only a person on their own shaked can do
+this; a token or an MCP client can't.
+
+**The secret never comes back.** A server may echo what it was sent, such as `invalid token "Bearer sk-…"`. So
+everything that comes from a server (errors, results, the list of its tools, a program's error output) has the
+server's secret values hidden as `[hidden]` before anyone reads it: each value whole and word by word,
+percent-encoded, as JSON text, in base64 when it is at most 512 bytes, and what a base64 word holds (a `Basic`
+header's user and password). shaked's own tokens are hidden too. This can't catch a value shorter than 8 bytes
+(hiding it would mangle normal text), a value split across messages, changed in case, hashed or otherwise encoded,
+or a key in the URL's query, which isn't a secret field: put a key in the header instead.
 
 The assistant has two tools for them, `tools_find {server?, query?}` and `tools_call {server, tool, arguments}`.
 Their names and schemas never change, so the cached start of the prompt is the same whatever is connected. With
 no server connected, both say where to add one. `tools_find` ranks the tools of all servers (or one) by what they
-do and gives the best 8 with their input schemas, and the names of up to 40 more. **Each `tools_call` asks,
+do and gives the best 8 with their input schemas, and the names of up to 40 more; schemas that don't fit in 30 KB
+are left out and their tools named instead, so what is kept and shown is what the model read. `tools_find` asks
+nobody: adding or testing a server in Settings is your yes to contacting it for its list of tools, also later,
+when the list is listed again (after 10 minutes, a restart or a change). That sends its secret and may start its
+program, but nothing of the conversation. **Each `tools_call` asks,
 every time** (see [What it asks first](#what-it-asks-first)). There is no "always allow": text in a run could
 tell the assistant to send data out through a tool you allowed, even one that only searches, and a server's own
 `readOnlyHint` proves nothing. Subagents never get these tools, and blind conversations don't either.
@@ -305,21 +321,52 @@ bytes and put on one line, a schema may have 16,000 bytes, and a server's first 
 break these rules are left out, and `tools_find` says why. A result is its text, at most 30 KB; images and other
 content are named, not sent. A tool's own error (`isError`) is a failed call.
 
-Limits: a request may take 60 seconds and its answer 5 MB (also the longest line of a program). A redirect never
-leaves the server's origin. A server's tools are kept for 10 minutes: adding or testing it in Settings is your
-yes to contacting it for that list. A program is started when first used, and stopped after five idle minutes,
-when its settings change or it is deleted, and when shaked stops, with everything it started. Its error output is
-kept only as a short tail (2,000 bytes) for error messages, with your values hidden.
+Limits: a request may take 60 seconds, and a whole list of tools (every page and the one retry) 60 seconds too. A
+request waits at most 60 seconds for the one before it to the same server. An answer may have 5 MB (also the
+longest line of a program), and only the first 1 KB of an error's body is read. A server's error code and version
+are cut to 60 characters, and every error the model reads to 30 KB. A redirect never leaves the server's origin.
+A server's tools are kept for 10 minutes. shaked reads a program's output while it writes to it, so a program
+that writes before it reads never holds a call. Its error output is kept only as a short tail (2,000 bytes).
 
-**A lost connection during a call is an unknown outcome.** The tool may have done its work. The assistant is
-told so, and the call is never sent again by itself. Other requests (starting a session, listing tools) are tried
-once more. When an HTTP server has ended its session (404), a new one is begun, but the call that got the 404 is
-not sent again: the assistant may call again, and you are asked again. A server's own requests during a call get
-an answer: `ping` is answered, anything else is refused politely.
+**A program is stopped** after five idle minutes, when its settings change or it is deleted, and when shaked
+stops (ctrl-c, SIGTERM as `kill`, launchd and Docker send, or an error while serving), with everything it
+started, and its folder removed. Once shaked is stopping, no program starts. A group is killed before its program
+is reaped, so the signal never reaches another group that took its id. shaked can't see SIGKILL or a crash: then
+a program's input closes, and an MCP program ends at the end of its input, as the stdio transport asks. One that
+ignores that, and what it started, keep running, and its folder (`shaked-mcp-…` in the temporary folder) stays.
+
+**An unknown outcome.** Once a call may have reached the server, only the server's own answer to it says what
+became of it. Anything else (a lost connection, a gateway's 502, a stream that breaks or can't be read, an answer
+over 5 MB, a 404 to the reply to the server's ping) leaves it unknown: the tool may have done its work. The
+assistant is told to say so, to check what it did if it can, and not to call again unless you agree; the call is
+never sent again by itself. Other requests (starting a session, listing tools) are tried once more. A 404 to the
+call itself means the server had ended its session: MCP's transport has a server answer 404 to a session it no
+longer has, and handle nothing in it, and shaked never resumes a stream nor sends a request again in a new
+session, so nothing else can run the call. A new session is begun, and the assistant may call again, which asks
+you again. A server's own requests during a call get an answer: `ping` is answered, anything else is refused
+politely.
+
+The tool item says so in a field: `outcome: "unknown"`, for any call that changes something and may have run
+without an answer saying what it did. That is a lost MCP call, an app step that broke without saying how far it
+came, and a call that was running when the answer ended or shaked restarted. Calls saved before have none.
+
+**The card** (`approval.access` is `external`) has two facts, plain text:
+`Calls the tool <tool> of the tool server <name> (<address>)` and `Sends these arguments: <json>`. The tool and
+server names are plain ASCII (checked). `<address>` is the URL without its query, or the command and each
+argument quoted (`"npx" "-y" "@scope/server"`). `<json>` is the arguments as compact JSON whose strings, keys too,
+show each character that isn't plainly readable as `\uXXXX` (UTF-16, as JSON does), so it parses back to exactly
+what is sent and two different inputs never read the same. Escaped are: controls, invisible and format
+characters, bidirectional controls, spaces other than U+0020, variation selectors, tags, private use, combining
+marks of the Latin, Greek and Cyrillic kind, compatibility forms (fullwidth, mathematical, circled, superscript,
+small capitals), a letter of another script in a word with Latin letters or digits, a word made only of
+Cyrillic, Greek or Armenian letters that look Latin (a table of the common ones), right-to-left letters in a
+string with anything but right-to-left letters and spaces, and every other symbol, emoji or punctuation outside
+ASCII. Letters of one script stay readable. The page should draw the facts as plain text in a left-to-right
+block, never as Markdown. Of the item's raw `input`, it may draw `server` and `tool` (plain ASCII) and `id` and
+`version`; `input.arguments` only as the second fact shows it, or escaped to ASCII the same way.
 
 Verified with a small HTTP server and a small Python program made in the tests
-(`core/crates/shaked/tests/assistant/servers.rs`, `src/assistant/servers/http/tests.rs` and
-`src/assistant/servers/stdio/tests.rs`). The Settings page for this isn't built yet.
+(`core/crates/shaked/tests/assistant/servers.rs`, and the tests in `src/assistant/servers/`).
 
 ## How it finds out why a run failed
 

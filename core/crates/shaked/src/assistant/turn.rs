@@ -35,7 +35,7 @@ use super::{
         tool_result, unusable, Needs, Outcome, Proposal, Told, Toolbox, MAX_RESULT, MAX_SHOWN,
         READ_RUN,
     },
-    transcript::{Approval, Body, End, Subagent, Switched, ToolItem, ToolState},
+    transcript::{Approval, Body, CallOutcome, End, Subagent, Switched, ToolItem, ToolState},
 };
 use crate::{app::AppState, auth::Caller, text::cut_chars};
 
@@ -681,7 +681,7 @@ impl Turn {
             outcome
         });
         let done = tokio::spawn(work).await;
-        done.unwrap_or_else(|_| Outcome::error(UNKNOWN))
+        done.unwrap_or_else(|_| Outcome::unknown(UNKNOWN))
     }
 
     /// Shows the person what a call would do and waits for their decision; `Err` is what to
@@ -740,6 +740,7 @@ impl Turn {
             approval: None,
             result: None,
             seconds: None,
+            outcome: None,
         }))
     }
 }
@@ -768,6 +769,7 @@ impl Running {
             t.progress = None;
             t.seconds = Some(started.elapsed().as_secs_f64());
             t.result = Some(shown(&outcome));
+            t.outcome = CallOutcome::of(outcome.unknown);
         });
         outcome
     }
