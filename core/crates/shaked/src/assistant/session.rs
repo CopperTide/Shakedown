@@ -18,7 +18,7 @@ mod turns;
 mod ui;
 
 pub use imports::Planned;
-pub use turns::Keep;
+pub use turns::{leave_out_results, Keep};
 
 use super::{
     hands::{Given, Requests},
@@ -361,13 +361,6 @@ impl Session {
     /// question came since.
     pub fn in_tool_loop(&self) -> bool {
         turns::in_tool_loop(&self.state().saved.messages)
-    }
-
-    /// Shortens the results of the step before whose calls only `reads`, as `keep` says, for a
-    /// last call that can't pay to read them; true when it changed any. They weren't sent yet,
-    /// so the cache is whole. A result of a call that changes something stays whole.
-    pub fn leave_out_results(&self, keep: Keep, reads: &dyn Fn(&str, &Value) -> bool) -> bool {
-        turns::leave_out_results(&mut self.state().saved.messages, keep, reads)
     }
 
     /// Starts over from `messages`: the only time what the model is sent isn't just added to.

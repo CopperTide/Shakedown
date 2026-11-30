@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::super::diagnosis::{
-    common, in_a_value, list, not_about, only_an_id, plain, quote_problem, says_nothing, step,
+    common, in_a_value, list, not_about, plain, proves_nothing, quote_problem, says_nothing, step,
     strict, text, ONLY_IDS,
 };
 use crate::{library::Library, ops::docs_ops::library, ops::OpCtx, trace::Trace};
@@ -353,15 +353,15 @@ fn escaped(text: &str) -> String {
 }
 
 impl Claim {
-    /// Verified when it has evidence of any kind, every quote holds, and one of them is more
-    /// than a field with an id.
+    /// Verified when it has evidence of any kind, every quote holds, and one of them proves
+    /// something alone ([`proves_nothing`]).
     fn settle(&mut self) {
         let steps = self.evidence.iter().map(|q| (&q.problem, &q.quote));
         let docs = self.docs.iter().map(|q| (&q.problem, &q.quote));
         let results = self.results.iter().map(|q| (&q.problem, &q.quote));
         let all: Vec<_> = steps.chain(docs).chain(results).collect();
         let hold = all.iter().all(|(p, _)| p.is_none());
-        let says = all.iter().any(|(_, q)| !only_an_id(q));
+        let says = all.iter().any(|(_, q)| !proves_nothing(&self.claim, q));
         self.verified = !all.is_empty() && hold && says;
         self.problem = match () {
             _ if all.is_empty() => Some(NO_EVIDENCE.into()),

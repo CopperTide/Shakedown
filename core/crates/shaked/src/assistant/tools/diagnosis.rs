@@ -150,12 +150,12 @@ fn problems(d: &Diagnosis, trace: &Trace) -> Vec<String> {
     if trace.step(d.step).is_none() {
         out.push(format!("there is no step {}", d.step));
     }
+    let said = format!("{} {}", d.headline, d.cause);
     if d.evidence.is_empty() {
         out.push("there is no evidence".into());
-    } else if d.evidence.iter().all(|e| only_an_id(&e.quote)) {
+    } else if d.evidence.iter().all(|e| proves_nothing(&said, &e.quote)) {
         out.push(ONLY_IDS.into());
     }
-    let said = format!("{} {}", d.headline, d.cause);
     let wrong = d.evidence.iter().filter_map(|e| {
         let common = || common(trace, &e.quote).and_then(|c| not_about(&said, &e.quote, c));
         quote_problem(trace, e.step, &e.quote).or_else(common)
@@ -164,9 +164,9 @@ fn problems(d: &Diagnosis, trace: &Trace) -> Vec<String> {
     out
 }
 
-/// What evidence that is only ids is told.
-pub(super) const ONLY_IDS: &str =
-    "its quotes are only fields with an id: quote what the step says too";
+/// What evidence that proves nothing alone is told.
+pub(super) const ONLY_IDS: &str = "its quotes are only ids, or a lone yes, no, type or role: \
+quote what the step says too";
 
 /// What is wrong with `quote` as evidence from step `step` of `trace`, if anything: the step
 /// must exist and record the quote, which must say something.
@@ -255,6 +255,51 @@ pub(super) fn only_an_id(quote: &str) -> bool {
         one && (marked || looks_random(value))
     };
     pairs.iter().all(an_id)
+}
+
+/// True when `quote` can't verify `claim` alone: it is only ids ([`only_an_id`]), or one field
+/// that is in nearly every result. That is a field `type` or `role`, or one whose value is only
+/// `true`, `false`, `null`, `ok`, `yes` or `no` and whose key shares no word with the claim:
+/// `"ok": true` proves nothing of a refund, `"refunded": false` does.
+pub(super) fn proves_nothing(claim: &str, quote: &str) -> bool {
+    const BARE: [&str; 6] = ["true", "false", "null", "ok", "yes", "no"];
+    if only_an_id(quote) {
+        return true;
+    }
+    let inner = plain(quote);
+    let inner = inner.trim_matches(|c: char| "{}[] ".contains(c));
+    let Some((key, value)) = inner
+        .split_once([':', '='])
+        .filter(|_| !inner.contains(','))
+    else {
+        return false;
+    };
+    let bare = |s: &str| {
+        s.trim()
+            .trim_matches(|c: char| "\"' ".contains(c))
+            .to_string()
+    };
+    let (key, value) = (bare(key), bare(value));
+    ["type", "role"].contains(&key.as_str())
+        || (BARE.contains(&value.as_str()) && !shares_a_word(claim, &key))
+}
+
+/// True when a word of `claim` and a word of `key` (of 3 letters or more) are one the start of
+/// the other: "refund" and `refunded`, "stock" and `in_stock`.
+fn shares_a_word(claim: &str, key: &str) -> bool {
+    let words = |s: &str| -> Vec<String> {
+        let all = s.to_lowercase();
+        let all = all.split(|c: char| !c.is_alphanumeric());
+        all.filter(|w| w.chars().count() >= 3)
+            .map(str::to_string)
+            .collect()
+    };
+    let claimed = words(claim);
+    words(key).iter().any(|k| {
+        claimed
+            .iter()
+            .any(|c| c.starts_with(k.as_str()) || k.starts_with(c.as_str()))
+    })
 }
 
 /// How often `quote` recurs in the run, when it is in more than a quarter of its steps and in
@@ -521,6 +566,56 @@ mod tests {
             assert!(only_an_id(id), "{id}");
         }
         assert!(found(17, "\"status\": \"return requested\"").is_empty());
+    }
+
+    /// The problems of a diagnosis that claims `claim` with only `quote`, from a step that says
+    /// it.
+    fn claimed(claim: &str, quote: &str) -> Vec<String> {
+        let call = json!({"name": "refund", "result": format!("{{{quote}}}")});
+        let trace = Trace {
+            branch: testkit::branch(BranchStatus::Failed),
+            events: vec![testkit::event(17, Some("a"), EventKind::ToolCall, call)],
+            ticket: None,
+        };
+        let d = serde_json::from_value(json!({
+            "branch": "b", "headline": claim, "cause": "", "step": 17, "source": "agent",
+            "confidence": "high", "evidence": [{"step": 17, "quote": quote}]}));
+        problems(&d.unwrap(), &trace)
+    }
+
+    /// A lone yes, no, truth or nothing, or a lone `type` or `role`, is in nearly every result:
+    /// alone it proves nothing of a claim that shares no word with its key.
+    #[test]
+    fn a_lone_yes_or_type_proves_nothing_alone() {
+        for (claim, quote) in [
+            ("Step 17 refunded the order twice.", "\"ok\": true"),
+            ("The payment was declined.", "\"success\": false"),
+            ("The lookup timed out.", "\"error\": null"),
+            ("The ticket was closed too early.", "\"done\": \"yes\""),
+            ("The agent called the refund tool.", "\"type\":\"function\""),
+            ("The assistant promised a refund.", "\"role\":\"assistant\""),
+        ] {
+            assert_eq!(claimed(claim, quote), [ONLY_IDS], "{quote}");
+        }
+    }
+
+    /// A state, a name, more than one field, or a yes or no whose key the claim names, still
+    /// says something.
+    #[test]
+    fn a_word_or_a_named_yes_still_proves_a_claim() {
+        for (claim, quote) in [
+            ("The order was never refunded.", "\"refunded\": false"),
+            ("The refund never happened.", "\"refunded\": false"),
+            ("The item was out of stock.", "\"in_stock\": false"),
+            ("The lookup broke.", "\"status\":\"failed\""),
+            ("It asked for a return.", "\"name\":\"return_items\""),
+            (
+                "It only pretended to run.",
+                "\"ok\": true, \"mode\": \"dry_run\"",
+            ),
+        ] {
+            assert!(claimed(claim, quote).is_empty(), "{quote}");
+        }
     }
 
     #[test]

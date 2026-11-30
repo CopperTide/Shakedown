@@ -7,11 +7,14 @@
 //! taken to charge as the table says then: a cache write at 1.25 times its input, a cache read
 //! at 0.1 times. What OpenRouter reports a call cost still settles that call.
 //!
-//! A list is kept in memory for an hour. One that can't be had within [`PATIENCE`], or that is
-//! odd (a price missing, zero, negative or above [`ABSURD`]), leaves the model priced as before:
-//! like the dearest model of the table. A failed fetch is tried again after [`RETRY`]. A model
-//! with a price of its own in the table, one on a server the person runs (`local:<name>`), and
-//! one of any other provider are never looked up.
+//! A list is asked for again after an hour; a price found once counts until a new one is found,
+//! so it can't lapse in the middle of a question, and a failed fetch never takes it away. A
+//! failed fetch is tried again after [`RETRY`]. A host with an odd price (missing, zero,
+//! negative or above [`ABSURD`]) may hide a dearer one, so beside it each kind of price is the
+//! dearer of the other hosts' highest and the dearest model's of the table. A list that can't be
+//! had within [`PATIENCE`], or has no host that isn't odd, leaves the model priced as before:
+//! like the dearest model of the table. A model with a price of its own in the table, one on a
+//! server the person runs (`local:<name>`), and one of any other provider are never looked up.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -41,17 +44,20 @@ const ABSURD: f64 = 1_000.0;
 const CACHE_WRITE: f64 = 1.25;
 const CACHE_READ: f64 = 0.1;
 
-/// What was found for a model, and when.
+/// What was found for a model: when it was last asked for, the last price found, and whether
+/// that fetch failed.
 struct Found {
     at: Instant,
     price: Option<Arc<Price>>,
+    failed: bool,
 }
 
 impl Found {
+    /// True while it needn't be asked for again.
     fn fresh(&self) -> bool {
-        let lasts = match self.price {
-            Some(_) => FRESH,
-            None => RETRY,
+        let lasts = match self.failed {
+            false => FRESH,
+            true => RETRY,
         };
         self.at.elapsed() < lasts
     }
@@ -59,11 +65,10 @@ impl Found {
 
 static FOUND: LazyLock<Mutex<HashMap<String, Found>>> = LazyLock::new(Mutex::default);
 
-/// The price OpenRouter lists for `model`, if it was found within the hour.
+/// The last price OpenRouter listed for `model`, if one was found.
 pub fn price(model: &Model) -> Option<Arc<Price>> {
     let found = FOUND.lock().unwrap_or_else(|e| e.into_inner());
-    let found = found.get(&key(model)?).filter(|f| f.fresh())?;
-    found.price.clone()
+    found.get(&key(model)?)?.price.clone()
 }
 
 /// Finds the price of each of `models` that has none of its own and none found in the hour,
@@ -82,18 +87,17 @@ pub async fn load<'m>(http: &reqwest::Client, models: impl IntoIterator<Item = &
     let mut all = FOUND.lock().unwrap_or_else(|e| e.into_inner());
     for (model, price) in wanted.iter().zip(found) {
         let Some(key) = key(model) else { continue };
-        let price = price.map(Arc::new);
-        all.insert(
-            key,
-            Found {
-                at: Instant::now(),
-                price,
-            },
-        );
+        let before = all.remove(&key).and_then(|f| f.price);
+        let found = Found {
+            at: Instant::now(),
+            failed: price.is_none(),
+            price: price.map(Arc::new).or(before),
+        };
+        all.insert(key, found);
     }
 }
 
-/// True for a model OpenRouter's list should price, and that has no price found in the hour.
+/// True for a model OpenRouter's list should price, and that wasn't asked for lately.
 fn wants(model: &Model) -> bool {
     let found = || {
         let all = FOUND.lock().unwrap_or_else(|e| e.into_inner());
@@ -114,7 +118,8 @@ fn key(model: &Model) -> Option<String> {
     (routed && plain(author) && plain(slug)).then(|| format!("{base}/models/{name}"))
 }
 
-/// The list of `model`'s hosts, as one price; `None` when it can't be had or is odd.
+/// The list of `model`'s hosts, as one price; `None` when it can't be had or no host in it
+/// lists good prices.
 async fn fetch(http: &reqwest::Client, model: &Model) -> Option<Price> {
     let url = format!("{}/endpoints", key(model)?);
     // A public list: no key is sent, to OpenRouter or to anyone else.
@@ -123,7 +128,7 @@ async fn fetch(http: &reqwest::Client, model: &Model) -> Option<Price> {
     let Some(price) = highest(&body["data"]["endpoints"]) else {
         eprintln!(
             "shaked: OpenRouter's list of prices for {} looks wrong, so the assistant's limit \
-             prices it like the dearest model it knows",
+             keeps the last price it found for it, or prices it like the dearest model it knows",
             model.name
         );
         return None;
@@ -140,13 +145,15 @@ async fn fetch(http: &reqwest::Client, model: &Model) -> Option<Price> {
 /// One host's prices, per million tokens: input, output, cache write, cache read.
 type Rates = [f64; 4];
 
-/// The highest of the hosts' prices, each kind on its own; `None` when there is no host or one
-/// lists an odd price.
+/// The highest of the hosts' prices, each kind on its own; beside a host with an odd price, at
+/// least the table's dearest model's. `None` when no host lists good prices.
 fn highest(endpoints: &Value) -> Option<Price> {
-    let hosts: Option<Vec<Rates>> = endpoints.as_array()?.iter().map(rates).collect();
-    let highest = hosts?
-        .into_iter()
-        .reduce(|a, b| std::array::from_fn(|i| a[i].max(b[i])))?;
+    let hosts: Vec<Option<Rates>> = endpoints.as_array()?.iter().map(rates).collect();
+    let good = hosts.iter().flatten().copied();
+    let mut highest = good.reduce(dearer)?;
+    if hosts.contains(&None) {
+        highest = dearer(highest, dearest()?);
+    }
     let [input, output, cache_write, cache_read] = highest;
     Some(Price {
         provider: String::new(),
@@ -161,6 +168,23 @@ fn highest(endpoints: &Value) -> Option<Price> {
         source: String::new(),
         as_of: String::new(),
     })
+}
+
+/// Each kind of price, the dearer of `a`'s and `b`'s.
+fn dearer(a: Rates, b: Rates) -> Rates {
+    std::array::from_fn(|i| a[i].max(b[i]))
+}
+
+/// The prices of the table's dearest model, with its cache prices as [`rates`] reads a host's.
+fn dearest() -> Option<Rates> {
+    let p = crate::prices::table().dearest()?;
+    let cached = |listed: Option<f64>, times: f64| listed.unwrap_or(p.input_per_mtok * times);
+    Some([
+        p.input_per_mtok,
+        p.output_per_mtok,
+        cached(p.cache_write_per_mtok, CACHE_WRITE),
+        cached(p.cache_read_per_mtok, CACHE_READ),
+    ])
 }
 
 /// What one host charges; `None` when a price is odd. Input and output must be listed and

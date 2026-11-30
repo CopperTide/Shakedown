@@ -176,6 +176,39 @@ fn a_password_or_a_session_is_secret_by_its_names_parts() {
     }
 }
 
+/// A name that is secret only by a part (`PIN`, `PRIVATE`, `SESSION`, `DSN`) isn't when its value
+/// is a path, or a host or URL without a sign-in; one by `PASS` or `PWD` only when it is an
+/// absolute path (`/…/…`). Other secret names keep their rule: a path is hidden.
+#[test]
+fn a_path_or_a_host_is_not_secret_by_a_part_of_its_name() {
+    for (name, value) in [
+        ("PWD", "/Users/x/project"),
+        ("DB_PASS_FILE", "/run/secrets/db_pass"),
+        ("SESSION_DIR", "/var/lib/app/sessions"),
+        ("PRIVATE_REGISTRY", "registry.internal.example"),
+        ("PRIVATE_HOST", "db.internal:5432"),
+        ("SESSION_STORE", "redis://cache.internal:6379/0"),
+        ("SENTRY_DSN", "https://sentry.example.com/42"),
+        ("PIN_SERVER", "10.0.0.5"),
+    ] {
+        assert!(!secret_variable(name, value), "{name}={value}");
+    }
+    for (name, value) in [
+        ("DB_PASS", "hunter2hunter2"),
+        ("MYSQL_PWD", "correct horse"),
+        ("DB_PASS", "/hunter2hunter2"),
+        ("SMTP_PASS", "mail.example.com"),
+        ("PWD", "relative/dir/x"),
+        ("SIM_PIN", "12345678"),
+        ("SESSION_ID", "Summer 2024!"),
+        ("SENTRY_DSN", "https://abc123@o1.ingest.sentry.io/42"),
+        ("SESSION_SECRET", "/var/lib/app/secret"),
+        ("DB_PASSWORD_FILE", "/run/secrets/db"),
+    ] {
+        assert!(secret_variable(name, value), "{name}={value}");
+    }
+}
+
 /// A Go server writes `&` as `&` in JSON, and a PHP one `/` as `\/`: their echo of a value
 /// is hidden too.
 #[test]

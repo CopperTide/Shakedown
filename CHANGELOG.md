@@ -284,23 +284,33 @@
 - **The assistant's spending limit no longer stops a model OpenRouter prices.** A model on OpenRouter that
   `docs/prices.toml` doesn't list was held at Claude Fable's price, so with a prompt over about 35,000 tokens its
   first call was its last. It is now priced from OpenRouter's own list of the model's hosts, at the dearest host
-  (kept an hour; no key is sent; a list that is slow or odd leaves the old rule). Kimi at 60,000 and 150,000 tokens
-  now gets 39 calls before its last, instead of none. The last call asks for at most 8,000 tokens. Other models
-  without a price keep the old rule.
+  (asked for again after an hour, and a price found once counts until a new one comes; no key is sent; beside a
+  host with an odd price, each price is at least the table's dearest; a list that is slow or all odd leaves the
+  old rule). Kimi at 60,000 and 150,000 tokens now gets 39 calls before its last, instead of none. The last call
+  asks for at most 8,000 tokens. Other models without a price keep the old rule.
 - **A question no longer ends at its limit with no answer when a last call fits:** after a provider failed, or
   when the prompt grew since the last check, the call becomes the last instead.
-- **A last call that can't pay to read a step keeps what was done.** Only results of calls that read are
-  shortened, each to how it ended and its first 200 characters (or to one line); a call that changed something
-  or called a tool server keeps its whole result, also for the next question.
+- **A last call that can't pay to read a step keeps what was done.** Results of calls that read are shortened
+  first, each to how it ended and its first 200 characters (or to one line). Only then are results of calls that
+  changed something or called a tool server shortened, to how they ended, the line that says you agreed and the
+  first 200 characters after it, never less. Only what that call is sent is shortened: the conversation keeps
+  every result whole, for the next question and after a restart.
+- **A last answer that runs out of room keeps its words,** with a notice that it ran out of room and that you can
+  ask again to go on, instead of "Ask for a smaller part".
 - **A subagent keeps what it read when a model call fails,** unless the provider refused the prompt as too long.
+  When the provider refuses its last call as it is (400), the call is made once more with the results left out.
 - **The results of a tool loop handed to another model are data.** Written as words, each is a `<call_result>`
-  block that nothing in it can close. An escalation and a failed provider hand an open loop to Claude with thinking
-  like this; with `routing: step`, a router's pick of Claude waits until the loop ends.
+  block that nothing in it can close, and the instructions name it as data. An escalation and a failed provider
+  hand an open loop to Claude with thinking like this; with `routing: step`, a router's pick of Claude waits until
+  the loop ends.
 - **Secret variables named `DB_PASS`, `MYSQL_PWD`, `GPG_PASSPHRASE`, `SIM_PIN`, `SESSION_ID` or `SENTRY_DSN` are
-  hidden,** and so are values a server echoes as PHP or Go write JSON (`\/`, `&`). How far a starting
-  program got is its last whole line, never the start of a value.
+  hidden,** and so are values a server echoes as PHP or Go write JSON (`\/`, `&`). A name that is secret only by
+  such a part keeps a path, or a host or URL without a sign-in, in view (`PWD=/Users/x/project`,
+  `SESSION_DIR=/var/lib/app/sessions`); `PASS` and `PWD` keep only an absolute path. How far a starting program got
+  is its last whole line, never the start of a value.
 - **A quote in many steps supports only a claim about its values,** not one that names its key, and a value that
-  is a word (`"status":"failed"`) is no longer taken for an id.
+  is a word (`"status":"failed"`) is no longer taken for an id. A lone `"ok": true`, `"type"` or `"role"` field
+  can't verify a claim alone; `"refunded": false` still verifies a claim about the refund.
 - **A tool call's card escapes every right-to-left letter on its third line,** also in a string of nothing else,
   and shows that line for a word made only of letters that look Latin (Greek `ΑΜΑΖΟΝ`).
 - **The cache is taken as warm from the start of the last call,** not its end, a router that times out before it

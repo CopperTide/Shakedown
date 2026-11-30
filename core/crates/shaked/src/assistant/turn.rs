@@ -30,7 +30,7 @@ use super::{
     prompt,
     router::{route, Asked, Plan, ReadFirst},
     screen::{Screen, Seen},
-    session::{Keep, Session},
+    session::{leave_out_results, Keep, Session},
     spending::{self, bytes_of, Hold, Measured, Next, Spending, LAST_TOKENS, MAX_TOKENS},
     tools::{tool_result, unusable, Needs, Outcome, Proposal, Told, Toolbox, MAX_SHOWN, READ_RUN},
     transcript::{
@@ -45,8 +45,6 @@ const MAX_STEPS: usize = 40;
 const ESCALATE_ERRORS: usize = 3;
 /// After how many model calls the fast tier hands the answer to the main one.
 const ESCALATE_STEPS: usize = 8;
-/// What comes before the result of a call the person agreed to.
-const AGREED: &str = "The person agreed, and this has been done. Result:";
 /// What the model is told when what it asked for changed while the person decided.
 const CHANGED: &str =
     "This changed after it was shown to the person, so nothing was done. Read the \
@@ -144,6 +142,9 @@ enum Missed {
 /// A call of the answer's own: its tier, the tools it is offered, and whether it must be the
 /// last.
 type Asking<'a> = (Tier, &'a [Value], bool);
+
+/// What a call of the answer's own holds, what it is sent, and whether it is the last.
+type Held = (Hold, Vec<Value>, bool);
 
 impl Turn {
     /// Shows the question, once. An answer can end while its screen is still looked up, and a
@@ -353,7 +354,9 @@ impl Turn {
     async fn read_one(&self, tools: &Toolbox, name: &'static str, input: Value) -> Option<String> {
         let item = self.show_call(name, &input, ToolState::Running);
         let outcome = self.run_call(tools, item, name, input.clone()).await;
-        let text = format!("{name}({input}):\n{}", outcome.read(usize::MAX));
+        // The input can come from the page, and only what was read may bring hints.
+        let call = prompt::inert(&format!("{name}({input})"));
+        let text = format!("{call}:\n{}", outcome.read(usize::MAX));
         outcome.ok.then_some(text)
     }
 
@@ -380,7 +383,7 @@ impl Turn {
                 }
                 Err(Missed::Failed(f)) => return self.fail(f.message, f.retry),
             };
-            if let Some(end) = self.unfinished(&reply) {
+            if let Some(end) = self.unfinished(&reply, last) {
                 return end;
             }
             self.session.push("assistant", reply.blocks.clone());
@@ -393,18 +396,45 @@ impl Turn {
     }
 
     /// The end of the answer, for a reply that isn't whole. Nothing it asked for is run. A
-    /// refused one is never sent back; of one that was cut off, only its words are.
-    fn unfinished(&self, reply: &Reply) -> Option<End> {
+    /// refused one is never sent back; of one that was cut off, only its words are, and they
+    /// stay shown.
+    fn unfinished(&self, reply: &Reply, last: bool) -> Option<End> {
         match reply.stop {
             Stop::End | Stop::Tools => None,
             Stop::Refused => Some(self.fail("The model declined to answer this.", false)),
             Stop::Length => {
-                let words = reply.blocks.iter().filter(|b| b["type"] == "text");
-                self.session.push("assistant", words.cloned().collect());
-                let why = "The answer got too long and was cut off. Ask for a smaller part.";
-                Some(self.fail(why, false))
+                let words: Vec<Value> = (reply.blocks.iter())
+                    .filter(|b| b["type"] == "text")
+                    .cloned()
+                    .collect();
+                self.session.push("assistant", words);
+                Some(match last {
+                    true => self.out_of_room(!reply.text().trim().is_empty()),
+                    false => self.fail(
+                        "The answer got too long and was cut off. Ask for a smaller part.",
+                        false,
+                    ),
+                })
             }
         }
+    }
+
+    /// The end of a last answer that ran out of room: what it `wrote` stays, and the person
+    /// can ask again to go on. Its thinking, which counts toward the room, may have taken it all.
+    fn out_of_room(&self, wrote: bool) -> End {
+        let text = match wrote {
+            true => "The last answer ran out of room, so it stops here. Ask again to go on.",
+            false => {
+                "The last answer ran out of room before it wrote any words. Ask again to go on."
+            }
+        };
+        self.session.show(Body::Notice {
+            text: text.into(),
+            error: false,
+            retry: false,
+            switched: None,
+        });
+        End::Limit
     }
 
     /// What follows a reply: the end of the answer, or (`None`) the results of its calls.
@@ -548,27 +578,48 @@ impl Turn {
     /// Holds what the next call may cost, and keeps back what a last call after it may cost.
     /// When that doesn't fit, or it must be the `last`, it is the last: the model is told so,
     /// and when even that doesn't fit, what it can't pay to read of the step before is
-    /// shortened, to its start and then to a line ([`Keep`]). The hold, and whether the call is
-    /// the last; `None` when not even a last call fits.
-    fn held(&self, models: &Models, tools: &Toolbox, call: Asking<'_>) -> Option<(Hold, bool)> {
+    /// shortened in what it is sent ([`Keep`]): reads to their start, then to a line, then the
+    /// other calls to their start. The hold, what to send, and whether the call is the last;
+    /// `None` when not even a last call fits.
+    fn held(&self, models: &Models, tools: &Toolbox, call: Asking<'_>) -> Option<Held> {
         let (tier, specs, last) = call;
         if !last && !self.told_last() {
-            let next = self.next(models, (tier, specs), false);
+            let messages = self.session.messages();
+            let next = self.next(models, (tier, specs), &messages, false);
             if let Some(hold) = self.spending.hold_own(next.now, Some(next.then)) {
-                return Some((hold, false));
+                return Some((hold, messages, false));
             }
         }
-        let reads = |name: &str, input: &Value| tools.only_reads(name, input);
-        for keep in [None, Some(Keep::Start), Some(Keep::Line)] {
-            let shortened = keep.is_some_and(|keep| self.session.leave_out_results(keep, &reads));
-            let next =
-                (keep.is_none() || shortened).then(|| self.next(models, (tier, specs), true));
-            if let Some(hold) = next.and_then(|next| self.spending.hold_own(next.last, None)) {
+        let stages = [
+            None,
+            Some(Keep::Start),
+            Some(Keep::Line),
+            Some(Keep::Changes),
+        ];
+        for keep in stages {
+            let Some(messages) = self.sent(tools, keep) else {
+                continue;
+            };
+            let next = self.next(models, (tier, specs), &messages, true);
+            if let Some(hold) = self.spending.hold_own(next.last, None) {
                 self.tell_last();
-                return Some((hold, true));
+                return Some((hold, self.sent(tools, keep).unwrap_or(messages), true));
             }
         }
         None
+    }
+
+    /// What the next call is sent: the conversation, with the results of the step before
+    /// shortened as `keep` says; `None` when that shortens nothing. The conversation itself
+    /// keeps them whole, for the next question and after a restart. They weren't sent before,
+    /// so the cache is as it was.
+    fn sent(&self, tools: &Toolbox, keep: Option<Keep>) -> Option<Vec<Value>> {
+        let mut messages = self.session.messages();
+        let reads = |name: &str, input: &Value| tools.only_reads(name, input);
+        match keep {
+            None => Some(messages),
+            Some(keep) => leave_out_results(&mut messages, keep, &reads).then_some(messages),
+        }
     }
 
     /// True once the model is told that its next call is the last.
@@ -585,11 +636,16 @@ impl Turn {
         }
     }
 
-    /// What the next call, to the model of `tier` with `specs`, may cost, and a last call after
-    /// it; as the `last`, with the words that say so, once they are added.
-    fn next(&self, models: &Models, (tier, specs): (Tier, &[Value]), last: bool) -> Next {
-        let messages = self.session.messages();
-        let mut bytes = bytes_of(prompt::system(&self.options), specs, &messages);
+    /// What the next call, to the model of `tier` with `specs` and `messages`, may cost, and a
+    /// last call after it; as the `last`, with the words that say so, once they are added.
+    fn next(
+        &self,
+        models: &Models,
+        (tier, specs): (Tier, &[Value]),
+        messages: &[Value],
+        last: bool,
+    ) -> Next {
+        let mut bytes = bytes_of(prompt::system(&self.options), specs, messages);
         if last && !self.told_last() {
             let turn = json!({"role": "user", "content": [last_step()]});
             bytes += turn.to_string().len() + 1;
@@ -633,8 +689,7 @@ impl Turn {
         let (tier, specs, _) = asking;
         let model = models.at(tier);
         self.session.use_model(&model.label(), model.is_claude());
-        let (hold, last) = self.held(models, tools, asking).ok_or(Missed::Limit)?;
-        let messages = self.session.messages();
+        let (hold, messages, last) = self.held(models, tools, asking).ok_or(Missed::Limit)?;
         let call = Call {
             model,
             tools: specs,
@@ -958,7 +1013,7 @@ fn last_answer(messages: &[Value]) -> String {
 fn told(outcome: Outcome) -> (bool, String) {
     let text = outcome.read(usize::MAX);
     match outcome.ok {
-        true => (true, format!("{AGREED}\n{text}")),
+        true => (true, format!("{}\n{text}", prompt::AGREED)),
         false => (false, text),
     }
 }

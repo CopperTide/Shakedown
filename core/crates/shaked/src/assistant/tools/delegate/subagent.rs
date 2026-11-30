@@ -54,6 +54,9 @@ in open_questions what you couldn't settle.";
 /// What takes the place of results it was given when its prompt was too long to send: they are
 /// most likely why.
 const LEFT_OUT: &str = "Error: this result was left out: the prompt got too long to send.";
+/// What takes their place when the provider refused the last call with them in it.
+const REFUSED: &str =
+    "Error: this result was left out: the model provider refused the request it was in.";
 
 /// Why a subagent had to stop before it reported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -298,19 +301,23 @@ impl Subagent<'_> {
         })
     }
 
-    /// The call made once a limit is reached, told `why`: it must report with what it has.
+    /// The call made once a limit is reached, told `why`: it must report with what it has. When
+    /// the provider refuses it as it is (400), one of the results may be why (an image it can't
+    /// read, a filter): it is made once more with them left out.
     async fn last_call(&self, w: &mut Work, warm: &mut Warm, limit: Limit, why: &str) -> Ended {
         w.close_calls(why);
         w.tell(&format!("{why} {LAST_CALL}"));
         self.doing("writing its report".into());
-        let reply = match tokio::time::timeout(LAST_CALL_TIME, self.call(w, warm)).await {
-            Ok(Ok(reply)) => reply,
-            Ok(Err(Missed::Spent)) => return self.at_question_limit(w),
-            Ok(Err(Missed::Failed(f))) => return self.ended(w, Some(limit), Some(f.message)),
-            Err(_) => {
-                let why = "its last call took too long".to_string();
-                return self.ended(w, Some(limit), Some(why));
+        let mut reply = self.timed_call(w, warm).await;
+        if let Err(Missed::Failed(f)) = &reply {
+            if f.bad_request && w.leave_out_results(REFUSED) {
+                reply = self.timed_call(w, warm).await;
             }
+        }
+        let reply = match reply {
+            Ok(reply) => reply,
+            Err(Missed::Spent) => return self.at_question_limit(w),
+            Err(Missed::Failed(f)) => return self.ended(w, Some(limit), Some(f.message)),
         };
         w.heard(&reply, true);
         let calls = reply.tool_calls();
@@ -319,6 +326,15 @@ impl Subagent<'_> {
             return self.ended(w, Some(limit), Some(why));
         };
         self.checked_last(w, limit, input).await
+    }
+
+    /// A model call within [`LAST_CALL_TIME`]; one that takes longer fails.
+    async fn timed_call(&self, w: &mut Work, warm: &mut Warm) -> Result<Reply, Missed> {
+        let timed = tokio::time::timeout(LAST_CALL_TIME, self.call(w, warm)).await;
+        timed.unwrap_or_else(|_| {
+            let why = Failure::fatal("its last call took too long");
+            Err(Missed::Failed(why))
+        })
     }
 
     /// The end with the report of the last call, checked within [`LAST_CHECK_TIME`].
@@ -463,7 +479,7 @@ impl Work {
         }
         let left_out = match failed.too_long {
             true => {
-                self.leave_out_results();
+                self.leave_out_results(LEFT_OUT);
                 " The results you were given are left out: they made your prompt too long."
             }
             false => "",
@@ -475,15 +491,18 @@ impl Work {
         )
     }
 
-    /// Makes every result it was given a short error.
-    fn leave_out_results(&mut self) {
+    /// Makes every result it was given the short error `why`; true when that changed any.
+    fn leave_out_results(&mut self, why: &str) -> bool {
         let users = self.messages.iter_mut().filter(|m| m["role"] == "user");
         let blocks = users.filter_map(|m| m["content"].as_array_mut()).flatten();
         let results = blocks.filter(|b| b["type"] == "tool_result");
-        for result in results {
-            result["content"] = json!(LEFT_OUT);
+        let mut changed = false;
+        for result in results.filter(|r| r["content"] != why) {
+            result["content"] = json!(why);
             result["is_error"] = json!(true);
+            changed = true;
         }
+        changed
     }
 }
 
@@ -519,7 +538,8 @@ mod tests {
         w.messages.push(
             json!({"role": "user", "content": [result("b"), {"type": "text", "text": "Note"}]}),
         );
-        w.leave_out_results();
+        assert!(w.leave_out_results(LEFT_OUT));
+        assert!(!w.leave_out_results(LEFT_OUT), "only once");
         for (at, n) in [(2, 0), (4, 0)] {
             assert_eq!(w.messages[at]["content"][n]["content"], LEFT_OUT);
             assert_eq!(w.messages[at]["content"][n]["is_error"], true);

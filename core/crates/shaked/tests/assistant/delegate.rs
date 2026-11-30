@@ -593,6 +593,56 @@ fn a_prompt_too_long_leaves_out_every_result() {
     });
 }
 
+/// A parent that hands one task over, and its subagent: it searches the docs once, then the
+/// provider refuses its calls (400, an image it can't read), its last one too while its
+/// results are in it, or `always`.
+fn refused_with_results(always: bool) -> StreamAnswerer {
+    let unreadable = (
+        400,
+        json!({"error": {"message": "Could not process image"}}),
+    );
+    let sub = move |body: &Value| -> Scripted {
+        let said = body.to_string();
+        let left_out = said.contains("this result was left out");
+        match () {
+            _ if said.contains("This is your last call") && left_out && !always => {
+                now(report("What I found.", json!([])))
+            }
+            _ if who(body).1 == 0 => now(call("docs_search", json!({"query": "q"}))),
+            _ => now(unreadable.clone()),
+        }
+    };
+    let parent = [delegate(&[("docs-researcher", "search")]), text("Done.")];
+    Arc::new(move |body| match who(body).0 {
+        None => now(parent[who(body).1.min(1)].clone()),
+        Some(_) => sub(body),
+    })
+}
+
+/// How [`refused_with_results`] ended, and how many last calls its subagent made.
+async fn refused_last(tag: &str, always: bool) -> (String, usize) {
+    let fx = fx(tag, refused_with_results(always), json!({})).await;
+    fx.ask("Look").await;
+    let (_, results) = delegated(&fx).await;
+    let asked = requests_of(&fx, Some("search"));
+    let last = |b: &Value| b.to_string().contains("This is your last call");
+    let lasts = asked.iter().filter(|(_, b)| last(b)).count();
+    (ended_by(&results[0]).0.to_string(), lasts)
+}
+
+/// A last call the provider refuses (400) is made once more with the results left out: one of
+/// them may be what it refused. Once only: refused again, the subagent ends without a report.
+#[test]
+fn a_refused_last_call_is_made_once_more_without_the_results() {
+    run(async {
+        let (state, lasts) = refused_last("refusedlast", false).await;
+        assert_eq!((state.as_str(), lasts), ("reported", 2));
+        let (state, lasts) = refused_last("refusedalways", true).await;
+        assert_ne!(state, "reported");
+        assert_eq!(lasts, 2, "once more, not again");
+    });
+}
+
 /// A report is checked against at most six branches; the others are said to be too many.
 #[test]
 fn a_report_checks_at_most_six_branches() {

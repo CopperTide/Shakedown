@@ -153,9 +153,12 @@ fn longest_part(needle: &str, at_edge: impl Fn(&str) -> bool, prefix: bool) -> O
 /// zone or a mode isn't.
 ///
 /// A name says so, in any case, when it has `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`,
-/// `PASSPHRASE`, `AUTH`, `COOKIE` or `CREDENTIAL` in it, or when one of its parts (between `_`,
-/// `-` or `.`) is `PASS`, `PWD`, `PIN`, `PRIVATE`, `SESSION` or `DSN`: `DB_PASS` is secret,
-/// `COMPASS` and `SPIN_MODE` aren't.
+/// `PASSPHRASE`, `AUTH`, `COOKIE` or `CREDENTIAL` in it. A name with one of those is secret
+/// whatever its value. A name may also say so by a part (between `_`, `-` or `.`): `PASS`,
+/// `PWD`, `PIN`, `PRIVATE`, `SESSION` or `DSN`. `DB_PASS` is secret, `COMPASS` and `SPIN_MODE`
+/// aren't. Such a part also names ordinary things (`PWD` is the shell's folder), so it isn't
+/// enough for a value that is a path, or a host or URL without a sign-in; for `PASS` and `PWD`,
+/// only for an absolute path (`/…/…`), since a password can be any word.
 pub fn secret_variable(name: &str, value: &str) -> bool {
     const IN: [&str; 9] = [
         "TOKEN",
@@ -168,11 +171,47 @@ pub fn secret_variable(name: &str, value: &str) -> bool {
         "COOKIE",
         "CREDENTIAL",
     ];
-    const PARTS: [&str; 6] = ["PASS", "PWD", "PIN", "PRIVATE", "SESSION", "DSN"];
     let name = name.to_ascii_uppercase();
-    let mut parts = name.split(|c: char| !c.is_ascii_alphanumeric());
-    let named = IN.iter().any(|n| name.contains(n)) || parts.any(|p| PARTS.contains(&p));
+    let named = IN.iter().any(|n| name.contains(n)) || secret_by_part(&name, value);
     named || signs_in(value) || random_part(value)
+}
+
+/// True when a part of `name` (upper case) says its `value` is secret.
+fn secret_by_part(name: &str, value: &str) -> bool {
+    const PASSWORDS: [&str; 2] = ["PASS", "PWD"];
+    const OTHERS: [&str; 4] = ["PIN", "PRIVATE", "SESSION", "DSN"];
+    let parts: Vec<&str> = name.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+    let has = |of: &[&str]| parts.iter().any(|p| of.contains(p));
+    let url = reqwest::Url::parse(value).is_ok_and(|u| u.host().is_some());
+    let place = path(value) || host(value) || url;
+    (has(&PASSWORDS) && !absolute_path(value)) || (has(&OTHERS) && !place)
+}
+
+/// True for a path, or a list of them (`PATH`'s form).
+fn path(value: &str) -> bool {
+    value.split([':', ';']).all(|p| p.starts_with('/'))
+}
+
+/// True for an absolute path of two parts or more, such as `/Users/x/project`.
+fn absolute_path(value: &str) -> bool {
+    let Some(rest) = value.strip_prefix('/') else {
+        return false;
+    };
+    let named = |p: &str| !p.is_empty() && !p.contains(char::is_whitespace);
+    rest.split('/').count() >= 2 && rest.split('/').all(named)
+}
+
+/// True for an address, or a name with a dot that ends in letters, with or without a port:
+/// `10.0.0.5`, `db.internal:5432`.
+fn host(value: &str) -> bool {
+    let name = match value.rsplit_once(':') {
+        Some((name, port)) if port.parse::<u16>().is_ok() => name,
+        _ => value,
+    };
+    let label = |l: &str| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    let last = name.rsplit('.').next().unwrap_or_default();
+    let named = name.contains('.') && name.split('.').all(label);
+    name.parse::<std::net::IpAddr>().is_ok() || (named && last.chars().all(char::is_alphabetic))
 }
 
 /// True for a URL that carries a user or a password.
@@ -186,8 +225,7 @@ fn random_part(value: &str) -> bool {
     if let Ok(url) = reqwest::Url::parse(value) {
         return url.query_pairs().any(|(_, v)| looks_random(&v));
     }
-    let paths = value.split([':', ';']).all(|p| p.starts_with('/'));
-    !paths && looks_random(value)
+    !path(value) && looks_random(value)
 }
 
 /// True for a value that looks random: at least 16 characters with no space, and either
