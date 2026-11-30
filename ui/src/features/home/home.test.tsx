@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetShared } from '@/hooks/query';
 import type { RunSummary } from '@/model/types';
-import { attention, weekStats } from './home';
+import { attention, itemsOf, weekStats } from './home';
 import HomePage from './HomePage';
 
 const NOW = Date.parse('2026-11-21T12:00:00Z');
@@ -59,6 +59,12 @@ describe('home', () => {
     ]);
     expect(list.map((i) => [i.name, i.href, i.said.status])).toEqual([
       ['Old set', '/experiments/e2', 'stopped'], ['t', '/runs/c/cb', 'stopped'], ['Day 2: agents alone', '/experiments/file/day-2', 'failed']]);
+  });
+
+  it('a_files_deployments_read_as_one_item_worded_by_the_newest', () => {
+    const at = (id: string, days: number, status: string, eid: string) => ({ ...run(id, days, status), experiment: { id: eid, name: 'Day 2', file: 'day-2' } });
+    const items = itemsOf([at('a', 3, 'infra_error', 'd1'), at('b', 2, 'stopped', 'd2'), at('c', 1, 'passed', 'd3')]);
+    expect(items.map((i) => [i.name, i.href, i.said.status])).toEqual([['Day 2', '/experiments/file/day-2', 'done']]);
   });
 
   it('an_experiments_runs_read_as_one_item', () => {

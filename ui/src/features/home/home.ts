@@ -26,20 +26,26 @@ function hrefOf(r: RunSummary, b: Branch | undefined): string {
   return b ? `/runs/${r.id}/${b.id}` : '/experiments';
 }
 
-/** The runs grouped by experiment (a run outside one on its own), newest first. */
+/** The group a run counts in: its experiment file, else its experiment, else the run itself. */
+const groupOf = (r: RunSummary) => (r.experiment?.file ? `f:${r.experiment.file}` : r.experiment ? `e:${r.experiment.id}` : `r:${r.id}`);
+
+/**
+ * The runs grouped as the experiments list groups them (a file's deployments together, a run
+ * outside an experiment on its own), newest first; each worded by its newest deployment's runs.
+ */
 export function itemsOf(runs: RunSummary[]): Item[] {
   const groups = new Map<string, RunSummary[]>();
   for (const r of [...runs].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
-    const key = r.experiment ? `e:${r.experiment.id}` : `r:${r.id}`;
-    groups.set(key, [...(groups.get(key) ?? []), r]);
+    groups.set(groupOf(r), [...(groups.get(groupOf(r)) ?? []), r]);
   }
   return [...groups.entries()].map(([key, rs]) => {
     const last = rs[rs.length - 1];
+    const newest = rs.filter((r) => (r.experiment?.id ?? r.id) === (last.experiment?.id ?? last.id));
     return {
       key,
       name: last.experiment?.name ?? last.name ?? last.task_id,
       href: hrefOf(last, resultBranch(last)),
-      said: combine(rs.map((r) => resultBranch(r)).filter((b): b is Branch => !!b).map(saidOf)),
+      said: combine(newest.map((r) => resultBranch(r)).filter((b): b is Branch => !!b).map(saidOf)),
       at: last.created_at,
     };
   }).sort((a, b) => b.at.localeCompare(a.at));

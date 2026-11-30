@@ -7,7 +7,6 @@ import { Panel, PanelHeader } from '@/components/ui/panel';
 import { Split } from '@/components/ui/split';
 import { Hint } from '@/components/ui/hint';
 import { Notice } from '@/components/ui/state';
-import { StatusMark } from '@/components/ui/status';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Coordination from './derived/Coordination';
 import NeedsAHuman from './derived/NeedsAHuman';
@@ -41,7 +40,7 @@ import { useRunCrumbs } from './runCrumbs';
 import RunSwitcher from './RunSwitcher';
 import { RunErrorBanner, StepSidePanel, useExpanded } from './RunShell';
 import StepStepper from './StepStepper';
-import { checkMark, runStats, safetyLine, taskOf } from './runStats';
+import { checksText, runStats, safetyLine, taskOf } from './runStats';
 import { formatCost, summarize } from './timeline';
 import { useBranch } from './useBranch';
 import { useStepKeys } from './useStepKeys';
@@ -73,7 +72,7 @@ const Stats = memo(function Stats({ detail }: { detail: BranchDetail }) {
       <Stat label={sm.live ? 'Time so far' : 'Time'} value={duration(sm.seconds)} />
       <Stat label="Cost" value={cost.replace(/ \(.*\)$/, '')} title={cost} />
       {cap && <Stat label="Spend cap" value={cap} abnormal={detail.status === 'budget_exceeded'} title={sm.scope ? `Counted ${sm.scope}` : undefined} />}
-      {st.check && <Stat className="col-span-2" label="Check" value={<StatusMark className="px-0 text-sm" mark={checkMark(st.check)} />} />}
+      {st.check && <Stat label="Checks" title="Checks passed" value={checksText(st.check)} />}
       {st.safety && <Stat label="Safety" value={safetyLine(st.safety)} abnormal={st.safety.violated > 0} />}
       {st.abnormal > 0 && <Stat label="Refused" title="Actions refused or failed" value={`⚠ ${st.abnormal}`} abnormal />}
     </div>

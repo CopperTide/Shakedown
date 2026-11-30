@@ -39,14 +39,14 @@ function TreeRow({ runId, line, n }: { runId: string | null; line: TreeLine; n: 
   const name = depth === 0 ? `Run ${n}` : 'Fork';
   const body = (
     <>
-      <span className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: depth * 16 }}>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5" style={{ paddingLeft: depth * 12 }}>
         {depth > 0 && <span aria-hidden="true" className="text-faint">└</span>}
-        <span className="w-12 shrink-0 text-sm">{name}</span>
+        <span className="w-11 shrink-0 text-sm">{name}</span>
         <SaidMark said={said} />
         {fork.world_end && <Hint hint="World time at its last step" className="text-xs text-muted tabular-nums">{fork.world_end}</Hint>}
         {said.status === 'done' && fork.checks_total > 0 && <Hint hint="Checks passed" className="text-xs text-muted tabular-nums">{fork.checks_passed}/{fork.checks_total}</Hint>}
       </span>
-      <span className="ml-auto flex shrink-0 items-center gap-3">
+      <span className="flex shrink-0 items-center gap-3">
         {result && <Hint hint="The run this experiment is scored from" className="text-xs font-medium text-copper">◂ result</Hint>}
         <span className="w-14 text-right text-xs text-muted tabular-nums">{fork.cost_usd != null ? fmt(fork.cost_usd, 'usd') : '–'}</span>
       </span>
@@ -71,7 +71,7 @@ function SetupRuns({ s, titled }: { s: SetupReport; titled: boolean }) {
         const tree = treeOf(r);
         return (
           <div key={`${r.task_id}/${r.variant ?? 0}/${r.repeat}`}>
-            {tree.length ? tree.map((l) => <TreeRow key={l.fork.branch_id} runId={r.run_id} line={l} n={i + 1} />) : <Waiting row={r} n={i + 1} />}
+            {tree.length ? tree.map((l) => <TreeRow key={l.fork.branch_id} runId={r.run_id} line={{ ...l, result: l.result && tree.length > 1 }} n={i + 1} />) : <Waiting row={r} n={i + 1} />}
           </div>
         );
       })}
@@ -110,7 +110,7 @@ export function SetupLines({ e }: { e: Experiment }) {
 
 interface CheckCell { name: string; passed: number; runs: number; safety: boolean; detail: string }
 
-/** Each check over the runs that reached the end: passed in how many, and its detail for one run. */
+/** Each check over the runs that reached the end (else those scored at a stop): passed in how many, and its detail. */
 /** One run's checks by name, each counted once: failed when any of its entries failed. */
 function runChecks(r: RunRow): Map<string, Omit<CheckCell, 'name' | 'runs'> & { passed: number }> {
   const out = new Map<string, Omit<CheckCell, 'name' | 'runs'>>();
@@ -123,8 +123,11 @@ function runChecks(r: RunRow): Map<string, Omit<CheckCell, 'name' | 'runs'> & { 
 
 export function checkCells(e: Experiment): CheckCell[] {
   const cells = new Map<string, CheckCell>();
-  const done = e.setups.flatMap((s) => s.runs).filter((r) => rowSaid(r).status === 'done');
-  for (const [name, c] of done.flatMap((r) => [...runChecks(r)])) {
+  const rows = e.setups.flatMap((s) => s.runs);
+  const done = rows.filter((r) => rowSaid(r).status === 'done');
+  // With none done, the runs scored as they stood (stopped at the spend cap).
+  const counted = done.length ? done : rows.filter((r) => r.outcome?.scored);
+  for (const [name, c] of counted.flatMap((r) => [...runChecks(r)])) {
     const cell = cells.get(name) ?? { name, passed: 0, runs: 0, safety: c.safety, detail: '' };
     cells.set(name, { ...cell, passed: cell.passed + c.passed, runs: cell.runs + 1, detail: c.detail || cell.detail });
   }
