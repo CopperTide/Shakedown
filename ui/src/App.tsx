@@ -39,6 +39,7 @@ const SettingsModels = lazy(() => import('@/features/settings/ModelsPage'));
 const SettingsTokens = lazy(() => import('@/features/settings/TokensPage'));
 const SettingsObservability = lazy(() => import('@/features/settings/ObservabilityPage'));
 const SettingsAdvanced = lazy(() => import('@/features/settings/AdvancedPage'));
+const SettingsAssistant = lazy(() => import('@/features/settings/AssistantSettingsPage'));
 
 function NotFound() {
   return (
@@ -61,6 +62,16 @@ const MOVED = [
   <Route key="suites-compare" path="/suites/compare/:a/:b" element={<Moved to={(p) => `/experiments/compare?ids=${p.a},${p.b}`} />} />,
   <Route key="suite" path="/suites/:id" element={<Moved to={(p) => `/experiments/${p.id}`} />} />,
   <Route key="analytics" path="/analytics" element={<Navigate to="/experiments" replace />} />,
+];
+
+/** The Settings pages; Project settings is with the editors. */
+const SETTINGS = [
+  <Route key="settings" path="/settings" element={<Navigate to="/settings/models" replace />} />,
+  <Route key="models" path="/settings/models" element={<SettingsModels />} />,
+  <Route key="tokens" path="/settings/tokens" element={<SettingsTokens />} />,
+  <Route key="observability" path="/settings/observability" element={<SettingsObservability />} />,
+  <Route key="advanced" path="/settings/advanced" element={<SettingsAdvanced />} />,
+  <Route key="assistant" path="/settings/assistant" element={<SettingsAssistant />} />,
 ];
 
 function AppRoutes() {
@@ -92,11 +103,7 @@ function AppRoutes() {
         <Route path="/compare/:a/:b" element={<Compare />} />
         <Route path="/control/:runId/:branchId" element={<ProcessPage />} />
         <Route path="/world/:runId/:branchId" element={<World />} />
-        <Route path="/settings" element={<Navigate to="/settings/models" replace />} />
-        <Route path="/settings/models" element={<SettingsModels />} />
-        <Route path="/settings/tokens" element={<SettingsTokens />} />
-        <Route path="/settings/observability" element={<SettingsObservability />} />
-        <Route path="/settings/advanced" element={<SettingsAdvanced />} />
+        {SETTINGS}
         {MOVED}
         <Route path="*" element={<NotFound />} />
       </Routes>

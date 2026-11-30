@@ -5,7 +5,11 @@ import { isUnder } from '@/lib/url';
 /** Pages of which only the path and the title are sent. */
 const PRIVATE_PAGES = ['/settings/models', '/settings/tokens', '/settings/observability', '/settings/assistant', '/get-started', '/connect'];
 /** What those pages call, wherever the call is made from: a refusal could repeat what was typed. */
-const PRIVATE_CALLS = ['/api/models', '/api/tokens', '/api/connections', '/api/agents/check', '/api/observability', '/api/secrets'];
+const PRIVATE_CALLS = [
+  '/api/models', '/api/tokens', '/api/connections', '/api/agents/check', '/api/observability', '/api/secrets',
+  // Settings › Assistant: the person's memory, and the assistant's own kit.
+  '/api/assistant/memory', '/api/assistant/kit',
+];
 
 /** A page about keys, however its path is written: the router shows the same page. */
 export const isPrivatePage = (pathname: string) => isUnder(pathname, PRIVATE_PAGES);

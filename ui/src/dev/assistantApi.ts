@@ -1,5 +1,6 @@
 // Dev only: answers /api/assistant with the conversations of assistantData.ts. A question gets a
 // short streamed answer, a decision settles its call, and Stop ends the answer.
+import { SUBAGENTS } from '@/features/assistant/kit';
 import type { AssistantEvent, EndItem, Item, SessionView } from '@/model/assistant';
 import { NOTHING_USED, sessions, usage } from './assistantData';
 
@@ -107,8 +108,31 @@ export function assistantResponse(pathname: string, init?: RequestInit): Respons
   return new Response(JSON.stringify(answer), { status, headers: { 'content-type': 'application/json' } });
 }
 
+const KIT = {
+  folder: '/home/you/shop',
+  skills: [
+    { name: 'diagnose-run', description: 'Find out why a run failed, step by step, with evidence.', from: 'built in' },
+    { name: 'improve-team', description: 'Make a team pass more often or cost less.', from: 'built in' },
+    { name: 'walk-through', description: 'Lead a person through the app.', from: 'built in' },
+    { name: 'check-refunds', description: 'Check that every refund matches its order.', from: 'project' },
+  ],
+  ...(SUBAGENTS ? { agents: [{ name: 'trace-investigator', description: 'Follows one trace and reports what happened.', from: 'built in', tier: 'fast', tools: ['runs_steps', 'read_run'] }] } : {}),
+  problems: [{ path: 'assistant/skills/Refunds/SKILL.md', problem: 'a name is 1 to 40 lowercase letters, digits and dashes' }],
+};
+
+let memory = { folder: KIT.folder, text: 'Test a fix twice before saving it.', version: 1 };
+
+/** The memory, kept as shaked keeps it: a save on an older version is refused. */
+function remember(body: Record<string, unknown>): [number, unknown] {
+  if (body.version !== memory.version) return [409, { error: 'The memory changed since it was read, so nothing was saved. Read it again and make the change on what it says now.' }];
+  memory = { ...memory, text: String(body.text), version: memory.version + 1 };
+  return [200, memory];
+}
+
 function assistantAnswer(pathname: string, method: string, body: Record<string, unknown>): [number, unknown] | null {
   if (pathname === '/api/assistant') return [200, READY];
+  if (pathname === '/api/assistant/kit') return [200, KIT];
+  if (pathname === '/api/assistant/memory') return method === 'PUT' ? remember(body) : [200, memory];
   if (pathname === '/api/assistant/sessions') {
     if (method === 'POST') return [200, newChat()];
     const listed = [...chats.values()].filter((c) => c.items.length);

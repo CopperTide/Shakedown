@@ -158,6 +158,6 @@ const states = (el: Element) => STATES.filter(([, is]) => is(el)).map(([state]) 
 /** `[e9] link "Runs" → /runs`, `[e4] textbox "Name" = "Order desk" (disabled)`. */
 export function lineOf(el: Element, c: Control): string {
   const to = el instanceof HTMLAnchorElement ? linkPath(el) : null;
-  return [`[${c.ref}] ${c.role} ${JSON.stringify(c.name)}`, to && `→ ${to}`, c.value && `= ${JSON.stringify(c.value)}`, ...states(el).map((s) => `(${s})`)]
+  return [`[${c.ref}] ${c.role} ${JSON.stringify(c.name)}`, to && `→ ${redact(to)}`, c.value && `= ${JSON.stringify(c.value)}`, ...states(el).map((s) => `(${s})`)]
     .filter(Boolean).join(' ');
 }

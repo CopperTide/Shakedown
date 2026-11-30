@@ -1,4 +1,5 @@
-// The operations behind `use_operation`, in words: what each does to what, and which only read.
+// The operations of the registry, in words: what each does to what, and which only read. The core
+// ones are tools of their own; the rest are called through `use_operation`.
 import { asRecord } from '@/lib/record';
 
 const AREAS: Record<string, [one: string, many: string]> = {
@@ -43,6 +44,9 @@ export function calledOperation(input: unknown): Called {
 
 export const operationReads = (name: string) => READS.has(split(name)[1]);
 
+/** Whether a tool is an operation of the project's registry, as the core ones reach the page (`setups_put`). */
+export const isOperation = (name: string) => Object.hasOwn(AREAS, split(name)[0]);
+
 /** `some_tool-name` → "Some tool name". */
 export function humanized(name: string): string {
   const words = name.replace(/[_.-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().trim();
@@ -52,11 +56,11 @@ export function humanized(name: string): string {
 /** "Change agent setup solo", "List worlds". */
 export function operationTitle({ name, args }: Called): string {
   const id = typeof args.id === 'string' ? args.id : '';
-  const named = NAMED[name];
-  if (named) return named.replace('*', id).trim();
+  // Own keys only: a tool named `constructor` is not one of these.
+  if (Object.hasOwn(NAMED, name)) return NAMED[name].replace('*', id).trim();
   const [area, verb] = split(name);
-  const words = AREAS[area];
+  const words = Object.hasOwn(AREAS, area) ? AREAS[area] : null;
   if (words && verb === 'list') return `List ${words[1]}`;
-  if (words && VERBS[verb]) return `${VERBS[verb]} ${words[0]} ${id}`.trim();
+  if (words && Object.hasOwn(VERBS, verb)) return `${VERBS[verb]} ${words[0]} ${id}`.trim();
   return humanized(name);
 }

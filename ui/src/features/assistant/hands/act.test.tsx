@@ -56,7 +56,9 @@ const step = (what: StepDo, name: string, value?: string, at = 0): Step => ({ do
 
 async function run(steps: Step[], { agreed = false, warned = false, stop = new AbortController() } = {}): Promise<UiResult> {
   let result: UiResult = {};
-  await act(async () => { result = await perform({ act: { steps } }, { agreed, warned, shared: true, signal: stop.signal }); });
+  // Planned on the page as it is: the look's path, as shaked sends it back.
+  const path = look().path;
+  await act(async () => { result = await perform({ act: { steps, path } }, { agreed, warned, shared: true, signal: stop.signal }); });
   return result;
 }
 

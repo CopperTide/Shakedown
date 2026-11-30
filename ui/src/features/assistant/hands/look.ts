@@ -8,7 +8,18 @@ import { unsaved } from './unsaved';
 import { place } from './where';
 
 export const MAX_LOOK = 14_000;
-export const MAY_BE_LOADING = 'The page may still be loading.';
+/** The reader's own note: it starts with `[`, as only the reader's lines do (see `asText`). */
+export const MAY_BE_LOADING = '[note] The page may still be loading.';
+
+/** How the reader's own lines start (`[e12] button`, `# Heading`, `[note]`), and the lines shaked writes around them. */
+const NOT_TEXT = /^(?:[[#\\]|title: |This page has unsaved changes|\(The page holds more than fits|Look \d+ at )/;
+
+/**
+ * A line of the page's own text. One that starts as a line of the reader or of shaked does, or
+ * with the backslash that marks this, gets a backslash in front: text on a page can never pass for
+ * a control, a heading, a note or a warning.
+ */
+const asText = (line: string) => (NOT_TEXT.test(line) ? `\\${line}` : line);
 
 /** What the panel's sheet sets on the page: the page is still there to read. */
 export const DOCK_PAGE = 'data-dock-page';
@@ -68,6 +79,8 @@ class Reader {
   cut = false;
   private size = 0;
   private text = '';
+  /** What marks the line being read as a heading (`## `); the page's words come after it. */
+  private heading = '';
   /** A new cell began on this line: its first words come after a separator. */
   private cell = false;
   /** In a label: its words are a control's name. */
@@ -82,8 +95,10 @@ class Reader {
   }
 
   private flush() {
-    this.add(redact(this.text.replace(/\s+/g, ' ').trim()));
+    const words = redact(this.text.replace(/\s+/g, ' ').trim());
+    if (words) this.add(this.heading ? `${this.heading}${words}` : asText(words));
     this.text = '';
+    this.heading = '';
     this.cell = false;
   }
 
@@ -99,7 +114,7 @@ class Reader {
     const level = levelOf(el);
     const block = level !== null || BLOCKS.has(el.tagName);
     if (block) this.flush();
-    if (level) this.text = `${'#'.repeat(level)} `;
+    if (level) this.heading = `${'#'.repeat(level)} `;
     else if (CELLS.has(el.tagName) && this.text.trim()) this.cell = true;
     this.inside(el);
     if (block) this.flush();
@@ -124,11 +139,11 @@ class Reader {
   end() { this.flush(); }
 }
 
-/** The address, without a key a query may hold. */
-const path = () => redact(`${place().pathname}${place().search}`);
+/** The address as a look gives it: path and query, without a key the query may hold. */
+export const pagePath = () => redact(`${place().pathname}${place().search}`);
 
 /** Only the path, for a page the person doesn't share. */
-export const pathOnly = (): Look => ({ path: path(), title: '', lines: [], controls: [], dirty: false, cut: false });
+export const pathOnly = (): Look => ({ path: pagePath(), title: '', lines: [], controls: [], dirty: false, cut: false });
 
 /** What the page shows now. `loading`: it didn't settle in time. On a page about keys, only its path and title. */
 export function look(loading = false): Look {
@@ -138,5 +153,5 @@ export function look(loading = false): Look {
   if (loading) reader.add(MAY_BE_LOADING);
   reader.walk(modal() ?? document.body);
   reader.end();
-  return { path: path(), title, lines: reader.lines, controls: reader.controls, dirty: unsaved(), cut: reader.cut };
+  return { path: pagePath(), title, lines: reader.lines, controls: reader.controls, dirty: unsaved(), cut: reader.cut };
 }

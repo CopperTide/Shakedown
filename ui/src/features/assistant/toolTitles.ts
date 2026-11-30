@@ -1,14 +1,28 @@
-// Each call in a few words. A call that only reads says what it does, then what it did ("Reading
-// steps 12 to 20", "Read steps 12 to 20"); one that acts is named by its action, whatever came of it.
+// Each call in a few words. One that only looks or shows says how far it is: "Open Runs" while it
+// waits or when it didn't work, "Opening Runs", "Opened Runs". One that acts is named by its
+// action, whatever came of it.
 import { plural } from '@/lib/plural';
 import { asRecord } from '@/lib/record';
-import type { ToolItem } from '@/model/assistant';
-import { calledOperation, humanized, operationReads, operationTitle } from './operations';
+import type { ToolItem, ToolState } from '@/model/assistant';
+import { calledOperation, isOperation, operationReads, operationTitle } from './operations';
 import { pageLabel } from './screen/pages';
 
 type Input = Record<string, unknown>;
-/** What it is doing and what it did; one text when both are the same. */
-type Title = string | [doing: string, did: string];
+/** The verbs that say how far a call is. */
+const FORMS = {
+  Read: ['Reading', 'Read'], List: ['Listing', 'Listed'], Search: ['Searching', 'Searched'], Compare: ['Comparing', 'Compared'],
+  Check: ['Checking', 'Checked'], Query: ['Querying', 'Queried'], Wait: ['Waiting', 'Waited'], Open: ['Opening', 'Opened'],
+  Show: ['Showing', 'Showed'], Load: ['Loading', 'Loaded'], 'Look up': ['Looking up', 'Looked up'],
+  'Look at': ['Looking at', 'Looked at'], 'Look into': ['Looking into', 'Looked into'],
+} as const;
+type Verb = keyof typeof FORMS;
+/** A verb that says how far the call is, and the rest; one text when it is always the same. */
+type Title = string | [verb: Verb, rest: string];
+
+function inState([verb, rest]: [Verb, string], state: ToolState): string {
+  const [doing, did] = FORMS[verb];
+  return `${state === 'running' ? doing : state === 'done' ? did : verb} ${rest}`;
+}
 
 const num = (v: unknown): number | null => (typeof v === 'number' ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : null);
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -21,7 +35,7 @@ function quoted(v: unknown): string {
   return `“${text.length > MAX_QUOTED ? `${text.slice(0, MAX_QUOTED)}…` : text}”`;
 }
 
-const both = (rest: string, doing = 'Reading', did = 'Read'): Title => [`${doing} ${rest}`, `${did} ${rest}`];
+const going = (rest: string, verb: Verb = 'Read'): Title => [verb, rest];
 
 function steps(i: Input): string {
   const [from, to] = [num(i.from), num(i.to)];
@@ -49,63 +63,97 @@ function pageNamed(v: unknown): string {
 }
 const waitedFor = (i: Input) => (i.experiment ? 'the experiment' : count(i.branches) ? plural(count(i.branches), 'run') : 'the runs');
 
+/** What a save or a delete of the kit is of: "skill check-refunds", "subagent tracer", the memory. */
+function kitPart(i: Input): string {
+  const name = str(i.name);
+  if (i.kind === 'memory') return 'the assistant’s memory';
+  return [i.kind === 'agent' ? 'subagent' : 'skill', name].filter(Boolean).join(' ');
+}
+
+const CONTROLS: Record<string, string> = { pause: 'Pause', resume: 'Resume', stop: 'Stop' };
+/** "Pause the run": what `runs_control` does to a live run. */
+export const controlTitle = (i: Input) => `${Object.hasOwn(CONTROLS, str(i.action)) ? CONTROLS[str(i.action)] : 'Steer'} the run`;
+
 const TITLES: Record<string, (i: Input) => Title> = {
-  runs_list: (i) => both(`${[str(i.status), 'runs'].filter(Boolean).join(' ')}${str(i.task) && ` of task ${str(i.task)}`}`, 'Listing', 'Listed'),
-  runs_overview: () => both('the overview of the run'),
-  runs_steps: (i) => both(steps(i)),
-  runs_find: (i) => both(`the run for ${quoted(i.query)}`, 'Searching', 'Searched'),
-  runs_state: () => both('what a system held'),
-  runs_compare: () => both('two runs', 'Comparing', 'Compared'),
-  experiments_results: () => both('the results of the experiment'),
-  docs_search: (i) => both(`the docs for ${quoted(i.query)}`, 'Searching', 'Searched'),
-  docs_read: (i) => both(docLines(i)),
-  read_run: () => both('the whole run'),
-  wait_for_runs: (i) => both(`for ${waitedFor(i)}`, 'Waiting', 'Waited'),
-  find_operations: (i) => both(`how to ${quoted(i.query)}`, 'Looking up', 'Looked up'),
+  runs_list: (i) => going(`${[str(i.status), 'runs'].filter(Boolean).join(' ')}${str(i.task) && ` of task ${str(i.task)}`}`, 'List'),
+  runs_overview: () => going('the overview of the run'),
+  runs_steps: (i) => going(steps(i)),
+  runs_find: (i) => going(`the run for ${quoted(i.query)}`, 'Search'),
+  runs_state: () => going('what a system held'),
+  runs_compare: () => going('two runs', 'Compare'),
+  experiments_results: () => going('the results of the experiment'),
+  docs_search: (i) => going(`the docs for ${quoted(i.query)}`, 'Search'),
+  docs_read: (i) => going(docLines(i)),
+  read_run: () => going('the whole run'),
+  wait_for_runs: (i) => going(`for ${waitedFor(i)}`, 'Wait'),
+  find_operations: (i) => going(`how to ${quoted(i.query)}`, 'Look up'),
   runs_start: () => 'Start a run',
   runs_fork: (i) => `Rerun${atStep(i)}`,
   experiments_start: (i) => (str(i.name) ? `Start experiment ${quoted(i.name)}` : `Compare ${plural(count(i.variants), 'changed team')}`),
   test_fix: (i) => `Test a fix${atStep(i)}`,
-  report_diagnosis: () => both('the diagnosis', 'Checking', 'Checked'),
-  app_look: () => both('the page', 'Looking at', 'Looked at'),
-  app_open: (i) => both(pageNamed(i.path), 'Opening', 'Opened'),
+  report_diagnosis: () => going('the diagnosis', 'Check'),
+  app_look: () => going('the page', 'Look at'),
+  app_open: (i) => going(pageNamed(i.path), 'Open'),
   app_act: (i) => `Use the page: ${plural(count(i.steps), 'step')}`,
-  app_point: (i) => both(quoted(i.note), 'Showing you', 'Showed you'),
+  app_point: (i) => going(quoted(i.note), 'Show'),
+  load_skill: (i) => going(str(i.name) ? `skill ${str(i.name).replace(/^\//, '')}` : 'a skill', 'Load'),
+  kit_save: (i) => `Change ${kitPart(i)}`,
+  kit_delete: (i) => `Delete ${kitPart(i)}`,
+  runs_control: controlTitle,
+  // Without `confirm` it only reads the repository's plan.
+  project_import_git: (i) => (i.confirm === true ? 'Import from git' : going('a git repository', 'Check')),
 };
 
 /** Operations whose title can't be told (their name is missing), by what they may do. */
 const BY_ACCESS = { edit: 'Make a change', spend: 'Start something that costs money', delete: 'Delete', app: 'Use the page' } as const;
 
+const VERBS = Object.keys(FORMS) as Verb[];
+
+/** A tool or an operation by its name: its own words, else the operation's ("Change agent setup solo"). */
+function titled(name: string, input: Input): Title {
+  if (Object.hasOwn(TITLES, name)) return TITLES[name](input);
+  const title = operationTitle({ name, args: input });
+  const verb = operationReads(name) && VERBS.find((v) => title.startsWith(`${v} `));
+  return verb ? [verb, title.slice(verb.length + 1)] : title;
+}
+
 function operation(t: ToolItem): Title {
   const called = calledOperation(t.input);
-  if (called.name) return operationTitle(called);
+  if (called.name) return titled(called.name, called.args);
   const id = str(called.args.id);
   return [t.approval ? BY_ACCESS[t.approval.access] : 'Use an operation', id].filter(Boolean).join(' ');
 }
 
+/** Whether a change starts from nothing: what it changes doesn't exist yet. */
+const isNew = (t: ToolItem) => /^@@ -0,0 /m.test(t.approval?.diff ?? '');
+
 /** The call's title, never a function's name. */
 export function toolTitle(t: ToolItem): string {
-  const named = Object.hasOwn(TITLES, t.name) ? TITLES[t.name] : null;
-  const title = t.name === 'use_operation' ? operation(t) : named ? named(asRecord(t.input)) : humanized(t.name);
-  return typeof title === 'string' ? title : title[t.state === 'running' ? 0 : 1];
+  const title = t.name === 'use_operation' ? operation(t) : titled(t.name, asRecord(t.input));
+  if (typeof title !== 'string') return inState(title, t.state);
+  // "the assistant's memory" is always there, if empty: it is never created.
+  return isNew(t) ? title.replace(/^Change (?!the )/, 'Create ') : title;
 }
 
 const RUN_READS = ['runs_list', 'runs_overview', 'runs_steps', 'runs_find', 'runs_state', 'runs_compare', 'read_run'];
 const ABOUT: Record<string, string> = {
   ...Object.fromEntries(RUN_READS.map((n) => [n, 'runs'])),
-  experiments_results: 'results', docs_search: 'docs', docs_read: 'docs', find_operations: 'operations', app_look: 'the page',
+  experiments_results: 'results', docs_search: 'docs', docs_read: 'docs', find_operations: 'operations', app_look: 'the page', load_skill: 'skills',
 };
 
 /** What a call that only reads is about ("runs", "docs"); null for a call that may do more, or whose result matters on its own. */
 export function readsAbout(t: ToolItem): string | null {
-  if (t.name !== 'use_operation') return Object.hasOwn(ABOUT, t.name) ? ABOUT[t.name] : null;
-  const { name } = calledOperation(t.input);
+  if (t.name !== 'use_operation' && Object.hasOwn(ABOUT, t.name)) return ABOUT[t.name];
+  const { name } = t.name === 'use_operation' ? calledOperation(t.input) : { name: isOperation(t.name) ? t.name : '' };
   return !t.approval && name && operationReads(name) ? 'the project' : null;
 }
 
-/** Whether a call may have changed or started something in the project. */
+/** Tools that aren't operations but change the project. */
+const CHANGES = new Set(['test_fix', 'kit_save', 'kit_delete']);
+
+/** Whether a call may have changed or started something in the project: a core operation may, without asking first. */
 export const mayChange = (t: ToolItem) =>
-  !!t.approval || t.name === 'test_fix' || (t.name === 'use_operation' && readsAbout(t) === null);
+  !!t.approval || CHANGES.has(t.name) || ((t.name === 'use_operation' || isOperation(t.name)) && readsAbout(t) === null);
 
 const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 

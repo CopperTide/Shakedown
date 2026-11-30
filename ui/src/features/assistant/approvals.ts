@@ -6,7 +6,7 @@ import { asRecord } from '@/lib/record';
 import type { Access, ToolItem } from '@/model/assistant';
 import { type ChangeLine, changeLines } from './changes';
 import { calledOperation, operationReads } from './operations';
-import { toolTitle } from './toolTitles';
+import { controlTitle, toolTitle } from './toolTitles';
 
 export interface Ask {
   access: Access;
@@ -86,8 +86,10 @@ function experiment(i: Input): Words {
 
 const only = (input: Input, ...keys: string[]) => Object.keys(input).every((k) => keys.includes(k));
 
-/** Operations whose words don't follow from what they may do. */
-const SPECIAL: Record<string, (input: Input, id: string) => Words> = {
+export const CHECK_GIT = 'Contacts the repository and shows what would be imported. Nothing is imported yet.';
+
+/** Operations whose words don't follow from what they may do. `confirmed`: the call says the person agreed. */
+const SPECIAL: Record<string, (input: Input, id: string, confirmed: boolean) => Words> = {
   worlds_data_delete: (input, id) => ({ action: 'Delete', facts: [`Deletes ${String(input.path)} from world ${id}`], input: only(input, 'id', 'path') ? null : input }),
   experiments_deploy: (input) => ({ action: 'Start its runs', facts: [], input: only(input, 'id') ? null : input }),
   runs_export: (input) => ({
@@ -95,6 +97,15 @@ const SPECIAL: Record<string, (input: Input, id: string) => Words> = {
     facts: [input.target_id ? 'Sends the run’s data to one observability target' : 'Sends the run’s data to every observability target that is set up'],
   }),
   project_export: (input) => ({ action: 'Export', facts: ['Reads all project files and gives them to the model'], input }),
+  // shaked lists the items it adds.
+  project_example: (input) => ({ action: 'Add', facts: [], input }),
+  // Without `confirm` it only reads the repository's plan; the confirmed call imports it.
+  project_import_git: (input, _id, confirmed) => (confirmed ? { action: 'Import', facts: [], input } : { action: 'Check the repository', facts: [CHECK_GIT], input }),
+  // shaked names the run, its status and its spending limit.
+  runs_control: (input) => ({ action: controlTitle(input), facts: [], input: only(input, 'id', 'action') ? null : input }),
+  // The diff is the whole change; what it was checked against is shaked's to keep.
+  kit_save: () => ({ action: 'Save', facts: [] }),
+  kit_delete: () => ({ action: 'Delete', facts: [] }),
 };
 
 /** A delete names what goes; an edit has its diff, else its input is shown. */
@@ -115,12 +126,12 @@ const BY_ACCESS: Record<Access, (input: Input, id: string, name: string, hasDiff
 /** What the card says when the page holds work the person could lose. */
 export const UNSAVED_WARNING = 'You have unsaved changes on this page. They may be lost.';
 
-/** An operation, by what it may do. `confirm` only says that the person agreed. */
+/** An operation, by what it may do. `confirm` says that the person agreed, so it isn't shown as input. */
 function operation(t: ToolItem, approval: NonNullable<ToolItem['approval']>): Words {
   const { name, args } = t.name === 'use_operation' ? calledOperation(t.input) : { name: t.name, args: asRecord(t.input) };
-  const { confirm: _confirm, ...input } = args;
+  const { confirm, ...input } = args;
   const id = typeof input.id === 'string' ? input.id : '';
-  const words = Object.hasOwn(SPECIAL, name) ? SPECIAL[name](input, id)
+  const words = Object.hasOwn(SPECIAL, name) ? SPECIAL[name](input, id, confirm === true)
     : (BY_ACCESS[approval.access] ?? BY_ACCESS.edit)(input, id, name, !!approval.diff);
   return Object.keys(input).length ? words : { ...words, input: null };
 }
@@ -138,9 +149,6 @@ function starting({ words, covered }: (typeof STARTS)[string], input: Input): Wo
   return { ...words(input), input: rest.length ? Object.fromEntries(rest) : null };
 }
 
-/** Whether a change starts from nothing: what it changes doesn't exist yet. */
-const isNew = (diff?: string) => /^@@ -0,0 /m.test(diff ?? '');
-
 /**
  * What the person is asked about a call that waits; null when nothing is asked. `unsaved`: the page
  * holds work they could lose, so a call on it warns even if shaked's facts don't.
@@ -150,9 +158,8 @@ export function askOf(t: ToolItem, unsaved = false): Ask | null {
   const words = Object.hasOwn(STARTS, t.name) ? starting(STARTS[t.name], asRecord(t.input)) : operation(t, t.approval);
   const given = t.approval.facts ?? [];
   const facts = [...words.facts, ...given.filter((f) => f !== UNSAVED_WARNING)];
-  const title = isNew(t.approval.diff) ? toolTitle(t).replace(/^Change /, 'Create ') : toolTitle(t);
   return {
-    access: t.approval.access, title, changes: [], diff: t.approval.diff || null, ...words, facts,
+    access: t.approval.access, title: toolTitle(t), changes: [], diff: t.approval.diff || null, ...words, facts,
     ...onPage(t.approval.access, given, words.input ?? null, unsaved),
   };
 }

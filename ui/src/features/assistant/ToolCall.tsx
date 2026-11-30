@@ -1,11 +1,15 @@
 // A call in one line: what it is, how far it is, and a link to what it made. It opens to its input
 // and result. Anything but a success says so in words.
-import { AppWindow, Ban, Check, Eye, LoaderCircle, type LucideIcon, MousePointerClick, Pointer, Square, X } from 'lucide-react';
+import {
+  AppWindow, Ban, BookOpen, Check, Eye, Film, FlaskConical, FolderOpen, Gauge, Globe, LoaderCircle, type LucideIcon,
+  MousePointerClick, NotebookPen, Pointer, Square, Trash2, Users, X,
+} from 'lucide-react';
 import { memo } from 'react';
 import { asRecord } from '@/lib/record';
 import { inApp } from '@/lib/url';
 import type { ToolItem, ToolState } from '@/model/assistant';
 import { Disclosure, useOpened } from './disclosure';
+import { isOperation } from './operations';
 import { PageLink } from './PageLink';
 import ToolDetails from './ToolDetails';
 import { toolTitle } from './toolTitles';
@@ -13,12 +17,25 @@ import { seconds } from './usageText';
 
 const WORDS: Partial<Record<ToolState, string>> = { failed: 'Failed', denied: 'You said no', stopped: 'Stopped' };
 
-/** Calls on the page the person looks at show what they did with it once done. */
-const ON_THE_PAGE: Record<string, LucideIcon> = { app_look: Eye, app_open: AppWindow, app_act: MousePointerClick, app_point: Pointer };
+/**
+ * Once done, calls on the page show what they did with it, the kit's what they did with skills,
+ * and the core operations the part of the project they are about, as the app's navigation shows it.
+ */
+const DONE: Record<string, LucideIcon> = {
+  app_look: Eye, app_open: AppWindow, app_act: MousePointerClick, app_point: Pointer,
+  load_skill: BookOpen, kit_save: NotebookPen, kit_delete: Trash2, runs_control: Gauge,
+};
+const AREAS: Record<string, LucideIcon> = { worlds: Globe, scenarios: Film, setups: Users, experiments: FlaskConical, project: FolderOpen };
+
+function doneIcon(name: string): LucideIcon {
+  if (Object.hasOwn(DONE, name)) return DONE[name];
+  const area = name.split('_')[0];
+  return isOperation(name) && Object.hasOwn(AREAS, area) ? AREAS[area] : Check;
+}
 
 function StateIcon({ state, name }: { state: ToolState; name: string }) {
   const p = { 'aria-hidden': true, className: 'size-3.5 shrink-0 text-faint' } as const;
-  const Done = Object.hasOwn(ON_THE_PAGE, name) ? ON_THE_PAGE[name] : Check;
+  const Done = doneIcon(name);
   switch (state) {
     case 'done': return <Done {...p} />;
     case 'failed': return <X {...p} className="size-3.5 shrink-0 text-alarm" />;

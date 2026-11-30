@@ -406,7 +406,7 @@ describe('what is drawn', () => {
     mockApi(BASE);
     await openChat([tool(1, 'report_diagnosis', {}, { state: 'failed', result: 'a quote isn’t in step 4' }), text(2), tool(3, 'test_fix', {}, { result: '{"with_fix": {"pas' })]);
     expect(screen.queryByRole('article')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Checked the diagnosis.*Failed/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Check the diagnosis.*Failed/ }));
     expect(screen.getByText('a quote isn’t in step 4')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Test a fix/ }));
     expect(screen.getByText('{"with_fix": {"pas')).toBeTruthy();
@@ -424,6 +424,14 @@ describe('what is drawn', () => {
     expect(screen.getByText('Total')).toBeTruthy();
     fireEvent.click(group);
     expect(screen.queryByText('Total')).toBeNull();
+  });
+
+  it('the plan names the skill it loaded; one saved before skills still draws', async () => {
+    const plan = (id: number, more: object): Item => ({ id, kind: 'plan', tier: 'fast', model: 'haiku', read_first: ['run'], router: null, seconds: 0.2, ...more });
+    mockApi(BASE);
+    await openChat([user(1), plan(2, { skill: 'diagnose-run' }), user(3), plan(4, {}), user(5), plan(6, { skill: null })]);
+    expect(screen.getByText('Fast · haiku · Skill: diagnose-run · read first: the run')).toBeTruthy();
+    expect(screen.getAllByText('Fast · haiku · read first: the run')).toHaveLength(2);
   });
 
   it('one broken item hides only itself', async () => {

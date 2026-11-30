@@ -6,10 +6,10 @@ import { reportOnScreen } from '@/hooks/useOnScreen';
 import type { UiRequest } from '@/model/assistant';
 import { mockApi } from '../testing';
 import { MAX_STEPS, STEPS_SETTLE_MS, STOPPED } from './act';
-import { type Around, Hands, LEFT, RESULT_FIRST_WAIT, type Source } from './Hands';
+import { type Around, BUSY, Hands, LEFT, RESULT_FIRST_WAIT, type Source } from './Hands';
 import { MAY_BE_LOADING, look } from './look';
 import { getMarks } from './marks';
-import { NOT_APP_PATH, NOT_PRESSED, NOT_SHARED, ONLY_THE_PAGE, UNKNOWN, WOULD_LOSE, answerNote } from './perform';
+import { NOT_APP_PATH, NOT_PRESSED, NOT_SHARED, NO_PATH, ONLY_THE_PAGE, UNKNOWN, WOULD_LOSE, answerNote } from './perform';
 import { SETTLE_MAX_MS } from './settle';
 import { setNavigate, setPlace } from './where';
 
@@ -107,6 +107,101 @@ describe('the result', () => {
     await later(10);
     expect(calls.at(-1)).toMatchObject({ path: `${S}/c1`, body: { page: ME, result: { error: LEFT } } });
   });
+  it('stops an act for good when the page unloads, also back from the cache, and says how many steps were surely done', async () => {
+    document.body.innerHTML = '<div role="tablist"><button role="tab">World</button></div>';
+    let clicks = 0;
+    document.querySelector('button')!.addEventListener('click', () => { clicks++; });
+    const steps = [1, 2, 3].map(() => ({ do: 'click', control: look().controls[0] }));
+    const calls = mockApi({ [`POST ${S}/c1/take`]: { do: { act: { steps, path: look().path } }, agreed: false, warned: false }, [`POST ${S}/c1`]: {} });
+    const h = hands();
+    h.update(source([mine('c1')]));
+    await later(10);
+    expect(clicks).toBe(1);
+    h.left();
+    window.dispatchEvent(new Event('pageshow'));
+    await later(4 * SETTLE_MAX_MS);
+    expect(clicks).toBe(1);
+    const sent = calls.filter((c) => c.path === `${S}/c1`);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toMatchObject({ result: { error: LEFT, done: 1 } });
+  });
+  it('opens and takes nothing more once the page unloads, also back from the cache', async () => {
+    const open = (path: string) => ({ do: { open: { path } }, agreed: false, warned: false });
+    let answer: (take: unknown) => void = () => {};
+    const calls = mockApi({ [`POST ${S}/a/take`]: () => new Promise((done) => { answer = done; }), [`POST ${S}/b/take`]: open('/setups') });
+    const h = hands();
+    h.update(source([mine('a'), mine('b')]));
+    h.left();
+    answer(open('/worlds'));
+    await later(4 * SETTLE_MAX_MS);
+    expect(opened).toEqual([]);
+    expect(posted(calls)).toEqual([`${S}/a/take`]);
+  });
+  it.each<[string, unknown, object]>([
+    ['an open', { open: { path: '/worlds' } }, { error: LEFT }],
+    ['an act, of which surely nothing was done', { act: { steps: [], path: '/runs' } }, { error: LEFT, done: 0 }],
+  ])('does not begin %s when the page unloads while it makes room', async (_what, todo, said) => {
+    around.begin = () => true;
+    const calls = mockApi({ [`POST ${S}/c1/take`]: { do: todo, agreed: false, warned: false }, [`POST ${S}/c1`]: {} });
+    const h = hands();
+    h.update(source([mine('c1')]));
+    await later(10);
+    h.left();
+    await later(4 * SETTLE_MAX_MS);
+    expect(opened).toEqual([]);
+    expect(calls.filter((c) => c.path === `${S}/c1`).map((c) => c.body)).toEqual([{ page: ME, result: said }]);
+  });
+});
+
+describe('another conversation, while a note waits for Next', () => {
+  it('is told the tab is busy, not that it is closed, and the note stays', async () => {
+    const T = '/api/assistant/sessions/s2/ui';
+    const calls = mockApi({
+      [`POST ${S}/c1/take`]: { do: { point: { note: 'Press Deploy', wait: true } }, agreed: false, warned: false }, [`POST ${S}/c1`]: {},
+      [`POST ${T}/d1/take`]: { do: { look: {} }, agreed: false, warned: false }, [`POST ${T}/d1`]: {},
+      [`POST ${T}/d2/take`]: { do: { act: { steps: [], path: '/runs' } }, agreed: false, warned: false }, [`POST ${T}/d2`]: {},
+    });
+    const h = hands();
+    h.update([...source([mine('c1')]), { session: 's2', running: true, ui: [mine('d1')] }]);
+    await later(10);
+    expect(calls.find((c) => c.path === `${T}/d1`)?.body).toEqual({ page: ME, result: { error: BUSY } });
+    // One that comes while the note already waits, too; of an act, surely nothing was done.
+    h.update([...source([mine('c1')]), { session: 's2', running: true, ui: [mine('d2')] }]);
+    await later(10);
+    expect(calls.find((c) => c.path === `${T}/d2`)?.body).toEqual({ page: ME, result: { error: BUSY, done: 0 } });
+    expect(getMarks().pointing?.note).toBe('Press Deploy');
+    expect(posted(calls)).not.toContain(`${S}/c1`);
+    answerNote(true);
+    await later();
+    expect(posted(calls)).toContain(`${S}/c1`);
+  });
+});
+
+describe('a request planned on another page', () => {
+  const tab = () => { document.body.innerHTML = '<div role="tablist"><button role="tab">World</button></div>'; return look().controls[0]; };
+  async function result(todo: unknown) {
+    const calls = mockApi({ [`POST ${S}/c1/take`]: { do: todo, agreed: true, warned: false }, [`POST ${S}/c1`]: {} });
+    hands().update(source([mine('c1')]));
+    await later(2 * SETTLE_MAX_MS);
+    return (calls.find((c) => c.path === `${S}/c1`)?.body as { result: Record<string, unknown> }).result;
+  }
+  it('does nothing, and says which page it is on', async () => {
+    const control = tab();
+    let clicks = 0;
+    document.querySelector('button')!.addEventListener('click', () => { clicks++; });
+    const act = await result({ act: { steps: [{ do: 'click', control }], path: '/worlds?x=1' } });
+    expect(act).toMatchObject({ done: 0, error: expect.stringContaining('/runs'), look: { path: '/runs' } });
+    expect(act.error).toContain('/worlds?x=1');
+    const point = await result({ point: { control, note: 'Here', wait: false, path: '/worlds' } });
+    expect(point.error).toContain('/runs');
+    expect(getMarks().pointing).toBeNull();
+    expect(clicks).toBe(0);
+  });
+  it('does nothing when it doesn’t say which page it was planned on', async () => {
+    const control = tab();
+    expect(await result({ act: { steps: [{ do: 'click', control }] } })).toMatchObject({ done: 0, error: NO_PATH });
+    expect(await result({ point: { control, note: 'Here', wait: false } })).toMatchObject({ error: NO_PATH });
+  });
 });
 
 describe('withdrawn', () => {
@@ -154,7 +249,7 @@ describe('withdrawn', () => {
   });
   it('a step that was not done yet never runs', async () => {
     const steps = [{ do: 'click', control: { ref: 'e1', role: 'button', name: 'x', value: '', near: '', kind: 'asks' } }];
-    const calls = mockApi({ [`POST ${S}/c1/take`]: { do: { act: { steps } }, agreed: true, warned: false }, [`POST ${S}/c1`]: {} });
+    const calls = mockApi({ [`POST ${S}/c1/take`]: { do: { act: { steps, path: '/runs' } }, agreed: true, warned: false }, [`POST ${S}/c1`]: {} });
     const h = hands();
     h.update(source([mine('c1')]));
     h.update(source([]));
@@ -213,7 +308,10 @@ describe('what it does', () => {
   });
   it('refuses to look, act or point when the screen isn’t shared', async () => {
     shared = false;
-    expect(await result({ do: { look: {} }, agreed: false, warned: false })).toEqual({ error: NOT_SHARED });
+    const refused = (todo: unknown) => result({ do: todo, agreed: true, warned: false });
+    expect(await refused({ look: {} })).toEqual({ error: NOT_SHARED });
+    expect(await refused({ act: { steps: [], path: '/runs' } })).toEqual({ error: NOT_SHARED, done: 0 });
+    expect(await refused({ point: { note: 'Here', wait: false } })).toEqual({ error: NOT_SHARED });
   });
   it.each(['//evil.example', '/api/runs', '/runs\\x', 'https://x.example/', '/a\u0007b', 'runs'])('never opens %j', async (path) => {
     expect(await result({ do: { open: { path } }, agreed: true, warned: true })).toEqual({ error: NOT_APP_PATH });
@@ -222,14 +320,14 @@ describe('what it does', () => {
   it('on a page about keys, points at the page only', async () => {
     setPlace('/settings/models', '');
     const control = { ref: 'e1', role: 'button', name: 'Deploy', value: '', near: '', kind: 'asks' };
-    expect(await result({ do: { point: { control, note: 'Here', wait: false } }, agreed: false, warned: false })).toEqual({ error: ONLY_THE_PAGE });
+    expect(await result({ do: { point: { control, note: 'Here', wait: false, path: '/settings/models' } }, agreed: false, warned: false })).toEqual({ error: ONLY_THE_PAGE });
   });
   it('answers within shaked’s 30 seconds on a page that never settles, and says it may still be loading', async () => {
     document.body.innerHTML = '<div role="tablist"><button role="tab">World</button></div><p id="clock">0</p>';
     const busy = setInterval(() => { document.getElementById('clock')!.textContent = String(Date.now()); }, 100);
     const tab = look().controls[0];
     const steps = Array.from({ length: MAX_STEPS }, () => ({ do: 'click', control: tab }));
-    const calls = mockApi({ [`POST ${S}/c1/take`]: { do: { act: { steps } }, agreed: false, warned: false }, [`POST ${S}/c1`]: {} });
+    const calls = mockApi({ [`POST ${S}/c1/take`]: { do: { act: { steps, path: look().path } }, agreed: false, warned: false }, [`POST ${S}/c1`]: {} });
     hands().update(source([mine('c1')]));
     await later(STEPS_SETTLE_MS + SETTLE_MAX_MS + 1000);
     clearInterval(busy);

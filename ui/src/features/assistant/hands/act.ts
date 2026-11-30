@@ -22,8 +22,11 @@ export const LOCKED = 'Nothing can be done on this page by the assistant: it hol
 export const UNWARNED = 'The page has unsaved changes, and the person was not warned that they may be lost. Nothing was done. Ask again, or let the person save first.';
 export const STOPPED = 'Stopped before the next step: the answer ended.';
 
-/** What a call runs with: the person's yes, the card's warning, and whether it is still wanted. */
-export interface Job { agreed: boolean; warned: boolean; signal: AbortSignal }
+/**
+ * What a call runs with: the person's yes, the card's warning, and whether it is still wanted.
+ * `onStep` hears how many steps are surely done, after each.
+ */
+export interface Job { agreed: boolean; warned: boolean; signal: AbortSignal; onStep?: (done: number) => void }
 
 export interface Done { done: number; error?: string }
 
@@ -91,6 +94,7 @@ export async function runSteps(steps: Step[], job: Job): Promise<Done> {
     if (job.signal.aborted) return { done, error: STOPPED };
     const el = step(s, job, dirty, values);
     if (typeof el === 'string') return { done, error: el };
+    job.onStep?.(done + 1);
     await settle(job.signal, undefined, Math.min(SETTLE_MAX_MS, Math.max(0, until - Date.now())));
     const after = el.isConnected ? controlOf(el) : null;
     if (after) values.set(s.control.ref, after.value);

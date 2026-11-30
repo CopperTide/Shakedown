@@ -73,7 +73,7 @@ An agent can be told to check again before it writes (shakedown/docs/agents.md:4
 
 const FIRST: NewItem[] = [
   { kind: 'user', text: 'Why did this fail?', seeing: 'Run of task cvx-2611-em-excursion, step 17', at: new Date(Date.now() - 4 * 60_000).toISOString() },
-  { kind: 'plan', tier: 'deep', model: 'claude-opus-5-5', read_first: ['run', 'notes'], router: 'claude-haiku-5-5', seconds: 0.6 },
+  { kind: 'plan', tier: 'deep', model: 'claude-opus-5-5', read_first: ['run', 'notes'], skill: 'diagnose-run', router: 'claude-haiku-5-5', seconds: 0.6 },
   tool('runs_overview', { id: v1Detail.id }, { result: { status: 'failed', task: 'cvx-2611-em-excursion', page: RUN } }),
   tool('read_run', { branch: v1Detail.id }, { seconds: 21, result: { how: 'Helpers read all 412 steps in 9 parts', page: RUN } }),
   { kind: 'thinking', text: 'The release came right after a read that names **another lot**. I need the exact steps.' },
@@ -94,6 +94,14 @@ const SECOND: NewItem[] = [
   tool('runs_fork', { id: v1Detail.id, at_step: 15, changes: CHANGES }, { approval: { access: 'spend' }, result: { page: RUN } }),
   tool('experiments_start', { like: v1Detail.id, name: 'Check twice', variants: [{ name: 'Check twice', changes: CHANGES }] }, { state: 'denied', approval: { access: 'spend' } }),
   tool('wait_for_runs', { branches: ['rerun-1'] }, { state: 'stopped' }),
+  tool('kit_save', { kind: 'memory', text: 'Test a fix twice before saving it.' }, {
+    approval: { access: 'edit', diff: '@@ -0,0 +1 @@\n+Test a fix twice before saving it.\n', facts: ['Changes what the assistant remembers for this project'] },
+    result: { saved: 'memory', version: 1 },
+  }),
+  tool('runs_control', { id: 'rerun-1', action: 'stop' }, {
+    approval: { access: 'spend', facts: ['Stops, unscored, the run of task cvx-2611-em-excursion by Solo (branch rerun-1), which is running now', 'It has no spending limit'] },
+    result: { stopping: true },
+  }),
   tool('look_at_the_moon', { phase: 'full' }, { result: 'A result no page knows.' }),
   { kind: 'end', end: 'stopped', usage: usage({ cost_usd: 0.31 }), helpers: NOTHING_USED, seconds: 214 },
 ];

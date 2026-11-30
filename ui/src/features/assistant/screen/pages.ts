@@ -41,17 +41,20 @@ export function pageLabel(path: string): string {
 
 const FAILED = /^Status: (Failed|Infra error|Over budget)/;
 
-const SUGGESTIONS: Record<PageKind | 'failed', string[]> = {
+/** `unseen`: the page doesn't go along (not shared, or private), so nothing may be about "this" or about showing it. */
+const SUGGESTIONS: Record<PageKind | 'failed' | 'unseen', string[]> = {
   failed: ['Why did this fail?', 'What would fix it?', 'Compare it with a run that passed'],
   run: ['What did the agents do?', 'Where did the time and money go?', 'How could this run be cheaper?'],
   results: ['Which setup is best, and is the difference real?', 'How can I make this cheaper?', 'Why did the failed runs fail?'],
   compare: ['Which run did better, and why?', 'What is the first difference that matters?', 'What should I try next?'],
   editor: ['Check this for mistakes', 'What does this section do?', 'What should I change first?'],
-  other: ['Help me set up my first experiment', 'How do I connect my own agent?', 'Show me my latest failed runs'],
+  other: ['Show me around', 'Help me set up my first experiment', 'Show me my latest failed runs'],
+  unseen: ['Help me set up my first experiment', 'How do I connect my own agent?', 'Show me my latest failed runs'],
 };
 
-/** The questions to offer on the page at `path`, which reports `details`. */
+/** The questions to offer on the page at `path` (empty when it doesn't go along), which reports `details`. */
 export function suggestionsFor(path: string, details: string[]): string[] {
+  if (!path) return SUGGESTIONS.unseen;
   const { kind } = pageOf(path);
   return SUGGESTIONS[kind === 'run' && details.some((d) => FAILED.test(d)) ? 'failed' : kind];
 }

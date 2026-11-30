@@ -3,7 +3,7 @@
 // the note with Next, the narrow panel making room, the card that lists the steps, and a page the
 // assistant opened that starts nothing by itself.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useReview } from '@/features/review/useReview';
 import { forgetShared } from '@/hooks/query';
@@ -42,11 +42,23 @@ function Reviewed() {
   return <p>Review: {stored ? 'started' : 'none'}</p>;
 }
 
+/** A page that shows what its query names, as the comparison of experiments and `/run` do. */
+function ByQuery() {
+  const [q] = useSearchParams();
+  const branch = q.get('branch') ?? q.get('ids') ?? '';
+  const { stored } = useReview(branch ? { kind: 'run', branch } : null, true, true);
+  return <p>Review of {branch}: {stored ? 'started' : 'none'}</p>;
+}
+
 function App() {
   return (
     <AssistantDock>
       <h1>Runs</h1><button type="button">Deploy</button><Link to="/elsewhere">Elsewhere</Link><Link to="/review">Review page</Link>
-      <Routes><Route path="/review" element={<Reviewed />} /><Route path="*" element={null} /></Routes>
+      <Link to="/experiments/compare?ids=a">Compare a</Link><Link to="/run">Run once</Link><Link to="/run?run=r&branch=e">Run e</Link>
+      <Routes>
+        <Route path="/review" element={<Reviewed />} /><Route path="/experiments/compare" element={<ByQuery />} /><Route path="/run" element={<ByQuery />} />
+        <Route path="*" element={null} />
+      </Routes>
     </AssistantDock>
   );
 }
@@ -58,10 +70,10 @@ const BASE = {
 const reviewed = (calls: { method: string; path: string }[]) => calls.some((c) => c.method === 'POST' && c.path === REVIEW);
 
 /** The app with conversation s1 running and waiting for this tab to do `todo` (worked out once the page is drawn). */
-async function waitingFor(todo: unknown, more: Record<string, unknown> = {}, items: Item[] = [user(1)], session: Partial<SessionView> = {}) {
+async function waitingFor(todo: unknown, more: Record<string, unknown> = {}, items: Item[] = [user(1)], session: Partial<SessionView> = {}, at = '/runs') {
   const take = () => ({ do: typeof todo === 'function' ? (todo as () => unknown)() : todo, agreed: true, warned: false });
   const calls = mockApi({ ...BASE, [`POST ${S}/ui/c1/take`]: take, [`POST ${S}/ui/c1`]: {}, [`POST ${S}/stop`]: {}, ...more });
-  render(<MemoryRouter initialEntries={['/runs']}><App /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[at]}><App /></MemoryRouter>);
   act(() => { setPanelOpen(true); assistant.start('s1'); });
   await waitFor(() => expect(FakeStream.open.length).toBeGreaterThan(0));
   act(() => FakeStream.last.session(view(items, { running: true, ui: [{ call: 'c1', page: TAB }], ...session })));
@@ -85,7 +97,10 @@ describe('while the assistant uses the page', () => {
     expect(screen.queryByRole('dialog', { name: 'The assistant points here' })).toBeNull();
   });
   it('marks the control it points at, and answers at once when it doesn’t wait', async () => {
-    const calls = await waitingFor(() => ({ point: { control: look().controls.find((c) => c.name === 'Deploy'), note: 'This starts it.', wait: false } }));
+    const calls = await waitingFor(() => {
+      const seen = look();
+      return { point: { control: seen.controls.find((c) => c.name === 'Deploy'), note: 'This starts it.', wait: false, path: seen.path } };
+    });
     await waitFor(() => expect(resultOf(calls)).toEqual({}));
     expect(screen.getByRole('dialog', { name: 'The assistant points here' }).textContent).toContain('This starts it.');
     expect(document.querySelector('[data-assistant][aria-hidden="true"].ring-2')).toBeTruthy();
@@ -141,6 +156,19 @@ describe('a page the assistant opened', () => {
     fireEvent.click(screen.getByText('Elsewhere'));
     fireEvent.click(screen.getByText('Review page'));
     await waitFor(() => expect(reviewed(calls)).toBe(true));
+  });
+  it.each([
+    ['/experiments/compare?ids=a', '/experiments/compare?ids=c', 'c'],
+    ['/run', '/run?run=r&branch=d', 'd'],
+  ])('starts no review by itself when only its query changed: from %s to %s', async (from, to, b) => {
+    const started = (calls: { method: string; path: string }[], branch: string) =>
+      calls.some((c) => c.method === 'POST' && c.path === `/api/branches/${branch}/review`);
+    const calls = await waitingFor({ open: { path: to } }, {}, [user(1)], {}, from);
+    await waitFor(() => expect(resultOf(calls)).toBeDefined(), { timeout: 3000 });
+    expect(screen.getByText(`Review of ${b}: none`)).toBeTruthy();
+    expect(started(calls, b)).toBe(false);
+    fireEvent.click(screen.getByText('Run e'));
+    await waitFor(() => expect(started(calls, 'e')).toBe(true));
   });
   it('is not something the person did', async () => {
     const calls = await waitingFor({ open: { path: '/elsewhere' } }, { [`POST ${S}/messages`]: { running: true } });

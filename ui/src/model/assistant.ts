@@ -21,7 +21,8 @@ export type Access = 'edit' | 'spend' | 'delete' | 'app';
 export type ToolState = 'waiting' | 'running' | 'done' | 'failed' | 'denied' | 'stopped';
 
 export interface UserItem { id: number; kind: 'user'; text: string; seeing: string | null; at: string }
-export interface PlanItem { id: number; kind: 'plan'; tier: string; model: string; read_first: string[]; router: string | null; seconds: number }
+/** `skill`: the one loaded for the question, by `/name` or by the router; conversations from before skills have none. */
+export interface PlanItem { id: number; kind: 'plan'; tier: string; model: string; read_first: string[]; skill?: string | null; router: string | null; seconds: number }
 export interface ThinkingItem { id: number; kind: 'thinking'; text: string }
 export interface TextItem { id: number; kind: 'text'; text: string }
 export interface ToolItem {
@@ -73,8 +74,9 @@ export interface Step { do: StepDo; value?: string; control: Control }
 export type UiDo =
   | { look: Record<string, never> }
   | { open: { path: string } }
-  | { act: { steps: Step[] } }
-  | { point: { control?: Control; note: string; wait: boolean } };
+  // `path`: the look's path and query, as the page sent it, on which the steps or the control were planned.
+  | { act: { steps: Step[]; path?: string } }
+  | { point: { control?: Control; note: string; wait: boolean; path?: string } };
 
 /** A request taken: what to do, whether the person agreed, and whether the card warned of unsaved work. */
 export interface UiTake { do: UiDo; agreed: boolean; warned: boolean }
@@ -83,6 +85,20 @@ export interface UiTake { do: UiDo; agreed: boolean; warned: boolean }
 export interface UiResult { look?: Look; done?: number; error?: string }
 
 export interface SessionSummary { id: string; title: string; updated_at: string }
+
+// ------------------------------------------------------------ the kit and the memory
+
+/** A skill: how to do one kind of work. `from`: `built in`, `project` or `plugin <name>`. */
+export interface KitSkill { name: string; description: string; from: string }
+/** A subagent, with the tier it runs on and the tools it may use. */
+export interface KitAgent extends KitSkill { tier: string; tools: string[] }
+/** A file of the kit that was left out, and why. */
+export interface KitProblem { path: string; problem: string }
+/** The skills and subagents there are. `folder`: the project's folder on disk, if it has one. */
+export interface Kit { folder: string | null; skills: KitSkill[]; agents: KitAgent[]; problems: KitProblem[] }
+
+/** What the assistant keeps for the open project folder. `version` is 0 while nothing was kept; `folder` null while none is open. */
+export interface Memory { folder: string | null; text: string; version: number }
 
 export type AssistantStatus =
   | { ready: true; models: { fast: string; main: string; deep: string; router: string | null } }

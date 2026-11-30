@@ -5,7 +5,7 @@ import { isPrivatePage } from '../screen/privacy';
 import { asAssistant } from './acting';
 import { type Job, runSteps } from './act';
 import { controlOf } from './controls';
-import { isBehindDialog, isReadable, look, pathOnly } from './look';
+import { isBehindDialog, isReadable, look, pagePath, pathOnly } from './look';
 import { getMarks, setMarks } from './marks';
 import { elementOf } from './refs';
 import { settle } from './settle';
@@ -18,8 +18,20 @@ export const ONLY_THE_PAGE = 'On this page the assistant can point only at the p
 export const NOT_PRESSED = 'The person closed the note without pressing Next.';
 export const UNKNOWN = 'The page doesn’t know what to do with this request. Its version of Shakedown may be older.';
 export const WOULD_LOSE = 'The page has unsaved changes, and the person didn’t agree to leave it. Nothing was opened.';
+export const NO_PATH = 'The request didn’t say on which page it was planned, so nothing was done. Look again.';
 
-export interface Run extends Job { shared: boolean }
+/** `onWait`: a note now waits for the person, which may take minutes. */
+export interface Run extends Job { shared: boolean; onWait?: () => void }
+
+/**
+ * Why what was planned on the page at `planned` (the look's path and query) can't be done here,
+ * or null. The person agreed to it on that page: on another, the same control may be another thing.
+ */
+function elsewhere(planned: string | undefined): string | null {
+  if (typeof planned !== 'string') return NO_PATH;
+  const here = pagePath();
+  return planned === here ? null : `The page is now ${here}, not ${planned} where this was planned, so nothing was done. Look again.`;
+}
 
 /** A look once the page has settled; it says so when it hasn't. */
 async function settledLook(signal: AbortSignal, pathname?: string): Promise<UiResult> {
@@ -39,6 +51,8 @@ async function open(rawPath: string, run: Run): Promise<UiResult> {
 }
 
 async function act(d: Extract<UiDo, { act: unknown }>, run: Run): Promise<UiResult> {
+  const away = elsewhere(d.act.path);
+  if (away) return { done: 0, error: away, ...(await settledLook(run.signal)) };
   const done = await asAssistant(() => runSteps(d.act.steps, run));
   return { ...done, ...(await settledLook(run.signal)) };
 }
@@ -71,10 +85,11 @@ function waitForNext(signal: AbortSignal): Promise<boolean> {
 
 async function point(p: Extract<UiDo, { point: unknown }>['point'], run: Run): Promise<UiResult> {
   if (p.control && isPrivatePage(place().pathname)) return { error: ONLY_THE_PAGE };
-  const el = p.control ? pointedAt(p.control) : null;
+  const el = p.control ? elsewhere(p.path) ?? pointedAt(p.control) : null;
   if (typeof el === 'string') return { error: el };
   setMarks({ pointing: { el, note: p.note, wait: p.wait } });
   if (!p.wait) return {};
+  run.onWait?.();
   if (!(await waitForNext(run.signal))) return { error: NOT_PRESSED };
   return settledLook(run.signal);
 }
@@ -83,7 +98,7 @@ async function point(p: Extract<UiDo, { point: unknown }>['point'], run: Run): P
 export async function perform(d: UiDo, run: Run): Promise<UiResult> {
   if (getMarks().pointing) answerNote(false);
   if ('open' in d) return open(d.open.path, run);
-  if (!run.shared) return { error: NOT_SHARED };
+  if (!run.shared) return { error: NOT_SHARED, ...('act' in d ? { done: 0 } : {}) };
   if ('look' in d) return settledLook(run.signal);
   if ('act' in d) return act(d, run);
   if ('point' in d) return point(d.point, run);

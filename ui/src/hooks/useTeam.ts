@@ -14,7 +14,13 @@ export function useStoredTeam() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { loadTeam().then(setTeam).catch((e) => setError(errorMessage(e))); }, []);
   const replace = useCallback((t: Team) => { saveTeam(t); setTeam(t); }, []);
-  const update = useCallback((fn: (t: Team) => Team) => setTeam((t) => (t ? fn(t) : t)), []);
+  // Kept only once edited: opening a page that shows the team never pins the default.
+  const update = useCallback((fn: (t: Team) => Team) => setTeam((t) => {
+    if (!t) return t;
+    const edited = fn(t);
+    saveTeam(edited);
+    return edited;
+  }), []);
   const reset = useCallback(async () => {
     clearStoredTeam();
     try { setTeam(await defaultTeam()); } catch (e) { setError(errorMessage(e)); }

@@ -20,7 +20,7 @@ export async function asAssistant<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The page moved to another path. Called before the new page's effects run. */
+/** The page moved to another path or query. Called before the new page's effects run. */
 export function pathChanged(): void {
   opened = acting;
 }

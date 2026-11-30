@@ -1,6 +1,7 @@
 // The assistant: its conversations, asking in one, following the answer, deciding on a call that
-// waits, and stopping. shaked works on the answer itself, so a page that leaves changes nothing.
-import type { AssistantStatus, Screen, SessionSummary, SessionView, UiResult, UiTake } from '@/model/assistant';
+// waits, and stopping; its kit and its memory. shaked works on the answer itself, so a page that
+// leaves changes nothing.
+import type { AssistantStatus, Memory, Screen, SessionSummary, SessionView, UiResult, UiTake } from '@/model/assistant';
 import { del, get, path, post, request } from './client';
 import { api } from './core';
 
@@ -36,3 +37,11 @@ export function sendUiResult(id: string, call: string, page: string, result: UiR
 
 /** The conversation's changes as they happen; the first event is always the whole conversation. */
 export const follow = (id: string) => new EventSource(api(at(id, '/events')));
+
+/** The skills and subagents there are, built in and the project's, and the files left out. Read it with `kitOf`. */
+export const getKit = () => get<unknown>('/api/assistant/kit');
+
+export const getMemory = () => get<Memory>('/api/assistant/memory');
+/** Replaces the memory; refused (409) when it is no longer at `version`, so one change never overwrites another. */
+export const putMemory = (text: string, version: number) =>
+  request<Memory>('/api/assistant/memory', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, version }) });

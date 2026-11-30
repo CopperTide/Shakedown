@@ -48,8 +48,9 @@ export function useHands(): void {
   const { pathname, search } = useLocation();
   // Before the new page's own effects run, so that they know who opened it.
   useLayoutEffect(() => setPlace(pathname, search), [pathname, search]);
+  // A new query is a new page to the pages that read it (which experiments, which run).
+  useLayoutEffect(() => pathChanged(), [pathname, search]);
   useLayoutEffect(() => {
-    pathChanged();
     forgetChanges();
     // A note that doesn't wait was about the page that was shown.
     if (getMarks().pointing?.wait === false) setMarks({ pointing: null });

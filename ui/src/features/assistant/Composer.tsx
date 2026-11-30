@@ -9,6 +9,7 @@ import { askHere } from './askHere';
 import { assistant } from './AssistantStore';
 import { onPanelChange, takeFocusRequest } from './panelState';
 import ScreenChip from './ScreenChip';
+import { useSkillMenu } from './SkillMenu';
 import { isPrivatePage } from './screen/privacy';
 import { screenWatch, useScreenShared, useSelectedText } from './screen/useScreen';
 import { useAssistant, useBusy } from './useAssistant';
@@ -82,9 +83,11 @@ export default function Composer() {
   const canSend = !busy && !loading && isReady && draft.trim() !== '';
   useGrowing(field, draft);
   useFocusOnOpen(field);
+  const skills = useSkillMenu(draft);
   const send = () => { if (canSend) void askHere(draft, true); };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== 'Enter' || e.shiftKey || isComposing(e)) return;
+    if (isComposing(e) || skills.onKeyDown(e)) return;
+    if (e.key !== 'Enter' || e.shiftKey) return;
     e.preventDefault();
     send();
   };
@@ -94,7 +97,8 @@ export default function Composer() {
       {error && <p role="alert" className="text-xs break-words text-alarm">{error}</p>}
       <div className="flex min-w-0 flex-wrap gap-1.5"><ScreenChip /><SelectedText /></div>
       <div className="relative">
-        <Textarea ref={field} rows={2} aria-label="Ask the assistant" placeholder="Ask, or say what to change…" value={draft}
+        {skills.popup}
+        <Textarea ref={field} rows={2} aria-label="Ask the assistant" placeholder="Ask, or type / for a skill" value={draft} {...skills.fieldProps}
           className="block resize-none py-2 pr-11 pl-3 font-sans text-sm" onChange={(e) => { assistant.setDraft(e.target.value); assistant.clearError(); }} onKeyDown={onKeyDown} />
         <SendOrStop canSend={canSend} onSend={send} />
       </div>

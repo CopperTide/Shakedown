@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Access } from '@/model/assistant';
-import { UNDO, UNSAVED_WARNING, askOf, diffLines } from './approvals';
+import { CHECK_GIT, UNDO, UNSAVED_WARNING, askOf, diffLines } from './approvals';
 import { changeLines } from './changes';
 import { tool } from './testing';
 
@@ -65,6 +65,64 @@ describe('what the person is asked', () => {
       for (const input of [null, 'x', [], { variants: 'x', changes: 3, runs: 'many' }]) expect(asked(name, input).action).toBeTruthy();
     }
     expect(asked('odd', { a: 1 }, 'publish' as Access).input).toEqual({ a: 1 });
+  });
+});
+
+describe('the kit and the core operations', () => {
+  const NEW_FILE = '@@ -0,0 +1,3 @@\n+---\n+name: check-refunds\n+---\n';
+  const fact = ['Writes assistant/skills/check-refunds/SKILL.md in the project'];
+
+  it('saving a skill shows its diff and shaked’s fact, never the fingerprint it was checked against', () => {
+    const input = { kind: 'skill', name: 'check-refunds', text: '---\nname: check-refunds\n---\n', seen: 'f00d' };
+    expect(asked('kit_save', input, 'edit', NEW_FILE, fact)).toMatchObject({
+      title: 'Create skill check-refunds', action: 'Save', facts: fact, diff: NEW_FILE, input: null,
+    });
+    expect(asked('kit_save', input, 'edit', '@@ -1 +1 @@\n-a\n+b\n', fact).title).toBe('Change skill check-refunds');
+  });
+  it('saving the memory shows what it would say from now on', () => {
+    const memory = asked('kit_save', { kind: 'memory', text: 'Prefer cheap models.', version: 3 }, 'edit', '@@ -1 +1 @@\n-x\n+Prefer cheap models.\n', ['Changes what the assistant remembers for /home/me/shop']);
+    expect(memory).toMatchObject({ title: 'Change the assistant’s memory', action: 'Save', input: null });
+    expect(memory.facts).toEqual(['Changes what the assistant remembers for /home/me/shop']);
+  });
+  it('deleting a subagent shows its whole file going', () => {
+    const diff = '@@ -1,2 +0,0 @@\n----\n-name: tracer\n';
+    expect(asked('kit_delete', { kind: 'agent', name: 'tracer', seen: 'f00d' }, 'delete', diff, ['Deletes assistant/agents/tracer.md from the project'])).toMatchObject({
+      access: 'delete', title: 'Delete subagent tracer', action: 'Delete', facts: ['Deletes assistant/agents/tracer.md from the project'], diff, input: null,
+    });
+  });
+  it('a core operation called as its own tool asks as it does through use_operation', () => {
+    expect(asked('setups_put', { id: 'solo', body: {} }, 'edit', '+a')).toMatchObject({ title: 'Change agent setup solo', action: 'Apply', input: null });
+    expect(asked('worlds_put', { id: 'mill', body: {} }, 'edit', NEW_FILE).title).toBe('Create world mill');
+    expect(asked('experiments_deploy', { id: 'slip' }, 'spend', undefined, ['Starts 6 runs'])).toMatchObject({ title: 'Run experiment slip', action: 'Start its runs', facts: ['Starts 6 runs'], input: null });
+    expect(asked('project_import_git', { url: 'https://example.com/x.git', confirm: true }, 'edit')).toMatchObject({ title: 'Import from git', action: 'Import', input: { url: 'https://example.com/x.git' } });
+  });
+  it('steering a live run names what it does, and shaked names the run and its limit', () => {
+    const facts = ['Stops, unscored, the run of task 27 by Solo (branch b1), which is running now', 'Its spending limit is $2.00 of model costs'];
+    expect(asked('runs_control', { id: 'b1', action: 'stop' }, 'spend', undefined, facts)).toMatchObject({
+      title: 'Stop the run', action: 'Stop the run', facts, input: null,
+    });
+    for (const input of [{ id: 'b1', action: 'pause', why: 'x' }, { branch: 'b1', action: 'pause' }]) expect(asked('runs_control', input).input).toEqual(input);
+  });
+  it('adding the example lists its items, and shows the key and model it was given', () => {
+    const facts = ['Adds world order-desk (Order desk)'];
+    expect(asked('project_example', { confirm: true }, 'edit', undefined, facts)).toMatchObject({ title: 'Add the example', action: 'Add', facts, input: null });
+    expect(asked('project_example', { confirm: true, model: 'm' }, 'edit', undefined, facts).input).toEqual({ model: 'm' });
+  });
+  it('a page it asks to open is not opened yet', () => {
+    expect(asked('app_open', { path: '/runs' }, 'app', undefined, ['Open the page /runs', UNSAVED_WARNING]).title).toBe('Open Runs');
+  });
+});
+
+describe('importing from git', () => {
+  const url = 'https://git.example/acme/shop.git';
+  it('without confirm only checks the repository and shows what would come in', () => {
+    for (const ask of [asked('project_import_git', { url }, 'edit'), asked('use_operation', { name: 'project_import_git', arguments: { url } }, 'edit')]) {
+      expect(ask).toMatchObject({ title: 'Check a git repository', action: 'Check the repository' });
+      expect(ask.facts).toEqual([CHECK_GIT]);
+    }
+  });
+  it('only the confirmed call imports', () => {
+    expect(asked('project_import_git', { url, confirm: true }, 'edit')).toMatchObject({ title: 'Import from git', action: 'Import', facts: [] });
   });
 });
 

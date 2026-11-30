@@ -1,5 +1,4 @@
 import { ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { useEffect } from 'react';
 import { ModelHint, ModelInput, ProviderSelect } from '@/components/ProviderFields';
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
@@ -7,7 +6,6 @@ import { Checkbox, Field, Input, NativeSelect, Textarea } from '@/components/ui/
 import { PageBody, PageHeader } from '@/components/ui/page';
 import { Panel } from '@/components/ui/panel';
 import { ErrorState, LoadingState } from '@/components/ui/state';
-import { saveTeam } from '@/hooks/storedTeam';
 import { useProviderList } from '@/hooks/useProviders';
 import { useStoredTeam } from '@/hooks/useTeam';
 import { MODE_LABEL, agentModelLine, agentModelTip, providerOf } from '@/model/providers';
@@ -60,10 +58,9 @@ export function AgentFields({ agent: a, index: i, openOk, list, patch }: {
   );
 }
 
-/** The team as stored, saved on every edit once it has loaded. */
+/** The team as stored, saved on every edit, never by opening the page. */
 function useTeamEditor() {
   const { team, error, update, reset } = useStoredTeam();
-  useEffect(() => { if (team) saveTeam(team); }, [team]);
   const setAgents = (fn: (a: AgentSpec[]) => AgentSpec[]) => update((t) => ({ ...t, agents: withSlugIds(fn(t.agents)) }));
   const ops = {
     patch: (i: number, p: Partial<AgentSpec>) => setAgents((as) => as.map((a, j) => (j === i ? { ...a, ...p } : a))),

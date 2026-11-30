@@ -1,5 +1,5 @@
-// Settings: Connections & models, Project settings and Advanced (runtimes, telemetry, API tokens,
-// connecting an agent), as pages under one header.
+// Settings: Connections & models, Project settings, Assistant and Advanced (runtimes, telemetry,
+// API tokens, connecting an agent), as pages under one header.
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { PageBody, PageHeader } from '@/components/ui/page';
@@ -9,6 +9,7 @@ import { cn } from '@/lib/cn';
 const TABS = [
   { to: '/settings/models', label: 'Connections & models', match: /^\/settings\/models$/ },
   { to: '/settings/project', label: 'Project settings', match: /^\/settings\/project$/ },
+  { to: '/settings/assistant', label: 'Assistant', match: /^\/settings\/assistant$/ },
   { to: '/settings/advanced', label: 'Advanced', match: /^\/settings\/(advanced|observability|tokens)$/ },
 ];
 

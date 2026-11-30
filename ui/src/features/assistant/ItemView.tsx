@@ -31,7 +31,7 @@ function Plan({ item }: { item: PlanItem }) {
   const read = item.read_first.map((r) => READ_FIRST[r] ?? r).join(', ');
   return (
     <p className="text-2xs text-faint" title={item.router ? `Chosen by ${item.router} in ${item.seconds.toFixed(1)} s` : undefined}>
-      {[TIERS[item.tier] ?? item.tier, item.model, read && `read first: ${read}`].filter(Boolean).join(' · ')}
+      {[TIERS[item.tier] ?? item.tier, item.model, item.skill && `Skill: ${item.skill}`, read && `read first: ${read}`].filter(Boolean).join(' · ')}
     </p>
   );
 }

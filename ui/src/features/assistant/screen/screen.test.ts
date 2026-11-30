@@ -62,4 +62,16 @@ describe('pages', () => {
     expect(suggestionsFor('/worlds/mill', [])).toContain('Check this for mistakes');
     expect(suggestionsFor('', [])).toContain('Show me my latest failed runs');
   });
+  it('offers a tour only when the page goes along, so the assistant can point at it', () => {
+    for (const path of ['/', '/runs', '/worlds']) expect(suggestionsFor(path, [])).toContain('Show me around');
+    expect(suggestionsFor('', [])).not.toContain('Show me around');
+    expect(suggestionsFor('/runs/r/b', [])).not.toContain('Show me around');
+    for (const path of ['', '/', '/runs/r/b', '/worlds/mill', '/compare']) expect(suggestionsFor(path, ['Status: Failed']).length).toBeLessThanOrEqual(3);
+  });
+  it('Settings › Assistant is private, and so are its calls', () => {
+    expect(isPrivatePage('/settings/assistant')).toBe(true);
+    expect(isPrivateCall('/api/assistant/memory')).toBe(true);
+    expect(isPrivateCall('/api/assistant/kit')).toBe(true);
+    expect(isPrivateCall('/api/assistant/sessions')).toBe(false);
+  });
 });
