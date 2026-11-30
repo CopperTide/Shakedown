@@ -20,7 +20,7 @@ export function SubNav({ items, active, onSelect, title }: {
 }) {
   return (
     <nav className="sticky top-[72px] flex flex-col gap-1" aria-label={title ?? 'Sections'}>
-      {title && <div className="px-3 pb-2 font-mono text-xs uppercase tracking-wider text-faint">{title}</div>}
+      {title && <div className="px-3 pb-2 text-xs font-medium text-muted">{title}</div>}
       {items.map((item) => (
         <button
           key={item.id}

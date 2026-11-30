@@ -9,12 +9,10 @@ import { ChoiceField, EditorSection, FormSection, ItemRows, TextField } from '..
 
 function Group({ title, hint, checks, onRemove }: { title: string; hint: string; checks: { check: Check; i: number }[]; onRemove: (i: number) => void }) {
   return (
-    <section aria-label={title}>
-      <Section title={title} hint={hint}>
-        <ItemRows items={checks} empty="None yet." onRemove={(j) => onRemove(checks[j].i)}
-          render={({ check }) => <span>{check.text}{check.ends_run && <span className="text-muted"> · ends the run</span>}</span>} />
-      </Section>
-    </section>
+    <Section title={title} hint={hint}>
+      <ItemRows items={checks} empty="None yet." onRemove={(j) => onRemove(checks[j].i)}
+        render={({ check }) => <span>{check.text}{check.ends_run && <span className="text-muted"> · ends the run</span>}</span>} />
+    </Section>
   );
 }
 

@@ -9,7 +9,7 @@ import { SubNav } from './subnav';
 import { Toggle } from './toggle';
 
 describe('core components', () => {
-  it('toggle_is_green_when_on', () => {
+  it('toggle_is_ink_when_on', () => {
     const onChange = vi.fn();
     const { rerender } = render(<Toggle checked={false} onChange={onChange} label="Track with git" />);
     const sw = screen.getByRole('switch', { name: 'Track with git' });
@@ -19,7 +19,7 @@ describe('core components', () => {
     expect(onChange).toHaveBeenCalledWith(true);
     rerender(<Toggle checked onChange={onChange} label="Track with git" />);
     expect(screen.getByRole('switch').getAttribute('data-state')).toBe('checked');
-    expect(screen.getByRole('switch').className).toContain('bg-ok');
+    expect(screen.getByRole('switch').className).toContain('data-[state=checked]:bg-primary');
   });
 
   it('save_bar_hidden_until_dirty', () => {

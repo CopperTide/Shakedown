@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { cn } from '@/lib/cn';
 import { Hint } from './hint';
 
@@ -46,10 +46,11 @@ export function Section({ title, description, hint, actions, children, className
   children?: ReactNode;
   className?: string;
 }) {
+  const id = useId();
   return (
-    <section className={cn('min-w-0', className)}>
+    <section aria-labelledby={id} className={cn('min-w-0', className)}>
       <header className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <h2 className="text-label font-semibold text-fg"><Hint hint={hint}>{title}</Hint></h2>
+        <h2 id={id} className="text-label font-semibold text-fg"><Hint hint={hint}>{title}</Hint></h2>
         {description && <span className="text-xs text-muted">{description}</span>}
         {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
