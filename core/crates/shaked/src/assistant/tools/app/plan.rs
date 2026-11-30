@@ -133,7 +133,8 @@ fn act(input: &Value, last: Option<&Look>) -> Result<Parts, String> {
         .iter()
         .any(|s| rules::asks(s.action, s.value.as_deref(), &s.control));
     let facts = facts(&look.path, &steps);
-    Ok((Do::Act { steps }, asks, facts))
+    let path = look.path.clone();
+    Ok((Do::Act { path, steps }, asks, facts))
 }
 
 fn step(s: StepInput, look: &Look) -> Result<Step, String> {
@@ -168,7 +169,10 @@ fn point(input: &Value, last: Option<&Look>) -> Result<Do, String> {
         return Err(format!("Write a note of 1 to {MAX_NOTE} characters."));
     }
     let control = i.at.map(|at| control(&at, last)).transpose()?;
+    // A control was found, so there is a last look.
+    let path = control.as_ref().and(last).map(|l| l.path.clone());
     Ok(Do::Point {
+        path,
         control,
         note: note.to_string(),
         wait: i.wait,
@@ -306,7 +310,28 @@ mod tests {
             value: None,
             control: look.controls[0].clone(),
         };
-        assert_eq!(p.task, Do::Act { steps: vec![step] });
+        let path = "/runs".to_string();
+        assert_eq!(
+            p.task,
+            Do::Act {
+                path,
+                steps: vec![step]
+            }
+        );
+    }
+
+    /// An act, and a point at a control, name the page of the last look as the page sent it,
+    /// so the page stops if the person went elsewhere meanwhile.
+    #[test]
+    fn what_acts_on_a_control_names_its_page() {
+        let look = page("/worlds/a?tab=data", false);
+        let p = planned(&look, json!([{"do": "click", "ref": "e1"}])).unwrap();
+        assert!(matches!(p.task, Do::Act { path, .. } if path == "/worlds/a?tab=data"));
+        let at = |input: Value| plan(&tab(true), Some(&look), POINT, &input).unwrap().task;
+        let pointed = at(json!({"ref": "e1", "note": "Here"}));
+        assert!(matches!(pointed, Do::Point { path: Some(p), .. } if p == "/worlds/a?tab=data"));
+        let page_only = at(json!({"note": "Here"}));
+        assert!(matches!(page_only, Do::Point { path: None, .. }));
     }
 
     /// One step that asks makes the person decide on all of them, each in plain words.
@@ -425,6 +450,7 @@ mod tests {
         let at = |input: Value| plan(&tab(true), Some(&look), POINT, &input);
         let p = at(json!({"note": " Press this ", "wait": true})).unwrap();
         let shown = Do::Point {
+            path: None,
             control: None,
             note: "Press this".into(),
             wait: true,

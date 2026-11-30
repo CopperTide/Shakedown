@@ -71,6 +71,9 @@ struct State {
     working: Option<Working>,
     /// What waits for a page. Never saved.
     ui: Requests,
+    /// The newest look of the calls running now. It counts as given, and is saved, only once
+    /// their results are in what the model is sent ([`Session::push_results`]).
+    unsent_look: Option<Given>,
     /// Deleted: nothing of it is saved any more.
     forgotten: bool,
 }
@@ -117,6 +120,7 @@ impl Session {
             saved,
             working: None,
             ui: Requests::default(),
+            unsent_look: None,
             forgotten: false,
         };
         Session {
@@ -217,6 +221,7 @@ impl Session {
         );
         let mut s = self.state();
         s.working = None;
+        s.unsent_look = None;
         if s.ui.clear() {
             self.tell_ui(&s);
         }
@@ -317,17 +322,25 @@ impl Session {
         let mut s = self.state();
         s.saved.messages = messages;
         s.saved.look = None;
+        s.unsent_look = None;
         s.saved.brief = None;
     }
 
-    /// `brief`, when it isn't the last one the model was given; it is then the last one.
-    pub fn brief_if_new(&self, brief: String) -> Option<String> {
+    /// True when `brief` isn't the last one the model was given.
+    pub fn brief_is_new(&self, brief: &str) -> bool {
+        self.state().saved.brief.as_deref() != Some(brief)
+    }
+
+    /// Adds a question's turn. The `brief` it carries counts as given from now on, and not
+    /// before: an answer that ends earlier leaves it to the next question.
+    pub fn push_question(&self, blocks: Vec<Value>, brief: Option<String>) {
         let mut s = self.state();
-        if s.saved.brief.as_ref() == Some(&brief) {
-            return None;
+        s.saved
+            .messages
+            .push(json!({"role": "user", "content": blocks}));
+        if brief.is_some() {
+            s.saved.brief = brief;
         }
-        s.saved.brief = Some(brief.clone());
-        Some(brief)
     }
 
     /// Says that the last answer was cut off, when it has neither an end nor an error. Other notices
@@ -521,14 +534,33 @@ mod tests {
     #[test]
     fn a_brief_is_sent_when_the_model_does_not_have_it() {
         let s = session();
-        assert_eq!(s.brief_if_new("a".into()), Some("a".into()));
-        assert_eq!(s.brief_if_new("a".into()), None);
+        assert!(s.brief_is_new("a"));
+        s.push_question(asked(), Some("a".into()));
+        assert!(!s.brief_is_new("a"));
         let (title, doc) = s.document();
         let back = Session::open("s", &title, &doc).unwrap();
-        assert_eq!(back.brief_if_new("a".into()), None, "kept");
-        assert_eq!(back.brief_if_new("b".into()), Some("b".into()));
+        assert!(!back.brief_is_new("a"), "kept");
+        assert!(back.brief_is_new("b"));
         back.restart_from(vec![]);
-        assert_eq!(back.brief_if_new("b".into()), Some("b".into()));
+        assert!(back.brief_is_new("a"));
+    }
+
+    /// A brief counts as given only with the question that carries it: one whose answer ended
+    /// before the question reached what the model is sent is sent again.
+    #[test]
+    fn a_brief_counts_as_given_only_with_its_question() {
+        let s = session();
+        assert!(s.brief_is_new("a"));
+        assert!(s.brief_is_new("a"), "looking gives nothing");
+        s.push_question(asked(), None);
+        assert!(s.brief_is_new("a"));
+        s.push_question(asked(), Some("a".into()));
+        assert!(!s.brief_is_new("a"));
+        assert_eq!(s.messages().len(), 2);
+    }
+
+    fn asked() -> Vec<Value> {
+        vec![json!({"type": "text", "text": "Why?"})]
     }
 
     #[test]

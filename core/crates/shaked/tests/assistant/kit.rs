@@ -262,7 +262,11 @@ fn what_can_not_be_saved_is_refused_without_asking() {
             ("b", "kit_save", skill("acme:triage", SKILL)),
             ("c", "kit_save", skill("check-refunds", "no front matter")),
             ("d", "kit_delete", skill("check-refunds", SKILL)),
-            ("e", "kit_save", json!({"kind": "skill", "name": "check-refunds"})),
+            (
+                "e",
+                "kit_save",
+                json!({"kind": "skill", "name": "check-refunds"}),
+            ),
         ]);
         let fx = Fx::new("refused", vec![all, text("Ok.")]).await;
         fx.ask("Save them").await;

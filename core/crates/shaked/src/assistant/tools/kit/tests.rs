@@ -65,13 +65,18 @@ fn known() -> BTreeSet<String> {
 
 /// The app's pages, as its router names them (`/runs/:runId/:branchId`).
 fn pages() -> Vec<String> {
-    let app = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../ui/src/App.tsx");
-    let app = std::fs::read_to_string(app).expect("the UI's routes are next to the core");
-    let after = app.split("path=\"").skip(1);
-    after
-        .filter_map(|rest| rest.split('"').next())
-        .map(String::from)
-        .collect()
+    let ui = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../ui/src");
+    let named = |file: &str, before: &str, end: char| -> Vec<String> {
+        let text = std::fs::read_to_string(format!("{ui}/{file}"));
+        let text = text.expect("the UI's pages are next to the core");
+        let after = text.split(before).skip(1);
+        let names = after.filter_map(|rest| rest.split(end).next());
+        names.map(String::from).collect()
+    };
+    let mut pages = named("App.tsx", "path=\"", '"');
+    // Get started is drawn without the rest of the app, so only the navigation names it.
+    pages.extend(named("features/shell/nav.ts", "to: '", '\''));
+    pages
 }
 
 /// True when `path` (query left out) is a page of the app.

@@ -374,6 +374,59 @@ fn stopping_withdraws_what_waits() {
     });
 }
 
+/// A look whose result never reached the model, because the answer was stopped first, is no
+/// base for the next one: the next look at that page is sent whole.
+#[test]
+fn a_look_the_model_never_got_is_no_base_for_the_next() {
+    run(async {
+        let point = json!({"note": "Here", "wait": true});
+        let reply = calls(&[("a", "app_look", json!({})), ("b", "app_point", point)]);
+        let answers = vec![reply, call("app_look", json!({})), text("Ok.")];
+        let fx = Fx::new("appunsent", answers).await;
+        fx.ask_here("Show me").await;
+        fx.serve(looked(runs(false))).await;
+        fx.request().await;
+        assert_eq!(fx.app.post(&fx.path("/stop"), json!({})).await.0, 200);
+        fx.ended().await;
+        fx.ask_here("Look again").await;
+        fx.serve(looked(runs(false))).await;
+        fx.ended().await;
+        let told = fx.told(2);
+        let last = told.last().unwrap();
+        assert!(
+            last.starts_with("Look 2 at /runs:\ntitle: Runs"),
+            "{told:?}"
+        );
+    });
+}
+
+/// An act that ends in an error says what is sure: without `done` nothing is, and the model
+/// must look first; with it, the steps before were done and the one that broke may have been.
+#[test]
+fn an_act_that_broke_says_only_what_is_sure() {
+    run(async {
+        let click = json!({"do": "click", "ref": "e1"});
+        let two = || call("app_act", json!({ "steps": [click, click] }));
+        let look = || call("app_look", json!({}));
+        let answers = vec![look(), two(), two(), look(), two(), text("Ok.")];
+        let fx = Fx::new("appbroke", answers).await;
+        fx.ask_here("Open it twice").await;
+        let closed = json!({"error": "The page was closed or reloaded while it worked."});
+        let partly = json!({"done": 1, "error": "e1 is gone.", "look": runs(false)});
+        for result in [looked(runs(false)), closed, looked(runs(false)), partly] {
+            fx.serve(result).await;
+        }
+        fx.ended().await;
+        let told = fx.told(5);
+        let says = |n: usize, what: &str| assert!(told[n].contains(what), "{n}: {told:?}");
+        says(1, "unknown how many of the 2 steps were done");
+        says(1, "Look at the page (app_look)");
+        says(2, "Look at it (app_look) first");
+        says(4, "Did 1 of 2 steps for sure; step 2 didn't work");
+        says(4, "may have been done");
+    });
+}
+
 /// A page that reconnects gets the list with the whole conversation, then each change to it.
 #[test]
 fn a_page_that_reconnects_sees_what_waits() {
@@ -406,16 +459,13 @@ fn a_step_that_asks_waits_for_a_yes_then_runs_once() {
         ];
         assert_eq!(item["approval"], json!({"access": "app", "facts": facts}));
         let before = fx.view().await["ui"].clone();
-        assert_eq!(
-            before,
-            json!([]),
-            "nothing is asked of the page before a yes"
-        );
+        assert_eq!(before, json!([]), "nothing waits before a yes");
         fx.decide(&item, true, None).await;
         let call = fx.request().await;
         let (_, work) = fx.take(&call, TAB).await;
         let step = json!({"do": "click", "control": control("e2", "button", "asks")});
-        let agreed = json!({"do": {"act": {"steps": [step]}}, "agreed": true, "warned": false});
+        let act = json!({"path": "/runs", "steps": [step]});
+        let agreed = json!({"do": {"act": act}, "agreed": true, "warned": false});
         assert_eq!(work, agreed);
         let done = json!({"done": 1, "look": runs(false)});
         assert_eq!(fx.report(&call, TAB, done).await.0, 200);

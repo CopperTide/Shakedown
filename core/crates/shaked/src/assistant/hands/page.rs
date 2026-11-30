@@ -87,10 +87,15 @@ pub enum Do {
     Open {
         path: String,
     },
+    /// `path`: the page of the last look, as the page sent it. The page stops on another one.
     Act {
+        path: String,
         steps: Vec<Step>,
     },
+    /// `path` goes with a control, and is its page as for an act.
     Point {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         control: Option<Control>,
         note: String,
@@ -220,23 +225,29 @@ mod tests {
             control: button("e1"),
         };
         let work = Work {
-            task: Do::Act { steps: vec![step] },
+            task: Do::Act {
+                path: "/runs?step=3".into(),
+                steps: vec![step],
+            },
             agreed: true,
             warned: false,
         };
         let control = json!({"ref": "e1", "role": "button", "name": "Deploy", "value": null,
             "near": "", "kind": "asks"});
+        let steps = json!([{"do": "fill", "value": "x", "control": control}]);
         assert_eq!(
             json!(work),
-            json!({"do": {"act": {"steps": [{"do": "fill", "value": "x", "control": control}]}},
+            json!({"do": {"act": {"path": "/runs?step=3", "steps": steps}},
                 "agreed": true, "warned": false})
         );
     }
 
+    /// A point at a control names the page it is on, so the page stops on another one.
     #[test]
     fn looking_opening_and_pointing_have_the_shapes_the_page_reads() {
         assert_eq!(json!(Do::Look {}), json!({"look": {}}));
         let point = Do::Point {
+            path: None,
             control: None,
             note: "Here".into(),
             wait: false,
@@ -245,6 +256,13 @@ mod tests {
             json!(point),
             json!({"point": {"note": "Here", "wait": false}})
         );
+        let at = Do::Point {
+            path: Some("/runs".into()),
+            control: Some(button("e1")),
+            note: "Here".into(),
+            wait: true,
+        };
+        assert_eq!(json!(at)["point"]["path"], "/runs");
         let open = Do::Open {
             path: "/runs".into(),
         };

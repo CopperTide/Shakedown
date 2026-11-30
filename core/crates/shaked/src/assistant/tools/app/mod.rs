@@ -123,7 +123,12 @@ fn said(tools: &Toolbox, name: &str, input: &Value, report: Report) -> Outcome {
     // A page opened while the screen isn't shared is never read.
     let sees = name != OPEN || tools.tab.shared;
     let head = headline(name, input, &report, sees);
-    let look = report.look.filter(|_| sees);
+    // An act that broke without saying how far it came may have done any of its steps.
+    let unknown = name == ACT && report.error.is_some() && report.done.is_none();
+    if unknown {
+        tools.session.forget_look();
+    }
+    let look = report.look.filter(|_| sees && !unknown);
     let shown = json!({"path": look.as_ref().map(|l| &l.path), "done": report.done});
     let full = tools.options.full_looks || input["full"] == true;
     let seen = look.map(|l| tools.session.give_look(l, full));
@@ -147,6 +152,23 @@ fn said(tools: &Toolbox, name: &str, input: &Value, report: Report) -> Outcome {
     }
 }
 
+/// What is sure of an act of `all` steps that broke with `error`: without `done`, nothing; with
+/// it, that many steps were done, and the one that broke may have been done too.
+fn broke(all: &str, done: Option<usize>, error: &str) -> String {
+    let error = error.trim_end_matches('.');
+    match done {
+        None => format!(
+            "It is unknown how many of the {all} were done: {error}. Look at the page \
+             (app_look) before you do anything else."
+        ),
+        Some(done) => format!(
+            "Did {done} of {all} for sure; step {} didn't work: {error}. It may have been done \
+             anyway, so look before you do it again.",
+            done + 1
+        ),
+    }
+}
+
 /// How it went, in a sentence; Err when it didn't work.
 fn headline(name: &str, input: &Value, report: &Report, sees: bool) -> Result<String, String> {
     let steps = input["steps"].as_array().map_or(0, Vec::len);
@@ -157,10 +179,7 @@ fn headline(name: &str, input: &Value, report: &Report, sees: bool) -> Result<St
     };
     let path = input["path"].as_str().unwrap_or_default();
     match (report.error.as_deref(), name) {
-        (Some(e), ACT) => Err(format!(
-            "Did {done} of {all}; step {} didn't work: {e}",
-            done + 1
-        )),
+        (Some(e), ACT) => Err(broke(&all, report.done.map(|_| done), e)),
         (Some(e), _) => Err(e.to_string()),
         (None, ACT) => Ok(format!("Did {all}.")),
         (None, OPEN) if !sees => Ok(format!(

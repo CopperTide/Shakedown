@@ -10,8 +10,9 @@ use crate::assistant::{
 };
 
 pub const NOT_TAKEN: &str = "Nothing happened: the page that asked didn't pick this up in time. \
-It may have been closed or reloaded, and a reloaded page is a new one. Tell the person, and that \
-they can ask again from the page they have open.";
+It may have been closed or reloaded (a reloaded page is a new one), or busy with a request of \
+another conversation. Tell the person, and that they can ask again from the page they have open \
+once it is free.";
 const UNKNOWN: &str = "The page took this but didn't say how it went, so the outcome is unknown. \
 Look at the page (app_look) before you do anything else.";
 
@@ -155,7 +156,13 @@ mod tests {
         let s = session();
         let err = ask_page(&s, short(), ("tab", look(), false)).await;
         assert_eq!(err.unwrap_err(), Unanswered::NotTaken);
-        assert!(Unanswered::NotTaken.told().starts_with("Nothing happened"));
+        let told = Unanswered::NotTaken.told();
+        assert!(told.starts_with("Nothing happened"), "{told}");
+        // One tab does one request at a time, so another conversation may hold it.
+        assert!(
+            told.contains("busy with a request of another conversation"),
+            "{told}"
+        );
         assert_eq!(s.view()["ui"], json!([]));
     }
 

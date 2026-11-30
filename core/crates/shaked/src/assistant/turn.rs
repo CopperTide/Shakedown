@@ -217,11 +217,10 @@ impl Turn {
     /// the brief if the model doesn't have it as it is now, and the skill the plan loads.
     async fn put(&self, tools: &Toolbox, prepared: &Prepared<'_>, question: &str) {
         let brief = match self.options.brief {
-            true => self
-                .session
-                .brief_if_new(brief::of(tools, prepared.kit).await),
+            true => Some(brief::of(tools, prepared.kit).await),
             false => None,
         };
+        let brief = brief.filter(|b| self.session.brief_is_new(b));
         let project = self.state.project_for(&self.caller).current().await;
         let skill = prepared.plan.skill.as_deref();
         let asked = prompt::Asked {
@@ -233,7 +232,7 @@ impl Turn {
             text: question,
         };
         let asked = json!({"type": "text", "text": prompt::question(&asked)});
-        self.session.push("user", vec![asked]);
+        self.session.push_question(vec![asked], brief);
         self.put.store(true, Ordering::Relaxed);
     }
 
@@ -390,7 +389,7 @@ impl Turn {
             false => {}
         }
         let results = self.results(tools, calls, made_before).await;
-        self.session.push("user", results);
+        self.session.push_results(results);
         None
     }
 
