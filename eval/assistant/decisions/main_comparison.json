@@ -1,0 +1,9 @@
+{
+ "method": "C.C1:jev",
+ "baseline": "rule: last_write",
+ "metric": "recall@3",
+ "real_gain": 0.2,
+ "decided_on": "development",
+ "written": "2026-11-30 03:50 ET",
+ "why": "By the plan's rule: C.C1:jev has the highest development recall@3 of designs A, C and D (1.00), and last_write the highest of the rules without a model (0.86)."
+}

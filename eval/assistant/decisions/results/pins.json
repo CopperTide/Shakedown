@@ -1,0 +1,10 @@
+{
+ "typesafe/jev-1.14": "typesafe/jev-1.14-20261014",
+ "cloudflare/clef": "cloudflare/clef",
+ "perplexity/pplx-decider-v1.2": "perplexity/pplx-decider-v1.2-20261016",
+ "google/gemini-decision-1": "google/gemini-decision-1-20261111",
+ "liquid/d1.2-ultra": "liquid/d1.2-ultra-20261116",
+ "openai/gpt-6-luna-decisions": "openai/gpt-6-luna-decisions-20261006",
+ "openai/gpt-oss-120b": "openai/gpt-oss-120b",
+ "anthropic/claude-sonnet-5.5": "anthropic/claude-sonnet-5.5"
+}

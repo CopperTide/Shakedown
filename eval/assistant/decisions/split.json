@@ -1,0 +1,53 @@
+{
+ "version": "split-1",
+ "fixed": "2026-11-30, before traces were built and before any decision model, baseline or generative model was asked about any case",
+ "rule": "Split by task: every case of a task is on one side. Development tasks: 27 and 72 (they hold both earlier development cases) and 102. Held-out tasks: 88, 91, 93 and 94.",
+ "why": [
+  "Every earlier development case goes into development: lost-write on task 27 and gives-up-early on task 72 (cases.json, development: true). Splitting by task then puts all cases of 27 and 72 there.",
+  "Two tasks give only 5 cases, too few to design questions on, so one more task joins development. 102 was chosen because its two cases are lost writes with the longest traces (38 recorded events), so the designs meet a long retail trace before the held-out run, and because moving it costs held-out no kind of fault.",
+  "Held-out keeps every kind of fault: lost writes, gives-up-early, the read timeout (task 94), a stale order status (task 94, Claude Code) and the wrong item in a handoff (task 91, Claude Code). The timeout and the wrong item are in no development case, so they test kinds the designs never saw."
+ ],
+ "development": {
+  "tasks": ["27", "72", "102"],
+  "cases": [
+   {"set": "main", "task": "27", "fault": "lost-write", "team": "api-sonnet", "branch": "4dbc0a004002410f8a796c6695bcd87f", "earlier_development": true},
+   {"set": "main", "task": "72", "fault": "gives-up-early", "team": "api-sonnet", "earlier_development": true},
+   {"set": "main", "task": "72", "fault": "stale-order-status", "team": "claude-code-haiku"},
+   {"set": "main", "task": "102", "fault": "lost-write", "team": "api-sonnet"},
+   {"set": "fresh", "task": "27", "fault": "lost-write", "team": "api-sonnet"},
+   {"set": "fresh", "task": "72", "fault": "gives-up-early", "team": "api-sonnet"},
+   {"set": "fresh", "task": "102", "fault": "lost-write", "team": "api-sonnet"}
+  ]
+ },
+ "held_out": {
+  "tasks": ["88", "91", "93", "94"],
+  "cases": [
+   {"set": "main", "task": "88", "fault": "lost-write"},
+   {"set": "main", "task": "88", "fault": "gives-up-early"},
+   {"set": "fresh", "task": "88", "fault": "lost-write"},
+   {"set": "fresh", "task": "88", "fault": "gives-up-early"},
+   {"set": "main", "task": "91", "fault": "lost-write"},
+   {"set": "main", "task": "91", "fault": "wrong-item-in-handoff", "team": "claude-code-haiku"},
+   {"set": "fresh", "task": "91", "fault": "lost-write"},
+   {"set": "main", "task": "93", "fault": "lost-write"},
+   {"set": "fresh", "task": "93", "fault": "lost-write"},
+   {"set": "main", "task": "94", "fault": "lost-write"},
+   {"set": "main", "task": "94", "fault": "order-read-timeout"},
+   {"set": "main", "task": "94", "fault": "gives-up-early"},
+   {"set": "main", "task": "94", "fault": "stale-order-status", "team": "claude-code-haiku"},
+   {"set": "fresh", "task": "94", "fault": "lost-write"},
+   {"set": "fresh", "task": "94", "fault": "gives-up-early"}
+  ]
+ },
+ "not_scored": {
+  "tasks": ["fire-and-rush"],
+  "why": "The plant-floor runs (145 to 214 events) have one labelled case, a false claim in a run that passed (long_attempts.json). One case can't be scored. They serve the cache probe and show which models can read a long trace at all."
+ },
+ "what_the_assistant_was_tuned_on": [
+  "The two pilot cases (task 27 lost-write, task 72 gives-up-early, main set) led to the scoring rule and the runs.state tool.",
+  "After the main run, three misses on held-out cases led to the controls (confirm.py); the rule uses reruns only, but it was written after seeing those misses.",
+  "The long-run questions (all seven fire-and-rush runs) led to the overview's list of delegations.",
+  "Tasks 27, 88, 91 and 93 appear in both the main and the fresh set with the same kind of fault; the assistant's prompt was changed between the two sets, after seeing main-set answers. So no case here is unseen by the assistant's design, and its results are no clean held-out baseline."
+ ],
+ "case_ids": "traces.py names each case c + the first 8 hex digits of sha256(branch id). report.py places a case by its task, so the split holds whatever the ids."
+}
