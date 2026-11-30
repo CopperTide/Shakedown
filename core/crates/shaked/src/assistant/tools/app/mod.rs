@@ -5,6 +5,8 @@
 //!
 //! [`hands`]: crate::assistant::hands
 
+#[cfg(test)]
+mod params;
 mod plan;
 mod wait;
 

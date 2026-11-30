@@ -29,8 +29,10 @@
   them and points at controls while you watch (`app_look`, `app_open`, `app_act`, `app_point`). The page that asked
   does the work, with your access. A step that may save, start or delete asks first, and so does every step while the
   page has unsaved work. It never acts under Settings, on Get started or on Connect, never reads password fields, acts
-  only on the page it planned for, and does each request at most once. See
-  [docs/assistant.md](docs/assistant.md#using-the-app).
+  only on the page it planned for, and does each request at most once. Asked to show, filter, sort or find something,
+  it does it on the page, also when nothing matches, and opens views that pages keep in their address (such as
+  `/runs?scenario=27` or a run's event log filtered by outcome). A look says what the page is narrowed to and which
+  tab or section is open. See [docs/assistant.md](docs/assistant.md#using-the-app).
 - **Core tools.** The 25 operations most work needs are the assistant's own tools, set-up work included
   (`project_status`, `worlds_get`, `worlds_put`, `scenarios_get`, `scenarios_put`, `setups_get`, `setups_put`,
   `experiments_get`, `experiments_put`, `experiments_deploy`, `project_example`, `project_import_git`); the rest

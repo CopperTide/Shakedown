@@ -1,5 +1,6 @@
 // Reads the page into a `Look`: its headings, text and controls, in the order shown, bounded and
 // without secrets. A control's text is its name, so it is never also a line.
+import { UNSAVED, onScreen } from '@/hooks/useOnScreen';
 import type { Control, Look } from '@/model/assistant';
 import { heading } from '../screen/ScreenWatch';
 import { isPrivatePage, redact } from '../screen/privacy';
@@ -145,12 +146,19 @@ export const pagePath = () => redact(`${place().pathname}${place().search}`);
 /** Only the path, for a page the person doesn't share. */
 export const pathOnly = (): Look => ({ path: pagePath(), title: '', lines: [], controls: [], dirty: false, cut: false });
 
+/**
+ * What the page says it shows that its text may not (`[shown] Filter: Scenario: 27`, `[shown] Tab: Event log`), as the
+ * screen gives it with a question. Unsaved work is the look's own flag.
+ */
+const shownLines = () => onScreen().filter((l) => !l.startsWith(`${UNSAVED}:`)).map((l) => `[shown] ${redact(l)}`);
+
 /** What the page shows now. `loading`: it didn't settle in time. On a page about keys, only its path and title. */
 export function look(loading = false): Look {
   const title = redact(heading() || document.title).slice(0, 200);
   if (isPrivatePage(place().pathname)) return { ...pathOnly(), title, dirty: unsaved() };
   const reader = new Reader();
   if (loading) reader.add(MAY_BE_LOADING);
+  shownLines().forEach((l) => reader.add(l));
   reader.walk(modal() ?? document.body);
   reader.end();
   return { path: pagePath(), title, lines: reader.lines, controls: reader.controls, dirty: unsaved(), cut: reader.cut };

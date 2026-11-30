@@ -466,11 +466,32 @@ mod tests {
     fn only_paths_of_the_app_open() {
         for bad in [
             "https://evil.example",
+            "https://evil.example/runs?scenario=27",
             "//evil.example",
+            "//evil.example/runs?step=1",
             "/api/assistant/sessions",
+            "/api/runs?scenario=27",
+            "/runs/../api/runs?step=1",
+            "/runs?q=https://evil.example",
         ] {
             let err = plan(&tab(true), None, OPEN, &json!({ "path": bad })).unwrap_err();
             assert!(err.contains("Give a path of this app"), "{bad}: {err}");
+        }
+    }
+
+    /// An address with a page's filters opens as it is, so the page restores the whole view.
+    #[test]
+    fn a_page_opens_with_the_filters_in_its_address() {
+        for path in [
+            "/runs?scenario=27&setup=Solo&model=gpt-5&from=2026-11-01&to=2026-11-08",
+            "/runs/R/B?step=17&fork=1&action=Message&agent=ops&outcome=error,refused&q=refund%20id",
+            "/compare?branches=b1,b2,b3",
+            "/experiments/compare?ids=e1,e2",
+        ] {
+            let open = plan(&tab(true), None, OPEN, &json!({ "path": path })).unwrap();
+            let path = path.to_string();
+            assert_eq!(open.task, Do::Open { path: path.clone() });
+            assert_eq!(open.facts, [format!("Open the page {path}")]);
         }
     }
 

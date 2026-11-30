@@ -126,10 +126,11 @@ async fn requests(tag: &str, options: Value) -> Vec<String> {
 }
 
 /// What the router, the model and the model after a read were sent by commit 673e57e1, before
-/// decision models (with no brief, which names the packages installed here). Put new hashes
-/// here only for a change to a prompt or a tool that is made on purpose: it ends every prompt
-/// cache and makes older measurements differ.
-const BEFORE: [&str; 3] = ["fcb7911944eae9ae", "0ff73ab1e24462ff", "a3b157392842b6e5"];
+/// decision models (with no brief, which names the packages installed here), with the
+/// instructions on using the app as they were changed since (doing it on the page, the
+/// addresses' parameters). Put new hashes here only for a change to a prompt or a tool that is
+/// made on purpose: it ends every prompt cache and makes older measurements differ.
+const BEFORE: [&str; 3] = ["fcb7911944eae9ae", "0d25a8d3d971abf3", "44931ef05b0beef8"];
 
 #[test]
 fn with_both_off_every_request_is_what_it_was_before() {
