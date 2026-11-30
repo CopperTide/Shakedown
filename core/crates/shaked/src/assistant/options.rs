@@ -17,6 +17,8 @@ pub struct Options {
     /// Hide what a run's record says about its planted disruptions, so an evaluation asks for
     /// the cause of a failure and not for its label.
     pub blind: bool,
+    /// Send every look at a page whole, never only what changed.
+    pub full_looks: bool,
 }
 
 impl Default for Options {
@@ -28,6 +30,7 @@ impl Default for Options {
             notes: NotesMode::Helpers,
             tier: None,
             blind: false,
+            full_looks: false,
         }
     }
 }

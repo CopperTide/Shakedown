@@ -13,7 +13,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::sync::{broadcast, oneshot, watch};
 
+mod ui;
+
 use super::{
+    hands::{Given, Requests},
     llm::Usage,
     options::Options,
     transcript::{Body, Item, ToolItem, ToolState},
@@ -36,6 +39,12 @@ struct Saved {
     /// A fingerprint of the instructions and tools `messages` were made under.
     #[serde(default)]
     frame: String,
+    /// The last look at a page the model was given; forgotten when the conversation starts over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    look: Option<Given>,
+    /// How many looks the model was given.
+    #[serde(default)]
+    looks: u64,
 }
 
 /// The person's decision on a call that waits.
@@ -57,6 +66,8 @@ struct State {
     title: String,
     saved: Saved,
     working: Option<Working>,
+    /// What waits for a page. Never saved.
+    ui: Requests,
     /// Deleted: nothing of it is saved any more.
     forgotten: bool,
 }
@@ -102,6 +113,7 @@ impl Session {
             title,
             saved,
             working: None,
+            ui: Requests::default(),
             forgotten: false,
         };
         Session {
@@ -128,6 +140,7 @@ impl Session {
             "running": s.working.is_some(),
             "items": s.saved.items,
             "usage": s.saved.usage,
+            "ui": s.ui.listed(),
         })
     }
 
@@ -201,6 +214,9 @@ impl Session {
         );
         let mut s = self.state();
         s.working = None;
+        if s.ui.clear() {
+            self.tell_ui(&s);
+        }
         s.saved.usage.add(usage);
         let total = &s.saved.usage;
         self.tell(json!({"type": "state", "running": false, "title": s.title, "usage": total}));
@@ -293,8 +309,11 @@ impl Session {
     }
 
     /// Starts over from `messages`: the only time what the model is sent isn't just added to.
+    /// The last look is forgotten with them, so the next one is sent whole.
     pub fn restart_from(&self, messages: Vec<Value>) {
-        self.state().saved.messages = messages;
+        let mut s = self.state();
+        s.saved.messages = messages;
+        s.saved.look = None;
     }
 
     /// Says that the last answer was cut off, when it has neither an end nor an error. Other notices

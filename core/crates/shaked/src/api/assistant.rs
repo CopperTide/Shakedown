@@ -1,6 +1,6 @@
 //! The assistant over HTTP: its conversations, asking in one, following the answer as it is
-//! worked on, deciding on a call that waits, and stopping. For people only
-//! ([`assistant::available`]).
+//! worked on, deciding on a call that waits, stopping, and the page taking and answering what
+//! the assistant asks of it. For people only ([`assistant::available`]).
 
 use std::{convert::Infallible, sync::Arc, time::Duration};
 
@@ -20,6 +20,7 @@ use crate::{
     app::AppState,
     assistant::{
         self,
+        hands::{Report, Tab},
         options::{Options, Tier},
         screen::Screen,
         session::{Decision, Session},
@@ -44,6 +45,8 @@ pub(super) fn router() -> Router<Arc<AppState>> {
         .route("/api/assistant/sessions/{id}/messages", post(ask))
         .route("/api/assistant/sessions/{id}/decisions", post(decide))
         .route("/api/assistant/sessions/{id}/stop", post(stop))
+        .route("/api/assistant/sessions/{id}/ui/{call}/take", post(take))
+        .route("/api/assistant/sessions/{id}/ui/{call}", post(report))
 }
 
 /// `{ready, why?, models?}`: whether it can answer, and with which models.
@@ -106,6 +109,12 @@ struct Asked {
     text: String,
     #[serde(default)]
     screen: Screen,
+    /// The id of the tab that asks, which does what the app tools ask for.
+    #[serde(default)]
+    page: Option<String>,
+    /// Whether the person shares their screen with the assistant.
+    #[serde(default)]
+    shared: bool,
 }
 
 async fn ask(
@@ -119,6 +128,10 @@ async fn ask(
     let question = Question {
         text: req.text,
         screen: req.screen,
+        tab: Tab {
+            id: req.page,
+            shared: req.shared,
+        },
     };
     assistant::ask(&state, &caller, &session, question)?;
     Ok(Json(json!({ "running": true })))
@@ -152,6 +165,44 @@ async fn stop(
     assistant::available(&state, &caller)?;
     assistant::find(&state, &caller, &id).await?.stop();
     Ok(Json(json!({ "stopped": true })))
+}
+
+/// A tab that takes a request it asked for.
+#[derive(Deserialize)]
+struct Taking {
+    page: String,
+}
+
+/// `{do, agreed, warned}`: what the tab is to do. Once; 409 ever after.
+async fn take(
+    State(state): State<Arc<AppState>>,
+    Who(caller): Who,
+    Path((id, call)): Path<(String, String)>,
+    JsonBody(req): JsonBody<Taking>,
+) -> ApiResult<Value> {
+    assistant::available(&state, &caller)?;
+    let session = assistant::find(&state, &caller, &id).await?;
+    let work = assistant::take(&session, &call, &req.page)?;
+    Ok(Json(json!(work)))
+}
+
+/// How a request went, from the tab that took it.
+#[derive(Deserialize)]
+struct Reported {
+    page: String,
+    result: Report,
+}
+
+async fn report(
+    State(state): State<Arc<AppState>>,
+    Who(caller): Who,
+    Path((id, call)): Path<(String, String)>,
+    JsonBody(req): JsonBody<Reported>,
+) -> ApiResult<Value> {
+    assistant::available(&state, &caller)?;
+    let session = assistant::find(&state, &caller, &id).await?;
+    assistant::report(&session, &call, &req.page, req.result)?;
+    Ok(Json(json!({ "received": true })))
 }
 
 /// The conversation as it is, then each change to it, as server-sent events. The first event is

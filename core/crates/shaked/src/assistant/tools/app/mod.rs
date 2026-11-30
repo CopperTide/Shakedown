@@ -1,0 +1,175 @@
+//! Using the app: look at the page the person has open, open another, act on it, and point at a
+//! control. The page that asked does the work, so the person watches it happen ([`hands`]).
+//! Operations stay the way to change the project and start runs: their cards show the exact
+//! change or cost.
+//!
+//! [`hands`]: crate::assistant::hands
+
+mod plan;
+mod wait;
+
+use std::sync::atomic::Ordering;
+
+use serde_json::{json, Value};
+use wait::Unanswered;
+
+use super::{spec, Needs, Outcome, Proposal, Stakes, Toolbox};
+use crate::assistant::hands::{rules::MAX_STEPS, Do, Report, Work};
+
+pub const LOOK: &str = "app_look";
+pub const OPEN: &str = "app_open";
+pub const ACT: &str = "app_act";
+pub const POINT: &str = "app_point";
+/// The tools, in the order the model sees them.
+pub const NAMES: [&str; 4] = [LOOK, OPEN, ACT, POINT];
+
+const LOOK_ABOUT: &str = "Reads the page the person has open: its headings, text and controls. \
+Each control has a ref, such as e12, for app_act and app_point. A later look at the same page shows \
+only the lines that changed; set `full` to get all of it.";
+const OPEN_ABOUT: &str = "Opens a page of this app in the person's tab, such as /runs or \
+/experiments/ID, then reads it. Opening changes nothing.";
+const ACT_ABOUT: &str = "Does up to 10 steps on the open page, in order: click, fill (type a value \
+into a field), choose (pick an option by its text) or press (Enter, Escape or an arrow key). Use refs \
+from your last look. Stops at the first step that fails, says how far it came, then reads the page. A \
+step that may save, start or delete something is shown to the person first. To change the project or \
+start runs, use the operations instead: their approval shows the exact change or cost.";
+const POINT_ABOUT: &str = "Highlights a control with a short note, to show the person where \
+something is. Without a ref it points at the page. With `wait`, it goes on when the person presses \
+Next, then reads the page.";
+
+pub(super) fn specs() -> Vec<Value> {
+    let steps = json!({"steps": {"type": "array", "minItems": 1, "maxItems": MAX_STEPS,
+        "items": step_schema()}});
+    let point = json!({"ref": {"type": "string"}, "note": {"type": "string"},
+        "wait": {"type": "boolean"}});
+    vec![
+        spec(LOOK, LOOK_ABOUT, json!({"full": {"type": "boolean"}}), &[]),
+        spec(
+            OPEN,
+            OPEN_ABOUT,
+            json!({"path": {"type": "string"}}),
+            &["path"],
+        ),
+        spec(ACT, ACT_ABOUT, steps, &["steps"]),
+        spec(POINT, POINT_ABOUT, point, &["note"]),
+    ]
+}
+
+fn step_schema() -> Value {
+    let value = "For fill, the text. For choose, the option's text. For press: Enter, Escape, \
+ArrowUp, ArrowDown, ArrowLeft or ArrowRight.";
+    json!({"type": "object", "additionalProperties": false, "required": ["do", "ref"],
+        "properties": {
+            "do": {"type": "string", "enum": ["click", "fill", "choose", "press"]},
+            "ref": {"type": "string", "description": "A control's ref from your last look."},
+            "value": {"type": "string", "description": value}}})
+}
+
+/// What a call needs: a step that may change something, or any while there is unsaved work,
+/// asks the person once for all its steps.
+pub(super) fn needs(tools: &Toolbox, name: &str, input: &Value) -> Needs {
+    if tools.page_missed.load(Ordering::Relaxed) {
+        return Needs::Refused(wait::NOT_TAKEN.into());
+    }
+    let last = tools.session.last_look();
+    match plan::plan(&tools.tab, last.as_ref(), name, input) {
+        Err(why) => Needs::Refused(why),
+        Ok(p) if !p.asks => Needs::Nothing,
+        Ok(p) => Needs::Yes(Proposal {
+            access: "app",
+            diff: None,
+            stakes: Stakes {
+                facts: p.facts,
+                files: vec![],
+            },
+            input: input.clone(),
+        }),
+    }
+}
+
+/// Has the page do the call, and tells the model how it went. Once the page missed a request,
+/// it is asked nothing more in this answer: it is likely closed, and each wait would be long.
+pub(super) async fn run(tools: &Toolbox, name: &str, input: &Value) -> Outcome {
+    if tools.page_missed.load(Ordering::Relaxed) {
+        return Outcome::error(wait::NOT_TAKEN);
+    }
+    let last = tools.session.last_look();
+    let planned = match plan::plan(&tools.tab, last.as_ref(), name, input) {
+        Ok(planned) => planned,
+        Err(why) => return Outcome::error(why),
+    };
+    let agreed = tools.agreed.is_some();
+    let long = matches!(planned.task, Do::Point { wait: true, .. });
+    let work = Work {
+        task: planned.task,
+        agreed,
+        warned: agreed && planned.warns,
+    };
+    let limits = tools.state.assistant.app_limits();
+    let asked = (planned.page.as_str(), work, long);
+    match wait::ask_page(&tools.session, limits, asked).await {
+        Ok(report) => said(tools, name, input, report),
+        Err(why) => {
+            if why == Unanswered::NotTaken {
+                tools.page_missed.store(true, Ordering::Relaxed);
+            }
+            Outcome::error(why.told())
+        }
+    }
+}
+
+/// What the model is told of a report: how it went, then the look, whole or what changed.
+fn said(tools: &Toolbox, name: &str, input: &Value, report: Report) -> Outcome {
+    // A page opened while the screen isn't shared is never read.
+    let sees = name != OPEN || tools.tab.shared;
+    let head = headline(name, input, &report, sees);
+    let look = report.look.filter(|_| sees);
+    let shown = json!({"path": look.as_ref().map(|l| &l.path), "done": report.done});
+    let full = tools.options.full_looks || input["full"] == true;
+    let seen = look.map(|l| tools.session.give_look(l, full));
+    let (Ok(first) | Err(first)) = &head;
+    let text = match seen {
+        None => first.clone(),
+        Some(seen) if first.is_empty() => seen,
+        Some(seen) => format!("{first}\n\n{seen}"),
+    };
+    match head {
+        Ok(_) => Outcome {
+            text,
+            shown,
+            ok: true,
+            usage: Default::default(),
+        },
+        Err(why) => Outcome {
+            text: format!("Error: {text}"),
+            ..Outcome::error(why)
+        },
+    }
+}
+
+/// How it went, in a sentence; Err when it didn't work.
+fn headline(name: &str, input: &Value, report: &Report, sees: bool) -> Result<String, String> {
+    let steps = input["steps"].as_array().map_or(0, Vec::len);
+    let done = report.done.unwrap_or(0).min(steps);
+    let all = match steps {
+        1 => "1 step".to_string(),
+        n => format!("{n} steps"),
+    };
+    let path = input["path"].as_str().unwrap_or_default();
+    match (report.error.as_deref(), name) {
+        (Some(e), ACT) => Err(format!(
+            "Did {done} of {all}; step {} didn't work: {e}",
+            done + 1
+        )),
+        (Some(e), _) => Err(e.to_string()),
+        (None, ACT) => Ok(format!("Did {all}.")),
+        (None, OPEN) if !sees => Ok(format!(
+            "Opened {path}. The person doesn't share their screen, so you can't see the page."
+        )),
+        (None, OPEN) => Ok(format!("Opened {path}.")),
+        (None, POINT) if input["wait"] == true => Ok("The person pressed Next.".into()),
+        (None, POINT) => Ok("Pointed it out to the person.".into()),
+        (None, _) if report.look.is_none() => Err("The page sent nothing back. Look again.".into()),
+        (None, _) => Ok(String::new()),
+    }
+}

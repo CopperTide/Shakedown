@@ -1,24 +1,27 @@
 //! What the assistant can do. The run, experiment and docs operations are tools of their own,
 //! since nearly every question needs them. Every other operation is found by what it does and
 //! called by name ([`catalog`]): a list of all their schemas would fill every prompt. A few tools
-//! exist only here: reading a whole run, testing a fix, waiting for runs, and reporting a
-//! diagnosis whose evidence is checked.
+//! exist only here: reading a whole run, testing a fix, waiting for runs, reporting a
+//! diagnosis whose evidence is checked, and using the app the person has open.
 
+pub(super) mod app;
 mod catalog;
 mod diagnosis;
 mod stakes;
 mod test_fix;
 mod wait;
 
-use std::sync::{Arc, Mutex};
+use std::sync::{atomic::AtomicBool, Arc, Mutex};
 
 use serde_json::{json, Value};
 use tokio::sync::watch;
 
 use super::{
+    hands::Tab,
     llm::{Model, Usage},
     notes::Reader,
     options::{NotesMode, Options},
+    session::Session,
 };
 use crate::{
     app::AppState,
@@ -92,6 +95,58 @@ impl Outcome {
     }
 }
 
+/// What a tool is, which decides how its calls run. Every tool that is offered has one; a name
+/// without one is refused, never run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// It only reads, so it runs beside others without asking.
+    Reads,
+    /// Testing a fix: it asks, with what the reruns would use.
+    TestFix,
+    /// An operation, directly or through `use_operation`: what it needs depends on its access.
+    Operation,
+    /// Using the app: one page, one call at a time, in the order the model made them.
+    App,
+}
+
+/// The kind of tool `name`, under `options`; `None` for one that isn't offered.
+fn kind(options: &Options, name: &str) -> Option<Kind> {
+    let blind = options.blind;
+    match name {
+        READ_RUN => (options.notes != NotesMode::Off).then_some(Kind::Reads),
+        WAIT | DIAGNOSIS => Some(Kind::Reads),
+        FIND => (!blind).then_some(Kind::Reads),
+        TEST_FIX => Some(Kind::TestFix),
+        USE => (!blind).then_some(Kind::Operation),
+        _ if app::NAMES.contains(&name) => (!blind).then_some(Kind::App),
+        _ => (mcp::by_tool(name).is_some_and(|op| DIRECT.contains(&op.name)))
+            .then_some(Kind::Operation),
+    }
+}
+
+/// The tools as the model is offered them under `options`.
+fn specs_of(options: &Options) -> Vec<Value> {
+    let direct = DIRECT.iter().filter_map(|name| ops::find(name));
+    let mut out: Vec<Value> = direct.map(of_operation).collect();
+    if options.notes != NotesMode::Off {
+        out.push(spec(
+            READ_RUN,
+            READ_RUN_ABOUT,
+            json!({
+            "branch": {"type": "string", "description": "The branch to read."}}),
+            &["branch"],
+        ));
+    }
+    out.extend([test_fix::spec(), wait::spec(), diagnosis::spec()]);
+    // Other operations can read the record as it is, and so can a page of the app, so a blind
+    // evaluation has neither.
+    if !options.blind {
+        out.extend(catalog::specs());
+        out.extend(app::specs());
+    }
+    out
+}
+
 /// What a call needs before it runs.
 #[derive(Debug, PartialEq)]
 pub enum Needs {
@@ -125,6 +180,12 @@ pub struct Toolbox {
     pub stopped: watch::Receiver<bool>,
     /// What the person agreed to, for the call that waited for them.
     pub agreed: Option<Arc<Agreed>>,
+    /// The conversation: what waits for a page, and the last look the model was given.
+    pub session: Arc<Session>,
+    /// The tab that asked, which does what the app tools ask for.
+    pub tab: Tab,
+    /// True once that tab didn't take a request in time. Each answer starts with a new one.
+    pub page_missed: Arc<AtomicBool>,
 }
 
 impl Toolbox {
@@ -166,28 +227,12 @@ impl Toolbox {
     /// The tools as the model is offered them. The list depends only on the options, so it
     /// stays the same for a whole conversation.
     pub fn specs(&self) -> Vec<Value> {
-        let direct = DIRECT.iter().filter_map(|name| ops::find(name));
-        let mut out: Vec<Value> = direct.map(of_operation).collect();
-        if self.options.notes != NotesMode::Off {
-            out.push(spec(
-                READ_RUN,
-                READ_RUN_ABOUT,
-                json!({
-                "branch": {"type": "string", "description": "The branch to read."}}),
-                &["branch"],
-            ));
-        }
-        out.extend([test_fix::spec(), wait::spec(), diagnosis::spec()]);
-        // Other operations can read the record as it is, so a blind evaluation has none.
-        if !self.options.blind {
-            out.extend(catalog::specs());
-        }
-        out
+        specs_of(&self.options)
     }
 
     /// True for a tool the model is offered.
     pub fn offers(&self, name: &str) -> bool {
-        self.specs().iter().any(|s| s["name"] == name)
+        kind(&self.options, name).is_some()
     }
 
     /// The operation a call is of, and its input: directly, or through `use_operation`.
@@ -201,20 +246,35 @@ impl Toolbox {
 
     /// True for a call that only reads, so it can run beside others.
     pub fn only_reads(&self, name: &str, input: &Value) -> bool {
-        match name {
-            READ_RUN | WAIT | DIAGNOSIS | FIND => true,
-            TEST_FIX => false,
-            _ => (self.operation(name, input)).is_none_or(|(op, _)| op.access == Access::Read),
+        match kind(&self.options, name) {
+            Some(Kind::Reads) => true,
+            Some(Kind::Operation) => {
+                (self.operation(name, input)).is_some_and(|(op, _)| op.access == Access::Read)
+            }
+            Some(Kind::TestFix | Kind::App) | None => false,
         }
+    }
+
+    /// True for a call that runs in a task of its own, so stopping the answer never leaves it
+    /// half done. Using the app never does: its request is withdrawn when the answer ends.
+    pub fn runs_apart(&self, name: &str) -> bool {
+        kind(&self.options, name) != Some(Kind::App)
     }
 
     /// What a call needs before it runs. Nothing is changed finding out.
     pub async fn needs(&self, name: &str, input: &Value) -> Needs {
-        if name == TEST_FIX {
-            return test_fix::needs(self, input).await;
+        match kind(&self.options, name) {
+            None => Needs::Refused(catalog::unknown(name, input)),
+            Some(Kind::Reads) => Needs::Nothing,
+            Some(Kind::TestFix) => test_fix::needs(self, input).await,
+            Some(Kind::App) => app::needs(self, name, input),
+            Some(Kind::Operation) => self.operation_needs(name, input).await,
         }
+    }
+
+    async fn operation_needs(&self, name: &str, input: &Value) -> Needs {
         let Some((op, args)) = self.operation(name, input) else {
-            return Needs::Nothing;
+            return Needs::Refused(catalog::unknown(name, input));
         };
         let ctx = self.ctx();
         let asker = mcp::Asker::Caller(&ctx.caller);
@@ -238,6 +298,7 @@ impl Toolbox {
             WAIT => Outcome::of(wait::run(self, input, told).await),
             DIAGNOSIS => Outcome::of(diagnosis::check(&self.ctx(), input).await),
             FIND if !self.options.blind => Outcome::of(Ok(catalog::find(&input))),
+            _ if kind(&self.options, name) == Some(Kind::App) => app::run(self, name, &input).await,
             _ => match self.operation(name, &input) {
                 Some((op, args)) => {
                     let done = (op.run)(&self.ctx(), op, args).await;
@@ -307,6 +368,42 @@ mod tests {
             let spends = ["runs.start", "runs.fork", "experiments.start"].contains(&name);
             assert_eq!(op.access == Access::Spend, spends, "{name}");
         }
+    }
+
+    /// A tool is offered exactly when it has a kind of its own, so no call falls through to a
+    /// default, and a name without one is refused.
+    #[test]
+    fn every_offered_tool_has_its_own_kind() {
+        let blind = Options {
+            blind: true,
+            ..Options::default()
+        };
+        let no_notes = Options {
+            notes: NotesMode::Off,
+            ..Options::default()
+        };
+        // Every tool there is is offered by default.
+        let all = specs_of(&Options::default());
+        let mut names: Vec<&str> = all.iter().map(|s| s["name"].as_str().unwrap()).collect();
+        names.push("no_such_tool");
+        for options in [Options::default(), blind, no_notes] {
+            let specs = specs_of(&options);
+            for name in &names {
+                let offered = specs.iter().any(|s| s["name"] == *name);
+                assert_eq!(kind(&options, name).is_some(), offered, "{name}");
+            }
+        }
+        assert_eq!(kind(&Options::default(), "no_such_tool"), None);
+        assert_eq!(kind(&Options::default(), "app_act"), Some(Kind::App));
+    }
+
+    /// New tools come after the old ones, so the cached prompt before them stays the same.
+    #[test]
+    fn the_app_tools_come_last() {
+        let specs = specs_of(&Options::default());
+        let names: Vec<&str> = specs.iter().map(|s| s["name"].as_str().unwrap()).collect();
+        assert_eq!(names[names.len() - app::NAMES.len()..], app::NAMES);
+        assert_eq!(names[..DIRECT.len()][0], "runs_list");
     }
 
     #[test]

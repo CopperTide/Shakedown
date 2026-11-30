@@ -2,6 +2,7 @@
 //! and compares runs, reads them step by step to find out why they failed, and tests fixes.
 //!
 //! - [`turn`]: the loop that works on a question.
+//! - [`hands`]: using the app the person has open, through the page that asked.
 //! - [`session`], [`transcript`]: the conversation, as the model is sent it and as it is shown.
 //! - [`screen`]: what the person is looking at, so their question can leave it out.
 //! - [`router`], [`models`]: how strong a model a question needs, and what to read first.
@@ -17,6 +18,7 @@
 //! owner, so a shaked that serves others has no assistant yet ([`available`]).
 
 mod compact;
+pub mod hands;
 pub mod llm;
 mod models;
 mod notes;
@@ -40,6 +42,7 @@ use crate::{
     ops::OpError,
 };
 
+use hands::{Limits, Refusal, Report, Work};
 pub use models::{Models, NO_MODEL};
 use options::Options;
 use session::{Decision, Refused, Session};
@@ -55,11 +58,23 @@ pub struct Sessions {
     /// Held while a conversation is read, saved or deleted, so saves are made in order and a
     /// deleted conversation never comes back.
     records: tokio::sync::Mutex<()>,
+    /// How long a page may take over a request.
+    app_limits: Mutex<Limits>,
 }
 
 impl Sessions {
     fn open(&self) -> MutexGuard<'_, HashMap<String, Arc<Session>>> {
         self.open.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// How long a page may take over a request.
+    pub fn app_limits(&self) -> Limits {
+        *self.app_limits.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Changes how long a page may take over a request, so tests need not wait.
+    pub fn set_app_limits(&self, limits: Limits) {
+        *self.app_limits.lock().unwrap_or_else(|e| e.into_inner()) = limits;
     }
 }
 
@@ -133,6 +148,9 @@ pub fn ask(
     if question.text.len() > MAX_QUESTION {
         return Err(OpError::bad_request("the question is too long"));
     }
+    if let Some(why) = question.tab.refused() {
+        return Err(OpError::bad_request(why));
+    }
     let stopped = session.begin(&question.text).map_err(refused)?;
     let turn = turn::run(
         state.clone(),
@@ -150,6 +168,29 @@ pub fn ask(
 /// Passes on the person's decision on a call that waits.
 pub fn decide(session: &Session, item: u64, decision: Decision) -> Result<(), OpError> {
     session.decide(item, decision).map_err(refused)
+}
+
+/// What tab `page` is to do for `call`: once, and only for the tab that asked.
+pub fn take(session: &Session, call: &str, page: &str) -> Result<Work, OpError> {
+    session.ui_take(call, page).map_err(not_now)
+}
+
+/// How `call` went, from the tab that took it. Only the first result counts.
+pub fn report(session: &Session, call: &str, page: &str, report: Report) -> Result<(), OpError> {
+    session
+        .ui_answer(call, page, report.bounded())
+        .map_err(not_now)
+}
+
+fn not_now(why: Refusal) -> OpError {
+    OpError::conflict(match why {
+        Refusal::Gone => {
+            "This request no longer waits: it was done, or the answer ended. Do nothing more for it."
+        }
+        Refusal::NotYours => "Another tab asked for this, so only that tab can do it.",
+        Refusal::Taken => "This request was already taken. Do it at most once.",
+        Refusal::NotTaken => "Take this request before you send how it went.",
+    })
 }
 
 fn refused(why: Refused) -> OpError {

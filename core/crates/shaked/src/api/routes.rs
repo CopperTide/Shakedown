@@ -90,6 +90,18 @@ pub const ROUTES: &[RouteCase] = &[
         Instance,
     ),
     r("POST", "/api/assistant/sessions/{id}/stop", Read, Instance),
+    r(
+        "POST",
+        "/api/assistant/sessions/{id}/ui/{call}/take",
+        Read,
+        Instance,
+    ),
+    r(
+        "POST",
+        "/api/assistant/sessions/{id}/ui/{call}",
+        Read,
+        Instance,
+    ),
     r("GET", "/api/tasks", Read, Instance),
     r("GET", "/api/team/default", Read, Instance),
     r("GET", "/api/teams", Read, Instance),

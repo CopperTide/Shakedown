@@ -21,6 +21,7 @@ use tokio::sync::watch;
 
 use super::{
     compact,
+    hands::Tab,
     llm::{self, Call, Delta, Failure, Model, Reply, Stop, Usage, BAD_INPUT},
     models::{Models, NO_MODEL},
     options::{Options, Routing, Tier},
@@ -56,6 +57,8 @@ const MAX_CONTEXT: usize = 600;
 pub struct Question {
     pub text: String,
     pub screen: Screen,
+    /// The tab that asked: it does what the app tools ask for.
+    pub tab: Tab,
 }
 
 /// Works on `question` until it is answered, stopped or fails, then saves the conversation.
@@ -184,14 +187,7 @@ impl Turn {
             return self.fail(NO_MODEL, false);
         };
         let models = models.routed_by(self.options.fast_router);
-        let tools = Toolbox {
-            state: self.state.clone(),
-            caller: self.caller.clone(),
-            options: self.options.clone(),
-            helper: Arc::new(Mutex::new(models.helper().clone())),
-            stopped: self.stopped.clone(),
-            agreed: None,
-        };
+        let tools = self.toolbox(&models, &question.tab);
         self.session.use_frame(&frame(&tools.specs()));
         compact::if_long(&self.state, &self.session, &models, |u| self.add(u, true)).await;
         let plan = self.plan(&models, &seen, &question.text).await;
@@ -199,6 +195,21 @@ impl Turn {
         self.put(&seen, &read, &question.text).await;
         self.work(models, &tools, plan.tier, &seen, &question.text)
             .await
+    }
+
+    /// The tools of this answer, for the tab that asked.
+    fn toolbox(&self, models: &Models, tab: &Tab) -> Toolbox {
+        Toolbox {
+            state: self.state.clone(),
+            caller: self.caller.clone(),
+            options: self.options.clone(),
+            helper: Arc::new(Mutex::new(models.helper().clone())),
+            stopped: self.stopped.clone(),
+            agreed: None,
+            session: self.session.clone(),
+            tab: tab.clone(),
+            page_missed: Arc::default(),
+        }
     }
 
     /// Adds the question to what the model is sent, after everything that is cached.
@@ -491,7 +502,7 @@ impl Turn {
             return self.refuse(&made, Outcome::error(CHANGED));
         }
         let (tools, input) = (tools.after_yes(proposal), proposal.input.clone());
-        told(self.run_apart(&tools, made, input).await)
+        told(self.run_changing(&tools, made, input).await)
     }
 
     /// A call nobody is asked about: whether it worked, and its result for the model.
@@ -499,9 +510,17 @@ impl Turn {
         let input = made.input.clone();
         let outcome = match tools.only_reads(&made.name, &input) {
             true => self.run_call(tools, made.item, &made.name, input).await,
-            false => self.run_apart(tools, made, input).await,
+            false => self.run_changing(tools, made, input).await,
         };
         (outcome.ok, outcome.text)
+    }
+
+    /// Runs a call that may change something: apart from the answer, unless it ends with it.
+    async fn run_changing(&self, tools: &Toolbox, made: Made, input: Value) -> Outcome {
+        match tools.runs_apart(&made.name) {
+            true => self.run_apart(tools, made, input).await,
+            false => self.run_call(tools, made.item, &made.name, input).await,
+        }
     }
 
     /// Runs a call that changes something in a task of its own. If the answer is stopped, the

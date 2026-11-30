@@ -4,6 +4,9 @@
 
 mod support;
 
+#[path = "assistant/app.rs"]
+mod app;
+
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -750,6 +753,10 @@ fn a_blind_conversation_has_no_way_around_it() {
         assert_eq!(of(&view, "tool")[0]["state"], "failed");
         let tools = fx.sent(0)["tools"].to_string();
         assert!(!tools.contains("use_operation") && tools.contains("runs_steps"));
+        assert!(
+            !tools.contains("app_look"),
+            "a page can read the record too"
+        );
     });
 }
 
