@@ -1,7 +1,6 @@
-//! List, get, put, delete and dependents for each kind of item, from one set of handlers. Edits
-//! follow the project's permissions: with "show a diff first", a put returns the diff and writes
-//! nothing until it is sent again with `confirm: true`. A delete is refused while anything uses
-//! the item, unless sent with `cascade: true`.
+//! List, get, put, delete and dependents for each kind of item, from one set of handlers. A put
+//! returns the diff and writes nothing until it is sent again with `confirm: true`. A delete is
+//! refused while anything uses the item, unless sent with `cascade: true`.
 
 use std::ops::ControlFlow;
 
@@ -182,7 +181,7 @@ fn put<'a>(ctx: &'a OpCtx<'a>, op: &'static Operation, value: Value) -> OpFuture
             Some(item) => item.body.to_yaml()?,
             None => String::new(),
         };
-        let diff = match ctx.diff_first(&project, (&old, &body.to_yaml()?), confirm)? {
+        let diff = match ctx.diff_first((&old, &body.to_yaml()?), confirm)? {
             ControlFlow::Continue(diff) => diff,
             ControlFlow::Break(proposal) => return Ok(proposal),
         };

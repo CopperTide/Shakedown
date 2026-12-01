@@ -3,7 +3,6 @@
 use std::sync::OnceLock;
 
 use serde_json::{json, Value};
-use shakedown_project::format::EditPolicy;
 
 use super::{direct, spec, stakes, Needs, Proposal, Stakes, FIND, USE};
 use crate::{
@@ -11,17 +10,6 @@ use crate::{
     library::Index,
     ops::{self, delete_ops, mcp, Access, OpCtx, Operation},
 };
-
-/// The edits a project may let through without asking (`edit: apply_then_tell`): changes to one
-/// of its own files. Never its settings, which hold that permission, and never anything that
-/// brings in code.
-const PLAIN: [&str; 5] = [
-    "worlds.put",
-    "scenarios.put",
-    "setups.put",
-    "experiments.put",
-    "worlds.rename_group",
-];
 
 /// The edits that can be previewed before the person is asked, because a preview only reads the
 /// project (and, for the example, the caller's own keys). Others may fetch from an address the
@@ -166,7 +154,6 @@ pub(super) async fn needs(ctx: &OpCtx<'_>, op: &'static Operation, args: Value) 
         },
         Access::Edit if !previews(op) => yes("edit", None, args),
         Access::Edit if !LOCAL.contains(&op.name) => yes("edit", None, args),
-        Access::Edit if PLAIN.contains(&op.name) && !asks_first(ctx).await => Needs::Nothing,
         Access::Edit => match preview(ctx, op, &args).await {
             Err(why) => Needs::Refused(why),
             Ok(shown) => previewed(args, &shown),
@@ -277,22 +264,13 @@ fn previews(op: &Operation) -> bool {
     (op.input_schema)()["properties"].get("confirm").is_some()
 }
 
-/// Whether the project shows a change before it makes it; another has said to make it at once.
-/// A project that can't be read is treated as one that asks.
-async fn asks_first(ctx: &OpCtx<'_>) -> bool {
-    let project = ctx.project.current().await;
-    project.map_or(true, |p| p.config.permissions.edit == EditPolicy::DiffFirst)
-}
-
-/// What `op` says it would change, or why it can't. Nothing is written, whatever the project
-/// says about edits.
+/// What `op` says it would change, or why it can't. Nothing is written: the call isn't confirmed.
 async fn preview(ctx: &OpCtx<'_>, op: &'static Operation, args: &Value) -> Result<Value, String> {
     let ctx = &OpCtx {
         project: ctx.project.clone(),
         app: ctx.app,
         caller: ctx.caller.clone(),
         blind: ctx.blind,
-        preview: true,
         agreed: None,
     };
     let mut args = args.clone();
@@ -360,25 +338,14 @@ mod tests {
         assert_eq!(diff_of(&json!({"diff": "+a"})), "+a");
     }
 
-    /// Text in a run could ask for these. None may run because edits are let through, and none
-    /// may reach an address before a yes.
+    /// Text in a run could ask for these. None may reach an address before a yes.
     #[test]
-    fn code_and_permissions_are_never_let_through() {
-        for name in [
-            "runtimes.install",
-            "runtimes.check",
-            "project.import",
-            "project.import_git",
-            "project.update",
-            "project.example",
-        ] {
-            assert!(ops::find(name).is_some(), "no operation {name}");
-            assert!(!PLAIN.contains(&name), "{name}");
-        }
+    fn code_is_never_previewed_before_a_yes() {
         for name in ["runtimes.install", "project.import_git", "project.import"] {
+            assert!(ops::find(name).is_some(), "no operation {name}");
             assert!(!LOCAL.contains(&name), "{name}");
         }
-        for name in PLAIN.iter().chain(&LOCAL) {
+        for name in LOCAL {
             let op = ops::find(name).unwrap_or_else(|| panic!("no operation {name}"));
             assert!(op.access == Access::Edit && previews(op), "{name}");
         }

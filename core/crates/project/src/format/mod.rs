@@ -13,7 +13,7 @@ pub use experiment::{Budget, ExperimentFile, Repeats};
 pub use observability::{
     Alert, Behavior, HumanRule, Moment, ObsMode, ObsTool, Observability, Operator, Then,
 };
-pub use project::{AssistantSettings, Defaults, EditPolicy, Permissions, ProjectFile, SpendPolicy};
+pub use project::{AssistantSettings, Defaults, ProjectFile};
 pub use scenario::{
     parse_duration_ms, ActionCost, Breach, Change, Check, CheckKind, ClockMode, ClockSpec, Event,
     Gate, ScenarioFile,

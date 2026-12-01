@@ -1,5 +1,5 @@
 //! World groups: renaming one moves every world in it, in one change. Like a put, it shows the
-//! diff first under the project's "show a diff first" permission until sent with `confirm: true`.
+//! diff first until sent with `confirm: true`.
 
 use std::ops::ControlFlow;
 
@@ -44,7 +44,7 @@ fn rename<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFutu
         let to = to.as_deref().map(str::trim).filter(|t| !t.is_empty());
         let project = ctx.project.current().await?;
         let (old, new) = both_sides(&project, &from, to)?;
-        let diff = match ctx.diff_first(&project, (&old, &new), confirm)? {
+        let diff = match ctx.diff_first((&old, &new), confirm)? {
             ControlFlow::Continue(diff) => diff,
             ControlFlow::Break(proposal) => return Ok(proposal),
         };

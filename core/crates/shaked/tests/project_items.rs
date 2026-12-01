@@ -8,7 +8,7 @@ use shaked::store::{
     Base, ChangeItem, ChangeKind, ImportRecord, ItemKind, ItemWrite, ProjectItem, ProjectRow,
     Scoped, SlugTaken, Stale,
 };
-use shakedown_project::format::{AssistantSettings, ProjectFile, SpendPolicy};
+use shakedown_project::format::{AssistantSettings, ProjectFile};
 use support::{pg, records, run};
 use uuid::Uuid;
 
@@ -63,7 +63,6 @@ fn settings_round_trip_and_a_stale_update_is_refused() {
         let mut want = settings("Mill");
         want.defaults.world = Some("mill".into());
         want.defaults.cost_cap_usd = Some(2.5);
-        want.permissions.spend = SpendPolicy::UnderCap { usd_per_day: 10.0 };
         want.assistant = Some(AssistantSettings {
             model: "claude-sonnet".into(),
             provider: Some("anthropic".into()),
@@ -121,6 +120,25 @@ async fn count(db: &str, sql: &str) -> i64 {
     drop(c);
     let _ = task.await;
     n
+}
+
+/// A row that still says edits are made at once and spending is allowed under a cap reads as
+/// any other: those columns are unused.
+#[test]
+fn retired_permission_columns_are_ignored() {
+    run(async {
+        let (name, store, _clean) = pg::fresh_store("projretired").await;
+        let s = records(&store);
+        let p = project(s, "Mill").await.id;
+        let sql = format!(
+            "WITH u AS (UPDATE projects SET edit_policy = 'apply_then_tell', \
+             spend_policy = 'under_cap', spend_usd_per_day = 10 WHERE id = '{p}' RETURNING 1) \
+             SELECT count(*) FROM u"
+        );
+        assert_eq!(count(&name, &sql).await, 1);
+        let read = s.project_items(p).await.unwrap().unwrap();
+        assert_eq!(read.project.settings, settings("Mill"));
+    })
 }
 
 #[test]

@@ -196,12 +196,13 @@ fn bad_operator_behavior() {
     );
 }
 
+/// The retired `permissions` still load, whatever they say, and aren't written again.
 #[test]
-fn spend_cap_round_trips() {
-    let text = "format: shakedown-project/1\nname: P\npermissions:\n  spend:\n    under_cap: {usd_per_day: 10}\n";
+fn retired_permissions_load_and_are_dropped() {
+    let text = "format: shakedown-project/1\nname: P\npermissions:\n  edit: apply_then_tell\n  spend:\n    under_cap: {usd_per_day: 10}\n";
     let project = parse::<ProjectFile>("shakedown.yaml", text).unwrap();
-    let again: ProjectFile = parse("shakedown.yaml", &to_yaml(&project).unwrap()).unwrap();
-    assert_eq!(project, again);
+    assert_eq!(project, ProjectFile::named("P"));
+    assert!(!to_yaml(&project).unwrap().contains("permissions"));
 }
 
 fn stepped_storm() -> String {

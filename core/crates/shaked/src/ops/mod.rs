@@ -38,7 +38,7 @@ use std::sync::{Arc, OnceLock};
 use futures_util::future::BoxFuture;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
-use shakedown_project::format::{EditPolicy, Kind};
+use shakedown_project::format::Kind;
 
 use crate::app::AppState;
 use crate::auth::Caller;
@@ -79,9 +79,6 @@ pub struct OpCtx<'a> {
     pub caller: Arc<Caller>,
     /// Evaluation only: runs are read without what their record says about planted disruptions.
     pub blind: bool,
-    /// Only to see what an edit would change: one that isn't confirmed writes nothing, also in a
-    /// project whose edits are made at once.
-    pub preview: bool,
     /// What the person agreed to, when the call waited for them.
     pub agreed: Option<Arc<Agreed>>,
 }
@@ -97,22 +94,13 @@ pub struct Agreed {
 }
 
 impl<'a> OpCtx<'a> {
-    /// Whether `project`'s edits show their change first.
-    fn edit_policy(&self, project: &shakedown_project::Project) -> EditPolicy {
-        match self.preview {
-            true => EditPolicy::DiffFirst,
-            false => project.config.permissions.edit,
-        }
-    }
-
     /// Like [`diff_first`], and refused when the person agreed to another change.
     fn diff_first(
         &self,
-        project: &shakedown_project::Project,
         (old, new): (&str, &str),
         confirm: bool,
     ) -> Result<ControlFlow<Value, String>, OpError> {
-        let flow = diff_first(self.edit_policy(project), old, new, confirm);
+        let flow = diff_first(old, new, confirm);
         let seen = self.agreed.as_ref().and_then(|a| a.diff.as_ref());
         match (&flow, seen) {
             (ControlFlow::Continue(diff), Some(seen)) if diff != seen => Err(changed()),
@@ -146,7 +134,6 @@ impl<'a> OpCtx<'a> {
             app: Some(app),
             caller,
             blind: false,
-            preview: false,
             agreed: None,
         }
     }
@@ -158,7 +145,6 @@ impl<'a> OpCtx<'a> {
             app: None,
             caller: Arc::new(Caller::person()),
             blind: false,
-            preview: false,
             agreed: None,
         }
     }
@@ -316,16 +302,11 @@ fn as_yaml(body: &Value) -> Result<String, OpError> {
     serde_yaml_ng::to_string(body).map_err(|e| OpError::bad_request(e.to_string()))
 }
 
-/// The unified diff of an edit from `old` to `new` YAML. When the project's edit `policy` shows a
-/// diff first and the edit is not confirmed, breaks with the reply to give instead of writing.
-fn diff_first(
-    policy: EditPolicy,
-    old: &str,
-    new: &str,
-    confirm: bool,
-) -> ControlFlow<Value, String> {
+/// The unified diff of an edit from `old` to `new` YAML. An edit that is not confirmed breaks
+/// with the reply to give instead of writing: every edit shows its diff first.
+fn diff_first(old: &str, new: &str, confirm: bool) -> ControlFlow<Value, String> {
     let diff = unified_diff(old, new);
-    if policy == EditPolicy::DiffFirst && !confirm {
+    if !confirm {
         return ControlFlow::Break(json!({ "proposed": true, "diff": diff }));
     }
     ControlFlow::Continue(diff)

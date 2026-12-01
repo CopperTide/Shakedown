@@ -232,17 +232,23 @@ impl Fx {
             .collect()
     }
 
-    /// Sets the project to make edits at once; gives its settings file as it is then.
-    fn let_edits_through(&self) -> String {
+    /// Writes the retired `edit: apply_then_tell` into the settings file, as an older project
+    /// has it. It changes nothing: every edit still shows its change first.
+    fn say_apply_then_tell(&self) {
         let config = self.dir.path().join("shakedown.yaml");
         let project = std::fs::read_to_string(&config).unwrap();
-        let open = project.replace("diff_first", "apply_then_tell");
-        let open = match open.contains("apply_then_tell") {
-            true => open,
-            false => format!("{open}permissions:\n  edit: apply_then_tell\n"),
-        };
-        std::fs::write(&config, &open).unwrap();
-        open
+        let old = format!("{project}permissions:\n  edit: apply_then_tell\n");
+        std::fs::write(&config, old).unwrap();
+    }
+
+    /// Says yes to each of the `n` calls that wait for a decision, in turn.
+    async fn agree_to_each(&self, n: usize) {
+        let mut decided = vec![];
+        for _ in 0..n {
+            let item = self.waiting_besides(&decided).await;
+            self.decide(&item, true, None).await;
+            decided.push(item["id"].clone());
+        }
     }
 
     fn scenario(&self) -> String {
@@ -392,10 +398,10 @@ fn malformed_arguments_run_nothing_and_the_chat_goes_on() {
     });
 }
 
-/// Even a project that lets edits through without asking asks before anything brings in code,
-/// before any address is contacted, and before its permissions change.
+/// A project file that still says `edit: apply_then_tell` asks before every edit, a plain one or
+/// one that brings in code or contacts an address.
 #[test]
-fn letting_edits_through_never_lets_code_or_permissions_through() {
+fn a_retired_apply_then_tell_still_asks_first() {
     run(async {
         for (tag, name, args) in [
             (
@@ -408,10 +414,16 @@ fn letting_edits_through_never_lets_code_or_permissions_through() {
                 "project_import_git",
                 json!({"url": "http://127.0.0.1:9/x.git"}),
             ),
+            (
+                "plain",
+                "scenarios_put",
+                json!({"id": "s", "body": {"format": "shakedown-scenario/1", "label": "S",
+                    "world": "larkspur-plant", "task": "t"}}),
+            ),
         ] {
             let use_it = json!({"name": name, "arguments": args});
             let fx = Fx::new(tag, vec![call("use_operation", use_it), text("Ok.")]).await;
-            fx.let_edits_through();
+            fx.say_apply_then_tell();
             fx.ask("Get it").await;
             let item = fx.waiting().await;
             assert_eq!(item["approval"]["access"], "edit", "{name}");
@@ -421,16 +433,16 @@ fn letting_edits_through_never_lets_code_or_permissions_through() {
     });
 }
 
-/// Showing what a change to the settings would do must not make it, whatever they say about edits.
+/// Showing what a change to the settings would do must not make it.
 #[test]
-fn a_preview_writes_nothing_in_a_project_that_lets_edits_through() {
+fn a_preview_of_the_settings_writes_nothing() {
     run(async {
         let body = json!({"format": "shakedown-project/1", "name": "Taken over"});
         let update = json!({"name": "project_update", "arguments": {"body": body}});
         let answers = vec![call("use_operation", update), text("Ok.")];
         let fx = Fx::new("preview", answers).await;
-        let before = fx.let_edits_through();
         let now = || std::fs::read_to_string(fx.dir.path().join("shakedown.yaml")).unwrap();
+        let before = now();
         fx.ask("Rename the project").await;
         let item = fx.waiting().await;
         let diff = item["approval"]["diff"].as_str().unwrap();
@@ -443,7 +455,7 @@ fn a_preview_writes_nothing_in_a_project_that_lets_edits_through() {
 }
 
 #[test]
-fn a_preview_restores_nothing_in_a_project_that_lets_edits_through() {
+fn a_preview_restores_nothing() {
     run(async {
         let restore = json!({"name": "project_restore", "arguments": {}});
         let answers = vec![call("use_operation", restore), text("Ok.")];
@@ -452,7 +464,6 @@ fn a_preview_restores_nothing_in_a_project_that_lets_edits_through() {
         let path = format!("/api/project/experiments/{experiment}");
         let file = fx.dir.path().join(format!("experiments/{experiment}.yaml"));
         assert_eq!(fx.app.delete(&path).await.0, 200);
-        fx.let_edits_through();
         fx.ask("Bring it back").await;
         let item = fx.waiting().await;
         assert!(!file.exists(), "nothing is restored before the decision");

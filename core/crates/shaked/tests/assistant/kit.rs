@@ -167,13 +167,12 @@ fn a_skill_is_loaded_by_the_tool() {
     });
 }
 
-/// A project that lets edits through still sees every save of its kit first.
+/// Every save of the kit is shown first.
 #[test]
 fn saving_a_skill_always_asks_and_writes_what_was_shown() {
     run(async {
         let save = json!({"kind": "skill", "name": "check-refunds", "text": SKILL});
         let fx = Fx::new("save", vec![call("kit_save", save), text("Saved.")]).await;
-        fx.let_edits_through();
         fx.ask("Remember how we check refunds").await;
         let item = fx.waiting().await;
         assert_eq!(item["approval"]["access"], "edit");
@@ -384,7 +383,6 @@ fn an_import_without_a_plan_is_not_asked_about() {
             ("c", "use_operation", through),
         ]);
         let fx = Fx::new("unplanned", vec![all, text("Ok.")]).await;
-        fx.let_edits_through();
         fx.ask("Import it").await;
         let view = fx.ended().await;
         for tool in of(&view, "tool") {

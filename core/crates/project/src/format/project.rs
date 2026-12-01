@@ -1,7 +1,7 @@
-//! `shakedown.yaml`: the project's name, defaults and what agents may do without asking.
+//! `shakedown.yaml`: the project's name, its defaults and the assistant's model.
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::{de::IgnoredAny, Deserialize, Serialize};
 
 use super::Format;
 
@@ -16,12 +16,15 @@ pub struct ProjectFile {
     /// Used when a new experiment doesn't say otherwise.
     #[serde(default)]
     pub defaults: Defaults,
-    /// What the assistant and MCP clients may do without asking.
-    #[serde(default)]
-    pub permissions: Permissions,
     /// The model the assistant uses; absent, the default provider's default model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assistant: Option<AssistantSettings>,
+    /// Retired `permissions` (`edit`, `spend`): an edit always shows its change first and
+    /// spending always asks, so there is nothing to choose. Still read, so older files load;
+    /// never written.
+    #[serde(default, rename = "permissions", skip_serializing)]
+    #[schemars(skip)]
+    retired_permissions: IgnoredAny,
 }
 
 /// The assistant's model, on the user's own keys.
@@ -46,8 +49,8 @@ impl ProjectFile {
             format: Self::FORMAT.into(),
             name: name.into(),
             defaults: Defaults::default(),
-            permissions: Permissions::default(),
             assistant: None,
+            retired_permissions: IgnoredAny,
         }
     }
 }
@@ -62,41 +65,4 @@ pub struct Defaults {
     /// The cost cap per run, in US dollars.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_cap_usd: Option<f64>,
-}
-
-/// What agents may do without asking.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Permissions {
-    /// Edits to project files.
-    #[serde(default)]
-    pub edit: EditPolicy,
-    /// Starting runs and spending money.
-    #[serde(default)]
-    pub spend: SpendPolicy,
-}
-
-/// How edits to project files are made.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum EditPolicy {
-    /// Show a diff; write only once confirmed.
-    #[default]
-    DiffFirst,
-    /// Write, then report what changed.
-    ApplyThenTell,
-}
-
-/// How runs and spending are approved.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum SpendPolicy {
-    /// Every run or spend asks first.
-    #[default]
-    AlwaysAsk,
-    /// Allowed without asking up to a daily cap.
-    UnderCap {
-        /// The daily cap in US dollars.
-        usd_per_day: f64,
-    },
 }

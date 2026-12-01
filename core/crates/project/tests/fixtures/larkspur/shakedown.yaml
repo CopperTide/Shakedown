@@ -3,6 +3,3 @@ name: Larkspur Ops
 defaults:
   world: larkspur-plant
   cost_cap_usd: 1.5
-permissions:
-  edit: diff_first
-  spend: always_ask
