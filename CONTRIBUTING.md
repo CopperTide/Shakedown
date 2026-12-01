@@ -39,7 +39,10 @@ The core never depends on an integration or a benchmark, and they never depend o
 
 ## Make a change
 
-1. Branch from `main`.
+1. Branch from `main`. Keep a pull request to one change that a reviewer can read in one sitting: aim for under
+   about 500 changed lines, not counting tests, fixtures and data. Split larger work into a series of pull requests
+   that each merge on their own, behind an off-by-default setting while it isn't ready, and merge each as it is
+   done rather than all at the end. Long-lived branches drift from `main` and end in large merges.
 2. Write a test that fails without your change, then make it pass.
 3. Run the checks (with the Postgres above running, and shaked stopped: its startup cleanup drops databases the tests make):
    ```bash
