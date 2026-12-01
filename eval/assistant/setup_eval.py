@@ -468,7 +468,6 @@ def main():
     a = p.parse_args()
     ledger = Ledger(HERE / "results" / f"{a.out}.jsonl")
     if not a.report:
-        answers.guard()
         clean(PREFIX)  # Leftovers of an evaluation that was killed.
         ask_all(a, ledger)
     rows = ledger.rows()

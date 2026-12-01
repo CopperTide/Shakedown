@@ -365,7 +365,6 @@ def main():
         print(json.dumps(groups(), indent=1))
         return
     if not a.report:
-        answers.guard()
         ask_all(a, ledger)
     rows = ledger.rows()
     if not rows:

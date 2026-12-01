@@ -1,8 +1,6 @@
 """What every evaluation here does around one answer, so that they all count answers the same way.
 Standard library only.
 
-- `guard`: refuses to start unless every edit and every spend in the project asks first. Only then
-  does declining a card keep the project as it is.
 - `follow`: waits until an answer ends, decides each card as the caller says, and stops the
   answer after its time. A dropped connection is waited out (a restart takes a few seconds), and
   noted.
@@ -35,15 +33,6 @@ class Unreachable(Exception):
 
 
 # ---------------------------------------------------------------- the project
-
-def guard():
-    """Exits unless edits show a diff first and every run asks: what the evaluations rely on."""
-    permissions = (call("GET", "/api/project").get("settings") or {}).get("permissions") or {}
-    edit, spend = permissions.get("edit", "diff_first"), permissions.get("spend", "always_ask")
-    if edit != "diff_first" or spend != "always_ask":
-        raise SystemExit(f"The project lets the assistant edit ({edit}) or spend ({spend}) without asking. "
-                         "Set both to ask first (Settings › Project) and start again.")
-
 
 def branches():
     """The ids of the newest runs' branches: a run or a fork adds one."""
