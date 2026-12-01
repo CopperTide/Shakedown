@@ -17,8 +17,8 @@ const NO_PAUSES: Pause[] = [];
 /** Each shape's look: hollow reads, solid (heavier) writes, diamonds for approvals, a triangle in alarm colour for refusals and errors. */
 const SHAPE: Record<Shape, string> = {
   read: 'size-2.5 rounded-full border-[1.5px] border-flow-strong bg-surface',
-  write: 'size-2.5 rounded-[1px] bg-flow-strong',
-  call: 'size-2.5 rounded-[1px] border-[1.5px] border-flow-strong bg-surface',
+  write: 'size-2.5 rounded-sm bg-flow-strong',
+  call: 'size-2.5 rounded-sm border-[1.5px] border-flow-strong bg-surface',
   'gate-read': 'size-2.5 rotate-45 border-[1.5px] border-flow-strong bg-surface',
   'gate-write': 'size-2.5 rotate-45 bg-flow-strong',
   abnormal: 'size-3.5 bg-alarm [clip-path:polygon(50%_0,100%_100%,0_100%)]',
@@ -45,7 +45,7 @@ const ALARM_SHAPES: Shape[] = ['abnormal', 'check-fail', 'end-failed'];
 
 function labelClass(p: Placed, shape: Shape, selected: boolean): string {
   const tone = ALARM_SHAPES.includes(shape) ? 'font-medium text-alarm' : p.mark.effect === 'write' ? 'font-medium text-fg' : 'text-muted';
-  return cn('rounded-sm px-0.5 text-2xs whitespace-nowrap', tone, selected && 'bg-raised text-fg shadow-pop ring-1 ring-accent');
+  return cn('rounded-sm px-1 text-xs whitespace-nowrap', tone, selected && 'bg-raised text-fg shadow-pop ring-1 ring-accent');
 }
 
 const MarkButton = memo(function MarkButton({ p, selected, onSelect, onClear }: { p: Placed; selected: boolean; onSelect: (seq: number) => void; onClear?: () => void }) {
@@ -68,7 +68,7 @@ const Ruler = memo(function Ruler({ layout }: { layout: Layout }) {
   return (
     <div className="absolute inset-x-0 top-0 border-b border-line" style={{ height: RULER_H }}>
       {layout.ticks.map((t) => (
-        <span key={t.x} className="absolute top-0 h-full border-l border-line pl-1 font-mono text-2xs leading-[22px] text-faint" style={{ left: t.x }}>{t.label}</span>
+        <span key={t.x} className="absolute top-0 h-full border-l border-line pl-1 font-mono text-xs leading-[22px] text-faint" style={{ left: t.x }}>{t.label}</span>
       ))}
     </div>
   );
@@ -250,13 +250,13 @@ function useShowSelected(selected: number | null, layout: Layout | null, t: Retu
 
 function Legend() {
   const item = (shape: Shape, word: string) => (
-    <span className="inline-flex items-center gap-1.5"><span className="grid size-3 place-items-center"><span className={cn('block', SHAPE[shape])} /></span>{word}</span>
+    <span className="inline-flex items-center gap-2"><span className="grid size-3 place-items-center"><span className={cn('block', SHAPE[shape])} /></span>{word}</span>
   );
   return (
-    <div className="grid grid-cols-2 gap-1.5">
+    <div className="grid grid-cols-2 gap-2">
       {item('read', 'Read')}{item('write', 'Write')}{item('gate-write', 'Approval')}{item('message', 'Message')}{item('model', 'Model call')}
-      <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 bg-sunken ring-1 ring-line" />Paused</span>
-      <span className="col-span-2 inline-flex items-center gap-1.5 text-alarm"><span className="grid size-3 place-items-center"><span className={cn('block', SHAPE.abnormal)} /></span>Refused or error</span>
+      <span className="inline-flex items-center gap-2"><span className="h-3 w-3 bg-sunken ring-1 ring-line" />Paused</span>
+      <span className="col-span-2 inline-flex items-center gap-2 text-alarm"><span className="grid size-3 place-items-center"><span className={cn('block', SHAPE.abnormal)} /></span>Refused or error</span>
     </div>
   );
 }
@@ -274,8 +274,8 @@ function Tools({ t, viewW, minW, models, onModels }: {
       <PopoverTrigger asChild><Button size="icon" variant="ghost" className="size-6 bg-surface" aria-label="Timeline tools" title={MOUSE_HINT}><MoreHorizontal /></Button></PopoverTrigger>
       <PopoverContent align="end" className="flex w-60 flex-col gap-3 text-xs">
         <Legend />
-        <label className="flex items-center gap-1.5"><Checkbox checked={models} onChange={(e) => onModels(e.target.checked)} />Model calls</label>
-        <div className="flex items-center gap-0.5" role="group" aria-label="Zoom">
+        <label className="flex items-center gap-2"><Checkbox checked={models} onChange={(e) => onModels(e.target.checked)} />Model calls</label>
+        <div className="flex items-center gap-1" role="group" aria-label="Zoom">
           <Button size="icon" variant="ghost" className="size-6" aria-label="Zoom out" disabled={view.zoom <= MIN_ZOOM} onClick={() => t.move(stepZoom(view, -1, viewW, minW))}><Minus /></Button>
           <Button size="sm" variant="ghost" className="w-12 font-mono" onClick={() => t.move({ zoom: 1, scroll: 0 })} title="Fit the run to the width">{view.zoom <= 1.01 ? 'Fit' : `${view.zoom.toFixed(view.zoom < 10 ? 1 : 0)}×`}</Button>
           <Button size="icon" variant="ghost" className="size-6" aria-label="Zoom in" disabled={view.zoom >= MAX_ZOOM} onClick={() => t.move(stepZoom(view, 1, viewW, minW))}><Plus /></Button>
@@ -299,7 +299,7 @@ function Overlay({ t, live, ...tools }: Parameters<typeof Tools>[0] & { live: bo
 function Bands({ layout, height }: { layout: Layout; height: number }) {
   return layout.bands.map((b) => (
     <div key={b.x1} className="pointer-events-none absolute bg-sunken/80 ring-1 ring-line" style={{ left: b.x1, width: b.x2 - b.x1, top: RULER_H, height }} title="Paused">
-      <span className="absolute top-1 left-1 text-2xs text-faint">Paused</span>
+      <span className="absolute top-1 left-1 text-xs text-faint">Paused</span>
     </div>
   ));
 }

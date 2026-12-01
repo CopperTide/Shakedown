@@ -15,7 +15,7 @@ describe('Connect your agent', () => {
     expect(html).toMatch(/aria-checked="true"[^>]*>HTTP</);
     expect(html).toContain('placeholder="https://agent.example.com/shakedown"');
     expect(html).toMatch(/type="submit" disabled=""><svg.*?<\/svg>Test connection<\/button>/);
-    expect(html).not.toContain('⚠');
+    expect(html).not.toContain('lucide-triangle-alert');
   });
   it('masks the header values once typed, and never echoes them outside their box', () => {
     const html = draw(filled, { state: 'ok', agent: { id: 'p', name: 'Plant planner', kind: 'http', model: null, prompt: '', url: filled.url, headers: { Authorization: { secret: 'r' } } }, ms: 142.4 });
@@ -24,14 +24,14 @@ describe('Connect your agent', () => {
   });
   it('after a good test: the agent\'s name and round trip, and Use this agent', () => {
     const html = draw(filled, { state: 'ok', agent: { id: 'p', name: 'Plant planner', kind: 'http', model: null, prompt: '' }, ms: 142.4 });
-    expect(html).toContain('✓ Connected to <span class="font-medium">Plant planner</span>');
+    expect(html).toMatch(/<svg[^>]*lucide-check[^>]*>.*?<\/svg>Connected to <span class="font-medium">Plant planner<\/span>/);
     expect(html).toContain(' · 142 ms');
     expect(html).toContain('Use this agent');
     expect(html).not.toContain('Test connection');
   });
   it('a failed test says why in alarm ink, and a bad header line before any test', () => {
-    expect(draw(filled, { state: 'error', error: 'connection refused' })).toMatch(/text-alarm[^>]*>⚠ connection refused</);
-    expect(draw({ ...filled, headers: 'Bearer' })).toContain('⚠ Header line 1 isn&#x27;t “Name: value”.');
+    expect(draw(filled, { state: 'error', error: 'connection refused' })).toMatch(/text-alarm[^>]*><svg[^>]*lucide-triangle-alert.*?<\/svg>connection refused</);
+    expect(draw({ ...filled, headers: 'Bearer' })).toContain('</svg>Header line 1 isn&#x27;t “Name: value”.');
     expect(draw(filled, { state: 'testing' })).toContain('Testing…');
   });
   it('Bedrock asks for a model and a region (us-east-1 by default)', () => {

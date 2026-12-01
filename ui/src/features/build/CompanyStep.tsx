@@ -1,5 +1,5 @@
 import { Field, Input } from '@/components/ui/input';
-import { Panel, PanelHeader } from '@/components/ui/panel';
+import { Section } from '@/components/ui/card';
 import { Segmented } from '@/components/ui/segmented';
 import type { TemplateForm } from '@/model/world';
 import type { Draft } from './builder';
@@ -11,10 +11,9 @@ export default function CompanyStep({ form, d, onDraft }: { form: TemplateForm; 
   const { size } = form;
   const presets = size.presets ?? [];
   return (
-    <Panel>
-      <PanelHeader title="Company" />
-      <div className="flex max-w-2xl flex-col gap-5 p-4">
-        <Field label="Name"><Input className="h-9 text-base" value={d.company} aria-label="Company name" onChange={(e) => onDraft({ ...d, company: e.target.value })} /></Field>
+    <Section title="Company">
+      <div className="flex max-w-2xl flex-col gap-6">
+        <Field label="Name"><Input className="h-9 text-sm" value={d.company} aria-label="Company name" onChange={(e) => onDraft({ ...d, company: e.target.value })} /></Field>
         <Field label={size.label}>
           <div className="flex flex-wrap items-center gap-3">
             {presets.length > 0 && <Segmented label={size.label} value={d.size} options={presets.map((n) => ({ id: n, label: String(n) }))} onChange={(n) => onDraft({ ...d, size: n, counts: {} })} />}
@@ -27,6 +26,6 @@ export default function CompanyStep({ form, d, onDraft }: { form: TemplateForm; 
           <Field label="Seed" className="mt-2 w-32"><Input type="number" className="font-mono" value={d.seed} onChange={(e) => onDraft({ ...d, seed: Math.trunc(num(e.target.value)) || 0 })} /></Field>
         </details>
       </div>
-    </Panel>
+    </Section>
   );
 }

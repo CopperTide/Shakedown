@@ -39,6 +39,9 @@ pub struct Experiment {
     pub ended_at: Option<DateTime<Utc>>,
     /// Why it stopped before its last run (`stopped` when someone stopped it).
     pub error: Option<String>,
+    /// The project experiment file it was deployed from (None: made before the project, or its
+    /// file was deleted).
+    pub project_experiment: Option<String>,
 }
 
 impl Experiment {

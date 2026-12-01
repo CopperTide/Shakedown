@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
 import type { Mark } from '@/lib/mark';
+import { MarkIcon } from './mark-icon';
 
 /** Glyph + word, then colour: abnormal states get the alarm colour and a tinted chip. */
 export function StatusMark({ mark, className, title }: { mark: Mark; className?: string; title?: string }) {
@@ -13,7 +14,7 @@ export function StatusMark({ mark, className, title }: { mark: Mark; className?:
         className,
       )}
     >
-      <span aria-hidden="true" className="w-3 text-center font-mono">{mark.glyph}</span>
+      <MarkIcon glyph={mark.glyph} className="size-3.5" />
       {mark.word}
     </span>
   );
@@ -24,7 +25,7 @@ export function Tag({ className, tone, ...props }: ComponentProps<'span'> & { to
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 rounded-sm border px-1 text-2xs leading-4 whitespace-nowrap',
+        'inline-flex shrink-0 items-center gap-1 rounded-sm border px-1 text-xs leading-4 whitespace-nowrap',
         tone === 'warn' ? 'border-transparent bg-warn-soft text-warn' : tone === 'alarm' ? 'border-transparent bg-alarm-soft text-alarm' : 'border-line text-muted',
         className,
       )}

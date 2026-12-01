@@ -11,10 +11,10 @@ export default function Coordination({ events, onSelect }: { events: Event[]; on
       <p className="text-muted"><Hint hint="A team described in MADL also shows its declared connections on its setup page.">{agents.length} agent{agents.length === 1 ? '' : 's'}</Hint>: {agents.join(', ') || 'none recorded'}</p>
       {links.length === 0 ? <p className="text-faint">No connections</p> : (
         <table className="w-full text-left">
-          <thead className="font-mono text-2xs uppercase text-faint"><tr><th className="py-1">From</th><th>To</th><th className="text-right">Messages</th><th className="text-right">Handoffs</th><th className="text-right">Delegations</th></tr></thead>
+          <thead className="text-xs text-faint"><tr><th className="py-1">From</th><th>To</th><th className="text-right">Messages</th><th className="text-right">Handoffs</th><th className="text-right">Delegations</th></tr></thead>
           <tbody className="divide-y divide-line">
             {links.map((l) => (
-              <tr key={`${l.from}-${l.to}`}><td className="py-1.5 font-medium">{l.from}</td><td>{l.to}</td><td className="text-right tabular-nums">{l.messages}</td><td className="text-right tabular-nums">{l.handoffs}</td><td className="text-right tabular-nums">{l.delegations}</td></tr>
+              <tr key={`${l.from}-${l.to}`}><td className="py-2 font-medium">{l.from}</td><td>{l.to}</td><td className="text-right tabular-nums">{l.messages}</td><td className="text-right tabular-nums">{l.handoffs}</td><td className="text-right tabular-nums">{l.delegations}</td></tr>
             ))}
           </tbody>
         </table>

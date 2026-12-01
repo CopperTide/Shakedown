@@ -28,7 +28,7 @@ export default function ChatPanel({ def, data }: { def: ChatDef; data: ChatData 
   }, [data.rows]);
   if (!data.rows.length) return <PanelEmpty>No messages yet.</PanelEmpty>;
   return (
-    <ol ref={box} className="absolute inset-0 flex flex-col gap-2 overflow-y-auto px-3 py-2.5">
+    <ol ref={box} className="absolute inset-0 flex flex-col gap-2 overflow-y-auto px-3 py-3">
       {data.rows.map((row, i) => {
         const from = c.str(row, 'from');
         const side = right.has(from) ? 'right' : 'left';
@@ -36,12 +36,12 @@ export default function ChatPanel({ def, data }: { def: ChatDef; data: ChatData 
         const chip = c.str(row, 'chip');
         return (
           <li key={`${c.str(row, 'key')}-${i}`} data-side={side}
-            className={cn('flex max-w-[85%] flex-col gap-0.5', side === 'right' ? 'items-end self-end' : 'items-start self-start')}>
-            <span className="flex items-center gap-1.5 font-mono text-[10.5px] leading-[15px] text-muted">
+            className={cn('flex max-w-[85%] flex-col gap-1', side === 'right' ? 'items-end self-end' : 'items-start self-start')}>
+            <span className="flex items-center gap-2 font-mono text-xs leading-[15px] text-muted">
               {from || '—'}
               {chip && <Chip tone={tone}>{chip}</Chip>}
             </span>
-            <div className={cn('max-w-full rounded-[6px] border border-line px-2.5 py-1.5 text-xs leading-[17px] break-words whitespace-pre-wrap text-fg',
+            <div className={cn('max-w-full rounded-sm border border-line px-3 py-2 text-xs leading-[17px] break-words whitespace-pre-wrap text-fg',
               side === 'right' ? 'bg-sunken' : 'bg-raised', tone !== 'neutral' && cn('border-l-2', TONE_RULE[tone]))}>
               {chatText(c.get(row, 'text'))}
             </div>

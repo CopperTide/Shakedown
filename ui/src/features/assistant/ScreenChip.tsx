@@ -26,8 +26,8 @@ function Sent() {
       {FIELDS.map(([field, label]) => {
         const lines = linesOf(screen[field]);
         return lines.length > 0 && (
-          <div key={field} className="grid gap-0.5">
-            <dt className="text-2xs text-faint">{label}</dt>
+          <div key={field} className="grid gap-1">
+            <dt className="text-xs text-faint">{label}</dt>
             {lines.map((l, i) => <dd key={i} className="max-h-32 overflow-auto break-words whitespace-pre-wrap">{l}</dd>)}
           </div>
         );
@@ -44,13 +44,13 @@ export default function ScreenChip() {
   return (
     <Popover>
       <PopoverTrigger aria-label={shared ? `The assistant sees: ${label}` : label}
-        className="inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-line px-2 text-2xs text-muted hover:bg-hover hover:text-fg">
+        className="inline-flex h-6 max-w-full min-w-0 items-center gap-2 rounded-full border border-line px-2 text-xs text-muted hover:bg-hover hover:text-fg">
         <Icon aria-hidden="true" className="size-3 shrink-0" /><span className="truncate">{label}</span>
       </PopoverTrigger>
       <PopoverContent {...SURFACE} side="top" aria-label="What the assistant sees" className={`${NO_CAPTURE} grid w-80 max-w-[calc(100vw-24px)] gap-3 p-3`}>
         <Toggle checked={shared} onChange={shareScreen} label="Share this page with each question" />
         {shared
-          ? <><Sent />{isPrivatePage(pathname) && <p className="text-2xs text-faint">This page is about keys, so nothing else on it is sent.</p>}</>
+          ? <><Sent />{isPrivatePage(pathname) && <p className="text-xs text-faint">This page is about keys, so nothing else on it is sent.</p>}</>
           : <p className="text-xs text-muted">Nothing about the page is sent.</p>}
       </PopoverContent>
     </Popover>

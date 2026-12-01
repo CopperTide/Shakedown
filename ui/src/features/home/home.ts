@@ -1,45 +1,77 @@
-// What Home shows about runs: this week's numbers and what needs attention. Pure, so it is tested
-// without a page.
+// What Home shows about the week: experiments (and runs outside one) in the one status vocabulary,
+// each counted by its runs' result runs, so a run a fork finished is Done, not Failed; and what
+// needs attention, named and linked. Pure, so it is tested without a page.
+import { type Said, combine, saidOf } from '@/lib/status';
 import type { Branch, RunSummary } from '@/model/types';
 
 const WEEK_MS = 7 * 86_400_000;
 
-/**
- * How a run ends when it did not pass: its checks failed, it went over its spend cap, or it ended
- * with an error, interrupted or stopped. `budget_exceeded` is shaked's too, though not yet a
- * `BranchStatus` here.
- */
-const NOT_PASSED: ReadonlySet<string> = new Set(['failed', 'budget_exceeded', 'infra_error', 'interrupted', 'stopped']);
+/** The run's result branch: the one shaked names, else its first. */
+export const resultBranch = (r: RunSummary): Branch | undefined =>
+  r.branches.find((b) => b.id === r.result_branch_id) ?? r.branches[0];
 
-/** The branch ended without passing (see `NOT_PASSED`). */
-export const failedRun = (b: Pick<Branch, 'status'>) => NOT_PASSED.has(b.status);
+/** An experiment, or a run outside one: its name, where it opens, its status and when it last started. */
+export interface Item {
+  key: string;
+  name: string;
+  href: string;
+  said: Said;
+  at: string;
+}
+
+function hrefOf(r: RunSummary, b: Branch | undefined): string {
+  const e = r.experiment;
+  if (e?.file) return `/experiments/file/${e.file}`;
+  if (e) return `/experiments/${e.id}`;
+  return b ? `/runs/${r.id}/${b.id}` : '/experiments';
+}
+
+/** The group a run counts in: its experiment file, else its experiment, else the run itself. */
+const groupOf = (r: RunSummary) => (r.experiment?.file ? `f:${r.experiment.file}` : r.experiment ? `e:${r.experiment.id}` : `r:${r.id}`);
+
+/**
+ * The runs grouped as the experiments list groups them (a file's deployments together, a run
+ * outside an experiment on its own), newest first; each worded by its newest deployment's runs.
+ */
+export function itemsOf(runs: RunSummary[]): Item[] {
+  const groups = new Map<string, RunSummary[]>();
+  for (const r of [...runs].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+    groups.set(groupOf(r), [...(groups.get(groupOf(r)) ?? []), r]);
+  }
+  return [...groups.entries()].map(([key, rs]) => {
+    const last = rs[rs.length - 1];
+    const newest = rs.filter((r) => (r.experiment?.id ?? r.id) === (last.experiment?.id ?? last.id));
+    return {
+      key,
+      name: last.experiment?.name ?? last.name ?? last.task_id,
+      href: hrefOf(last, resultBranch(last)),
+      said: combine(newest.map((r) => resultBranch(r)).filter((b): b is Branch => !!b).map(saidOf)),
+      at: last.created_at,
+    };
+  }).sort((a, b) => b.at.localeCompare(a.at));
+}
 
 export interface WeekStats {
-  runs: number;
-  passed: number;
-  /** Runs that ended without passing: checks failed, over budget, an error, interrupted or stopped. */
+  /** Experiments and runs outside one started in the last 7 days. */
+  items: number;
+  done: number;
   failed: number;
   running: number;
-  /** Passed over finished (passed + failed); null when none finished. */
-  passRate: number | null;
+  /** Done over ended (done, stopped or failed); null when none ended. */
+  doneRate: number | null;
 }
 
-/** The runs started in the 7 days before `now`, counted by their first branch's status. */
+/** This week's experiments by status. */
 export function weekStats(runs: RunSummary[], now: number): WeekStats {
-  const recent = runs.filter((r) => now - Date.parse(r.created_at) <= WEEK_MS);
-  const count = (is: (b: Branch) => boolean) => recent.filter((r) => r.branches[0] && is(r.branches[0])).length;
-  const passed = count((b) => b.status === 'passed');
-  const failed = count(failedRun);
-  const finished = passed + failed;
-  return { runs: recent.length, passed, failed, running: count((b) => b.status === 'running'), passRate: finished ? passed / finished : null };
+  const items = itemsOf(runs.filter((r) => now - Date.parse(r.created_at) <= WEEK_MS));
+  const count = (...s: Said['status'][]) => items.filter((i) => s.includes(i.said.status)).length;
+  const ended = count('done', 'stopped', 'failed');
+  return { items: items.length, done: count('done'), failed: count('failed'), running: count('running', 'queued'), doneRate: ended ? count('done') / ended : null };
 }
 
-/** Branches that ended without passing, newest first, at most five. */
-export function attention(runs: RunSummary[]): Branch[] {
-  return runs
-    .flatMap((r) => r.branches.filter(failedRun))
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-    .slice(0, 5);
+/** Experiments that failed or stopped, newest first, at most five. */
+export function attention(runs: RunSummary[]): Item[] {
+  return itemsOf(runs).filter((i) => i.said.status === 'failed' || i.said.status === 'stopped').slice(0, 5);
 }
 
 /** "Good morning", "Good afternoon" or "Good evening" for `hour`. */

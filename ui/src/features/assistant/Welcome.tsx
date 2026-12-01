@@ -14,7 +14,7 @@ import { useStatus } from './useStatus';
 /** Why it can't answer; a missing model or key is added on the models page. */
 export function NotReady({ why }: Extract<AssistantStatus, { ready: false }>) {
   return (
-    <div className="grid justify-items-start gap-1.5 rounded-md bg-sunken px-3 py-2.5 text-sm">
+    <div className="grid justify-items-start gap-2 rounded-md bg-sunken px-3 py-3 text-sm">
       <p className="break-words">{why}</p>
       {/\b(model|key)s?\b/i.test(why) && <Link to="/settings/models" className="text-accent underline-offset-2 hover:underline">Add a model key</Link>}
     </div>
@@ -29,11 +29,11 @@ function Suggestions() {
   // Questions about "this" need the page to go along.
   const path = shared && !isPrivatePage(pathname) ? pathname + search : '';
   return (
-    <ul className="grid justify-items-start gap-1.5">
+    <ul className="grid justify-items-start gap-2">
       {suggestionsFor(path, details).map((text) => (
         <li key={text}>
           <button type="button" disabled={busy} onClick={() => { void askHere(text); }}
-            className="rounded-lg border border-line bg-raised px-3 py-1.5 text-left text-sm hover:border-line-strong hover:bg-hover disabled:opacity-50">
+            className="rounded-lg border border-line bg-raised px-3 py-2 text-left text-sm hover:border-line-strong hover:bg-hover disabled:opacity-50">
             {text}
           </button>
         </li>

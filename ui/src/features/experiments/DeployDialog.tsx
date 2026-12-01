@@ -29,7 +29,7 @@ export default function DeployDialog({ id, body, onDeployed }: { id: string; bod
   };
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
-      <Button variant="primary" onClick={() => setOpen(true)}><Play />Deploy</Button>
+      <Button variant="primary" onClick={() => setOpen(true)}><Play />Deploy experiment</Button>
       <DialogContent title={`Deploy ${plural(runs, 'run')}`} description="Calls real models.">
         <div className="grid gap-2 px-4 py-3 text-sm">
           <p>{plural(body.setups.length, 'setup')} × {plural(body.repeats.per_setup, 'run')} each{body.repeats.paired_seeds === false ? '' : ', paired seeds'}.</p>

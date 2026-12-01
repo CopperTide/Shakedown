@@ -34,7 +34,7 @@ function Stored<R>({ s, what, retryHint, onAgain, done }: {
 function OneLine({ title, text, onMore }: { title?: string; text: string; onMore: () => void }) {
   return (
     <div className="flex items-start gap-2 text-sm">
-      <Sparkles className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden="true" />
+      <Sparkles className="mt-1 size-3.5 shrink-0 text-muted" aria-hidden="true" />
       <p className="min-w-0 flex-1 leading-5">{title && <span className="font-semibold">{title}: </span>}{text}</p>
       <Button size="sm" variant="ghost" onClick={onMore}><ChevronDown />More</Button>
     </div>

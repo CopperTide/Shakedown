@@ -30,19 +30,19 @@ export function TestResult({ tested }: { tested: Tested }) {
   if (!r.ok) return <p role="alert" className="text-xs break-words whitespace-pre-wrap text-alarm">It didn’t work: {r.error}</p>;
   const left = r.left_out ?? [];
   return (
-    <div role="status" className="grid min-w-0 gap-1.5 text-xs">
+    <div role="status" className="grid min-w-0 gap-2 text-xs">
       <p className="font-medium">Works: {plural(r.tools.length, 'tool')}</p>
       {r.tools.length > 0 && (
-        <ul tabIndex={0} aria-label="Its tools" className="grid max-h-56 gap-1 overflow-auto rounded-md border border-line bg-sunken px-2.5 py-2">
+        <ul tabIndex={0} aria-label="Its tools" className="grid max-h-56 gap-1 overflow-auto rounded-md border border-line bg-sunken px-3 py-2">
           {r.tools.map((t) => (
             <li key={t.name} className="min-w-0 break-words"><span className="font-mono font-medium">{t.name}</span>{t.description && <span className="text-muted"> · {t.description}</span>}</li>
           ))}
         </ul>
       )}
       {left.length > 0 && (
-        <div className="grid gap-0.5 text-warn">
+        <div className="grid gap-1 text-warn">
           <p className="font-medium">Left out: {plural(left.length, 'tool')}</p>
-          <ul className="grid gap-0.5">{left.map((l, i) => <li key={i} className="break-words">{l}</li>)}</ul>
+          <ul className="grid gap-1">{left.map((l, i) => <li key={i} className="break-words">{l}</li>)}</ul>
         </div>
       )}
     </div>
@@ -53,9 +53,9 @@ export function TestResult({ tested }: { tested: Tested }) {
 function Warnings({ name, warnings }: { name: string; warnings: string[] }) {
   return (
     <div role="status" className="grid min-w-0 gap-1 text-xs text-warn">
-      <p className="flex items-center gap-1.5 font-medium"><TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />Saved with {plural(warnings.length, 'warning')}</p>
+      <p className="flex items-center gap-2 font-medium"><TriangleAlert aria-hidden="true" className="size-4 shrink-0" />Saved with {plural(warnings.length, 'warning')}</p>
       {/* An argument quoted in one may be written right to left: the sentence stays left to right. */}
-      <ul dir="ltr" aria-label={`Warnings about ${name}`} className="grid gap-0.5 pl-5">
+      <ul dir="ltr" aria-label={`Warnings about ${name}`} className="grid gap-1 pl-4">
         {warnings.map((w, i) => <li key={i} className="break-words">{w}</li>)}
       </ul>
     </div>
@@ -75,15 +75,15 @@ function ServerRow({ s, tested, warnings, locked, onTest, onChange, onDelete }: 
 }) {
   const secret = secretLine(s);
   return (
-    <li className="grid min-w-0 gap-2 px-[18px] py-3">
+    <li className="grid min-w-0 gap-2 px-4 py-3">
       <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
-        <div className="grid min-w-0 flex-1 basis-60 gap-0.5">
+        <div className="grid min-w-0 flex-1 basis-60 gap-1">
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="font-mono text-sm font-medium break-all">{s.name}</span>
             <Tag>{s.transport === 'http' ? 'URL' : 'Program'}</Tag>
             {secret && <Tag className="whitespace-normal break-all">{secret}</Tag>}
           </span>
-          <code className="font-mono text-2xs break-all text-muted">{addressOf(s)}</code>
+          <code className="font-mono text-xs break-all text-muted">{addressOf(s)}</code>
         </div>
         <div className="flex flex-wrap gap-1">
           <Button size="sm" variant="ghost" disabled={tested?.busy} onClick={onTest} aria-label={`Test ${s.name}`}>{tested?.busy ? 'Testing…' : 'Test'}</Button>
@@ -162,7 +162,7 @@ export default function ToolServers() {
     <Card title="Tool servers" hint={HINT} description={servers ? plural(servers.length, 'server') : undefined} actions={add}>
       {editing?.id === 'new' && <ServerEditor server={null} onDone={done} />}
       {list.error && !servers ? <ErrorState error={errorMessage(list.error)} onRetry={list.retry} className="m-4" />
-        : !servers ? <LoadingState label="Loading the tool servers…" className="px-[18px] py-4" />
+        : !servers ? <LoadingState label="Loading the tool servers…" className="px-4 py-4" />
         : !servers.length ? (editing ? null : <EmptyState title="No tool servers yet." hint="Add one to give the assistant more tools, such as your issue tracker." />)
         : (
           <ul className="divide-y divide-line">

@@ -60,7 +60,7 @@ function NameCell({ row, name }: { row: BranchRow; name: string }) {
   const team = row.branch.team.name;
   if (row.depth === 0) return <span className="block truncate" title={`${name} · ${team}`}>{name}</span>;
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-muted" style={{ paddingLeft: (row.depth - 1) * 14 }} title={[row.branch.fork_note, team].filter(Boolean).join(' · ')}>
+    <span className="flex min-w-0 items-center gap-2 text-muted" style={{ paddingLeft: (row.depth - 1) * 14 }} title={[row.branch.fork_note, team].filter(Boolean).join(' · ')}>
       <span aria-hidden="true" className="font-mono">↳</span><span>Rerun</span>
       <ApproximateMark of={row.branch} />
     </span>
@@ -71,9 +71,9 @@ function columns(nameOf: (r: BranchRow) => string, onDelete: (r: RunSummary) => 
   return [
     { id: 'name', header: 'Name', enableSorting: false, cell: ({ row }) => <NameCell row={row.original} name={nameOf(row.original)} />, meta: { className: 'w-full max-w-0' } },
     { id: 'team', header: 'Team', enableSorting: false, cell: ({ row }) => <span className="block max-w-48 truncate text-xs text-muted">{row.original.branch.team.name}</span>, meta: { className: 'hidden md:table-cell' } },
-    { id: 'result', header: 'Result', accessorFn: (r) => r.branch.status, cell: ({ row }) => <StatusChip status={row.original.branch.status} />, meta: { className: 'w-32' } },
+    { id: 'result', header: 'Result', accessorFn: (r) => r.branch.status, cell: ({ row }) => <StatusChip of={row.original.branch} />, meta: { className: 'w-32' } },
     {
-      id: 'when', header: 'When', accessorFn: (r) => r.branch.created_at, meta: { className: 'w-28 text-right' },
+      id: 'when', header: 'When', accessorFn: (r) => r.branch.created_at, meta: { className: 'hidden w-28 text-right sm:table-cell' },
       cell: ({ row }) => <span className="text-xs text-muted" title={formatTime(row.original.branch.created_at)}>{ago(row.original.branch.created_at)}</span>,
     },
     { id: 'menu', header: '', enableSorting: false, cell: ({ row }) => <RowMenu row={row.original} onDelete={onDelete} />, meta: { className: 'w-10 px-1' } },
@@ -121,7 +121,7 @@ export default function Runs() {
         {filtered && (
           <Notice>
             <Hint hint="And their reruns.">{describeRunFilter(filter)}</Hint>{' '}
-            <button type="button" onClick={clear} className="text-accent underline-offset-2 hover:underline">Show every run</button>
+            <button type="button" onClick={clear} className="text-fg underline underline-offset-2 hover:text-muted">Show every run</button>
           </Notice>
         )}
         <Panel>

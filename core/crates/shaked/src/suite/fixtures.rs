@@ -71,6 +71,7 @@ pub fn ran(checks: &[Chk], measured_s: f64, tokens: i64, cost_usd: Option<f64>) 
         cost_usd,
         peak_context: Some(tokens / 2),
         seed: None,
+        world_end: None,
     }
 }
 
@@ -98,15 +99,19 @@ pub fn filled(suite: &Suite, outcomes: Vec<RunOutcome>) -> Vec<SlotRun> {
         slot.branch_id = Some(format!("b{i}"));
         let ended_at = Some(t0() + chrono::Duration::seconds(10 * (i as i64 + 1)));
         out.push(SlotRun {
+            result_branch_id: slot.branch_id.clone(),
             slot,
             outcome: Some(o),
             ended_at,
+            forks: vec![],
         });
     }
     out.extend(slots.map(|slot| SlotRun {
         slot,
         outcome: None,
         ended_at: None,
+        result_branch_id: None,
+        forks: vec![],
     }));
     out
 }

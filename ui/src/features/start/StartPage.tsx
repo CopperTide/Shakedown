@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { startRun } from '@/api/runs';
 import { Button } from '@/components/ui/button';
 import { Field, NativeSelect } from '@/components/ui/input';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { PageBody } from '@/components/ui/page';
 import { ErrorState } from '@/components/ui/state';
 import type { ConnectReturn } from '@/features/connect/connect';
@@ -27,7 +28,7 @@ import WorldCard from './WorldCard';
 /** The runner and the disruptions, behind Options. */
 function Options({ s, busy }: { s: Setup; busy: boolean }) {
   return (
-    <div className="flex w-full flex-col gap-4 rounded-lg bg-surface p-4">
+    <div className="flex w-full flex-col gap-4 border-t border-line pt-4">
       <DisruptionPicker s={s.scenario} busy={busy} />
       <Field label="How the agents run" className="w-72">
         <NativeSelect value={s.runner} onChange={(e) => s.setRunner(e.target.value as Runner)}>
@@ -35,7 +36,7 @@ function Options({ s, busy }: { s: Setup; busy: boolean }) {
         </NativeSelect>
       </Field>
       <div className="flex flex-col gap-1">
-        <span className="text-2xs font-medium text-muted">Team</span>
+        <span className="text-xs font-medium text-muted">Team</span>
         <TeamActions team={s.team.team} suggested={s.suggested} onImported={s.team.replace} />
       </div>
     </div>
@@ -49,8 +50,8 @@ function RunBar({ s, missing, error, disabled, onRun }: { s: Setup; missing: str
   const line = team ? `${runLine(team)}${s.runner === 'chain' || team.agents.length < 2 ? '' : ` · ${RUNNER_WORDS[s.runner]}`}` : '';
   return (
     <div className="flex flex-col items-center gap-3">
-      <Button variant="primary" className="h-11 gap-2 px-14 text-base [&_svg]:size-4" onClick={onRun} disabled={disabled || missing.length > 0} title={line}><Play />Run</Button>
-      {missing.map((m) => <p key={m} className="text-sm font-medium text-alarm" role="status">⚠ {m}</p>)}
+      <Button variant="primary" className="h-11 gap-2 px-16 text-sm [&_svg]:size-4" onClick={onRun} disabled={disabled || missing.length > 0} title={line}><Play />Run</Button>
+      {missing.map((m) => <p key={m} className="flex items-center gap-2 text-sm font-medium text-alarm" role="status"><MarkIcon glyph="⚠" />{m}</p>)}
       {error && <ErrorState error={error} hint="Nothing was started." className="max-w-2xl" />}
       <button type="button" className="text-xs text-muted hover:text-fg" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide options' : 'Options'}</button>
       {open && <Options s={s} busy={false} />}

@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { type PointerEvent, useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { cn } from '@/lib/cn';
 import { type Happening, type Track, type TrackMark, nearestStop, trackAt } from './scrub';
 import type { ItemChange } from './twin';
@@ -47,7 +48,7 @@ function AtStep({ happened: all, changes }: { happened: Happening[]; changes: It
   if (!happened.length && !changes.length) return null;
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2 text-xs">
-      {happened.map((h) => <li key={`h${h.seq}${h.kind}`} className={HAPPENING[h.kind]}><span className="font-mono">{HAPPENING_GLYPH[h.kind]}</span> {h.text}</li>)}
+      {happened.map((h) => <li key={`h${h.seq}${h.kind}`} className={cn('flex items-center gap-1', HAPPENING[h.kind])}><MarkIcon glyph={HAPPENING_GLYPH[h.kind]} className="size-3" />{h.text}</li>)}
       {changes.map((c) => <li key={`c${c.id}`} className={cn('font-medium', c.abnormal ? 'text-alarm' : 'text-accent')}>▸ {c.line}</li>)}
     </ul>
   );
@@ -68,7 +69,7 @@ export interface ScrubberProps {
 
 function Controls(p: ScrubberProps) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 pt-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 pt-2">
       <div className="flex items-center gap-1">
         <Button size="icon" variant="primary" onClick={p.onPlay} aria-label={p.playing ? 'Pause' : 'Play'} title={p.playing ? 'Pause (space)' : 'Play through the steps (space)'}>{p.playing ? <Pause /> : <Play />}</Button>
         <Button size="icon" onClick={() => p.onMove('prev')} aria-label="Previous step" title="Previous view (←)"><ChevronLeft /></Button>

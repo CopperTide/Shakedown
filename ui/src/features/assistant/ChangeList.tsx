@@ -4,7 +4,7 @@ import { TextBox } from './Readable';
 
 export default function ChangeList({ lines }: { lines: ChangeLine[] }) {
   return (
-    <ul className="grid gap-1.5 text-xs">
+    <ul className="grid gap-2 text-xs">
       {lines.map((l) => (
         <li key={`${l.agent} ${l.what}`} className="grid min-w-0 gap-1">
           <span className="break-words"><span className="font-medium">{l.agent}</span>: {l.what}</span>

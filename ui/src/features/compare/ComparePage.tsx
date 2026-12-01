@@ -6,6 +6,7 @@ import { compare } from '@/api/compare';
 import { track } from '@/lib/productAnalytics';
 import { ApproximateMark, StatusChip } from '@/components/marks';
 import { Button } from '@/components/ui/button';
+import { Section } from '@/components/ui/card';
 import { CodeBlock } from '@/components/ui/code-block';
 import { PageBody, PageHeader } from '@/components/ui/page';
 import { Hint } from '@/components/ui/hint';
@@ -30,37 +31,34 @@ import OutcomePanel, { DivergenceStrip, STRIP_HINT } from './OutcomePanel';
 function StepView({ label, id, run, ev }: { label: string; id: string; run?: string; ev: Event | undefined }) {
   const p = asRecord(ev?.payload);
   return (
-    <Panel>
-      <PanelHeader title={`${label} at this step`} meta={<span className="font-mono">{id.slice(0, 8)}</span>}>
-        {ev && run && <Link className="text-xs text-accent hover:underline" to={`/runs/${run}/${id}?step=${ev.seq}`}>Open step</Link>}
-      </PanelHeader>
-      {!ev ? <p className="p-3 text-sm text-muted">Ended before this step</p> : (
-        <div className="flex flex-col gap-2 p-3">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+    <Section title={`${label} at this step`} description={<span className="font-mono">{id.slice(0, 8)}</span>}
+      actions={ev && run && <Link className="text-xs text-muted underline underline-offset-2 hover:text-fg" to={`/runs/${run}/${id}?step=${ev.seq}`}>Open step</Link>}>
+      {!ev ? <p className="text-sm text-muted">Ended before this step</p> : (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <StepLabel seq={ev.seq} kind={ev.kind}><span className="text-muted">{ev.agent ?? 'run'}</span></StepLabel>
             {typeof p.name === 'string' && <span className="font-mono">{p.name}</span>}
           </div>
           <CodeBlock className="max-h-64 whitespace-pre-wrap break-all">{pretty(ev.kind === 'tool_call' ? p.args : p)}</CodeBlock>
         </div>
       )}
-    </Panel>
+    </Section>
   );
 }
 
 /** One branch's outcome, numbers and agents (each with its model and where it runs). */
 export function Side({ id, s, team, label = '' }: { id: string; s: CompareSide; team?: Team; label?: string }) {
   const unknown = teamProviders(team).some(costIsUnknown);
-  const row = (k: string, v: React.ReactNode) => <><dt className="text-2xs font-medium text-muted">{k}</dt><dd>{v}</dd></>;
+  const row = (k: string, v: React.ReactNode) => <><dt className="text-xs font-medium text-muted">{k}</dt><dd>{v}</dd></>;
   return (
-    <Panel>
-      <PanelHeader title={label || 'Branch'} meta={<span className="font-mono">{id.slice(0, 8)}</span>}><StatusChip status={s.status} /><ApproximateMark of={s} /></PanelHeader>
-      <dl className="grid grid-cols-[max-content_1fr] items-baseline gap-x-4 gap-y-1.5 p-3 text-sm">
+    <Section title={label || 'Branch'} description={<span className="font-mono">{id.slice(0, 8)}</span>} actions={<><StatusChip of={s} /><ApproximateMark of={s} /></>}>
+      <dl className="grid grid-cols-[max-content_1fr] items-baseline gap-x-4 gap-y-2 text-sm">
         {row('Seconds', <span className="font-mono">{s.seconds != null ? s.seconds.toFixed(1) : '–'}</span>)}
         {row('Tokens', <span className="font-mono">{s.tokens?.toLocaleString() ?? '–'}</span>)}
         {row('Cost', formatCost(s.cost_usd, s.cost_source, unknown))}
-        {team && row('Agents', <ul className="flex flex-col gap-0.5 text-xs">{team.agents.map((a) => <li key={a.id}>{a.name}: <span className="text-2xs text-muted">{agentModelLine(a)}</span></li>)}</ul>)}
+        {team && row('Agents', <ul className="flex flex-col gap-1 text-xs">{team.agents.map((a) => <li key={a.id}>{a.name}: <span className="text-xs text-muted">{agentModelLine(a)}</span></li>)}</ul>)}
       </dl>
-    </Panel>
+    </Section>
   );
 }
 
@@ -94,12 +92,11 @@ function Divergence({ got, a, b }: { got: Loaded; a: string; b: string }) {
   const seq = got.data.first_divergent_seq;
   return (
     <>
-      <Panel className="px-3 py-2 text-sm">
-        {seq != null ? <span className="font-semibold"><Hint hint="Everything before it is the same in both branches.">First divergence at step {seq}</Hint></span>
-          : <span className="font-semibold">No divergence</span>}
-      </Panel>
+      <h2 className="text-label font-semibold">
+        {seq != null ? <Hint hint="Everything before it is the same in both branches.">First divergence at step {seq}</Hint> : 'No divergence'}
+      </h2>
       {seq != null && (
-        <div className="@container"><div className="grid gap-3 @min-[720px]:grid-cols-2">
+        <div className="@container"><div className="grid gap-6 @min-[720px]:grid-cols-2">
           <StepView label="A" id={a} run={got.a.run_id} ev={got.a.events.find((e) => e.seq === seq)} />
           <StepView label="B" id={b} run={got.b.run_id} ev={got.b.events.find((e) => e.seq === seq)} />
         </div></div>
@@ -111,12 +108,12 @@ function Divergence({ got, a, b }: { got: Loaded; a: string; b: string }) {
 /** Everything under the outcomes: the divergence strip, each side's figures and the first differing step. */
 function Details({ got, a, b }: { got: Loaded; a: string; b: string }) {
   return (
-    <>
+    <div className="flex flex-col gap-6">
       <Panel><PanelHeader title={<Hint hint={STRIP_HINT}>Steps</Hint>} /><DivergenceStrip s={divergenceStrip(got.a, got.b, got.data.first_divergent_seq)} /></Panel>
-      <div className="@container"><div className="grid gap-3 @min-[720px]:grid-cols-2"><Side label="A" id={a} s={got.data.a} team={got.a.team} /><Side label="B" id={b} s={got.data.b} team={got.b.team} /></div></div>
+      <div className="@container"><div className="grid gap-6 @min-[720px]:grid-cols-2"><Side label="A" id={a} s={got.data.a} team={got.a.team} /><Side label="B" id={b} s={got.data.b} team={got.b.team} /></div></div>
       {(isApproximate(got.data.a) || isApproximate(got.data.b)) && <Notice><Hint hint={APPROXIMATE_NOTE}>Approximate restore</Hint></Notice>}
       <Divergence got={got} a={a} b={b} />
-    </>
+    </div>
   );
 }
 

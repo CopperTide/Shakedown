@@ -19,11 +19,11 @@ function Total() {
 export default function EndLine({ item }: { item: EndItem }) {
   return (
     <Popover>
-      <PopoverTrigger className="self-start rounded-sm text-2xs text-faint tabular-nums hover:text-fg" title="What this answer used">
+      <PopoverTrigger className="self-start rounded-sm text-xs text-faint tabular-nums hover:text-fg" title="What this answer used">
         {endLine(item)}
       </PopoverTrigger>
       <PopoverContent {...SURFACE} aria-label="What this answer used" className={`${NO_CAPTURE} w-80 max-w-[calc(100vw-24px)] p-3 text-xs outline-none`}>
-        <dl className="grid gap-1.5">
+        <dl className="grid gap-2">
           {usageRows(item).map(([label, value]) => (
             <div key={label} className="flex justify-between gap-3"><dt className="text-muted">{label}</dt><dd className="text-right tabular-nums">{value}</dd></div>
           ))}

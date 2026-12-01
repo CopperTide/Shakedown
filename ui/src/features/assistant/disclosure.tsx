@@ -20,7 +20,7 @@ export function useOpened(id: number, members: number[] = []): [boolean, () => v
 
 /** A labelled part of an opened call: its input, result or error. */
 export function Part({ label, children }: { label: string; children: ReactNode }) {
-  return <section className="grid min-w-0 gap-1"><h4 className="text-2xs font-medium text-faint">{label}</h4>{children}</section>;
+  return <section className="grid min-w-0 gap-1"><h4 className="text-xs font-medium text-faint">{label}</h4>{children}</section>;
 }
 
 /** One quiet line that opens and closes what is under it. */
@@ -29,11 +29,11 @@ export function Disclosure({ open, onToggle, icon, title, meta, className }: {
 }) {
   return (
     <button type="button" aria-expanded={open} onClick={onToggle}
-      className={cn('group flex w-full min-w-0 items-center gap-2 rounded-md py-0.5 text-left text-xs text-muted hover:text-fg', className)}>
+      className={cn('group flex w-full min-w-0 items-center gap-2 rounded-md py-1 text-left text-xs text-muted hover:text-fg', className)}>
       {icon}
       <span className="min-w-0 flex-1 truncate" title={typeof title === 'string' ? title : undefined}>{title}</span>
-      {meta && <span className="shrink-0 text-2xs text-faint tabular-nums">{meta}</span>}
-      <ChevronRight aria-hidden="true" className={cn('size-3.5 shrink-0 text-faint motion-safe:transition-transform', open && 'rotate-90')} />
+      {meta && <span className="shrink-0 text-xs text-faint tabular-nums">{meta}</span>}
+      <ChevronRight aria-hidden="true" className={cn('size-4 shrink-0 text-faint motion-safe:transition-transform', open && 'rotate-90')} />
     </button>
   );
 }

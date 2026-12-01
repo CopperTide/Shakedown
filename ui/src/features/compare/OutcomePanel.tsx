@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { StatusChip } from '@/components/marks';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { Panel } from '@/components/ui/panel';
 import type { TrackMark } from '@/features/world/scrub';
 import { cn } from '@/lib/cn';
@@ -7,8 +8,15 @@ import type { BranchDetail } from '@/model/types';
 import type { Strip } from './divergence';
 import { type Figure, type OutcomeRow, type SideInput, bestOf, outcomeLines, outcomeRows, verdict } from './outcomes';
 
+/** A figure's leading status glyph ("✓ 9/9") as its icon, then the rest. */
+function FigureText({ text }: { text: string }) {
+  const m = /^([✓✕]) (.*)$/s.exec(text);
+  if (!m) return <>{text}</>;
+  return <span className="inline-flex items-center gap-1"><MarkIcon glyph={m[1]} className="size-3.5" />{m[2]}</span>;
+}
+
 function Value({ f, better }: { f: Figure; better: boolean }) {
-  return <span title={f.title} className={cn('text-sm tabular-nums', f.abnormal && 'font-semibold text-alarm', better && !f.abnormal && 'font-semibold')}>{f.text}</span>;
+  return <span title={f.title} className={cn('text-sm tabular-nums', f.abnormal && 'font-semibold text-alarm', better && !f.abnormal && 'font-semibold')}><FigureText text={f.text} /></span>;
 }
 
 function Row({ r }: { r: OutcomeRow }) {
@@ -25,9 +33,9 @@ function Row({ r }: { r: OutcomeRow }) {
 
 export function SideHead({ label, d }: { label: string; d: BranchDetail }) {
   return (
-    <th scope="col" className="px-2 py-1.5 text-left align-bottom font-normal">
-      <span className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-semibold">{label}</span><StatusChip status={d.status} /></span>
-      <Link to={`/world/${d.run_id}/${d.id}`} className="block truncate text-2xs text-accent hover:underline" title={d.team.name}>{d.team.name}</Link>
+    <th scope="col" className="px-2 py-2 text-left align-bottom font-normal">
+      <span className="flex flex-wrap items-center gap-2"><span className="text-xs font-semibold">{label}</span><StatusChip of={d} /></span>
+      <Link to={`/world/${d.run_id}/${d.id}`} className="block truncate text-xs text-muted underline underline-offset-2 hover:text-fg" title={d.team.name}>{d.team.name}</Link>
     </th>
   );
 }
@@ -44,7 +52,7 @@ export const STRIP_HINT = 'Both branches on one step axis. ▼ disruption · ▲
 export function DivergenceStrip({ s }: { s: Strip }) {
   return (
     <div className="flex flex-col gap-1 px-3 pt-1 pb-2">
-      <div className="relative ml-6 h-4 text-2xs text-muted">
+      <div className="relative ml-6 h-4 text-xs text-muted">
         {s.first != null && <span className="absolute -translate-x-1/2 font-medium whitespace-nowrap text-fg" style={{ left: at(s.first, s) }}>first divergence · step {s.first}</span>}
       </div>
       {s.rows.map((r) => (
@@ -57,7 +65,7 @@ export function DivergenceStrip({ s }: { s: Strip }) {
           </div>
         </div>
       ))}
-      <div className="relative ml-6 h-4 font-mono text-2xs text-faint">
+      <div className="relative ml-6 h-4 font-mono text-xs text-faint">
         {s.ticks.map((t) => <span key={t} className="absolute -translate-x-1/2" style={{ left: at(t, s) }}>{t}</span>)}
       </div>
     </div>

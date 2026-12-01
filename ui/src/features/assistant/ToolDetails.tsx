@@ -17,7 +17,7 @@ function Sections({ sections }: { sections: DocSection[] }) {
       {sections.map((s, i) => (
         <li key={i} className="grid min-w-0 gap-1">
           <span className="text-xs font-medium">{s.heading}</span>
-          <span className="font-mono text-2xs break-all text-faint">{s.where}</span>
+          <span className="font-mono text-xs break-all text-faint">{s.where}</span>
           <Markdown text={s.text} className="text-xs text-muted" />
         </li>
       ))}
@@ -43,7 +43,7 @@ function Unknown({ tool }: { tool: ToolItem }) {
   return (
     <Part label="Outcome unknown">
       {typeof tool.result === 'string' && (
-        <p role="status" className="rounded-md bg-warn-soft px-2 py-1.5 text-xs break-words whitespace-pre-wrap text-warn">{tool.result}</p>
+        <p role="status" className="rounded-md bg-warn-soft px-2 py-2 text-xs break-words whitespace-pre-wrap text-warn">{tool.result}</p>
       )}
       <p className="text-xs text-muted">It may have been done, in full or in part. Check {server ? `on ${server}` : 'what it did'} before you ask for it again.</p>
     </Part>
@@ -54,7 +54,7 @@ export default function ToolDetails({ tool }: { tool: ToolItem }) {
   const sections = asDocSections(tool.result);
   const outcome = outcomeUnknown(tool) ? <Unknown tool={tool} /> : externalResult(tool);
   return (
-    <div className="my-1 ml-1.5 grid gap-3 border-l border-line py-1 pl-3.5">
+    <div className="my-1 ml-2 grid gap-3 border-l border-line py-1 pl-4">
       {tool.name === CALL ? <CallInput tool={tool} /> : <Input input={tool.input} />}
       {outcome ?? <Outcome tool={tool} sections={sections} />}
     </div>

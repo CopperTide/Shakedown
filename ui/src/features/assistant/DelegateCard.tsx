@@ -26,7 +26,7 @@ import { seconds } from './usageText';
 const CHECKED_MEANS = 'A checked quote is written in the record where it says. That doesn’t prove the claim.';
 
 const TONES: Record<Tone, string> = { quiet: 'text-faint', warn: 'text-warn', alarm: 'text-alarm' };
-const ICON = 'size-3.5 shrink-0';
+const ICON = 'size-4 shrink-0';
 
 function StateIcon({ state }: { state: string }) {
   switch (state) {
@@ -50,7 +50,7 @@ function CallIcon({ state }: { state: ToolItem['state'] }) {
 }
 
 function Part({ label, children }: { label: string; children: React.ReactNode }) {
-  return <section className="grid min-w-0 gap-1"><h5 className="text-2xs font-medium text-faint">{label}</h5>{children}</section>;
+  return <section className="grid min-w-0 gap-1"><h5 className="text-xs font-medium text-faint">{label}</h5>{children}</section>;
 }
 
 const LONG_TEXT = 600;
@@ -65,23 +65,23 @@ function Folded({ text }: { text: string }) {
       <div className={cn('w-full min-w-0', long && !all && 'max-h-28 overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)]')}>
         <Markdown text={text} appLinks className="text-xs" />
       </div>
-      {long && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="text-2xs text-accent underline-offset-2 hover:underline">{all ? 'Show less' : 'Show all'}</button>}
+      {long && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="text-xs text-accent underline-offset-2 hover:underline">{all ? 'Show less' : 'Show all'}</button>}
     </div>
   );
 }
 
-const TEXT = 'max-h-32 overflow-auto font-mono text-2xs break-words whitespace-pre-wrap';
+const TEXT = 'max-h-32 overflow-auto font-mono text-xs break-words whitespace-pre-wrap';
 
 /** The lines a docs quote was found in, read when the person opens them: the docs have no page in the app. */
 function DocsLines({ address }: { address: string }) {
   const read = useQuery(`assistant-docs:${address}`, () => readDocs(address), { shared: true });
-  if (read.error) return <p className="text-2xs break-words text-alarm">These lines couldn’t be read: {read.error}</p>;
-  if (!read.data) return <p className="text-2xs text-faint">Reading the lines…</p>;
+  if (read.error) return <p className="text-xs break-words text-alarm">These lines couldn’t be read: {read.error}</p>;
+  if (!read.data) return <p className="text-xs text-faint">Reading the lines…</p>;
   const { lines: [from, to], note, text } = read.data;
   return (
-    <div className="grid min-w-0 gap-0.5 border-l border-line pl-2">
+    <div className="grid min-w-0 gap-1 border-l border-line pl-2">
       <pre tabIndex={0} aria-label={`Lines ${from} to ${to}`} className={TEXT}>{text}</pre>
-      {note && <p className="text-2xs text-faint">{note}</p>}
+      {note && <p className="text-xs text-faint">{note}</p>}
     </div>
   );
 }
@@ -106,31 +106,31 @@ function Where({ q, open, setOpen }: { q: Quote; open: boolean; setOpen: (open: 
 function Evidence({ q }: { q: Quote }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className="grid min-w-0 gap-0.5">
+    <li className="grid min-w-0 gap-1">
       {/* Isolated: right-to-left letters in a quote can't move the marks or words around it. */}
       {q.quote && <blockquote tabIndex={0} className={TEXT}>“<bdi>{q.quote}</bdi>”</blockquote>}
-      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-faint">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint">
         <Where q={q} open={open} setOpen={setOpen} />
         {q.common && <EvidenceMark kind="common" />}
         {q.shortened && <EvidenceMark kind="shortened" />}
       </p>
       {open && q.source.kind === 'docs' && q.page && <DocsLines address={q.page} />}
-      {q.problem && <p className="text-2xs break-words text-warn">{quoteProblem(q)}</p>}
+      {q.problem && <p className="text-xs break-words text-warn">{quoteProblem(q)}</p>}
     </li>
   );
 }
 
 function ClaimView({ c }: { c: Claim }) {
   return (
-    <li className={cn('grid min-w-0 gap-1.5 border-l-2 pl-3', c.verified ? 'border-line-strong' : 'border-warn')}>
+    <li className={cn('grid min-w-0 gap-2 border-l-2 pl-3', c.verified ? 'border-line-strong' : 'border-warn')}>
       <p className="text-xs break-words">
         {c.verified
-          ? <ShieldCheck aria-label="Verified" role="img" className="mr-1 inline size-3.5 align-[-3px] text-ok" />
-          : <Tag tone="warn" className="mr-1.5 align-[1px]"><ShieldAlert aria-hidden="true" className="size-3" />Unverified</Tag>}
+          ? <ShieldCheck aria-label="Verified" role="img" className="mr-1 inline size-4 align-[-3px] text-ok" />
+          : <Tag tone="warn" className="mr-2 align-[1px]"><ShieldAlert aria-hidden="true" className="size-3" />Unverified</Tag>}
         <bdi>{c.claim}</bdi>
-        {c.shortened && <EvidenceMark kind="shortened" className="ml-1.5 align-[1px]" />}
+        {c.shortened && <EvidenceMark kind="shortened" className="ml-2 align-[1px]" />}
       </p>
-      {!c.verified && <p className="text-2xs break-words text-warn">{unverifiedWhy(c)}</p>}
+      {!c.verified && <p className="text-xs break-words text-warn">{unverifiedWhy(c)}</p>}
       {c.quotes.length > 0 && <ul className="grid gap-2">{c.quotes.map((q, i) => <Evidence key={i} q={q} />)}</ul>}
     </li>
   );
@@ -145,7 +145,7 @@ function ReportView({ report, checked }: { report: Report; checked: Checked | nu
       {report.claims.length > 0 && (
         <Part label="Claims"><ul className="grid gap-3">{report.claims.map((c, i) => <ClaimView key={i} c={c} />)}</ul></Part>
       )}
-      {leftOut && <p className="text-2xs text-faint">{leftOut}</p>}
+      {leftOut && <p className="text-xs text-faint">{leftOut}</p>}
       {report.openQuestions.length > 0 && (
         <Part label="Open questions"><ul className="grid list-disc gap-1 pl-4 text-xs break-words">{report.openQuestions.map((q, i) => <li key={i}>{q}</li>)}</ul></Part>
       )}
@@ -169,7 +169,7 @@ function Details({ s }: { s: Subagent }) {
 /** Its steps over its cost, so the numbers keep their place as they grow. */
 function Numbers({ s }: { s: Subagent }) {
   return (
-    <span className="grid shrink-0 justify-items-end text-2xs leading-4 text-faint tabular-nums">
+    <span className="grid shrink-0 justify-items-end text-xs leading-4 text-faint tabular-nums">
       <span>{s.steps !== null ? plural(s.steps, 'step') : ''}</span>
       <span>{s.cost !== null ? usd(s.cost) : ''}</span>
     </span>
@@ -182,16 +182,16 @@ function Row({ s }: { s: Subagent }) {
   const ended = !isOpen(s.state);
   const head = (
     <>
-      <span className="pt-0.5"><StateIcon state={s.state} /></span>
+      <span className="pt-1"><StateIcon state={s.state} /></span>
       <span className="grid min-w-0 flex-1 leading-4">
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="max-w-[55%] shrink-0 truncate font-mono text-xs font-medium text-fg">{s.agent}</span>
           <span className="min-w-0 flex-1 truncate text-xs text-muted" title={s.task}>{shortTask(s.task)}</span>
         </span>
-        <span className={cn('truncate text-2xs', TONES[line.tone])}>{line.text}</span>
+        <span className={cn('truncate text-xs', TONES[line.tone])}>{line.text}</span>
       </span>
       <Numbers s={s} />
-      <ChevronRight aria-hidden="true" className={cn(ICON, 'mt-0.5 text-faint motion-safe:transition-transform', !ended && 'invisible', open && 'rotate-90')} />
+      <ChevronRight aria-hidden="true" className={cn(ICON, 'mt-1 text-faint motion-safe:transition-transform', !ended && 'invisible', open && 'rotate-90')} />
     </>
   );
   const box = 'flex w-full min-w-0 items-start gap-2 px-3 py-2 text-left';
@@ -221,13 +221,13 @@ export default memo(function DelegateCard({ tool }: { tool: ToolItem }) {
       <header className="flex min-w-0 items-center gap-2 px-3 py-2 text-xs text-muted">
         <CallIcon state={tool.state} />
         <span className="min-w-0 flex-1 truncate" title={title}>{title}</span>
-        <span className="shrink-0 text-2xs text-faint tabular-nums">{meta(tool, subagents)}</span>
+        <span className="shrink-0 text-xs text-faint tabular-nums">{meta(tool, subagents)}</span>
       </header>
       <ol aria-label="Subagents" className="divide-y divide-line border-t border-line">
         {subagents.map((s, at) => <Row key={at} s={s} />)}
       </ol>
-      {cut && <p className="border-t border-line px-3 py-2 text-2xs text-faint">Their reports were too long to show here.</p>}
-      {subagents.some((s) => s.checked?.claims) && <p className="border-t border-line px-3 py-2 text-2xs text-faint">{CHECKED_MEANS}</p>}
+      {cut && <p className="border-t border-line px-3 py-2 text-xs text-faint">Their reports were too long to show here.</p>}
+      {subagents.some((s) => s.checked?.claims) && <p className="border-t border-line px-3 py-2 text-xs text-faint">{CHECKED_MEANS}</p>}
     </article>
   );
 });

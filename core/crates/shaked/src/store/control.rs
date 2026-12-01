@@ -55,12 +55,13 @@ impl Scoped<'_> {
         Ok(())
     }
 
-    /// Gives the fork `child` the rules on record of its `parent` (a fork changes none).
-    pub async fn inherit_rules(&self, child: &str, parent: &str) -> Result<()> {
-        let sql = "UPDATE branches SET rules = (SELECT rules FROM branches WHERE id = $2)
-                   WHERE id = $1";
-        self.execute(sql, &[&child, &parent]).await?;
-        Ok(())
+    /// The rules on record of `branch`; None when there are none (a branch from before rules
+    /// were kept, or no such branch).
+    pub async fn rules_on_record(&self, branch_id: &str) -> Result<Option<Rules>> {
+        let sql = "SELECT rules FROM branches WHERE id = $1";
+        let row = self.query_opt(sql, &[&branch_id]).await?;
+        let stored = row.and_then(|r| r.get::<_, Option<serde_json::Value>>(0));
+        Ok(stored.map(serde_json::from_value).transpose()?)
     }
 
     /// Puts `branch_id` on `hold`: whether it changed. A stop is final (never turned into a

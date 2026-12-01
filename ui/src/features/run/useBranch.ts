@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { branch as fetchBranch, stream } from '@/api/branches';
-import { runs as fetchRuns } from '@/api/runs';
+import { run as fetchRun } from '@/api/runs';
 import { useOnScreen } from '@/hooks/useOnScreen';
 import { useQuery } from '@/hooks/useQuery';
 import { runMark } from '@/lib/mark';
@@ -19,7 +19,7 @@ export function withEvent(d: BranchDetail | null, id: string, e: Event): BranchD
 export function useBranch(branchId: string, runId?: string, { lean = false }: { lean?: boolean } = {}) {
   // A failed read keeps what is on screen; a response lands only if it is still for the branch on screen.
   const branch = useQuery(lean ? `${branchId}?lean` : branchId, () => fetchBranch(branchId, lean), { keepOnError: true });
-  const others = useQuery(runId ? `${runId}/${branchId}` : null, async () => (await fetchRuns()).find((x) => x.id === runId)?.branches ?? [],
+  const others = useQuery(runId ? `${runId}/${branchId}` : null, async () => (runId ? (await fetchRun(runId)).branches : []),
     { keepOnError: true, keepPrevious: true });
   useOnScreen('Status', branch.data && runMark(branch.data.status).word);
   const { reload: reloadBranch, update } = branch;

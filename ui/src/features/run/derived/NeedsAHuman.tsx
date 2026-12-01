@@ -1,4 +1,5 @@
-// The moments a run needed a person: shown above the timeline when there are any.
+// The moments a run needed a person, as one line above the timeline: a chip per moment that opens
+// its step (the message itself shows on hovering the chip, and in full in the step panel).
 import { UserRound } from 'lucide-react';
 import type { Event } from '@/model/types';
 import { needsAHuman } from './humans';
@@ -7,19 +8,14 @@ export default function NeedsAHuman({ events, onSelect }: { events: Event[]; onS
   const moments = needsAHuman(events);
   if (moments.length === 0) return null;
   return (
-    <section aria-label="Needs a human" className="rounded-lg border border-warn bg-warn-soft">
-      <header className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-warn"><UserRound className="size-4" />Needs a human · {moments.length}</header>
-      <ul className="divide-y divide-line border-t border-line bg-surface">
-        {moments.map((m) => (
-          <li key={m.seq}>
-            <button type="button" onClick={() => onSelect(m.seq)} className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-hover">
-              <span className="font-mono text-2xs text-faint">#{m.seq}</span>
-              <span className="text-xs text-muted">{m.kind === 'approval' ? 'Approval' : 'Message'}</span>
-              <span className="min-w-0 flex-1 truncate">{m.text}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+    <section aria-label="Needs a human" className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="inline-flex items-center gap-2 font-medium text-warn"><UserRound aria-hidden="true" className="size-4" />Needs a human · {moments.length}</span>
+      {moments.map((m) => (
+        <button key={m.seq} type="button" onClick={() => onSelect(m.seq)} title={m.text}
+          className="inline-flex h-8 items-center gap-1 rounded-sm border border-line bg-raised px-2 text-xs text-muted hover:bg-hover hover:text-fg max-sm:h-11">
+          {m.kind === 'approval' ? 'Approval' : 'Message'}{' '}<span className="font-mono text-faint">#{m.seq}</span>
+        </button>
+      ))}
     </section>
   );
 }

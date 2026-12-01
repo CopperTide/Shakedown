@@ -20,7 +20,7 @@ function Rail({ steps, active, onSelect }: { steps: StepState[]; active: string;
       {steps.map((s, i) => (
         <button key={s.id} type="button" onClick={() => onSelect(s.id)} aria-current={s.id === active ? 'step' : undefined}
           className={cn('flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm', s.id === active ? 'bg-surface shadow-panel' : 'hover:bg-hover')}>
-          <span className={cn('grid size-6 place-items-center rounded-full border text-2xs', s.done ? 'border-fg bg-fg text-bg' : s.id === active ? 'border-copper' : 'border-line-strong')}>
+          <span className={cn('grid size-6 place-items-center rounded-full border text-xs', s.done ? 'border-fg bg-fg text-bg' : s.id === active ? 'border-copper' : 'border-line-strong')}>
             {s.done ? <Check className="size-3.5" /> : i + 1}
           </span>{s.title}
         </button>
@@ -60,10 +60,10 @@ export default function GetStartedPage() {
   if (project.data && coreDone(steps)) return <Navigate to="/" replace />;
   return (
     <div className="min-h-screen bg-bg">
-      <header className="flex items-center gap-2 border-b border-line px-7 py-3"><Mark /><span className="font-display text-lg">Shakedown</span><span className="flex-1" /><AccountMenu me={me} /></header>
-      <div className="mx-auto grid max-w-5xl gap-10 px-7 py-10 md:grid-cols-[240px_minmax(0,1fr)]">
+      <header className="flex items-center gap-2 border-b border-line px-4 py-3 sm:px-8"><Mark /><span className="font-display text-lg">Shakedown</span><span className="flex-1" /><AccountMenu me={me} /></header>
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-8 sm:px-8 md:grid-cols-[240px_minmax(0,1fr)] md:gap-10 md:py-10">
         <Rail steps={steps} active={active} onSelect={pick} />
-        {project.data && <main><h1 className="mb-6 font-display text-[34px] leading-tight">{current?.title}</h1>
+        {project.data && <main><h1 className="mb-6 font-display text-display leading-tight">{current?.title}</h1>
           {active === 'model' ? <StepModel ready={ctx.providersOk} /> : <StepProject stage={ctx.stage} name={ctx.name} folder={ctx.folder} onCreated={ctx.reload} />}</main>}
       </div>
     </div>

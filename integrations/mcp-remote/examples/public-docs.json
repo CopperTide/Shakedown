@@ -1,0 +1,6 @@
+{
+ "servers": {
+  "microsoft_learn": {"preset":"microsoft-learn", "read_tools":["microsoft_docs_search", "microsoft_docs_fetch", "microsoft_code_sample_search"], "write_tools":[]},
+  "deepwiki": {"preset":"deepwiki", "read_tools":["read_wiki_structure", "read_wiki_contents"], "write_tools":[]}
+ }
+}

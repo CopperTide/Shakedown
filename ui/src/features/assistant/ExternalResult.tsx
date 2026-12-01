@@ -12,14 +12,14 @@ function FoundTools({ found }: { found: Found }) {
       {found.tools.length ? (
         <ul tabIndex={0} aria-label="Tools found" className="grid max-h-80 gap-2 overflow-auto text-xs">
           {found.tools.map((t, i) => (
-            <li key={i} className="grid min-w-0 gap-0.5">
+            <li key={i} className="grid min-w-0 gap-1">
               <span className="font-mono font-medium break-all">{t.tool} <span className="font-sans font-normal text-faint">on {t.server}</span></span>
               {t.description && <span className="break-words whitespace-pre-wrap text-muted">{t.description}</span>}
             </li>
           ))}
         </ul>
       ) : <p className="text-xs text-faint">{found.none || 'No tools found'}</p>}
-      {found.more.length > 0 && <p className="text-2xs break-words text-faint">Also: {found.more.join(', ')}</p>}
+      {found.more.length > 0 && <p className="text-xs break-words text-faint">Also: {found.more.join(', ')}</p>}
       {found.problems.map((p, i) => (
         <p key={i} className="text-xs break-words whitespace-pre-wrap text-warn">{p.server}: {p.text}</p>
       ))}
@@ -38,7 +38,7 @@ export const SentBox = ({ sends }: { sends: string }) => <TextBox ltr text={send
 export function StrictBox({ strict }: { strict: string }) {
   return (
     <>
-      <p className="text-2xs text-faint">{STRICT_WHY}</p>
+      <p className="text-xs text-faint">{STRICT_WHY}</p>
       <TextBox ltr text={strict} label="The arguments with every right-to-left letter escaped" />
     </>
   );
@@ -53,18 +53,18 @@ export function CallInput({ tool }: { tool: ToolItem }) {
   const [sends, strict] = [argumentsOf(tool), strictArgumentsOf(tool)];
   return (
     <Part label="Input">
-      <dl dir="ltr" className="grid gap-1.5 text-xs">
-        <div className="grid gap-0.5"><dt className="text-2xs text-faint">Server</dt><dd className="font-mono break-all">{server}</dd></div>
-        <div className="grid gap-0.5"><dt className="text-2xs text-faint">Tool</dt><dd className="font-mono break-all">{name}</dd></div>
-        <div className="grid min-w-0 gap-0.5">
-          <dt className="text-2xs text-faint">Arguments</dt>
+      <dl dir="ltr" className="grid gap-2 text-xs">
+        <div className="grid gap-1"><dt className="text-xs text-faint">Server</dt><dd className="font-mono break-all">{server}</dd></div>
+        <div className="grid gap-1"><dt className="text-xs text-faint">Tool</dt><dd className="font-mono break-all">{name}</dd></div>
+        <div className="grid min-w-0 gap-1">
+          <dt className="text-xs text-faint">Arguments</dt>
           <dd className="min-w-0">
             {sends === null ? <span className="text-faint">Not shown: shaked gave no checked copy of them for this call.</span> : <SentBox sends={sends} />}
           </dd>
         </div>
         {strict !== null && (
-          <div className="grid min-w-0 gap-0.5">
-            <dt className="text-2xs text-faint">{STRICT_TITLE}</dt>
+          <div className="grid min-w-0 gap-1">
+            <dt className="text-xs text-faint">{STRICT_TITLE}</dt>
             <dd className="grid min-w-0 gap-1"><StrictBox strict={strict} /></dd>
           </div>
         )}

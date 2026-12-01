@@ -25,7 +25,7 @@ function BoardView({ team, runner, onExpand, className }: { team: Team; runner: 
       {agent && (
         <SidePanel title={agent.name} meta={`${agentModelLine(agent)}${agent.read_only ? ' · Read-only' : ''}`} onClose={() => setPicked(null)}
           className="absolute inset-y-0 right-0 z-10 w-80 border-l shadow-pop">
-          <p className="px-3 pt-2 text-2xs font-medium text-muted">Prompt</p>
+          <p className="px-3 pt-2 text-xs font-medium text-muted">Prompt</p>
           <p className="px-3 pb-3 text-xs leading-5 whitespace-pre-wrap">{agent.prompt || 'No prompt.'}</p>
         </SidePanel>
       )}
@@ -45,7 +45,7 @@ function PickItem({ t, line, current, onPick }: { t: Team; line: string; current
     <DropdownMenuItem onSelect={() => onPick({ ...t, picked: true })} className={current?.id === t.id ? 'bg-accent-soft' : ''}>
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm">{t.name}</span>
-        <span className="truncate text-2xs text-muted">{line}</span>
+        <span className="truncate text-xs text-muted">{line}</span>
       </span>
     </DropdownMenuItem>
   );
@@ -78,7 +78,7 @@ export function TeamActions({ team, suggested = [], onImported }: { team: Team |
   const [connected] = useState(connectedTeams);
   const code = useCodeTeams();
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-2">
       <TeamPicker teams={suggested} connected={connected} code={code} current={team} onPick={onImported} />
       <Button size="sm" onClick={() => setImporting(true)}><FileUp />Import</Button>
       <Button size="sm" asChild><Link to="/connect" state={FROM_RUN}><PlugZap />Connect</Link></Button>

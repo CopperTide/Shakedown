@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "stripe_mock": {
+      "url": "http://127.0.0.1:12113/mcp",
+      "read_tools": ["list_customers"],
+      "write_tools": ["create_customer", "create_payment_intent"]
+    }
+  }
+}

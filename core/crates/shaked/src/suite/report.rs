@@ -14,9 +14,54 @@ use crate::model::BranchStatus;
 #[derive(Debug, Clone)]
 pub struct SlotRun {
     pub slot: Slot,
-    /// The run's outcome; None until it has a branch, or when its branch is gone.
+    /// The outcome of the run's result branch (`crate::result_run`); None until it has a
+    /// branch, or when its branches are gone.
     pub outcome: Option<RunOutcome>,
     pub ended_at: Option<DateTime<Utc>>,
+    /// The branch `outcome` is of: the slot's own, or a fork of it that finished the run.
+    pub result_branch_id: Option<String>,
+    /// Every branch of the run, oldest first (empty before it has a run).
+    pub forks: Vec<ForkLine>,
+}
+
+/// One branch of a run's fork tree, as the report lists it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ForkLine {
+    pub branch_id: String,
+    /// The branch it was forked from; None for the run's first branch.
+    pub parent_id: Option<String>,
+    pub status: BranchStatus,
+    pub error: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub scored: bool,
+    pub checks_passed: i64,
+    pub checks_total: i64,
+    /// What this branch's own model calls cost (a fork's inherited calls are its parent's).
+    pub cost_usd: Option<f64>,
+    /// The world's local time at its last step (`RunOutcome::world_end`).
+    pub world_end: Option<String>,
+}
+
+impl ForkLine {
+    pub fn of(
+        branch_id: &str,
+        parent_id: Option<&str>,
+        created_at: DateTime<Utc>,
+        o: &RunOutcome,
+    ) -> ForkLine {
+        ForkLine {
+            branch_id: branch_id.into(),
+            parent_id: parent_id.map(Into::into),
+            status: o.status,
+            error: o.error.clone(),
+            created_at,
+            scored: o.scored,
+            checks_passed: o.checks_passed,
+            checks_total: o.checks_total,
+            cost_usd: o.cost_usd,
+            world_end: o.world_end.clone(),
+        }
+    }
 }
 
 /// One task × repeat in the report.
@@ -27,9 +72,15 @@ pub struct RunRow {
     pub variant: i32,
     pub repeat: i32,
     pub run_id: Option<String>,
+    /// The slot's own branch: the run's first.
     pub branch_id: Option<String>,
+    /// The branch the row's status and outcome are of (`crate::result_run`): `branch_id`, or a
+    /// fork of it that finished the run.
+    pub result_branch_id: Option<String>,
+    /// Every branch of the run, oldest first.
+    pub forks: Vec<ForkLine>,
     /// `pending` (not claimed), `starting`, `error` (it could not start), `missing` (its run was
-    /// deleted), or its branch's status.
+    /// deleted), or its result branch's status.
     pub status: String,
     pub error: Option<String>,
     pub outcome: Option<RunOutcome>,
@@ -189,6 +240,8 @@ fn row(s: &SlotRun) -> RunRow {
         repeat: s.slot.repeat,
         run_id: s.slot.run_id.clone(),
         branch_id: s.slot.branch_id.clone(),
+        result_branch_id: s.result_branch_id.clone(),
+        forks: s.forks.clone(),
         status: row_status(s),
         error: s.slot.error.clone(),
         outcome: s.outcome.clone(),

@@ -83,7 +83,7 @@ pub struct Connector {
     /// An MCP server URL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mcp: Option<String>,
-    /// An OpenAPI spec file in the world's data folder.
+    /// An OpenAPI JSON URL for discovery, or a spec file in the world's data folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub openapi: Option<String>,
     /// Where the credential comes from.

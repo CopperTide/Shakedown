@@ -560,14 +560,16 @@ class Branch:
         team: TeamLike = None,
         add: Optional[Sequence[Any]] = None,
         remove: Optional[Sequence[str]] = None,
+        max_cost_usd: Optional[float] = None,
     ) -> "Branch":
         """A new branch from just before step ``at_seq``, with ``changes`` to agents
         (``{agent id: Change(...)}``) or, for an external run, another ``team``. The world is
         restored ``exact`` or ``approximate``; a part that can't be is refused (:class:`Conflict`).
         ``restore="none"`` (evaluation only) leaves the world as this branch ended. ``add`` (scenario
         options, as a run's ``scenario`` takes them) and ``remove`` (ids of disruptions armed before
-        ``at_seq``) change the scheduled disruptions from the fork point on.
-        The fork may start earlier than asked (``fork_info.moved_from``/``reason``). A fork of an
+        ``at_seq``) change the scheduled disruptions from the fork point on. ``max_cost_usd`` (a
+        positive number) is the fork's own spend limit, on its spend from the fork point; absent, it
+        keeps this branch's. The fork may start earlier than asked (``fork_info.moved_from``/``reason``). A fork of an
         external run stays live: its ``agents`` hold each agent's endpoints and ``history``."""
         body: dict[str, Any] = {"at_seq": at_seq, "restore": restore}
         if changes:
@@ -579,6 +581,8 @@ class Branch:
         disruptions = as_disruption_change(add, remove)
         if disruptions:
             body["disruptions"] = disruptions
+        if max_cost_usd is not None:
+            body["max_cost_usd"] = max_cost_usd
         ans = self.shakedown.post(f"/api/branches/{self.id}/fork", body)
         info = ForkInfo(ans["start_seq"], ans.get("moved_from"), ans.get("reason"))
         b = Branch(self.shakedown, ans["branch_id"], self.run_id, task_id=self.task_id, fork=info)
@@ -675,15 +679,19 @@ class Rewind:
         team: TeamLike = None,
         agents: Union[str, Sequence[str], None] = None,
         restore: str = "exact",
+        max_cost_usd: Optional[float] = None,
     ) -> Branch:
         """A new branch from here (:meth:`Branch.fork`). ``model`` and ``prompt`` change every agent
         of the branch's team, or only the ``agents`` named (an id or a list of ids); ``team`` is
-        another team (external runs). With nothing given it runs forward unchanged."""
+        another team (external runs); ``max_cost_usd`` is the fork's own spend limit. With nothing
+        given it runs forward unchanged."""
         changes = None
         if model is not None or prompt is not None:
             change = Change(prompt=prompt, model=model)
             changes = {a: change for a in self._agents(agents)}
-        return self.branch.fork(self.seq, changes=changes, restore=restore, team=team)
+        return self.branch.fork(
+            self.seq, changes=changes, restore=restore, team=team, max_cost_usd=max_cost_usd
+        )
 
     def _agents(self, named: Union[str, Sequence[str], None]) -> list[str]:
         """The agents a change is for: ``named`` (checked against the team), else the whole team."""

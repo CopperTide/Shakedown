@@ -20,8 +20,9 @@ describe('Build a world', () => {
   it('shows the steps with the done ones ticked and the current one named', () => {
     const html = draw({ step: 'systems' });
     expect(html).toContain('Build a world');
-    expect(html).toMatch(/✓<\/span>\s*Template/);
-    expect(html).toMatch(/✓<\/span>\s*Company/);
+    expect(html).toMatch(/lucide-check[^>]*>.*?<\/svg><\/span>Template/);
+    expect(html).toMatch(/lucide-check[^>]*>.*?<\/svg><\/span>Company/);
+    expect(html).not.toMatch(/lucide-check[^>]*>.*?<\/svg><\/span>Systems/);
     expect(html).toContain('aria-current="step"');
     expect(html).toContain('Step 3 of 6 · Systems');
   });
@@ -46,7 +47,7 @@ describe('Build a world', () => {
     expect(html).toContain('Developers');
     expect(html).toMatch(/aria-label="Developers"[^>]*value="8"|value="8"[^>]*aria-label="Developers"/);
     expect(html).toContain('value="Ada Example"');
-    expect(html).toContain('+ Add person');
+    expect(html).toContain('Add person');
   });
   it('events: a checkbox, its label (its description filled in on hovering it), Trap or Event, its params inline, and only those its systems allow', () => {
     const html = draw({ step: 'events' });
@@ -60,7 +61,8 @@ describe('Build a world', () => {
   });
   it('review names a missing image with its hint and keeps Build world disabled', () => {
     const html = draw({ step: 'review', preview: { ...preview, needs: { images: [{ image: 'toy:1', present: false, hint: 'make toy' }], memory_mb: 90 } } });
-    expect(html).toContain('⚠ toy:1');
+    expect(html).toMatch(/lucide-triangle-alert[^>]*>.*?<\/svg>toy:1/);
+    expect(html).toContain('missing');
     expect(html).toContain('make toy');
     expect(html).toMatch(/disabled=""[^>]*>Build world</);
   });
@@ -74,18 +76,18 @@ describe('Build a world', () => {
   });
   it('preparing shows the world, the time so far and a bar', () => {
     const html = renderToStaticMarkup(<BuildingView world={{ ...built, elapsed_ms: 23_000 }} onRun={noop} onExperiment={noop} onRetry={noop} />);
-    expect(html).toContain('◐ Preparing · 23 s');
+    expect(html).toMatch(/lucide-loader-circle[^>]*>.*?<\/svg>Preparing · 23 s/);
     expect(html).toContain('animate-slide');
   });
   it('a ready world offers Run and New experiment', () => {
     const html = renderToStaticMarkup(<BuildingView world={{ ...built, state: 'ready', elapsed_ms: 38_000 }} onRun={noop} onExperiment={noop} onRetry={noop} />);
-    expect(html).toContain('✓ Ready');
+    expect(html).toMatch(/lucide-check[^>]*>.*?<\/svg>Ready/);
     expect(html).toContain('38 s');
     expect(html).toContain('New experiment');
   });
   it('a failed world says why and offers Try again', () => {
     const html = renderToStaticMarkup(<BuildingView world={{ ...built, state: 'failed', error: 'the roster refused its config' }} onRun={noop} onExperiment={noop} onRetry={noop} />);
-    expect(html).toContain('✕ Failed');
+    expect(html).toMatch(/lucide-x[^>]*>.*?<\/svg>Failed/);
     expect(html).toContain('the roster refused its config');
     expect(html).toContain('Try again');
   });

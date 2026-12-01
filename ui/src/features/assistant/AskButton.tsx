@@ -15,7 +15,7 @@ export default function AskButton() {
   const needsYou = useAssistant((s) => waitingIn(s) !== null || s.away.some((a) => a.waiting)) && !open;
   return (
     <Button {...SURFACE} onClick={togglePanel} aria-expanded={open} title={needsYou ? 'The assistant needs your decision (⌘J)' : 'Ask the assistant (⌘J)'}>
-      <Sparkles className={cn('text-copper', busy && !open && 'motion-safe:animate-pulse')} />Ask
+      <Sparkles className={cn(busy && !open && 'motion-safe:animate-pulse')} />Ask
       {needsYou && <Tag tone="warn">Needs you</Tag>}
     </Button>
   );

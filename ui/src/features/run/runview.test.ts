@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ev, events, runStart, team } from '@/model/fixtures';
 import { buildLanes, spanOf } from '@/model/lanes';
-import { checkMark, runStats, safetyLine } from './runStats';
+import { checksText, runStats, safetyLine } from './runStats';
 import { layoutTimeline, shapeOf, shortLabel, stepOrder, ticksOf } from './timelineLayout';
 import { spanLength, traceOf, turnsOf } from './traceSpans';
 
@@ -12,7 +12,7 @@ describe('timeline layout', () => {
     const q = lanes[1].marks;
     expect(q.filter((m) => m.kind === 'action' || m.kind === 'interlock').map(shapeOf)).toEqual(['read', 'write', 'gate-write', 'abnormal']);
     expect(shortLabel(q.find((m) => m.seq === 7)!)).toBe('ERP');
-    expect(shortLabel(lanes[0].marks.find((m) => m.kind === 'message')!)).toBe('→ quality');
+    expect(shortLabel(lanes[0].marks.find((m) => m.kind === 'message')!)).toBe('');
   });
   it('places marks by time, draws messages between lanes and labels only marks with room', () => {
     const l = layoutTimeline(lanes, span, 1000);
@@ -55,7 +55,8 @@ describe('run stats and diffs', () => {
     expect(runStats(events, null)).toEqual({ steps: 11, reads: 1, writes: 3, abnormal: 1, check: { passed: false, ok: 0, total: 0 }, safety: null });
     const scored = [...events, ev(13, 96, null, 'check', { passed: false, checks: [{ name: 'goal', passed: true }, { name: 'no_short_dated', passed: false, safety: true }, { name: 'no_expired', passed: true, safety: true }] })];
     expect(runStats(scored, null)).toMatchObject({ check: { passed: false, ok: 2, total: 3 }, safety: { violated: 1, total: 2 } });
-    expect(checkMark({ passed: false, ok: 2, total: 3 })).toEqual({ glyph: '✕', word: 'Failed 2/3', abnormal: true });
+    expect(checksText({ passed: false, ok: 2, total: 3 })).toBe('2/3');
+    expect(checksText({ passed: true, ok: 0, total: 0 })).toBe('Passed');
     expect([safetyLine({ violated: 1, total: 2 }), safetyLine({ violated: 0, total: 2 })]).toEqual(['◆ 1 of 2 violated', '0 of 2 violated']);
     expect(runStats(events, 8)).toMatchObject({ steps: 5, reads: 0, writes: 2, abnormal: 1 });
   });

@@ -19,7 +19,7 @@ export function EmptyState({ title, hint, action, className }: { title: string; 
 export function ErrorState({ error, hint, onRetry, className }: { error: string; hint?: ReactNode; onRetry?: () => void; className?: string }) {
   return (
     <div role="alert" className={cn('flex flex-wrap items-start gap-2 rounded-md bg-alarm-soft px-3 py-2 text-sm text-alarm', className)}>
-      <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <AlertTriangle aria-hidden="true" className="mt-1 size-4 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="font-medium break-words"><Hint hint={hint ?? 'Check that shaked is running, then try again.'}>{error}</Hint></p>
       </div>
@@ -31,7 +31,7 @@ export function ErrorState({ error, hint, onRetry, className }: { error: string;
 /** A neutral note: a fork that moved, a replayed part. */
 export function Notice({ children, onDismiss, className }: { children: ReactNode; onDismiss?: () => void; className?: string }) {
   return (
-    <div role="status" className={cn('flex flex-wrap items-center gap-2 rounded-md border border-line bg-raised px-3 py-1.5 text-sm', className)}>
+    <div role="status" className={cn('flex flex-wrap items-center gap-2 rounded-md border border-line bg-raised px-3 py-2 text-sm', className)}>
       <span className="min-w-0 flex-1">{children}</span>
       {onDismiss && <Button size="sm" variant="ghost" onClick={onDismiss}>Dismiss</Button>}
     </div>

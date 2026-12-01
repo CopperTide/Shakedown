@@ -5,26 +5,55 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 
 use super::{
-    outcome,
-    report::{self, SlotRun},
-    RunOutcome, Suite, SuiteReport,
+    report::{self, ForkLine, SlotRun},
+    Slot, Suite, SuiteReport,
 };
-use crate::{model::BranchStatus, prices, store::Scoped};
+use crate::{
+    model::{Branch, BranchStatus},
+    prices,
+    result_run::result_of,
+    store::Scoped,
+};
 
-/// The outcome of the run on `branch` and when it ended; None when the branch is gone.
-async fn ran(
-    store: Scoped<'_>,
-    branch: &str,
-    now: DateTime<Utc>,
-) -> Result<Option<(RunOutcome, Option<DateTime<Utc>>)>> {
-    let Some(b) = store.find_branch(branch).await? else {
-        return Ok(None);
-    };
-    let events = store.events(branch).await?;
-    Ok(Some((
-        outcome(&b, &events, prices::table(), now),
-        b.ended_at,
-    )))
+/// The branches of the slot's run, oldest first: none before it has a run or once it is gone.
+async fn run_branches(store: Scoped<'_>, slot: &Slot) -> Result<Vec<Branch>> {
+    Ok(match &slot.run_id {
+        Some(run) => store
+            .run(run)
+            .await?
+            .map(|r| r.branches)
+            .unwrap_or_default(),
+        None => vec![],
+    })
+}
+
+/// What a slot's run came to: every branch of its fork tree with its outcome, and the result
+/// branch's (`crate::result_run`).
+async fn slot_run(store: Scoped<'_>, slot: Slot, now: DateTime<Utc>) -> Result<SlotRun> {
+    let branches = run_branches(store, &slot).await?;
+    let chosen = result_of(&branches).map(|b| b.id.clone());
+    let (mut forks, mut outcome, mut ended_at) = (vec![], None, None);
+    for b in &branches {
+        // Lean: a model call's usage and cost stay, its bodies (most of a long run's record) are left out.
+        let events = store.events_lean(&b.id).await?;
+        let o = super::outcome(b, &events, prices::table(), now);
+        forks.push(ForkLine::of(
+            &b.id,
+            b.parent_id.as_deref(),
+            b.created_at,
+            &o,
+        ));
+        if chosen.as_deref() == Some(b.id.as_str()) {
+            (outcome, ended_at) = (Some(o), b.ended_at);
+        }
+    }
+    Ok(SlotRun {
+        slot,
+        outcome,
+        ended_at,
+        result_branch_id: chosen,
+        forks,
+    })
 }
 
 /// The suite's report, from its slots and their runs' records.
@@ -32,16 +61,7 @@ pub async fn load(store: Scoped<'_>, suite: Suite) -> Result<SuiteReport> {
     let now = Utc::now();
     let mut runs = vec![];
     for slot in store.slots(&suite.id).await? {
-        let got = match &slot.branch_id {
-            Some(b) => ran(store, b, now).await?,
-            None => None,
-        };
-        let (outcome, ended_at) = got.map_or((None, None), |(o, e)| (Some(o), e));
-        runs.push(SlotRun {
-            slot,
-            outcome,
-            ended_at,
-        });
+        runs.push(slot_run(store, slot, now).await?);
     }
     Ok(report::report(suite, runs))
 }
@@ -57,13 +77,16 @@ pub struct Listed {
     pub passed: usize,
 }
 
-/// The suite's line in the list (branch statuses only, no events read).
+/// The suite's line in the list (each run's result branch status only, no events read).
 pub async fn listed(store: Scoped<'_>, suite: Suite) -> Result<Listed> {
     let slots = store.slots(&suite.id).await?;
     let mut statuses = vec![];
     for s in &slots {
-        let b = match &s.branch_id {
-            Some(id) => store.find_branch(id).await?.map(|b| b.status),
+        let b = match &s.run_id {
+            Some(run) => store
+                .run(run)
+                .await?
+                .and_then(|r| result_of(&r.branches).map(|b| b.status)),
             None => None,
         };
         statuses.push((s, b));

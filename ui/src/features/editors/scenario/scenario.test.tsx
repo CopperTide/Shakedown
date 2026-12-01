@@ -19,7 +19,8 @@ function mockFetch(body: Record<string, unknown> = BODY) {
     if (init?.method === 'PUT') { const sent = JSON.parse(String(init.body)); puts.push(sent); return new Response(JSON.stringify({ kind: 'scenario', id: 'slip', label: 'S', hash: 'h', problems: [], body: sent.body })); }
     if (u.endsWith('/api/project/scenarios/slip')) return new Response(JSON.stringify({ kind: 'scenario', id: 'slip', label: 'S', hash: 'h', problems: [], body }));
     if (u.endsWith('/api/project/experiments')) return new Response(JSON.stringify({ items: EXPERIMENTS }));
-    if (u.endsWith('/api/project/experiments/slip-team/runs')) return new Response(JSON.stringify({ deployments: [{ id: 'd', status: 'finished', created_at: '2026-11-25T00:00:00Z', setups: [{ summary: { ended: 2 } }] }] }));
+    if (u.endsWith('/api/project/experiments/slip-team/runs')) return new Response(JSON.stringify({ deployments: [{ id: 'd', status: 'finished', created_at: '2026-11-25T00:00:00Z', ended_at: '2026-11-25T01:00:00Z', error: null,
+      setups: [{ finished_s: 60, runs: [{ task_id: 't', repeat: 0, run_id: 'r', branch_id: 'b', status: 'passed', error: null, outcome: { status: 'passed', scored: true, checks_passed: 2, checks_total: 2 } }] }] }] }));
     if (/\/api\/project\/experiments\/[^/]+\/runs$/.test(u)) return new Response(JSON.stringify({ deployments: [] }));
     if (u.endsWith('/api/project/worlds')) return new Response(JSON.stringify({ items: [{ id: 'plant', label: 'Plant', problems: [] }] }));
     return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
@@ -67,13 +68,14 @@ describe('scenario editor', () => {
     mockFetch();
     show();
     await section('Experiments \\(2\\)');
-    const card = await screen.findByText('Experiments', { selector: 'h3' });
+    const card = await screen.findByText('Experiments', { selector: 'h2' });
     expect(card).toBeTruthy();
     expect(screen.getByRole('link', { name: /Exp slip-team/ }).getAttribute('href')).toBe('/experiments/file/slip-team');
     expect(screen.getByRole('link', { name: /Exp slip-solo/ }).getAttribute('href')).toBe('/experiments/file/slip-solo');
     expect(screen.queryByRole('link', { name: /Exp rush/ })).toBeNull();
-    expect((await screen.findByTitle(/^2 runs ended/)).textContent).toContain('Has results');
-    expect(screen.getByTitle('Set up, never deployed').textContent).toContain('Not run yet');
+    const team = screen.getByRole('link', { name: /Exp slip-team/ });
+    await waitFor(() => expect(team.textContent).toContain('Done'));
+    expect(screen.getByRole('link', { name: /Exp slip-solo/ }).textContent).toContain('Not run');
   });
 
   it('add_event_after_calls', async () => {

@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { modelPlaceholder, modelProblem, providerOptions, providerState, stateGlyph, stateReason } from '@/model/providers';
 import type { ProviderStatus } from '@/model/types';
 
@@ -48,7 +49,7 @@ export function ModelInput({ listId, provider, value, list, placeholder, onChang
 /** Under the provider and model: why the agent can't run, or where its models come from. */
 export function ModelHint({ provider, model, list }: { provider: string; model: string | null | undefined; list: ProviderStatus[] }) {
   const problem = modelProblem(provider, model, list);
-  if (problem) return <span className="text-xs font-medium text-alarm" role="status">⚠ {problem}</span>;
+  if (problem) return <span className="inline-flex items-center gap-1 text-xs font-medium text-alarm" role="status"><MarkIcon glyph="⚠" className="size-3.5" />{problem}</span>;
   const s = list.find((x) => x.id === provider);
   if (!s) return null;
   const hint = s.models?.length ? `${s.models.length} models listed by ${s.label}; or type any model id.`
@@ -66,15 +67,15 @@ export function ProviderStatusLine({ statuses, loading, error, onCheck }: {
 }) {
   const unchecked = statuses.some((s) => providerState(s) === 'not checked');
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <ul className="flex flex-col gap-1">
         {statuses.map((s) => {
           const st = providerState(s);
           const why = stateReason(s);
           return (
-            <li key={s.id} className="flex flex-wrap items-baseline gap-x-1 text-xs">
-              <span aria-hidden="true" className="w-3 text-center font-mono text-muted">{stateGlyph(st)}</span> <span className="font-medium">{s.label}</span> <span className="text-muted">{st}</span>
-              {why && <span className="text-muted">: <span className="font-mono text-2xs">{why}</span></span>}
+            <li key={s.id} className="flex flex-wrap items-center gap-x-1 text-xs">
+              <MarkIcon glyph={stateGlyph(st)} className="size-3.5 w-3 text-center text-muted" /> <span className="font-medium">{s.label}</span> <span className="text-muted">{st}</span>
+              {why && <span className="text-muted">: <span className="font-mono text-xs">{why}</span></span>}
             </li>
           );
         })}

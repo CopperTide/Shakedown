@@ -1,21 +1,20 @@
 // On a run's page, its experiment's other runs and this run's reruns, folded to one line: go to
-// another run without the experiment page, or tick several and compare them.
+// another run without the experiment page, or tick several and compare them. Shown only when there
+// is another run or a rerun to go to.
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { StatusChip } from '@/components/marks';
 import { Button } from '@/components/ui/button';
-import { Panel } from '@/components/ui/panel';
 import { compareHref } from '@/features/compare/many';
 import RunStrip from '@/features/experiments/RunStrip';
 import { branchTree } from '@/features/runs/tree';
-import { useQuery } from '@/hooks/useQuery';
 import { usePref } from '@/hooks/usePref';
 import { cn } from '@/lib/cn';
 import type { Experiment } from '@/model/experiment';
 import type { Branch, BranchDetail } from '@/model/types';
-import { experimentOfRun, switchOf } from './experimentOf';
-import { taskOf } from './runStats';
+import { switchOf } from './experimentOf';
+import { useRunPlace } from './runCrumbs';
 
 type Picks = { picked: ReadonlySet<string>; toggle: (branchId: string) => void } | null;
 
@@ -38,7 +37,7 @@ function Hop({ e, runId }: { e: Experiment; runId: string }) {
     ? <Button asChild variant="ghost" size="sm" className="size-7 px-0"><Link to={to.href} aria-label={label} title={`${label}: ${to.setup}, run ${to.n}`}>{icon}</Link></Button>
     : <Button variant="ghost" size="sm" className="size-7 px-0" aria-label={label} disabled>{icon}</Button>);
   return (
-    <span className="flex items-center gap-0.5 text-xs text-muted">
+    <span className="flex items-center gap-1 text-xs text-muted">
       {arrow(prev, 'Previous run', <ChevronLeft />)}
       <span className="tabular-nums">{at >= 0 ? `${started[at].setup} · run ${started[at].n} of ${started[at].of}` : `${started.length} runs`}</span>
       {arrow(next, 'Next run', <ChevronRight />)}
@@ -50,7 +49,7 @@ function Setups({ e, runId, picks }: { e: Experiment; runId: string; picks: Pick
   const { columns } = switchOf(e, runId);
   const pick = { current: runId, picked: picks?.picked, onPick: picks ? (c: { branchId: string | null }) => c.branchId && picks.toggle(c.branchId) : undefined };
   return columns.map((c) => (
-    <div key={c.id} className="flex items-center gap-3 px-3 py-1.5">
+    <div key={c.id} className="flex items-center gap-3 px-3 py-2">
       <span className="w-44 shrink-0 truncate text-xs font-medium" title={c.team}>{c.name}</span>
       <RunStrip runs={c.runs} pick={pick} />
     </div>
@@ -60,15 +59,15 @@ function Setups({ e, runId, picks }: { e: Experiment; runId: string; picks: Pick
 /** This run's original and reruns, each a link (a tick box while picking). */
 function Reruns({ runId, branchId, siblings, picks }: { runId: string; branchId: string; siblings: Branch[]; picks: Picks }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
       <span className="w-44 shrink-0 text-xs font-medium">Reruns</span>
       {branchTree(siblings).map(({ branch: b, depth }) => {
         const name = depth ? `↳ ${b.fork_note ?? 'Rerun'}` : 'Original';
         const ticked = !!picks?.picked.has(b.id);
-        const look = cn('flex max-w-56 items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs', b.id === branchId ? 'border-fg' : 'border-line', ticked && 'border-accent bg-accent-soft');
+        const look = cn('flex max-w-56 items-center gap-2 rounded-md border px-2 py-1 text-xs', b.id === branchId ? 'border-fg' : 'border-line', ticked && 'border-accent bg-accent-soft');
         return picks
-          ? <button key={b.id} type="button" aria-pressed={ticked} onClick={() => picks.toggle(b.id)} className={look}><span className="truncate">{name}</span><StatusChip status={b.status} /></button>
-          : <Link key={b.id} to={`/runs/${runId}/${b.id}`} className={look}><span className="truncate">{name}</span><StatusChip status={b.status} /></Link>;
+          ? <button key={b.id} type="button" aria-pressed={ticked} onClick={() => picks.toggle(b.id)} className={look}><span className="truncate">{name}</span><StatusChip of={b} /></button>
+          : <Link key={b.id} to={`/runs/${runId}/${b.id}`} className={look}><span className="truncate">{name}</span><StatusChip of={b} /></Link>;
       })}
     </div>
   );
@@ -86,14 +85,14 @@ function PickBar({ p }: { p: ReturnType<typeof usePicks> }) {
   );
 }
 
-/** The folded line: open or fold, the experiment and the run's place in it, its results, and picking. */
+/** The folded line: open or fold, the run's place among the experiment's runs, and picking. The experiment is the breadcrumb. */
 function Head({ e, runId, open, setOpen, p }: { e: Experiment | null; runId: string; open: boolean; setOpen: (o: boolean) => void; p: ReturnType<typeof usePicks> }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1">
-      <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? <ChevronUp /> : <ChevronDown />}{e ? <>Experiment · <span className="font-semibold text-fg">{e.name}</span></> : 'Reruns'}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
+      <Button variant="ghost" size="sm" aria-expanded={open} aria-label={open ? 'Fold' : 'Runs and reruns'} onClick={() => setOpen(!open)}>
+        {open ? <ChevronUp /> : <ChevronDown />}{e ? 'Runs' : 'Reruns'}
       </Button>
-      {e && <><Hop e={e} runId={runId} /><Link to={`/experiments/${e.id}`} className="text-xs text-accent hover:underline">Results</Link></>}
+      {e && <Hop e={e} runId={runId} />}
       <span className="ml-auto">{open && <PickBar p={p} />}</span>
     </div>
   );
@@ -103,12 +102,13 @@ function Head({ e, runId, open, setOpen, p }: { e: Experiment | null; runId: str
 export default function RunSwitcher({ runId, detail, siblings }: { runId: string; detail: BranchDetail; siblings: Branch[] }) {
   const [open, setOpen] = usePref('shakedown.run.switcher', false);
   const p = usePicks(detail.id);
-  const e = useQuery(`run-experiment:${runId}`, () => experimentOfRun(runId, taskOf(detail.events) || null, detail.created_at)).data ?? null;
+  const e = useRunPlace(runId)?.experiment ?? null;
   const reruns = siblings.length > 1;
-  if (!e && !reruns) return null;
+  const hops = !!e && switchOf(e, runId).started.length > 1;
+  if (!hops && !reruns) return null;
   const picks: Picks = p.picking ? { picked: p.picked, toggle: p.toggle } : null;
   return (
-    <Panel className="mb-3">
+    <section aria-label="Runs and reruns" className="border-b border-line">
       <Head e={e} runId={runId} open={open} setOpen={setOpen} p={p} />
       {open && (
         <div className="border-t border-line py-1">
@@ -116,6 +116,6 @@ export default function RunSwitcher({ runId, detail, siblings }: { runId: string
           {reruns && <Reruns runId={runId} branchId={detail.id} siblings={siblings} picks={picks} />}
         </div>
       )}
-    </Panel>
+    </section>
   );
 }

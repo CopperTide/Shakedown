@@ -10,7 +10,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 function Bar({ c, rate, range }: { c: Column; rate: number; range: [number, number] }) {
   return (
     <Tooltip content={`${c.passed} of ${c.scored} passed\n95% range: ${pct(range[0])} to ${pct(range[1])}`}>
-      <div className="flex flex-col gap-1.5" aria-label={`Pass rate ${pct(rate)}, 95% range ${pct(range[0])} to ${pct(range[1])}`}>
+      <div className="flex flex-col gap-2" aria-label={`Pass rate ${pct(rate)}, 95% range ${pct(range[0])} to ${pct(range[1])}`}>
         <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-line">
           <span className="h-full bg-ok" style={{ width: pct(rate) }} />
           <span className="h-full bg-alarm" style={{ width: pct(1 - rate) }} />
@@ -30,7 +30,7 @@ export default function PassRate({ c }: { c: Column }) {
   if (c.rate == null || !c.range) {
     return (
       <div className="flex flex-col gap-3">
-        <span className="text-3xl font-semibold tracking-tight text-faint">–</span>
+        <span className="text-display font-semibold tracking-tight text-faint">–</span>
         <div className="h-2.5 w-full rounded-full bg-line" />
         <span className="text-xs text-muted">{c.runs.some((r) => r.state === 'running') ? 'Running' : c.runs.some((r) => r.state === 'queued') ? 'Queued' : 'Not scored yet'}</span>
       </div>
@@ -39,7 +39,7 @@ export default function PassRate({ c }: { c: Column }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-semibold tracking-tight tabular-nums">{pct(c.rate)}</span>
+        <span className="text-display font-semibold tracking-tight tabular-nums">{pct(c.rate)}</span>
         <span className="text-sm text-muted">{c.passed} of {c.scored} passed</span>
       </div>
       <Bar c={c} rate={c.rate} range={c.range} />

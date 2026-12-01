@@ -12,8 +12,8 @@ export default memo(function Thinking({ item, live }: { item: ThinkingItem; live
   return (
     <div className="min-w-0">
       <Disclosure open={open} onToggle={toggle} title={live ? 'Thinking…' : 'Thought about it'}
-        icon={<Brain aria-hidden="true" className={cn('size-3.5 shrink-0', live ? 'text-copper motion-safe:animate-pulse' : 'text-faint')} />} />
-      {open && <Markdown text={item.text} appLinks className="my-1 ml-1.5 border-l border-line pl-3.5 text-xs text-muted" />}
+        icon={<Brain aria-hidden="true" className={cn('size-4 shrink-0', live ? 'text-copper motion-safe:animate-pulse' : 'text-faint')} />} />
+      {open && <Markdown text={item.text} appLinks className="my-1 ml-2 border-l border-line pl-4 text-xs text-muted" />}
     </div>
   );
 });

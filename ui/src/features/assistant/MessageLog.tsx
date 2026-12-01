@@ -34,7 +34,7 @@ function Working() {
   if (!busy || (waiting && !stopping)) return null;
   return (
     <p className="flex items-center gap-2 text-xs text-faint">
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-copper motion-safe:animate-pulse" />{stopping ? 'Stopping…' : 'Working…'}
+      <span aria-hidden="true" className="size-2 rounded-full bg-copper motion-safe:animate-pulse" />{stopping ? 'Stopping…' : 'Working…'}
     </p>
   );
 }
@@ -94,7 +94,7 @@ export default function MessageLog() {
     <div className="relative min-h-0 flex-1">
       <div ref={boxRef} role="log" aria-live="off" aria-label="Conversation" tabIndex={0} onScroll={onScroll} onClickCapture={onClick}
         className="h-full overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 -outline-offset-2">
-        <div ref={contentRef} className="flex min-h-full min-w-0 flex-col gap-2.5 [&>*]:min-w-0 [&>*]:shrink-0">
+        <div ref={contentRef} className="flex min-h-full min-w-0 flex-col gap-3 [&>*]:min-w-0 [&>*]:shrink-0">
           <Opened.Provider value={opened.current}>
             {loading && <LoadingState label="Loading the conversation…" className="p-0" />}
             {!loading && isEmpty && !sending && <Welcome />}

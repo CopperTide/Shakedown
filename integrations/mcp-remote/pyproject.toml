@@ -1,0 +1,16 @@
+[project]
+name = "shakedown-mcp-remote"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["shakedown-part", "httpx>=0.28,<0.29", "jsonschema>=4.18"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+shakedown-part = { path = "../../kits/python", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["live: requires an external service"]

@@ -98,7 +98,7 @@ describe('the builder page, used', () => {
     const user = await open();
     await forward(user, 5);
     await forward(user, 1, 'Build world');
-    expect(await screen.findByText('⚠ The name is taken')).toBeTruthy();
+    expect(await screen.findByText('The name is taken')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.queryByText(/The name is taken/)).toBeNull();
   });
@@ -111,7 +111,7 @@ describe('the builder page, used', () => {
     await forward(user, 5);
     await forward(user, 1, 'Build world');
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText(/✓ Ready/)).toBeTruthy();
+    expect(await screen.findByText(/Ready ·/)).toBeTruthy();
     expect(api.prepareWorld).toHaveBeenCalledWith(built.name);
   });
 });

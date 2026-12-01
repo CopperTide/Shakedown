@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { lastDelete, restoreDeleted } from '@/api/project';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Section } from '@/components/ui/card';
 import { ErrorState } from '@/components/ui/state';
 import { useQuery } from '@/hooks/useQuery';
 import { projectChanged } from '@/hooks/useProjectItems';
@@ -20,18 +20,18 @@ export default function LastDelete() {
   return (
     <>
       {q.error && <ErrorState error={q.error} onRetry={q.reload} />}
-      <Card title="Last delete" hint="Deletes move files to the project's trash, .shakedown/trash/. The last 20 deletes, and every delete of the last 30 days, are kept.">
+      <Section title="Last delete" hint="Deletes move files to the project's trash, .shakedown/trash/. The last 20 deletes, and every delete of the last 30 days, are kept.">
         {last
           ? (
-            <div className="grid gap-2 px-[18px] py-3 text-sm">
+            <div className="grid gap-2 text-sm">
               <p><span className="font-medium">{last.label}</span> <span className="text-muted">· {last.files.length} file{last.files.length === 1 ? '' : 's'}</span></p>
-              <ul className="font-mono text-2xs text-faint">{last.files.map((f) => <li key={f}>{f}</li>)}</ul>
+              <ul className="font-mono text-xs text-faint">{last.files.map((f) => <li key={f}>{f}</li>)}</ul>
               {error && <p role="alert" className="text-alarm">{error}</p>}
               <div><Button onClick={() => undo(last.trash, last.label)}><RotateCcw />Undo last delete</Button></div>
             </div>
           )
-          : q.data === null && <p className="px-[18px] py-3 text-sm text-faint">Nothing to undo.</p>}
-      </Card>
+          : q.data === null && <p className="text-sm text-muted">Nothing to undo.</p>}
+      </Section>
     </>
   );
 }

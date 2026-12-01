@@ -9,6 +9,7 @@ import { Panel } from '@/components/ui/panel';
 import { SidePanel } from '@/components/ui/side-panel';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusMark } from '@/components/ui/status';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RunReview } from '@/features/review/RunReview';
 import ActionTimeline from '@/features/run/ActionTimeline';
 import { type Flow, clockText, flowMark, flowOf, isLive, pausesOf } from '@/features/run/flow';
@@ -31,17 +32,19 @@ import { useNow } from '@/hooks/useNow';
 import { useOnScreen } from '@/hooks/useOnScreen';
 import { cn } from '@/lib/cn';
 import type { BranchDetail, Event } from '@/model/types';
+import { MarkIcon } from '@/components/ui/mark-icon';
 
 type Main = 'timeline' | 'twin';
 
-/** Timeline or Digital Twin: two quiet words, the one on screen in the foreground. */
+/** Timeline or Digital Twin: two views of the run, so tabs, the one on screen underlined. */
 function MainSwitch({ main, setMain }: { main: Main; setMain: (m: Main) => void }) {
-  const cls = (on: boolean) => cn('px-1 py-1 text-sm', on ? 'font-medium text-fg' : 'text-muted hover:text-fg');
   return (
-    <div className="ml-auto flex gap-3" role="group" aria-label="What to show">
-      <button type="button" className={cls(main === 'timeline')} aria-pressed={main === 'timeline'} onClick={() => setMain('timeline')}>Timeline</button>
-      <button type="button" className={cls(main === 'twin')} aria-pressed={main === 'twin'} onClick={() => setMain('twin')}>Digital Twin</button>
-    </div>
+    <Tabs value={main} onValueChange={(v) => setMain(v as Main)} className="ml-auto">
+      <TabsList aria-label="What to show" className="shadow-none">
+        <TabsTrigger value="timeline">Timeline</TabsTrigger>
+        <TabsTrigger value="twin">Digital Twin</TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -74,9 +77,9 @@ function ResultLine({ r, details, menu }: { r: Result; details: string; menu: Re
   const failed = r.flow === 'failed' || r.flow === 'error';
   return (
     <div role="status" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-      <span className={cn('flex items-center gap-1.5 text-base font-semibold', m.abnormal && 'text-alarm')}><span aria-hidden="true" className="font-mono">{m.glyph}</span><Hint hint={failed ? undefined : r.why}>{r.title}</Hint></span>
+      <span className={cn('flex items-center gap-2 text-sm font-semibold', m.abnormal && 'text-alarm')}><MarkIcon glyph={m.glyph} /><Hint hint={failed ? undefined : r.why}>{r.title}</Hint></span>
       {failed && <span className="min-w-0 text-sm">{r.why}</span>}
-      <span className="flex gap-1.5">
+      <span className="flex gap-2">
         <Button asChild title="Everything about this run: event log, trace, figures"><Link to={details}><ListTree />Details</Link></Button>
         {menu}
       </span>
@@ -103,7 +106,7 @@ function Restoring({ line }: { line: string }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-24 text-center" title="Every system starts from the same saved state, so each step can be replayed later. This takes a minute or so.">
       <span className="relative block h-1 w-48 overflow-hidden rounded-full bg-sunken"><span className="absolute inset-y-0 w-1/3 animate-slide rounded-full bg-line-strong" /></span>
-      <p className="text-base font-medium">{line}</p>
+      <p className="text-sm font-medium">{line}</p>
     </div>
   );
 }
