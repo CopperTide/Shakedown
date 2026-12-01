@@ -141,10 +141,9 @@ An `Operation` (`src/ops/mod.rs`) has a name (`<area>.<verb>`), area, summary, `
 `schemars`) and a handler. `OpCtx` carries the caller's project, the running shaked when there is one, and
 the caller. Over stdio there is no shaked, and an operation that needs one answers 409.
 
-Edits follow the project's `EditPolicy`. With `diff_first`, every operation taking `confirm` (a put,
-`project.update`, `project.import`, `project.restore`, `worlds.rename_group`, a cascading delete) answers
-`{proposed: true, …}` and writes nothing until it is sent again with `confirm: true` (`ops::diff_first`); a
-restore's proposal carries the `trash` it is pinned to, and the assistant runs what was agreed to with it. Deletes go
+Every operation taking `confirm` (a put, `project.update`, `project.import`, `project.restore`,
+`worlds.rename_group`, a cascading delete) answers `{proposed: true, …}` and writes nothing until it is sent
+again with `confirm: true` (`ops::diff_first`); a restore's proposal carries the `trash` it is pinned to, and the assistant runs what was agreed to with it. Deletes go
 through `Project::delete` (`core/crates/project/src/dependents.rs`: one reference walk, a plan checked before
 any change, leaves first) and the trash (`trash.rs`); see [concepts](../concepts.md#project-files).
 
@@ -236,7 +235,7 @@ sequenceDiagram
 | Every `/api` route is authorized before its handler: engine check first, then the layer. NotFound is 404, Forbidden 403. | `src/api/routes.rs`, `authorize_route`. `src/api/error.rs`, `authorize` |
 | The route table matches the routers. | `tests/routes.rs` |
 | An operation is defined once. Its route, route row, MCP tool and assistant tool all come from that definition, and MCP over HTTP passes the route's own check. | `src/ops/mod.rs`, `src/ops/http.rs`, `src/ops/mcp.rs`, `allowed`. `tests/routes.rs`, `every_op_has_a_route_row` |
-| The assistant never spends or deletes without the person's yes. It edits without one only where the project says `apply_then_tell` and the edit can be previewed. | `src/assistant/tools/catalog.rs`, `needs`; `src/assistant/turn.rs`, `one` |
+| The assistant never edits, spends or deletes without the person's yes. | `src/assistant/tools/catalog.rs`, `needs`; `src/assistant/turn.rs`, `one` |
 | No run, fork or slot starts while a cleanup holds the lock. | `src/api/extract.rs`, `StartPermit`. `src/suite/slots.rs`, `permit` |
 | A 500's text never reaches a caller where the layer serves others. | `src/app/http.rs`, `hide_internal_errors` |
 | Answers about project items carry ids and names, never paths. | `src/ops/view.rs` |

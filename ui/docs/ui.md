@@ -50,7 +50,8 @@ Stopped, else Failed (`combine`, `features/experiments/summary.ts`).
   every page it holds, Runtimes and Connect an agent included. While experiments run, a copper count beside
   **Experiments** (`useRunning.ts`, `GET /api/experiments` every 15 s).
 - **Settings** (`features/settings/SettingsPage.tsx`): tabs **Connections & models** (`/settings/models`), **Project
-  settings** (`/settings/project`) and **Advanced** (`/settings/advanced`, `AdvancedPage.tsx`): one link each to
+  settings** (`/settings/project`: the name, the assistant's model, Use from an agent and Deleted files; there is no
+  permissions choice, since the assistant always asks first) and **Advanced** (`/settings/advanced`, `AdvancedPage.tsx`): one link each to
   Runtimes, Observability (`/settings/observability`), API tokens (`/settings/tokens`) and Connect an agent; the
   Advanced tab stays marked on the two that live under `/settings`.
 - **Get started** (`/get-started`, `features/onboarding/`): setup is two steps, both done on this page: **Your

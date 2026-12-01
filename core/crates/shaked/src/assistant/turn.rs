@@ -248,9 +248,9 @@ impl Turn {
     /// the brief if the model doesn't have it as it is now, and the skill the plan loads.
     async fn put(&self, tools: &Toolbox, prepared: &Prepared<'_>, question: &str) {
         // A blind evaluation hides what the project's items say about the run.
-        let brief = match self.options.brief && !self.options.blind {
-            true => Some(brief::of(tools, prepared.kit).await),
-            false => None,
+        let brief = match self.options.blind {
+            false => Some(brief::of(tools, prepared.kit).await),
+            true => None,
         };
         let brief = brief.filter(|b| self.session.brief_is_new(b));
         let project = self.state.project_for(&self.caller).current().await;
@@ -523,7 +523,7 @@ impl Turn {
     fn may_hand_over(&self, tier: Tier) -> bool {
         let options = &self.options;
         let picked = options.routing == Routing::Question && options.tier.is_none();
-        options.escalate && picked && tier == Tier::Fast
+        picked && tier == Tier::Fast
     }
 
     /// True when the router picks the tier before every call.

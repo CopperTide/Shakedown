@@ -97,6 +97,137 @@ Each changes one thing about the default (`full`).
 | `no_screen`, `named_run` | The question without the open run; the same, but naming the run in the question. |
 | `one_prompt` | Baseline without an agent: Opus 5.5 gets the overview and all steps in one prompt, with what a blind conversation can't read filtered out. It can't look at what a system really held. It must always name a step; the assistant may say that it can't tell. |
 
+## Options
+
+The configurations are options of a conversation (`POST /api/assistant/sessions`, `assistant/options.rs`).
+They are evaluation settings, not product settings: the app has no control for them, and people always get the
+defaults. Each turns one part off, or for the last two on, so that its worth can be measured.
+
+| Option | Default | What else it can be |
+|---|---|---|
+| `routing` | `question` | `off`: the main tier answers and nothing is read first. `step`: the router picks again before every model call; each model has its own cache, so a switch starts cold, and a Claude model on its own API is switched to only when the loop ends. |
+| `fast_router` | `false` | `true`: the fastest tier routes, also when there are models made for routing. |
+| `cache` | `true` | `false`: no cache marks, and subagents start at once. |
+| `notes` | `helpers` | `truncate`: a long run's start and end. `off`: no notes; the model pages through the steps. |
+| `tier` | none | `fast`, `main` or `deep`: that tier for every call. It never hands over. |
+| `blind` | `false` | `true`: no planted disruptions, forks, project brief or MCP tools, and only the first 12 core operations. |
+| `full_looks` | `false` | `true`: every look at a page is sent whole. |
+| `core` | `true` | `false`: only the first 12 core operations are tools of their own. |
+| `delegate` | `true` | `false`: no `delegate` tool, and the instructions don't mention subagents. |
+| `warm` | `true` | `false`: subagents that share a prompt start all at once. |
+| `step_checks` | `false` | `true`: a decision model checks the steps of a failed run (below). |
+| `decide_skill` | `false` | `true`: a decision model chooses the skill, beside the router (below). |
+
+`brief` and `escalate` are retired: the project brief is always sent (unless `blind`), and a struggling fast tier
+always hands over. A conversation saved with them still opens.
+
+## Decision models (`step_checks`, `decide_skill`)
+
+A decision model answers fixed questions about a state with probabilities. It writes no text. The assistant can
+use one, Jev 1.14 (`typesafe/jev-1.14`, $0.042 per million input tokens, output free), for two things. **Both are
+off, and both are experimental.** They are options of a conversation (`POST /api/assistant/sessions`), and the app
+has no switch for them:
+
+| Option | What it does |
+|---|---|
+| `step_checks` | When `read_run` reads a run that failed its check, Jev answers questions about each step of its agents. |
+| `decide_skill` | Jev chooses the skill for a question, at the same time as the router. |
+
+**Where the data goes.** Every call goes to OpenRouter (`alpha/decisions`, under your OpenRouter base URL without
+its `/v1`), and from there to the host that serves Jev. It uses your own OpenRouter key, and asks only for hosts
+that don't keep or train on what they get (`data_collection: deny`). Without that key, nothing is sent.
+
+- **`step_checks` sends content of the run:** the task's ticket, what the agents did, thought and said, the
+  systems' answers, and the failed check. **This is new if you use Claude directly:** until you turn it on, a
+  run's content goes only to Anthropic, unless the backup on OpenRouter takes over. (The router there gets the
+  question, the screen, which can show a selected step, and the last answer. With `routing: step` it also gets
+  the last results.) These parts of the record are left out: the prompts the agents were set up with, the
+  scenario, a task's setup calls, world events that are or name a disruption, and rows that a package keeps for
+  itself. What an agent or a system itself said stays in, even if it repeats one of these.
+- **`decide_skill` sends the router's input:** the question, the text of the screen, the last answer and the
+  skills' descriptions. With a router on OpenRouter, they now also go to Jev's host. With `fast_router: true`, the
+  fastest tier routes (Claude's own Haiku, when you use Claude directly), so this sends them to OpenRouter, where
+  nothing of the question went before.
+
+**Step checks.** Fixed questions (`decide/checks.rs`) ask whether a decision is supported by what its agent had
+seen, whether a step contradicts an earlier result, whether a system's answer conflicts with another answer or the
+check, and whether a handover is wrong or incomplete.
+
+- **What Jev reads:** the task first, then each step with at most 2,000 characters, then the failed check. A step
+  is named by its record number (`s17`), so hints point to real steps.
+- **What the assistant reads:** the run, as without the option, then a block of at most 5 lines. It names up to
+  three steps, what stood out at each and how likely that is. It also says how many steps were checked and names
+  those that weren't. It tells the assistant that these are guesses, not evidence, and that they can be wrong or
+  miss the cause. The assistant must read the steps before it names one. The block hides no step: the whole run
+  is read as without it. A subagent gets the block too, after its 10,000 bytes of the result.
+- **Order:** steps at 0.5 or more come first, in the order of the run. The rest follow, the most likely first.
+- **What you see:** the line of the tool call, such as "Read every step. Jev checked 31 steps". Other forms are
+  "Jev checked 8 of 31 steps", "Jev checked 31 steps earlier" and "Jev couldn't check the steps".
+- **Long runs:** a call has at most 64 questions (a host refused 65), and a state at most 400,000 bytes. That is
+  100,000 tokens at 4 bytes a token, and more for denser text. A longer run is
+  read in windows that overlap by a quarter. Each window starts with the task and ends with the failed check. A
+  step is asked about once, in the window with the most steps before it.
+- **Limits:** a run gets at most 16 calls, four at a time. That is 1,024 questions, or about 500 steps, starting
+  with the first. Steps after that are named as not checked, and so are those whose call failed. Each call may
+  take 10 seconds. The checks run while the run is read, and end at most 3 seconds after that. Making a long
+  run's calls takes a while (259 ms for 5,000 steps on a debug build), so it is done on a thread of its own and
+  the read never waits for it.
+- **Cost:** at that price, one call can't cost more than $0.011, since Jev reads at most 262,144 tokens, so one `read_run` can't
+  cost more than $0.18.
+- **Kept:** answers are kept like notes, in the database and only where the assistant runs. Their key is a hash
+  of the state, the questions, the model, the hosts allowed, a version, the base URL they came from and the dated
+  version of the model that gave them (`typesafe/jev-1.14-20261014`). They are used again only for exactly the
+  same state at the same base, and only while that version is the latest that answered there since shaked
+  started: once a newer one answers, older answers are no longer used, and before any answered, none are. A fork
+  is a run of its own. In a blind conversation the state has only what that conversation
+  can read (a long ticket is cut later than in the overview), and forks can't be read there at all.
+
+**The skill.** One fixed question (`decide/skill.rs`) offers the router's skills in the router's order, and
+`none`. Jev reads what the router reads: the question, the screen and the last answer, cut and made inert in
+the same way. Its answer decides the skill, also when it is
+`none` or the router failed. If it gives no good answer within 1.5 seconds, the router's choice stands. A `/name`
+at the start of a question always wins, and then nothing is asked. With `routing: off`, nothing is asked either.
+
+**When something goes wrong,** the answer goes on as if there were no decision model. A call is made once and
+never again. The API is alpha, so its answers are read strictly. Each question needs one answer of the right
+kind, with a number from 0 to 1 and only options that were offered, and the answer must come from Jev 1.14.
+Anything else makes the whole call no answer. Each call first holds the most it can cost (a token for each byte,
+at most 262,144), under the same rules as the other helpers. Its reported cost then takes that place, also when
+the answer is refused. A reported cost above that most isn't believed: the call counts at the most, and its
+answer is no answer. A project's skill named `none` in any case can't be told from no skill, so then nothing is
+asked.
+
+**Text in a run or a skill is data.** A step, or the description of a project's skill, may try to steer the
+answers. Answers are only numbers and names that we offered, so the worst result is a wrong hint or a wrong
+skill. They never start an action. No text of a run gets into the block, and a step can't open or close it, nor
+take its place: whatever a tool reads has `<step_checks` made inert, also with the option off or when no block is
+added. A quote from the block is never evidence: quotes are looked up in the recorded steps, so it can't verify a claim.
+The state of a step check doesn't say that its text is data, because its tested sentences stay as they are. The
+state of the skill question does say it.
+
+The page needs no new kind of item. Two items have an optional field, which is left out when nothing is there:
+
+```json
+{"id": 2, "kind": "plan", "tier": "main", "model": "anthropic:claude-sonnet-5-5", "read_first": [],
+ "skill": "improve-team", "skill_by": "openrouter:typesafe/jev-1.14",
+ "router": "openrouter:openai/gpt-oss-120b", "seconds": 0.5}
+{"id": 9, "kind": "end", "end": "done", "usage": {"…": "…"}, "helpers": {"…": "…"},
+ "decisions": {"model": "openrouter:typesafe/jev-1.14", "usage": {"calls": 1, "cost_usd": 0.0003, "…": "…"}},
+ "seconds": 12.1}
+```
+
+With `decide_skill`, `skill_by` is the model that chose the skill, or that none fits: Jev, or the router when Jev
+gave no answer. There is none for a `/name`, or when neither answered. `decisions` is the part of `helpers` that
+went to decision models.
+
+**What is known.** Both options are off and experimental, and the app has no switch for them. The hints were
+measured: with them and without them, the assistant named a right step in 0.90 of its answers (+0.00
+[−0.12, +0.10], on Kimi, 25 cases; [results](decisions/RESULTS4.md)). How well windows work, and
+skills with the router's full input, are untested. A fake server verifies the code in
+`core/crates/shaked/tests/assistant/decide.rs` and `decide/skill.rs`, and unit tests use a real run and its real
+answers. One test checks that with both options off, every request is byte for byte what it was before decision
+models, for a run whose text doesn't hold `<step_checks`. Such text is made inert with the options off too.
+
 ## Long runs: are the notes worth it?
 
 `long_eval.py` asks two questions about seven plant-floor runs (145 to 214 events), each with notes, without

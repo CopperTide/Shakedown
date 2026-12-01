@@ -1,16 +1,16 @@
 //! Deleting items: what uses one (the preview the delete dialog shows), the delete itself, and
 //! undoing a delete from the trash. A delete is refused while anything uses the item unless sent
 //! with `cascade`; a cascade sent with `expect` (what the preview showed) is refused when that has
-//! changed; under "show a diff first" an unconfirmed cascade only answers what it would take. The
-//! deployments of a deleted experiment are unlinked from it, so they list as earlier experiments,
-//! and noted in the delete's trash so undoing it (`restore_ops`) links them again.
+//! changed; an unconfirmed cascade only answers what it would take. The deployments of a deleted
+//! experiment are unlinked from it, so they list as earlier experiments, and noted in the
+//! delete's trash so undoing it (`restore_ops`) links them again.
 
 use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use shakedown_project::format::{EditPolicy, Kind};
+use shakedown_project::format::Kind;
 use shakedown_project::{Expected, Id, Removal};
 
 use crate::store::Scoped;
@@ -131,7 +131,7 @@ fn shown(list: Option<Vec<Shown>>) -> Result<Option<Vec<Expected>>, OpError> {
         .map(Some)
 }
 
-/// Under "show a diff first", what an unconfirmed cascade would take; nothing is written.
+/// What an unconfirmed cascade would take; nothing is written.
 async fn held(
     ctx: &OpCtx<'_>,
     kind: Kind,
@@ -143,7 +143,7 @@ async fn held(
     }
     let project = ctx.project.current().await?;
     let fallout = project.fallout(kind, id);
-    if project.config.permissions.edit != EditPolicy::DiffFirst || fallout.is_empty() {
+    if fallout.is_empty() {
         return Ok(None);
     }
     Ok(Some(

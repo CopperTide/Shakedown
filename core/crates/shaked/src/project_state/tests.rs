@@ -140,7 +140,6 @@ async fn no_project_in_a_database_says_it_is_no_folder() {
         app: None,
         caller: Arc::new(crate::auth::Caller::person()),
         blind: false,
-        preview: false,
         agreed: None,
     };
     let op = crate::ops::find("project.status").unwrap();

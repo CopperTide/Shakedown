@@ -134,15 +134,13 @@ fn a_no_is_no_error_but_many_steps_hand_over() {
     });
 }
 
-/// A tier the options fix never changes, nor does one the router picked above fast, nor any
-/// with `escalate: false`.
+/// A tier the options fix never changes, nor does one the router picked above fast.
 #[test]
 fn a_fixed_or_higher_tier_never_changes() {
     run(async {
         let mut fx = fx("fixed", vec![]).await;
         let cases = [
             (json!({"tier": "fast"}), "fast", FAST),
-            (json!({"escalate": false}), "fast", FAST),
             (json!({}), "main", MAIN),
         ];
         for (n, (options, tier, model)) in cases.into_iter().enumerate() {

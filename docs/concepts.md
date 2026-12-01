@@ -25,7 +25,7 @@ file at the same paths, so the files below and every rule about them are the sam
 
 | Item | File | `format:` | Holds |
 |---|---|---|---|
-| Project | `shakedown.yaml` | `shakedown-project/1` | name, defaults, `permissions` (`edit: diff_first \| apply_then_tell`, `spend`), the assistant's model |
+| Project | `shakedown.yaml` | `shakedown-project/1` | name, defaults, the assistant's model (an older file's `permissions` is read and ignored) |
 | World | `worlds/<id>/world.yaml` | `shakedown-world/3` | `label`, `group` (optional, e.g. the customer it is for), `package` (its runtime), `connectors`, `flows`, `data`, `people`, `observability` |
 | Scenario | `scenarios/<id>.yaml` | `shakedown-scenario/1` | `world`, `task` (the ticket), `preset` (the package's task it plays), `changes`, `events`, `gates`, `checks` |
 | Agent setup | `setups/<id>.yaml` | `shakedown-setup/1` | `team`: `builtin` agents, `claude-code`, `codex`, `http`, `code` or `madl` |

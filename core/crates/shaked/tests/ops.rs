@@ -241,55 +241,55 @@ fn http_errors_keep_their_status() {
     });
 }
 
-fn settings(edit: &str) -> Value {
-    json!({"format": "shakedown-project/1", "name": "Larkspur Ops", "permissions": {"edit": edit, "spend": "always_ask"}})
+fn settings(name: &str) -> Value {
+    json!({"format": "shakedown-project/1", "name": name})
 }
 
 #[test]
 fn update_settings_diff_first() {
     run(async {
         let fx = project_app("ops", "settings").await;
-        let out = call(
-            &fx,
-            "project.update",
-            json!({"body": settings("apply_then_tell")}),
-        )
-        .await
-        .unwrap();
+        let out = call(&fx, "project.update", json!({"body": settings("Renamed")}))
+            .await
+            .unwrap();
         assert_eq!(out["proposed"], true, "{out}");
         assert!(
-            out["diff"]
-                .as_str()
-                .unwrap()
-                .contains("+  edit: apply_then_tell"),
+            out["diff"].as_str().unwrap().contains("+name: Renamed"),
             "{out}"
         );
         let status = call(&fx, "project.status", json!({})).await.unwrap();
-        assert_eq!(status["settings"]["permissions"]["edit"], "diff_first");
+        assert_eq!(status["settings"]["name"], "Larkspur Ops");
     });
 }
 
+/// Settings that still carry the retired `permissions` are taken, and change nothing: an edit
+/// still shows its diff first, and they aren't written back.
 #[test]
-fn apply_then_tell_writes_directly() {
+fn retired_permissions_change_nothing() {
     run(async {
         let fx = project_app("ops", "tell").await;
+        let mut body = settings("Larkspur Ops");
+        body["permissions"] =
+            json!({"edit": "apply_then_tell", "spend": {"under_cap": {"usd_per_day": 5}}});
         call(
             &fx,
             "project.update",
-            json!({"body": settings("apply_then_tell"), "confirm": true}),
+            json!({"body": body, "confirm": true}),
         )
         .await
         .unwrap();
+        let file = std::fs::read_to_string(fx.dir.path().join("shakedown.yaml")).unwrap();
+        assert!(!file.contains("permissions"), "{file}");
         let input = json!({"id": "direct", "body": scenario_body("Direct")});
         let out = call(&fx, "scenarios.put", input).await.unwrap();
-        assert_eq!(out["label"], "Direct", "{out}");
-        assert!(fx.dir.path().join("scenarios/direct.yaml").is_file());
+        assert_eq!(out["proposed"], true, "{out}");
+        assert!(!fx.dir.path().join("scenarios/direct.yaml").exists());
     });
 }
 
 /// `PUT /api/project` as `token`: the status.
 async fn put_settings(fx: &AppFx, token: &str) -> u16 {
-    let body = json!({"body": settings("apply_then_tell"), "confirm": true});
+    let body = json!({"body": settings("Renamed"), "confirm": true});
     let req = fx.http.put(format!("{}/api/project", fx.base));
     let res = req.bearer_auth(token).json(&body).send().await.unwrap();
     res.status().as_u16()

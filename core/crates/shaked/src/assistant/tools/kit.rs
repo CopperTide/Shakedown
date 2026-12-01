@@ -1,8 +1,7 @@
 //! The kit's tools: loading a skill, and saving or deleting the project's own skills, subagents
 //! and memory. Saving and deleting are tools of the chat only, never operations of the registry:
 //! there, any connected program could call them over MCP or HTTP and steer later conversations.
-//! They always ask with a diff, whatever the project's edit setting says, and working out what
-//! to show never writes.
+//! They always ask with a diff, like every edit, and working out what to show never writes.
 
 use serde::Deserialize;
 use serde_json::{json, Value};

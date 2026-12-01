@@ -79,7 +79,7 @@ export interface Item<B = Record<string, unknown>> extends ItemSummary {
   diff?: string;
 }
 
-/** A put that the project's permissions turned into a proposal: nothing was written. */
+/** A put that wasn't confirmed: its diff, and nothing was written. */
 export interface Proposed {
   proposed: true;
   diff: string;
@@ -215,15 +215,11 @@ export type TeamSpec =
 /** An agent setup file's contents (shakedown-setup/1). */
 export interface SetupBody { format: string; label: string; team: TeamSpec }
 
-export type EditPolicy = 'diff_first' | 'apply_then_tell';
-export type SpendPolicy = 'always_ask' | { under_cap: { usd_per_day: number } };
-
-/** `shakedown.yaml`: the project's name, the assistant's model and what agents may do without asking. */
+/** `shakedown.yaml`: the project's name, its defaults and the assistant's model. */
 export interface ProjectSettings {
   format: string;
   name: string;
   defaults?: { world?: string; cost_cap_usd?: number };
-  permissions?: { edit?: EditPolicy; spend?: SpendPolicy };
   assistant?: { model: string; provider?: string };
 }
 

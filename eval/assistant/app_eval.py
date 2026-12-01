@@ -642,7 +642,6 @@ def main():
         print(f"{len(found)} of {len(chosen(a))} tasks have what they need")
         return
     if not a.report:
-        answers.guard()
         ask_all(a, ledger, ready(chosen(a)))
     rows = ledger.rows()
     if not rows:

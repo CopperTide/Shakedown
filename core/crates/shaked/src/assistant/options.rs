@@ -1,7 +1,8 @@
-//! How a conversation is worked on. People use the defaults; the evaluation
-//! (`eval/assistant`) turns one part off at a time to measure what it is worth.
+//! Evaluation settings, not product settings: how a conversation is worked on. People always
+//! get the defaults and the app has no control for these; the evaluation (`eval/assistant`) turns
+//! one part off at a time to measure what it is worth.
 
-use serde::{Deserialize, Serialize};
+use serde::{de::IgnoredAny, Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -22,15 +23,11 @@ pub struct Options {
     /// Offer all the core operations as tools of their own. Off: only the first 12, as before
     /// set-up work had its own.
     pub core: bool,
-    /// Send a brief on the project with a question, when it changed.
-    pub brief: bool,
     /// Offer `delegate`: subagents that only read, each in its own context.
     pub delegate: bool,
     /// Start subagents that share a prompt prefix one after another, so the rest read the
     /// first one's cache entry. Off: all at once.
     pub warm: bool,
-    /// Go on at the main tier when the fast tier struggles with a question.
-    pub escalate: bool,
     /// When a failed run is read, have a decision model check its agents' steps and say where
     /// to look first. The run's steps go to OpenRouter and the model's host.
     #[serde(skip_serializing_if = "is_off")]
@@ -38,6 +35,12 @@ pub struct Options {
     /// Let a decision model choose the skill, beside the router.
     #[serde(skip_serializing_if = "is_off")]
     pub decide_skill: bool,
+    /// Retired: the project brief is always sent and a struggling fast tier always hands over.
+    /// Still read, so a conversation saved with `brief` or `escalate` opens; never saved.
+    #[serde(rename = "brief", skip_serializing)]
+    pub retired_brief: IgnoredAny,
+    #[serde(rename = "escalate", skip_serializing)]
+    pub retired_escalate: IgnoredAny,
 }
 
 /// True for an option that is off. An option added off by default is saved only when on: an
@@ -57,12 +60,12 @@ impl Default for Options {
             blind: false,
             full_looks: false,
             core: true,
-            brief: true,
             delegate: true,
             warm: true,
-            escalate: true,
             step_checks: false,
             decide_skill: false,
+            retired_brief: IgnoredAny,
+            retired_escalate: IgnoredAny,
         }
     }
 }
@@ -139,5 +142,23 @@ mod tests {
         assert_eq!(saved["decide_skill"], true);
         let back: Options = serde_json::from_value(saved).unwrap();
         assert_eq!(back, on);
+    }
+
+    /// A conversation saved with the retired `brief` and `escalate` still opens, as the
+    /// defaults, and they aren't saved again.
+    #[test]
+    fn a_conversation_saved_with_retired_options_opens() {
+        let saved = serde_json::json!({"brief": false, "escalate": false, "cache": false});
+        let back: Options = serde_json::from_value(saved).unwrap();
+        let want = Options {
+            cache: false,
+            ..Options::default()
+        };
+        assert_eq!(back, want);
+        let again = serde_json::to_value(&back).unwrap();
+        assert!(
+            again.get("brief").is_none() && again.get("escalate").is_none(),
+            "{again}"
+        );
     }
 }

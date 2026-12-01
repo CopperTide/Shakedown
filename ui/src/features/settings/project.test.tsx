@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
-// Project settings: permissions and the assistant's model saved to the project file, a spend cap
-// that must be a positive number, and an MCP command with no folder in it.
+// Project settings: the name and the assistant's model saved to the project file, and an MCP
+// command with no folder in it.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forgetShared } from '@/hooks/query';
 import type { ProjectSettings } from '@/model/project';
-import { settingsFrom } from './project';
 import ProjectSettingsPage from './ProjectSettingsPage';
 
-const SETTINGS: ProjectSettings = { format: 'shakedown-project/1', name: 'Larkspur Ops', permissions: { edit: 'diff_first', spend: 'always_ask' } };
+const SETTINGS: ProjectSettings = { format: 'shakedown-project/1', name: 'Larkspur Ops' };
 let puts: { body: Record<string, unknown> }[] = [];
 let posts: { url: string; body: unknown }[] = [];
 
@@ -31,24 +30,14 @@ const section = async (name: string) => fireEvent.click(within(await screen.find
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('project settings', () => {
-  it('under_cap_needs_a_number', () => {
-    expect(settingsFrom(SETTINGS, { edit: 'diff_first', spendMode: 'under_cap', cap: '10', name: 'L', model: '', provider: '' }))
-      .toMatchObject({ permissions: { spend: { under_cap: { usd_per_day: 10 } } } });
-  });
-
-  it('bad_cap_refused', () => {
-    expect(() => settingsFrom(SETTINGS, { edit: 'diff_first', spendMode: 'under_cap', cap: '-3', name: 'L', model: '', provider: '' })).toThrow(/positive number/);
-    expect(() => settingsFrom(SETTINGS, { edit: 'diff_first', spendMode: 'under_cap', cap: 'ten', name: 'L', model: '', provider: '' })).toThrow(/positive number/);
-  });
-
-  it('loads_and_saves_permissions', async () => {
+  it('saves_the_assistant_model', async () => {
     mockFetch();
     render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
-    await section('Permissions');
-    fireEvent.click(await screen.findByRole('radio', { name: 'Apply, then tell me' }));
+    await section('Assistant');
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Model' }), { target: { value: 'claude-sonnet' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
     await waitFor(() => expect(puts.length).toBe(1));
-    expect(puts[0].body.permissions).toEqual({ edit: 'apply_then_tell', spend: 'always_ask' });
+    expect(puts[0].body).toEqual({ ...SETTINGS, assistant: { model: 'claude-sonnet' } });
   });
 
   it('mcp_command_has_no_path', async () => {

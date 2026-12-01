@@ -1,6 +1,6 @@
 //! Undoing a delete: the most recent delete (what the app's Undo and Project settings offer), and
-//! restoring a delete from the trash. Under "show a diff first" an unconfirmed restore answers the
-//! files it would put back and the delete's `trash`, so confirming restores that same delete.
+//! restoring a delete from the trash. An unconfirmed restore answers the files it would put back
+//! and the delete's `trash`, so confirming restores that same delete.
 //! The deployments the delete unlinked are linked to their experiment again.
 
 use std::collections::BTreeMap;
@@ -74,7 +74,7 @@ fn restore<'a>(ctx: &'a OpCtx<'a>, _: &'static Operation, value: Value) -> OpFut
         let (name, manifest) = project.trashed(trash.as_deref())?;
         let files: Vec<&str> = manifest.files().collect();
         let listing: String = files.iter().map(|f| format!("{f}\n")).collect();
-        let shown = ctx.diff_first(&project, ("", &listing), confirm)?;
+        let shown = ctx.diff_first(("", &listing), confirm)?;
         if let ControlFlow::Break(mut proposal) = shown {
             proposal["trash"] = json!(name);
             return Ok(proposal);
@@ -145,8 +145,7 @@ async fn restore_table(
         .map(|i| i.file_name())
         .collect();
     let listing = files.join("\n");
-    let project = ctx.project.current().await?;
-    let shown = ctx.diff_first(&project, ("", &listing), confirm)?;
+    let shown = ctx.diff_first(("", &listing), confirm)?;
     if let ControlFlow::Break(mut proposal) = shown {
         proposal["trash"] = json!(change.id);
         return Ok(proposal);

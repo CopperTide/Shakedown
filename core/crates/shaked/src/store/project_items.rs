@@ -16,9 +16,7 @@ use anyhow::Result;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
-use shakedown_project::format::{
-    AssistantSettings, Defaults, EditPolicy, Permissions, ProjectFile, SpendPolicy,
-};
+use shakedown_project::format::{AssistantSettings, Defaults, ProjectFile};
 use tokio_postgres::{error::SqlState, Row};
 use uuid::Uuid;
 
@@ -115,21 +113,22 @@ pub struct SlugTaken {
     pub slug: String,
 }
 
-pub(super) const PROJECT_COLS: &str =
-    "id, name, default_world, cost_cap_usd, edit_policy, spend_policy, \
-     spend_usd_per_day, assistant_model, assistant_provider, revision, updated_at";
-pub(super) const SETTINGS: &str =
-    "name = $2, default_world = $3, cost_cap_usd = $4, edit_policy = $5, \
-     spend_policy = $6, spend_usd_per_day = $7, assistant_model = $8, assistant_provider = $9";
+// `edit_policy`, `spend_policy` and `spend_usd_per_day` are unused since the project's
+// permissions were retired (edits always show a diff, spending always asks): never read, and new
+// rows take their defaults. A later migration can drop them.
+pub(super) const PROJECT_COLS: &str = "id, name, default_world, cost_cap_usd, \
+     assistant_model, assistant_provider, revision, updated_at";
+pub(super) const SETTINGS: &str = "name = $2, default_world = $3, cost_cap_usd = $4, \
+     assistant_model = $5, assistant_provider = $6";
 const ITEM_COLS: &str = "id, slug, body, revision, updated_at";
 
 impl Scoped<'_> {
     /// Makes a project with `settings`, at revision 1.
     pub async fn create_project(&self, settings: &ProjectFile) -> Result<ProjectRow> {
         let sql = format!(
-            "INSERT INTO projects (id, name, default_world, cost_cap_usd, edit_policy, spend_policy,
-                spend_usd_per_day, assistant_model, assistant_provider)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING {PROJECT_COLS}"
+            "INSERT INTO projects (id, name, default_world, cost_cap_usd, assistant_model,
+                assistant_provider)
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING {PROJECT_COLS}"
         );
         let row = self
             .in_tx(async |tx| settings_query(tx, &sql, Uuid::new_v4(), settings).await)
@@ -141,7 +140,7 @@ impl Scoped<'_> {
     pub async fn update_project(&self, base: Base, settings: &ProjectFile) -> Result<ProjectRow> {
         let sql = format!(
             "UPDATE projects SET {SETTINGS}, revision = revision + 1, updated_at = now()
-              WHERE id = $1 AND revision = $10 RETURNING {PROJECT_COLS}"
+              WHERE id = $1 AND revision = $7 RETURNING {PROJECT_COLS}"
         );
         self.in_tx(async |tx| {
             let p = settings_params(base.id, settings);
@@ -304,33 +303,19 @@ fn item_row(kind: ItemKind, r: &Row) -> ProjectItem {
     }
 }
 
-/// A project's settings as query parameters `$1` (its id) to `$9`.
+/// A project's settings as query parameters `$1` (its id) to `$6`.
 struct SettingsParams<'a> {
     id: Uuid,
     s: &'a ProjectFile,
-    edit: &'static str,
-    spend: &'static str,
-    per_day: Option<f64>,
     model: Option<&'a str>,
     provider: Option<&'a str>,
 }
 
 fn settings_params(id: Uuid, s: &ProjectFile) -> SettingsParams<'_> {
-    let (spend, per_day) = match s.permissions.spend {
-        SpendPolicy::AlwaysAsk => ("always_ask", None),
-        SpendPolicy::UnderCap { usd_per_day } => ("under_cap", Some(usd_per_day)),
-    };
-    let edit = match s.permissions.edit {
-        EditPolicy::DiffFirst => "diff_first",
-        EditPolicy::ApplyThenTell => "apply_then_tell",
-    };
     let assistant = s.assistant.as_ref();
     SettingsParams {
         id,
         s,
-        edit,
-        spend,
-        per_day,
         model: assistant.map(|a| a.model.as_str()),
         provider: assistant.and_then(|a| a.provider.as_deref()),
     }
@@ -344,9 +329,6 @@ impl SettingsParams<'_> {
             &self.s.name,
             &d.world,
             &d.cost_cap_usd,
-            &self.edit,
-            &self.spend,
-            &self.per_day,
             &self.model,
             &self.provider,
         ]
@@ -364,33 +346,21 @@ pub(super) async fn settings_query(
 }
 
 pub(super) fn project_row(r: &Row) -> ProjectRow {
-    let spend = match r.get::<_, Option<f64>>(6) {
-        Some(usd_per_day) => SpendPolicy::UnderCap { usd_per_day },
-        None => SpendPolicy::AlwaysAsk,
+    let mut settings = ProjectFile::named(r.get(1));
+    settings.defaults = Defaults {
+        world: r.get(2),
+        cost_cap_usd: r.get(3),
     };
-    let edit = match r.get::<_, &str>(4) {
-        "apply_then_tell" => EditPolicy::ApplyThenTell,
-        _ => EditPolicy::DiffFirst,
-    };
-    let model: Option<String> = r.get(7);
-    let settings = ProjectFile {
-        format: "shakedown-project/1".to_string(),
-        name: r.get(1),
-        defaults: Defaults {
-            world: r.get(2),
-            cost_cap_usd: r.get(3),
-        },
-        permissions: Permissions { edit, spend },
-        assistant: model.map(|model| AssistantSettings {
-            model,
-            provider: r.get(8),
-        }),
-    };
+    let model: Option<String> = r.get(4);
+    settings.assistant = model.map(|model| AssistantSettings {
+        model,
+        provider: r.get(5),
+    });
     ProjectRow {
         id: r.get(0),
         settings,
-        revision: r.get(9),
-        updated_at: r.get(10),
+        revision: r.get(6),
+        updated_at: r.get(7),
     }
 }
 

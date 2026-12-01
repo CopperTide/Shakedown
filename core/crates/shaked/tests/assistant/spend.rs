@@ -356,7 +356,7 @@ fn large_edits(usd: f64) -> (u16, Value) {
         );
         let body = json!({"format": "shakedown-scenario/1", "label": format!("Take {n}"),
             "world": "larkspur-plant", "task": task});
-        json!({"name": "scenarios_put", "arguments": {"id": "supplier-slip", "body": body}})
+        json!({"name": "scenarios_put", "arguments": {"id": format!("take-{n}"), "body": body}})
     };
     let ids: Vec<String> = (0..EDITS).map(|n| format!("e{n}")).collect();
     let all: Vec<(&str, &str, Value)> = (0..EDITS)
@@ -375,10 +375,10 @@ fn a_step_of_large_changes_is_cut_to_their_starts() {
         let answers = vec![large_edits(2.45), text("Five takes saved.")];
         let via = Via::OpenRouter("anthropic/claude-opus-5.5");
         let fx = Fx::via("largechanges", fake_streaming_llm(answers).await, via).await;
-        fx.let_edits_through();
         let options = json!({"tier": "deep", "routing": "off", "brief": false});
         let fx = with_options(fx, options).await;
         fx.ask("Save five takes").await;
+        fx.agree_to_each(EDITS).await;
         let view = fx.ended().await;
         let answer = of(&view, "text").last().map(|t| t["text"].clone());
         assert_eq!(answer, Some(json!("Five takes saved.")), "{view}");
@@ -399,10 +399,10 @@ fn large_changes_with_room_stay_whole() {
         let answers = vec![large_edits(0.5), text("Five takes saved.")];
         let via = Via::OpenRouter("anthropic/claude-opus-5.5");
         let fx = Fx::via("largeroom", fake_streaming_llm(answers).await, via).await;
-        fx.let_edits_through();
         let options = json!({"tier": "deep", "routing": "off", "brief": false});
         let fx = with_options(fx, options).await;
         fx.ask("Save five takes").await;
+        fx.agree_to_each(EDITS).await;
         fx.ended().await;
         assert!(!fx.sent(1).to_string().contains(LAST));
         let told = told_in(&fx.sent(1));
