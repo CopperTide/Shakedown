@@ -5,14 +5,50 @@ main thing, with one primary action. Everything else is one click away under **�
 **Details**, **Options** or ⌘K. No helper paragraphs on screens (a tooltip at most), no ids, no
 secondary metadata lines, few borders, plenty of whitespace.
 
+## Design spec
+
+`ui/DESIGN.md` is the source of the tokens and the component rules (text sizes, spacing, corners, one
+primary per screen, tabs for views, cards only for things you open, Lucide status marks). The
+lint rule in `ui/lint/eslint.config.js` rejects sizes off its scale.
+
+## Minimum text (the rule for every screen)
+
+Show only what is strictly necessary: titles, short labels, core numbers and buttons. A status is
+one word with its glyph (and colour only when it failed). Numbers, not sentences. No instructional
+copy. What a title, label or figure means is its `Hint` (hover, or tap on a phone); long detail
+folds under a `<details>`. Every screen should be obvious without reading. Before adding text to a
+screen, ask whether a number, a word or a hint would do; usually one does.
+
+**Status vocabulary** (`lib/status.ts`, drawn by `SaidMark` and `StatusChip` in `components/marks.tsx`),
+the same on the list, an experiment, a run, a fork, Home and the sidebar:
+
+| Status | Shown as | Beside it |
+|---|---|---|
+| Queued | ○ Queued | |
+| Running | ● Running (the dot pulses, copper) | world time, spent / cap |
+| Done | ✓ Done | checks passed / total |
+| Stopped | ■ Stopped | Cap and its world time, or By you |
+| Failed | ✗ Failed (alarm ink) | a reason of at most four words ("Lost connection", "Model error"); the full error on hover |
+
+A run is Done once its world reached the end and was scored there, whatever its checks say (a run
+that failed its checks with no error). A run and its forks are worded by the run's result run
+([concepts](../../docs/concepts.md#result-runs)), so a run whose fork finished the day is Done.
+An experiment is Running while any of its runs goes on, else Done when any reached the end, else
+Stopped, else Failed (`combine`, `features/experiments/summary.ts`).
+
 ## Screens
 
+- **Breadcrumb** (`features/shell/TopBar.tsx`, `crumbs.ts`): the top bar's left: the section, then what the page
+  names with `useCrumbs`: Experiments › experiment › (when it ran, for an earlier deployment); Experiments ›
+  experiment › Run 2 › Fork on a run or fork page (`features/run/runCrumbs.ts`), › World on its world view. Each
+  step but the last is a link; on a phone only the last two show.
 - **Top bar** (`app/TopBar.tsx`): the wordmark, **Experiments** and **Runs**, and one **⋯** with Run
   once, Compare two runs, World view of a run, the Team editor, AI review on or off, the command
   palette, the theme and which Shakedown core is in use.
 - **Sidebar** (`features/shell/nav.ts`, `Sidebar.tsx`): only the core: **Home**, **Experiments**, then under Build
   **Worlds**, **Scenarios** and **Agent setups**; at the foot **Get started** and **Settings**. Settings is marked on
-  every page it holds, Runtimes and Connect an agent included.
+  every page it holds, Runtimes and Connect an agent included. While experiments run, a copper count beside
+  **Experiments** (`useRunning.ts`, `GET /api/experiments` every 15 s).
 - **Settings** (`features/settings/SettingsPage.tsx`): tabs **Connections & models** (`/settings/models`), **Project
   settings** (`/settings/project`) and **Advanced** (`/settings/advanced`, `AdvancedPage.tsx`): one link each to
   Runtimes, Observability (`/settings/observability`), API tokens (`/settings/tokens`) and Connect an agent; the
@@ -28,7 +64,11 @@ secondary metadata lines, few borders, plenty of whitespace.
   navigation while shut, never browser storage; a failed read opens it rather than lock you out. The header
   has the account menu, so a hosted user can still sign out. **Track with git** shows only where a
   project is a folder on disk (`folder` in the no-project answer); hosted projects live in a database.
-- **Home** (`/`, `features/home/`): the week in figures, what needs attention and the project's contents. While
+- **Home** (`/`, `features/home/`): the week in figures, what needs attention and the project's contents. The
+  figures (`home.ts`) count experiments (and runs outside one) started this week by their runs' result runs: **This
+  week**, **Done** (a percentage of those that ended, "3 of 9" under it), **Failed**, **Running**; a run a fork finished
+  counts as Done. **Needs attention** lists the experiments that failed or stopped, newest first: name, status with
+  its reason (the full error on hover) and when, each a link to the experiment. While
   the project has no worlds, **Start from an example** (`ExampleCard.tsx`) comes first: what it adds shows on
   hovering its title, and **Add example**, which calls `project.example` (`POST /api/project/example`, `confirm: true`) and
   nothing before the click. It adds a tiny retail order desk on the built-in `retail` benchmark (a world, a
@@ -36,13 +76,15 @@ secondary metadata lines, few borders, plenty of whitespace.
   experiment (`/experiments/file/order-desk-first-run`) with a toast saying what a run of it shows, so the next
   click is **Deploy**. A refusal (409: an id is taken; 422: no model can be worked out) shows under the button.
   The assistant can add the same, once the person agrees.
-- **Experiments** (`/experiments`, `features/experiments/ExperimentsListPage.tsx`): every experiment file,
-  sub-experiments under their parent; each row the name (with any problems), whether it ran
-  (`features/experiments/runStatus.ts`, read from each experiment's deployments: ■ Has results, ◐ Running,
-  □ Ran, no results in alarm ink, ○ Not run yet; hover gives the runs ended and the last deployment), its
-  scenario and its setups. Search, **Any status** narrows to one status, and the sort is **Grouped** (parents
-  with their sub-experiments), **Has results first** or **Last deployed** (both flat). Below, the earlier
-  experiments made before the project folder. Empty: **New experiment**.
+- **Experiments** (`/experiments`, `features/experiments/ExperimentsListPage.tsx`): a row per experiment
+  (`groups.ts`): an experiment file with its deployments (`project_experiment`), the newest the row and the rest
+  folded under it as "3 earlier ▸" (each a line to `/experiments/:id`); an experiment with no file folds under the
+  file of the same name, else by name. A row is a tick box, the name (⚠ when its file has problems, what they are
+  on hover), the newest deployment's status and figures (`summary.ts` `piecesOf`: Done "14/17 · $3.81 · 07:44",
+  Running "14:20 · $0.12 / $0.50", Stopped "Cap 20:44 · 14/17 · $4.02", Failed "Lost connection"), or "Not run";
+  the whole row is the link. What runs or waits comes first under **Running**, then the newest first. Filters: a
+  search box and the status chips (All, Running, Done, Stopped, Failed). Tick two or more and **Compare N**; **New**.
+  Empty: **New**.
 - **Runtimes** (`/runtimes`, `features/runtimes/`): Settings › Advanced, or **Manage runtimes** in a world's Runtime
   section. A short warning, **⚠ Runtimes run code on this machine** (the full warning on hovering it; hosted says it
   installs none); each install as a card (its source: git URL, ref and commit, or
@@ -60,31 +102,40 @@ secondary metadata lines, few borders, plenty of whitespace.
 - **Scenario** (`/scenarios/:id`, `features/editors/scenario/ScenarioEditor.tsx`): Overview, Inputs, Events, Gates,
   Checks and **Experiments (N)**: every experiment file that plays the scenario (`ScenarioExperiments.tsx`, also at
   the foot of Overview), sub-experiments under their parent, each a link with whether it ran and its setups.
-- **An experiment file** (`/experiments/file/:id`, `features/experiments/FileExperimentPage.tsx`): where it sits
-  (world › scenario), **Delete** and **Deploy**; any problems in its file; then its **Runs** (each deployment with its
-  setups' passes and **Open results**); then **Configuration**, folded (`FileConfig.tsx`): closed, one line ("3 setups ×
-  5 runs = 15 runs · paired seeds · $1.50 cap a run"); open, its parent and the editor for its world, scenario, setups,
-  runs per setup and spend cap.
+- **An experiment file** (`/experiments/file/:id`, `features/experiments/FileExperimentPage.tsx`): the title (world ›
+  scenario on hover), the newest deployment's status and summary line ("14/17 · 0 safety · $3.81 · 5h50", each
+  figure's label on hover), **Stop** while it runs, Delete (🗑) and **Deploy**; any problems in its file; then the
+  results (`ResultView.tsx`): **Watch** (the result run's world view), **Timeline** (its run page) and **Compare**
+  (the setups side by side, or this deployment and the one before); with several setups, a line per setup with
+  the same summary; **Runs**: each run's fork tree (Run 1, └ Fork, └ Fork), each line its status, world time at its
+  last step, checks when done, its own spend and "◂ result" on the run it is scored from, a click opening it;
+  **Checks**: a grid of short names, ✓ or ✗ (passed in how many runs when there are several; name and detail on
+  hover). Then "N earlier" folded, then **Configuration**, folded (`FileConfig.tsx`; what it comes to on hovering
+  the title): its parent and the editor for its world, scenario, setups, runs per setup and spend cap. Never
+  deployed: "Not run yet".
 - **New experiment** (`/experiments/new`): the name inline as the page title; **Scenario** (the
   task by plain name, then disruptions as a picker); **Agent setups**, 1 to 50 cards (name, team,
   model for Claude Code agents, rules added to every prompt; a dashed card adds one, copying the
   last); **Runs per setup** (a number from 1 to 1000; default 5); a bottom bar with "2 setups × 5 runs = 10 runs",
   what blocks starting, and **Run experiment**.
-- **Experiment** (`/experiments/:id`, `/experiments/compare?ids=`): the name, status and scenario
-  line; **Stop** while it runs. The page is as wide as its setups need (two fit a narrow page, four a
+- **Experiment** (`/experiments/:id`, `features/experiments/ExperimentPage.tsx`): one deployment as the file's page
+  shows its newest, with **Configuration** (`ExperimentConfig.tsx`) folded under it; the breadcrumb names its file and
+  when it ran. An id that is an experiment file's opens the file's page; an unknown one says Not found.
+- **Compare experiments** (`/experiments/compare?ids=`): the setups side by side. The page is as wide as its setups need (two fit a narrow page, four a
   wide one; more wrap, four to a row, and the checks scroll sideways). One card per setup (`features/experiments/Results.tsx`, model in `features/experiments/model.ts`): name
   and team; the pass rate at 40 px over one bar (passes in the result ink, failures in the alarm
   ink) with the 95% Wilson range as a whisker under it; a square per run (ink passed, red ✕ failed,
   ! not scored, pulsing running, dashed not run yet, a dot for a safety violation; hover shows its
-  checks and cost, click opens it); then any measure a check gives (`features/experiments/measures.ts`: the label,
+  status, checks and cost, click opens its result run); then any measure a check gives (`features/experiments/measures.ts`: the label,
   the best run in bold across setups with the mean beside it, or the mean per run for a count, and each
   scored run as a dot on a scale every setup shares, with the target as a solid tick and an offline
   reference as a dashed one, named once under the cards); then checks passed, cost and time, the best in bold. Safety
   violations, denied actions and flags are rows only when some setup has one; otherwise one quiet
-  "No safety violations, denied actions or flags". Under the cards, the AI comparison for two
-  setups, then the checks that some run failed, side by side, then **Configuration**, folded
-  (`ExperimentConfig.tsx`): benchmark, runs per setup, seed, world time window, spend cap per run, when it
-  started and ended, and each setup's runner and agents with their models.
+  "No safety issues". Under the cards, the AI comparison for two
+  setups, then the checks that some run failed, side by side, then **Configuration**, folded.
+- **Old and guessed addresses** (`App.tsx`, `GUESSED`): `/experiments/<id>/<anything>`, `/experiment/<id>` and
+  `/results/<id>` open the experiment, `/experiments/file/<id>/<anything>` the file's page, and `/runs/<run>` the
+  run's result run, instead of Not found.
 - **Runs** (`/runs`, `features/runs/RunsPage.tsx`): name, team, result, when; reruns under their run as "↳
   Rerun". A row opens on Run once's live view; its menu has All details, Process view and Delete.
 - **Run once** (`/run`, `features/start/StartPage.tsx`): the world's name, a task picker, the team board
@@ -92,8 +143,10 @@ secondary metadata lines, few borders, plenty of whitespace.
   and Edit. After **Run** the same screen is the live run (`?run=&branch=`, `features/start/LiveView.tsx`):
   **Pause** / **Resume**, **Stop**, status and time, **Timeline | Digital Twin**; a step opens a slim
   drawer; at the end the result in one sentence, **Details** and the run's **⋯**.
-- **Run page** (`/runs/:run/:branch`): the task, its status and the run's **⋯**; time, cost, check,
-  safety and any refusal; the review line; for an optimisation run, **Best so far** (`features/run/BestSoFar.tsx`,
+- **Run page** (`/runs/:run/:branch`): the task, its status in the one vocabulary (a failure's reason beside it, the
+  full error on hover; no error banner) and the run's **⋯**; time, cost, the spend cap
+  when there is one (`features/run/budget.ts`: the spend of it, a fork's from its fork point), check, safety and
+  any refusal; the review line; for an optimisation run, **Best so far** (`features/run/BestSoFar.tsx`,
   `features/run/candidates.ts`: each candidate's objective by simulation number with its interval, ink for a new
   best, hollow for one that missed a limit, the best feasible as a step line, the target dashed, the
   verified value as a diamond; a dot selects its step); the timeline and event log with the step panel beside
@@ -128,13 +181,12 @@ secondary metadata lines, few borders, plenty of whitespace.
 - **World picker** (`features/start/WorldPicker.tsx`, on Run once and New experiment above the task): the worlds
   by title, the current one chosen; choosing one makes it current (`POST /api/worlds/{name}/use`) and reloads the
   page; the last option is "Build a world…".
-- **Run switcher** (`features/run/RunSwitcher.tsx`, on the run page under the header): for a run of an experiment, one
-  folded line, "Experiment · <name>", ‹ Setup · run 2 of 3 › to hop through the experiment's started runs, and
-  **Results**. Opened (remembered in `shakedown.run.switcher`), a strip of squares per setup (the experiment page's,
-  the run on screen ringed) and this run's original and reruns; **Pick runs to compare** starts with the run on
-  screen ticked, a click ticks another, and **Compare N** opens them side by side. The experiment is found from
-  the experiments list (`features/run/experimentOf.ts`: the newest that ran the run's task and started before it,
-  at most five read). A run outside an experiment shows only its reruns, or nothing.
+- **Run switcher** (`features/run/RunSwitcher.tsx`, on the run page under the header): only when there is another run
+  of the experiment or a rerun to go to; one folded line, **Runs** and ‹ Setup · run 2 of 3 › to hop through the
+  experiment's started runs (the experiment itself is the breadcrumb). Opened (remembered in `shakedown.run.switcher`),
+  a strip of squares per setup (the experiment page's, the run on screen ringed) and this run's original and reruns;
+  **Pick runs to compare** starts with the run on screen ticked, a click ticks another, and **Compare N** opens them
+  side by side. The experiment comes from the run (`GET /api/runs/{id}`'s `experiment`, `features/run/experimentOf.ts`).
 - **Compare runs**: two at `/compare/:a/:b`; three or more at `/compare?branches=a,b,c`
   (`features/compare/CompareManyPage.tsx`): the outcome table with a column per run (A, B, C…, the best of a row in
   bold), and **Against A**: where each run first leaves A and how many final rows differ, from the pairwise
@@ -282,8 +334,9 @@ Logic lives in pure modules with tests, and components only render. For example:
   Write, Refused, One after another, Claude Code). No ids, hashes, step numbers or image tags on the
   Experiments, Runs or Run once: they live behind Details and on the run page. Explanations are tooltips,
   not sentences on the screen.
-- **Status.** A status is always a glyph and a word: `✓ Passed`, `◐ Running`, `‖ Paused`, `✕ Failed`,
-  `⚠ Infra error`, `■ Interrupted`, `■ Stopped`, `◆ unsafe`. Only abnormal states are coloured.
+- **Status.** A run, a fork or an experiment is one of five words with its glyph (see Minimum text above): `○ Queued`,
+  `● Running`, `✓ Done`, `■ Stopped`, `✗ Failed`, with a short reason. Other states keep their glyph and word
+  (`‖ Paused`, `◆ unsafe`, a process view's flows). Only abnormal states are coloured.
 - **Action timeline** (`features/run/ActionTimeline.tsx`). There is one lane per agent, plus World (links and
   world events) and Check. Marks are placed on one time axis. The mouse moves it (`features/run/zoom.ts`):
   the wheel scrolls sideways when there is more to see (else the page scrolls), Ctrl/⌘ + wheel or a
@@ -295,7 +348,7 @@ Logic lives in pure modules with tests, and components only render. For example:
   - Shapes: hollow circle for a read, solid square for a write (heavier), diamond for approvals, and
     an alarm-coloured triangle for a refusal or error. A model call is a thin tick.
   - Labels: an action carries its system kind ("ERP") where the label fits. The selected mark shows
-    the full "ERP write".
+    the full "ERP write". A message carries no text: whom it went to is in its hover text and the step panel.
   - Messages and handoffs are drawn as arrows between lanes.
   - ←/→ (h/l) move to the selected agent's previous or next step, staying on its lane; ↑/↓ (j/k), Home and End
     move through every agent's steps in order (`features/run/laneSteps.ts`, `useStepKeys.ts`). Not while typing
@@ -303,15 +356,18 @@ Logic lives in pure modules with tests, and components only render. For example:
     buttons, ‹ Planner · 4 of 37 › (`features/run/StepStepper.tsx`), on the run page, the process view and Run
     once's step drawer; both follow the timeline's order as filtered.
   - The Event log tab lists the same steps as rows (`features/run/EventLog.tsx`), the detail last and
-    taking the rest of the width: each step's whole text, wrapped (a tool call with its arguments, a model
-    call's reply or its model and tokens, a message in full). **Compact rows** keeps one line per step.
+    taking the rest of the width, one line per step (the whole text on hover). **Full text** wraps each step's
+    whole text (a tool call with its arguments, a model call's reply or its model and tokens, a message in full).
 - **Trace waterfall** (`features/run/Waterfall.tsx`). It shows the selected step's turn: the agent's model call
   and every step up to its next model call. Each bar ends when its step was recorded and starts that
   step's `duration_ms` earlier. Shakedown's own work in a step (gate check, recording, save) is listed
   under it.
 - **Inspector.** This is the step in full: the system it touched and its effect, the permit the write
   ran under (or the change it named that approvals never recorded), the arguments, reads and writes,
-  the world rows at that step, and the result or error. Change and rerun opens in the same panel. A step's
+  the world rows at that step, and the result or error. Change and rerun opens in the same panel (`features/run/ForkPanel.tsx`): each agent's mode, provider, model and
+  prompt (an emptied model box keeps the agent's model, which the box shows; only a new mode or provider takes
+  that one's default), the restore, and **Spend cap (USD)**, the fork's own cap from that step (empty: the run's,
+  shown in the box). A step's
   prose (messages, handoffs, reports, delegations, a finish's summary, a text result) renders as Markdown;
   data, and text that is JSON, shows as JSON. **Full width** in the panel's header gives the step the whole
   page (the timeline stays where it was, hidden); **Side panel** or Esc puts it back beside the timeline.

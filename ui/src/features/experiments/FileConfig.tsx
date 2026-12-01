@@ -1,14 +1,16 @@
-// A file experiment's problems, shown first, and its configuration, folded under its runs: a line
-// when closed; open, its parent and the editor for its choices.
+// A file experiment's problems, shown first, and its configuration, folded under its runs: what it
+// comes to on hovering the title; open, its parent and the editor for its choices.
 import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Card } from '@/components/ui/card';
+import { Section } from '@/components/ui/card';
+import { Hint } from '@/components/ui/hint';
 import ExperimentSettings from '@/features/editors/experiment/ExperimentSettings';
 import { useOnScreen } from '@/hooks/useOnScreen';
 import { usd } from '@/lib/format';
 import { plural } from '@/lib/plural';
 import type { ExperimentBody, Problem } from '@/model/project';
+import { Fold } from './Fold';
 
 /** "3 setups × 5 runs = 15 runs · paired seeds · $1.50 cap a run". */
 export function configLine(body: ExperimentBody): string {
@@ -24,15 +26,15 @@ export function FileProblems({ problems }: { problems: Problem[] }) {
   useOnScreen('Problems in its file', problems.map((p) => p.message).join('; '));
   if (!problems.length) return null;
   return (
-    <Card title="Problems">
-      <ul className="divide-y divide-line">
+    <Section title="Problems">
+      <ul className="flex flex-col">
         {problems.map((p) => (
-          <li key={`${p.pointer}${p.message}`} className="flex items-center gap-2 px-[18px] py-2.5 text-sm text-warn">
-            <AlertTriangle className="size-4" aria-hidden="true" />{p.message}
+          <li key={`${p.pointer}${p.message}`} className="flex items-center gap-2 py-1 text-sm text-warn">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />{p.message}
           </li>
         ))}
       </ul>
-    </Card>
+    </Section>
   );
 }
 
@@ -46,15 +48,11 @@ export default function FileConfig({ id, body, revision, labels, onSaved }: {
   const [open, setOpen] = useState(false);
   useOnScreen('Configuration', open ? `open, ${configLine(body)}` : null);
   return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)} className="rounded-lg border border-line bg-surface">
-      <summary className="cursor-pointer px-4 py-3 text-sm">
-        <span className="font-semibold">Configuration</span>
-        <span className="ml-2 text-xs text-muted">{configLine(body)}</span>
-      </summary>
-      <div className="flex flex-col gap-3 border-t border-line p-4">
-        {body.parent && <p className="text-sm text-muted">Branched from <Link className="text-accent" to={`/experiments/file/${body.parent}`}>{labels[body.parent] ?? body.parent}</Link></p>}
+    <Fold onToggle={setOpen} title={<Hint hint={configLine(body)}>Configuration</Hint>}>
+      <div className="flex flex-col gap-3">
+        {body.parent && <p className="text-sm text-muted">Branched from <Link className="text-fg underline underline-offset-2" to={`/experiments/file/${body.parent}`}>{labels[body.parent] ?? body.parent}</Link></p>}
         <ExperimentSettings id={id} body={body} revision={revision} onSaved={onSaved} />
       </div>
-    </details>
+    </Fold>
   );
 }

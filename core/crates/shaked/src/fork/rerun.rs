@@ -32,6 +32,9 @@ pub struct ForkRequest {
     pub team: Option<Team>,
     /// The scheduled disruptions the new branch adds or removes from its start on.
     pub disruptions: super::DisruptionChange,
+    /// The new branch's own spend limit in USD, on its spend from the fork point (see
+    /// `start::fork_rules`); None keeps its parent's.
+    pub max_cost_usd: Option<f64>,
 }
 
 impl ForkRequest {
@@ -43,6 +46,7 @@ impl ForkRequest {
             restore,
             team: None,
             disruptions: Default::default(),
+            max_cost_usd: None,
         }
     }
 }

@@ -39,15 +39,15 @@ function doneIcon(name: string): LucideIcon {
 const UNKNOWN = 'Outcome unknown';
 
 function StateIcon({ state, name, unknown }: { state: ToolState; name: string; unknown: boolean }) {
-  const p = { 'aria-hidden': true, className: 'size-3.5 shrink-0 text-faint' } as const;
+  const p = { 'aria-hidden': true, className: 'size-4 shrink-0 text-faint' } as const;
   const Done = doneIcon(name);
-  if (unknown) return <CircleHelp {...p} className="size-3.5 shrink-0 text-warn" />;
+  if (unknown) return <CircleHelp {...p} className="size-4 shrink-0 text-warn" />;
   switch (state) {
     case 'done': return <Done {...p} />;
-    case 'failed': return <X {...p} className="size-3.5 shrink-0 text-alarm" />;
+    case 'failed': return <X {...p} className="size-4 shrink-0 text-alarm" />;
     case 'denied': return <Ban {...p} />;
     case 'stopped': return <Square {...p} />;
-    default: return <LoaderCircle {...p} className="size-3.5 shrink-0 text-copper motion-safe:animate-spin" />;
+    default: return <LoaderCircle {...p} className="size-4 shrink-0 text-copper motion-safe:animate-spin" />;
   }
 }
 
@@ -68,8 +68,8 @@ export default memo(function ToolCall({ tool }: { tool: ToolItem }) {
     <div className="min-w-0">
       <Disclosure open={open} onToggle={toggle} icon={<StateIcon state={tool.state} name={tool.name} unknown={unknown} />} title={toolTitle(tool)}
         meta={unknown ? UNKNOWN : metaOf(tool)} />
-      {tool.state === 'running' && tool.progress && <p className="pl-5.5 text-2xs text-faint">{tool.progress}</p>}
-      {started && <PageLink to={started} className="ml-5.5 text-xs">{STARTED[tool.name]}</PageLink>}
+      {tool.state === 'running' && tool.progress && <p className="pl-6 text-xs text-faint">{tool.progress}</p>}
+      {started && <PageLink to={started} className="ml-6 text-xs">{STARTED[tool.name]}</PageLink>}
       {open && <ToolDetails tool={tool} />}
     </div>
   );

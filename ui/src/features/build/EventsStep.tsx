@@ -1,6 +1,6 @@
 import { Hint } from '@/components/ui/hint';
 import { Checkbox, Field, Input, NativeSelect } from '@/components/ui/input';
-import { Panel, PanelHeader } from '@/components/ui/panel';
+import { Section } from '@/components/ui/card';
 import { Tag } from '@/components/ui/status';
 import type { EventForm, TemplateForm } from '@/model/world';
 import type { Draft } from './builder';
@@ -39,13 +39,12 @@ export default function EventsStep({ form, d, onDraft }: { form: TemplateForm; d
   const offered = offeredEvents(form, d);
   const set = (id: string, c: Choice) => onDraft({ ...d, events: { ...d.events, [id]: c } });
   return (
-    <Panel>
-      <PanelHeader title="Events" meta={`${offered.filter((e) => eventChoice(d, e).on).length} of ${offered.length}`} />
-      <ul className="divide-y divide-line">
+    <Section title="Events" description={`${offered.filter((e) => eventChoice(d, e).on).length} of ${offered.length}`}>
+      <ul className="divide-y divide-line border-y border-line">
         {offered.map((e) => {
           const c = eventChoice(d, e);
           return (
-            <li key={e.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
+            <li key={e.id} className="flex flex-wrap items-start gap-3 px-2 py-3">
               <Checkbox className="mt-1" checked={c.on} aria-label={e.label} onChange={(ev) => set(e.id, { ...c, on: ev.target.checked })} />
               <div className="min-w-0 flex-1">
                 <div className={c.on ? 'text-sm font-medium' : 'text-sm font-medium text-muted'}><Hint hint={described(e, c)}>{e.label}</Hint></div>
@@ -55,6 +54,6 @@ export default function EventsStep({ form, d, onDraft }: { form: TemplateForm; d
           );
         })}
       </ul>
-    </Panel>
+    </Section>
   );
 }

@@ -9,6 +9,7 @@ import { PageBody, PageHeader } from './components/ui/page';
 import { EmptyState } from './components/ui/state';
 import { Toaster } from './components/ui/toaster';
 import { TooltipProvider } from './components/ui/tooltip';
+import { run as runOf } from './api/runs';
 
 // Pages other than Experiments load on first visit (React Flow and uPlot stay out of the first load).
 const ExperimentPage = lazy(() => import('@/features/experiments/ExperimentPage'));
@@ -45,7 +46,7 @@ function NotFound() {
   return (
     <>
       <PageHeader title="Not found" />
-      <PageBody><EmptyState title="There is no page at this address." hint="Press ⌘K to go to an experiment or a run." /></PageBody>
+      <PageBody><EmptyState title="No page here" hint="Press ⌘K to go to an experiment or a run." /></PageBody>
     </>
   );
 }
@@ -55,6 +56,30 @@ function Moved({ to }: { to: (p: Record<string, string | undefined>) => string }
   return <Navigate to={to(useParams())} replace />;
 }
 
+/**
+ * Addresses people guess or keep from before (an experiment's results, runs or checks, the singular
+ * "experiment", "results"), sent to the page that holds them instead of Not found.
+ */
+const GUESSED = [
+  <Route key="file-deeper" path="/experiments/file/:id/*" element={<Moved to={(p) => `/experiments/file/${p.id}`} />} />,
+  <Route key="exp-deeper" path="/experiments/:id/*" element={<Moved to={(p) => `/experiments/${p.id}`} />} />,
+  <Route key="experiment" path="/experiment/:id/*" element={<Moved to={(p) => `/experiments/${p.id}`} />} />,
+  <Route key="experiment-list" path="/experiment" element={<Navigate to="/experiments" replace />} />,
+  <Route key="results" path="/results/:id/*" element={<Moved to={(p) => `/experiments/${p.id}`} />} />,
+  <Route key="results-list" path="/results" element={<Navigate to="/experiments" replace />} />,
+  <Route key="run-only" path="/runs/:runId" element={<RunResult />} />,
+];
+
+/** `/runs/<run>` with no branch: the run's result run. */
+function RunResult() {
+  const { runId = '' } = useParams();
+  const [to, setTo] = useState<string | null>(null);
+  useEffect(() => {
+    void runOf(runId).then((r) => setTo(`/runs/${runId}/${r.result_branch_id ?? r.branches[0]?.id ?? ''}`), () => setTo('/experiments'));
+  }, [runId]);
+  return to ? <Navigate to={to} replace /> : null;
+}
+
 /** Old addresses (history, suites, analytics), sent on to their new ones. */
 const MOVED = [
   <Route key="history" path="/history" element={<Navigate to="/runs" replace />} />,
@@ -62,6 +87,7 @@ const MOVED = [
   <Route key="suites-compare" path="/suites/compare/:a/:b" element={<Moved to={(p) => `/experiments/compare?ids=${p.a},${p.b}`} />} />,
   <Route key="suite" path="/suites/:id" element={<Moved to={(p) => `/experiments/${p.id}`} />} />,
   <Route key="analytics" path="/analytics" element={<Navigate to="/experiments" replace />} />,
+  ...GUESSED,
 ];
 
 /** The Settings pages; Project settings is with the editors. */

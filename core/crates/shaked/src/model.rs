@@ -529,6 +529,22 @@ pub struct RunSummary {
     pub task_id: String,
     pub created_at: DateTime<Utc>,
     pub branches: Vec<Branch>,
+    /// The branch that says what the run came to (`crate::result_run`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result_branch_id: Option<String>,
+    /// The experiment the run is part of, when it is one of an experiment's runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub experiment: Option<RunExperiment>,
+}
+
+/// The experiment a run is part of: its id and name, and the project file it was deployed from.
+/// A suite made on its own stands in as its own experiment (its id and name).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RunExperiment {
+    pub id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
 }
 
 #[cfg(test)]

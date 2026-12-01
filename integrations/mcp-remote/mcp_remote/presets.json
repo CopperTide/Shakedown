@@ -1,0 +1,102 @@
+[
+  {
+    "id": "github",
+    "name": "GitHub",
+    "url": "https://api.githubcopilot.com/mcp/",
+    "auth": "Repository-scoped token or OAuth access token",
+    "docs": "https://github.com/github/github-mcp-server",
+    "verified": "Synthetic file create/read in isolated repository"
+  },
+  {
+    "id": "stripe",
+    "name": "Stripe",
+    "url": "https://mcp.stripe.com",
+    "auth": "Sandbox agent API key or OAuth access token",
+    "docs": "https://docs.stripe.com/mcp",
+    "verified": "Sandbox customer create/read; payment read"
+  },
+  {
+    "id": "microsoft-learn",
+    "name": "Microsoft Learn",
+    "url": "https://learn.microsoft.com/api/mcp",
+    "auth": "None; public documentation only",
+    "docs": "https://learn.microsoft.com/en-us/training/support/mcp-developer-reference",
+    "verified": "Live public documentation read through integration"
+  },
+  {
+    "id": "deepwiki",
+    "name": "DeepWiki",
+    "url": "https://mcp.deepwiki.com/mcp",
+    "auth": "None; public repository documentation only",
+    "docs": "https://docs.devin.ai/work-with-devin/deepwiki-mcp",
+    "verified": "Live public documentation read through integration"
+  },
+  {
+    "id": "linear",
+    "name": "Linear",
+    "url": "https://mcp.linear.app/mcp",
+    "auth": "Scoped API key or OAuth access token; account required",
+    "docs": "https://linear.app/docs/mcp",
+    "verified": null
+  },
+  {
+    "id": "linear-readonly",
+    "name": "Linear (read-only)",
+    "url": "https://mcp.linear.app/mcp/readonly",
+    "auth": "Scoped API key or OAuth access token; account required",
+    "docs": "https://linear.app/docs/mcp",
+    "verified": null
+  },
+  {
+    "id": "notion",
+    "name": "Notion",
+    "url": "https://mcp.notion.com/mcp",
+    "auth": "MCP OAuth access token; a Notion REST integration token is not interchangeable",
+    "docs": "https://developers.notion.com/guides/mcp/get-started-with-mcp",
+    "verified": null
+  },
+  {
+    "id": "atlassian",
+    "name": "Jira / Confluence (Atlassian Rovo)",
+    "url": "https://mcp.atlassian.com/v2/mcp",
+    "auth": "OAuth access token; approved Atlassian site required",
+    "docs": "https://developer.atlassian.com/cloud/rovo-mcp/guides/getting-started/",
+    "verified": null
+  },
+  {
+    "id": "hubspot",
+    "name": "HubSpot CRM",
+    "url": "https://mcp.hubspot.com",
+    "auth": "MCP auth app plus OAuth PKCE access token; account required",
+    "docs": "https://developers.hubspot.com/docs/apps/developer-platform/build-apps/integrate-with-the-remote-hubspot-mcp-server",
+    "verified": null
+  },
+  {
+    "id": "slack",
+    "name": "Slack",
+    "url": "https://mcp.slack.com/mcp",
+    "auth": "Approved internal/Marketplace app and MCP user OAuth token; workspace required",
+    "docs": "https://docs.slack.dev/ai/slack-mcp-server/",
+    "verified": null
+  },
+  {
+    "id": "salesforce-sandbox",
+    "name": "Salesforce sandbox SObjects",
+    "url": "https://api.salesforce.com/platform/mcp/v1/sandbox/platform/sobject-all",
+    "auth": "Enabled sandbox server, External Client App, OAuth token and eligible org/Flex Credits",
+    "docs": "https://developer.salesforce.com/docs/platform/hosted-mcp-servers/guide/server-urls.html",
+    "verified": null
+  },
+  {
+    "id": "shopify-dev",
+    "name": "Shopify developer tools",
+    "command": [
+      "npx",
+      "-y",
+      "@shopify/dev-mcp@1.19.1"
+    ],
+    "auth": "None; developer documentation/schema tools, NOT merchant store access",
+    "docs": "https://shopify.dev/docs/api/ai-toolkit",
+    "verified": "Pinned official developer MCP: live documentation tool call; no merchant access"
+  }
+]

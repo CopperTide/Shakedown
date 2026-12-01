@@ -28,7 +28,8 @@ describe('base components', () => {
   it('status mark: glyph and word always; colour only when abnormal', () => {
     const ok = html(<StatusMark mark={{ glyph: '✓', word: 'passed', abnormal: false }} />);
     const bad = html(<StatusMark mark={{ glyph: '✕', word: 'failed', abnormal: true }} />);
-    expect(text(ok)).toBe('✓ passed');
+    expect(text(ok)).toBe('passed');
+    expect(ok).toContain('lucide-check');
     expect(ok).not.toContain('text-alarm');
     expect(bad).toContain('text-alarm');
     expect(html(<Tag tone="warn">approximate</Tag>)).toContain('text-warn');

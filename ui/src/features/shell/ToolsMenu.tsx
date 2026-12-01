@@ -34,7 +34,7 @@ export function ToolsMenu({ onPalette }: { onPalette: (start?: Mode) => void }) 
         <DropdownMenuLabel>App</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => onPalette()}><span className="flex-1">Command palette</span><Kbd>⌘K</Kbd></DropdownMenuItem>
         <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setThemePref(nextPref(pref)); }}>
-          <span className="flex-1">Theme</span><span className="text-2xs text-muted">{THEME_WORD[pref]}</span>
+          <span className="flex-1">Theme</span><span className="text-xs text-muted">{THEME_WORD[pref]}</span>
         </DropdownMenuItem>
         <DropdownMenuLabel className="font-normal" title="Open the UI with ?core=<url> to use another Shakedown core, or ?core= to go back to this one">
           Core: {CORE || 'this server'}

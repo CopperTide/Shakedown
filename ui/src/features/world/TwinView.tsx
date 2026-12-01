@@ -30,7 +30,7 @@ export default function TwinView({ w, views, scrub = true }: { w: ReturnType<typ
   const all = useMemo(() => views.map((v) => v.view), [views]);
   if (!s.view) return null;
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-3">
       <KpiStrip kpis={s.view.kpis} before={s.changes.kpis} clock={s.view.clock} />
       {scrub && (
         <Panel>
@@ -39,7 +39,7 @@ export default function TwinView({ w, views, scrub = true }: { w: ReturnType<typ
         </Panel>
       )}
       <PlantVideo branchId={w.branchId} events={w.events} step={s.current} />
-      <Panel className="p-2.5"><TwinCanvas view={s.view} changes={s.changes} all={all} /></Panel>
+      <Panel className="p-3"><TwinCanvas view={s.view} changes={s.changes} all={all} /></Panel>
     </div>
   );
 }

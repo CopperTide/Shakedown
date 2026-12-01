@@ -59,6 +59,37 @@ fn a_view_that_names_what_it_lacks_is_refused() {
 }
 
 #[test]
+fn a_path_layer_takes_joins_a_path_or_a_position_but_not_half_of_one() {
+    let layer = |l: &str| {
+        format!("{HEAD}panels:\n  m:\n    kind: map\n    layers:\n      - {l}\nscreens: [{{id: s, label: S, areas: [m]}}]\n")
+    };
+    let ok = layer("{id: v, kind: moving, data: {find: \"van/*\"}, path: route, lat: lat, lon: lon, depart: a, arrive: b}");
+    assert!(parse::<ViewFile>("v.yaml", &ok).is_ok());
+    let cases = [
+        (
+            "{id: v, kind: arcs, data: {find: \"x/*\"}}",
+            "a path layer needs origin and dest, a path, or lat and lon",
+        ),
+        (
+            "{id: v, kind: arcs, data: {find: \"x/*\"}, lat: lat}",
+            "lat and lon go together",
+        ),
+        (
+            "{id: v, kind: arcs, data: {find: \"x/*\"}, path: p, origin: {layer: v, field: o}}",
+            "origin and dest go together",
+        ),
+    ];
+    for (l, why) in cases {
+        let (pointer, message) = refused(&layer(l));
+        assert_eq!(
+            (pointer.as_str(), message.as_str()),
+            ("/panels/m/layers/0", why),
+            "{l}"
+        );
+    }
+}
+
+#[test]
 fn a_chat_panel_parses_with_its_defaults_and_its_style_is_checked() {
     let chat = "panels:\n  c: {kind: chat, data: {find: \"msg/*\"}, from: role, \
                 text: [content, text], right: [agent]}\n";

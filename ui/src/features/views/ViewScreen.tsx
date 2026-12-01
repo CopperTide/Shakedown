@@ -76,7 +76,7 @@ export default function ViewScreen({ view, screen, data, fetchedAt }: { view: Vi
         if (slot && 'data' in slot && def) return <PanelBody key={id} id={id} def={def} data={slot.data} at={at} fetchedAt={fetchedAt} />;
         return (
           <PanelFrame key={id} id={id} title={def?.title ?? id}>
-            {slot && 'error' in slot ? <PanelErrorBody error={slot.error} /> : <div className="px-3 py-2.5 text-xs text-faint">Loading…</div>}
+            {slot && 'error' in slot ? <PanelErrorBody error={slot.error} /> : <div className="px-3 py-3 text-xs text-faint">Loading…</div>}
           </PanelFrame>
         );
       })}

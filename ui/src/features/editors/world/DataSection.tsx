@@ -4,13 +4,13 @@
 import { useRef, useState } from 'react';
 import { deleteWorldData, putWorldData } from '@/api/project';
 import { base64Of } from '@/api/runtimes';
-import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
 import { Toggle } from '@/components/ui/toggle';
 import { errorMessage } from '@/lib/errors';
 import type { DataSource, WorldBody } from '@/model/project';
 import { addTo, removeAt, setIn } from '../edit';
-import { SectionHead } from '../fields';
+import { EditorSection } from '../fields';
 import AddDataSource, { DATA_FILES } from './AddDataSource';
 import DataFileViewer from './DataFileViewer';
 
@@ -31,8 +31,8 @@ function FileActions({ world, file, onDeleted }: { world: string; file: string; 
     <>
       {note && <span role="status" className="text-xs text-muted">{note}</span>}
       <input ref={input} type="file" accept={DATA_FILES} hidden aria-label={`Replace ${file}`} onChange={(e) => { void replace(e.target.files?.[0]); e.target.value = ''; }} />
-      <button type="button" className="text-xs text-primary" onClick={() => input.current?.click()}>Replace</button>
-      <button type="button" className="text-xs text-alarm" onClick={() => { void remove(); }}>Delete file</button>
+      <Button variant="ghost" size="sm" onClick={() => input.current?.click()}>Replace</Button>
+      <Button variant="ghost" size="sm" onClick={() => { void remove(); }}>Delete file</Button>
     </>
   );
 }
@@ -49,7 +49,7 @@ function Toggles({ source, onChange }: { source: DataSource; onChange: (s: DataS
   if (!source.database && !source.file) return null;
   const about = source.file ? "Each run's parts get this file when they start; an edit reaches the next run." : "Marks the source as part of each run's starting state.";
   return (
-    <div className="grid gap-3 p-[18px]">
+    <div className="mt-3 grid gap-3">
       {source.database && <Toggle label="Masked" description="Marks personal columns to mask before the snapshot is kept." checked={!!source.masked} onChange={(v) => onChange(setIn(source, ['masked'], v || undefined))} />}
       <Toggle label={STARTS} description={about} checked={!!source.default_state} onChange={(v) => onChange(setIn(source, ['default_state'], v || undefined))} />
     </div>
@@ -59,26 +59,36 @@ function Toggles({ source, onChange }: { source: DataSource; onChange: (s: DataS
 function Source({ world, source, onChange, onRemove }: { world: string; source: DataSource; onChange: (s: DataSource) => void; onRemove: () => void }) {
   const name = source.database ?? source.file ?? source.import ?? '';
   return (
-    <Card title={name} description={kindOf(source)}
-      actions={<div className="flex items-center gap-3">
-        {source.file && <><DataFileViewer world={world} source={source.file} /><FileActions world={world} file={source.file} onDeleted={onRemove} /></>}
-        <button type="button" className="text-xs text-alarm" onClick={onRemove} title="Remove it from the world's data (the file stays)">Remove</button>
-      </div>}>
+    <li className="py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold break-all">{name}</h3>
+          <p className="text-xs text-muted">{kindOf(source)}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          {source.file && <><DataFileViewer world={world} source={source.file} /><FileActions world={world} file={source.file} onDeleted={onRemove} /></>}
+          <Button variant="ghost" size="sm" onClick={onRemove} title="Remove it from the world's data (the file stays)">Remove</Button>
+        </div>
+      </div>
       <Toggles source={source} onChange={onChange} />
-    </Card>
+    </li>
   );
 }
 
 export default function DataSection({ id, world, onChange }: { id: string; world: WorldBody; onChange: (w: WorldBody) => void }) {
   const list = world.data ?? [];
   return (
-    <div className="grid gap-4">
-      <SectionHead title="Data" about={"What the world starts with. Files marked “Every run starts from this” reach every part of each run, so an edit changes what the next run starts from.\nSave the world to keep the list."} />
-      {list.map((s, i) => (
-        <Source key={i} world={id} source={s} onChange={(n) => onChange({ ...world, data: setIn(list, [i], n) })} onRemove={() => onChange({ ...world, data: removeAt(list, i) })} />
-      ))}
-      {list.length === 0 && <p className="text-sm text-faint"><Hint hint="Upload a file, or add a database or a connector import.">No data yet.</Hint></p>}
+    <EditorSection title="Data" about={"What the world starts with. Files marked “Every run starts from this” reach every part of each run, so an edit changes what the next run starts from.\nSave the world to keep the list."}>
+      {list.length > 0
+        ? (
+          <ul className="divide-y divide-line border-y border-line">
+            {list.map((s, i) => (
+              <Source key={i} world={id} source={s} onChange={(n) => onChange({ ...world, data: setIn(list, [i], n) })} onRemove={() => onChange({ ...world, data: removeAt(list, i) })} />
+            ))}
+          </ul>
+        )
+        : <p className="text-sm text-muted"><Hint hint="Upload a file, or add a database or a connector import.">No data yet.</Hint></p>}
       <AddDataSource world={id} taken={list.flatMap((s) => (s.file ? [s.file] : []))} onAdd={(s) => onChange({ ...world, data: addTo(list, s) })} />
-    </div>
+    </EditorSection>
   );
 }

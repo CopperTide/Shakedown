@@ -86,11 +86,11 @@ function elapsed(branch: Pick<Branch, 'created_at' | 'ended_at' | 'status'>, now
 }
 
 /**
- * Only fields that really changed. Prompts compare trimmed. A cleared model that was set is sent as ""
- * (explicit clear); blank on an unset model is no change. A mode change resets the model server-side,
- * so a blank model box next to it sends just the mode. A provider (API mode only) is sent only when
- * it differs from the agent's (absent is `openrouter`), never blank, and always with its model: the
- * old model belongs to the old provider.
+ * Only fields that really changed. Prompts compare trimmed. An empty model box keeps the agent's model (a fork that
+ * meant the parent's model must never get the provider's default instead); a mode change resets the model
+ * server-side, so an empty box next to it sends just the mode. A provider (API mode only) is sent only when it
+ * differs from the agent's (absent is `openrouter`), never blank, and always with its model: the old model belongs
+ * to the old provider, so an empty box there is the new provider's default.
  */
 export function changedFields(agents: AgentSpec[], edits: Record<string, Change>): Record<string, Change> {
   const out: Record<string, Change> = {};
@@ -109,16 +109,15 @@ function agentChange(a: AgentSpec, e: Change): Change {
   const open = (e.kind ?? a.kind) === 'open';
   const providerChanged = open && e.provider != null && providerId(e.provider) !== providerId(a.provider);
   if (providerChanged) Object.assign(c, { provider: providerId(e.provider), model: e.model?.trim() ?? '' });
-  else Object.assign(c, modelChange(a, e.model, kindChanged));
+  else Object.assign(c, modelChange(a, e.model));
   if (kindChanged) c.kind = e.kind;
   return c;
 }
 
-/** A model edit with the provider unchanged: sent when it differs, a blank next to a mode change dropped. */
-function modelChange(a: AgentSpec, model: string | null | undefined, kindChanged: boolean): Change {
+/** A model edit with the provider unchanged: sent when it names another model; an empty box is no change. */
+function modelChange(a: AgentSpec, model: string | null | undefined): Change {
   const m = model?.trim();
-  if (m == null || m === (a.model ?? '') || (m === '' && kindChanged)) return {};
-  return { model: m };
+  return !m || m === (a.model ?? '') ? {} : { model: m };
 }
 
 export const MAX_ROW_KEYS = 50;

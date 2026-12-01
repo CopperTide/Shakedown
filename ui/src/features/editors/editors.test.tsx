@@ -108,7 +108,7 @@ describe('editing layer', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Plant again' } });
     fireEvent.change(screen.getByLabelText('Id'), { target: { value: 'plant' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    expect(await screen.findByText('A world named plant already exists.')).toBeTruthy();
+    expect(await screen.findByText('A world named plant already exists. Choose another id.')).toBeTruthy();
     expect(puts).toEqual([]);
   });
 

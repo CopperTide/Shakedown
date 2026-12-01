@@ -8,12 +8,12 @@ import { actionsPerBucket, bucketFor, cumulative, latencies, modelCalls, perMinu
 
 function Trend({ label, value, xs, ys }: { label: string; value: string; xs: number[]; ys: number[] }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-md border border-line bg-raised px-2.5 py-2">
+    <div className="flex min-w-0 flex-col gap-1 rounded-md border border-line bg-raised px-3 py-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-2xs font-medium text-muted">{label}</span>
+        <span className="truncate text-xs font-medium text-muted">{label}</span>
         <span className="shrink-0 font-mono text-xs">{value}</span>
       </div>
-      {ys.length > 1 ? <Sparkline xs={xs} ys={ys} label={`${label}: ${value}`} /> : <span className="h-7 text-2xs text-faint">–</span>}
+      {ys.length > 1 ? <Sparkline xs={xs} ys={ys} label={`${label}: ${value}`} /> : <span className="h-7 text-xs text-faint">–</span>}
     </div>
   );
 }
@@ -52,8 +52,8 @@ export default function TrendsPanel({ events, actions }: { events: Event[]; acti
         <Trend label="Cost" value={t.calls.length ? (lastCost == null ? 'Not per call' : fmt(lastCost, 'usd')) : '–'} xs={xsCalls} ys={lastCost == null ? [] : t.total.cost.map((c) => c ?? 0)} />
         <Trend label="Tool latency" value={t.lat.length ? `max ${fmt(Math.max(...t.lat.map((l) => l.ms)) / 1000, 's')}` : '–'} xs={secondsFrom(t.t0, t.lat.map((l) => l.at))} ys={t.lat.map((l) => l.ms)} />
       </div>
-      <div className="rounded-md border border-line bg-raised px-2.5 py-2">
-        <div className="flex items-baseline justify-between"><span className="text-2xs font-medium text-muted">Context per model call (tokens)</span><span className="font-mono text-xs">peak {fmt(peak, 'tok')}</span></div>
+      <div className="rounded-md border border-line bg-raised px-3 py-2">
+        <div className="flex items-baseline justify-between"><span className="text-xs font-medium text-muted">Context per model call (tokens)</span><span className="font-mono text-xs">peak {fmt(peak, 'tok')}</span></div>
         {t.calls.length > 1 ? <LineChart xs={xsCalls} ys={t.calls.map((c) => c.context)} label="Context per model call" /> : <p className="py-4 text-xs text-faint">–</p>}
       </div>
     </div>

@@ -137,6 +137,7 @@ pub const ROUTES: &[RouteCase] = &[
     r("POST", "/api/agents/check", Start, Kind(K::Run)),
     r("GET", "/api/runs", Read, Kind(K::Run)),
     r("POST", "/api/runs", Start, Kind(K::Run)),
+    r("GET", "/api/runs/{id}", Read, One(K::Run)),
     r("DELETE", "/api/runs/{id}", Delete, One(K::Run)),
     r("POST", "/api/runs/{id}/name", Rename, One(K::Run)),
     r("GET", "/api/compare", Read, Kind(K::Run)),

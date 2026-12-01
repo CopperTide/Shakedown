@@ -33,6 +33,8 @@ interface ExperimentBase {
   world_minutes?: number | null;
   /** The spend cap per run in USD; null without one. */
   max_cost_usd?: number | null;
+  /** The project experiment file it was deployed from; null when none. */
+  project_experiment?: string | null;
 }
 
 export interface ListedExperiment extends ExperimentBase {

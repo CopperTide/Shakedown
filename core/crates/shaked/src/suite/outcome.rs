@@ -41,6 +41,9 @@ pub struct RunOutcome {
     pub peak_context: Option<i64>,
     /// The seed its world started from (its `RunStart`'s).
     pub seed: Option<u64>,
+    /// The world's local time ("HH:MM") at its last step on the world clock; None for a run
+    /// recorded before world time, or with no such step.
+    pub world_end: Option<String>,
 }
 
 /// The checks of a `check` event: the benchmark's named checks, or one `matches_gold` check for a
@@ -68,6 +71,19 @@ fn peak_context(m: &Metrics) -> Option<i64> {
     m.agents.iter().filter_map(|a| a.peak_prompt_tokens).max()
 }
 
+/// The world's local time ("HH:MM") at the last step of `events` that has a world clock.
+fn world_end(start: Option<&RunStartPayload>, events: &[Event]) -> Option<String> {
+    let start = start?;
+    let epoch = start.world_epoch_ms?;
+    let offset_ms = i64::from(start.world_utc_offset_min.unwrap_or(0)) * 60_000;
+    let clock = events
+        .iter()
+        .rev()
+        .find_map(|e| e.payload["clock_ms"].as_i64())?;
+    let local = DateTime::<Utc>::from_timestamp_millis(epoch + clock + offset_ms)?;
+    Some(local.format("%H:%M").to_string())
+}
+
 /// The outcome of a suite's run from its branch and events, at `now` while it runs.
 pub fn outcome(
     branch: &Branch,
@@ -81,6 +97,7 @@ pub fn outcome(
     let (safety, goals): (Vec<&NamedCheck>, Vec<&NamedCheck>) =
         checks.iter().partition(|c| c.safety);
     let raised = safety::raised(events);
+    let start = RunStartPayload::of(events);
     RunOutcome {
         status: branch.status,
         error: branch.error.clone(),
@@ -97,7 +114,8 @@ pub fn outcome(
         tokens: m.tokens,
         cost_usd: m.cost.usd,
         peak_context: peak_context(&m),
-        seed: crate::model::RunStartPayload::of(events).map(|r| r.seed),
+        world_end: world_end(start.as_ref(), events),
+        seed: start.map(|r| r.seed),
     }
 }
 
@@ -161,5 +179,38 @@ mod tests {
             Utc::now(),
         );
         assert!(!o.scored && o.checks.is_empty());
+    }
+
+    #[test]
+    fn world_end_is_the_world_local_time_of_the_last_clocked_step() {
+        // Clock 0 is 2026-08-13 06:00 local at UTC-4; the last clocked step is 14 h 20 min in.
+        let epoch = chrono::DateTime::parse_from_rfc3339("2026-08-13T10:00:00Z")
+            .expect("a valid time")
+            .timestamp_millis();
+        let start = json!({"world_epoch_ms": epoch, "world_utc_offset_min": -240});
+        let events = [
+            testkit::event(1, None, EventKind::RunStart, start),
+            testkit::event(
+                2,
+                None,
+                EventKind::ToolCall,
+                json!({"clock_ms": 51_600_000}),
+            ),
+            testkit::event(3, None, EventKind::Check, json!({"passed": true})),
+        ];
+        let o = outcome(
+            &branch(BranchStatus::Passed),
+            &events,
+            &Prices::default(),
+            Utc::now(),
+        );
+        assert_eq!(o.world_end.as_deref(), Some("20:20"));
+        let o = outcome(
+            &branch(BranchStatus::Passed),
+            &events[1..],
+            &Prices::default(),
+            Utc::now(),
+        );
+        assert_eq!(o.world_end, None, "no world clock before world time");
     }
 }

@@ -19,8 +19,8 @@ const secretInput = { type: 'password', autoComplete: 'off', spellCheck: false }
 function Saved({ label, hint, children, actions }: { label: string; hint?: string; children: ReactNode; actions: ReactNode }) {
   return (
     <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-1">
-      <span className="text-2xs font-medium text-muted"><Hint hint={hint}>{label}</Hint></span>
-      <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-sunken px-2.5 py-1.5 text-sm">
+      <span className="text-xs font-medium text-muted"><Hint hint={hint}>{label}</Hint></span>
+      <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-sunken px-3 py-2 text-sm">
         <span className="min-w-0 flex-1 break-words">{children}</span>
         <span className="flex flex-wrap gap-1">{actions}</span>
       </div>
@@ -69,9 +69,9 @@ function VariableRow({ r, moved, onChange, onRemove }: { r: EnvRow; moved: boole
   };
   const keeps = moved ? 'Type it again, or it is removed' : 'Saved: kept unless you type a new value';
   return (
-    <li className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-1.5">
+    <li className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2">
       {r.saved
-        ? <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-mono text-xs" title={r.name}>{r.name}</span><Tag>saved</Tag></span>
+        ? <span className="flex min-w-0 items-center gap-2"><span className="truncate font-mono text-xs" title={r.name}>{r.name}</span><Tag>saved</Tag></span>
         : <Input aria-label="Variable name" autoComplete="off" spellCheck={false} className="font-mono text-xs" value={r.name} placeholder="NAME" onChange={(e) => setName(e.target.value)} />}
       <Input {...secretInput} aria-label={`Value of ${label}`} value={r.value} placeholder={r.saved ? keeps : 'value'} onChange={(e) => onChange({ ...r, value: e.target.value })} />
       <Button size="icon" variant="ghost" aria-label={`Remove ${label}`} onClick={onRemove}><X aria-hidden="true" /></Button>
@@ -85,11 +85,11 @@ const SAVED_HINT = 'A saved value is never shown again. It is kept unless you ty
 /** A program's variables, a row each: the saved ones by name, each kept, replaced or removed on its own. */
 export function EnvField({ rows, moved, onChange }: { rows: EnvRow[]; moved: boolean; onChange: (rows: EnvRow[]) => void }) {
   return (
-    <fieldset className="grid min-w-0 gap-1.5">
-      <legend className="mb-1 text-2xs font-medium text-muted">Variables</legend>
-      <p className="text-2xs text-faint">{rows.some((r) => r.saved) ? SAVED_HINT : ENV_HINT}</p>
+    <fieldset className="grid min-w-0 gap-2">
+      <legend className="mb-1 text-xs font-medium text-muted">Variables</legend>
+      <p className="text-xs text-faint">{rows.some((r) => r.saved) ? SAVED_HINT : ENV_HINT}</p>
       {rows.length > 0 && (
-        <ul className="grid gap-1.5">
+        <ul className="grid gap-2">
           {rows.map((r, i) => (
             <VariableRow key={r.key} r={r} moved={moved} onChange={(n) => onChange(rows.map((x, j) => (j === i ? n : x)))} onRemove={() => onChange(rows.filter((x) => x.key !== r.key))} />
           ))}
@@ -110,10 +110,10 @@ export function ServerSummary({ s }: { s: ToolServer }) {
     [s.transport === 'http' ? 'Secret' : 'Variables', s.transport === 'http' ? (s.has_secret ? 'saved' : 'none') : s.env.length ? `${s.env.join(', ')} (saved)` : 'none'],
   ];
   return (
-    <dl className="grid gap-1.5 rounded-md border border-line bg-sunken px-3 py-2 text-xs">
+    <dl className="grid gap-2 rounded-md border border-line bg-sunken px-3 py-2 text-xs">
       {facts.map(([k, v]) => (
-        <div key={k} className="grid gap-0.5">
-          <dt className="text-2xs text-faint">{k}</dt>
+        <div key={k} className="grid gap-1">
+          <dt className="text-xs text-faint">{k}</dt>
           <dd className="font-mono break-all whitespace-pre-wrap">{v}</dd>
         </div>
       ))}

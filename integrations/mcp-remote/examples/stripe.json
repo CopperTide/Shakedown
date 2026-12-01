@@ -1,0 +1,44 @@
+{
+  "servers": {
+    "stripe": {
+      "preset": "stripe",
+      "token_file": "/absolute/private/path/stripe-sandbox-agent-key",
+      "read_tools": [
+        "get_stripe_account_info",
+        "stripe_api_search",
+        "stripe_api_details",
+        "stripe_api_read"
+      ],
+      "write_tools": [
+        "stripe_api_write"
+      ],
+      "argument_constraints": {
+        "stripe_api_read": {
+          "required": [
+            "stripe_api_operation_id"
+          ],
+          "properties": {
+            "stripe_api_operation_id": {
+              "enum": [
+                "GetCustomers",
+                "GetCustomersCustomer",
+                "GetPaymentIntents",
+                "GetPaymentIntentsIntent"
+              ]
+            }
+          }
+        },
+        "stripe_api_write": {
+          "required": [
+            "stripe_api_operation_id"
+          ],
+          "properties": {
+            "stripe_api_operation_id": {
+              "const": "PostCustomers"
+            }
+          }
+        }
+      }
+    }
+  }
+}

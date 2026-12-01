@@ -7,7 +7,7 @@ import { useSurfaceRoot } from '@/lib/surface';
 
 export function Hint({ hint, children, className }: { hint?: ReactNode; children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
-  const root = useSurfaceRoot('z-50 max-w-xs rounded-md border border-line bg-raised px-2.5 py-1.5 text-xs font-normal whitespace-pre-line text-fg shadow-pop');
+  const root = useSurfaceRoot('z-50 max-w-xs rounded-md border border-line bg-raised px-3 py-2 text-xs font-normal whitespace-pre-line text-fg shadow-pop');
   if (!hint) return <>{children}</>;
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>

@@ -15,9 +15,24 @@ export const branchEvent = (id: string, seq: number) => get<Event>(path`/api/bra
 export const rows = (id: string, seq: number, keys: string[]) =>
   get<RowsResponse>(path`/api/branches/${id}/rows` + qs({ seq, keys: keys.join(',') }));
 
-/** Forks at `at_seq` with agent `changes`, or with another `team` (a run an external system drives only). */
-export const fork = (id: string, at_seq: number, changes: Record<string, Change> = {}, restore: RestoreMode = 'exact', team?: Team) =>
-  post<ForkResponse>(path`/api/branches/${id}/fork`, team ? { at_seq, restore, team } : { at_seq, changes, restore }).then(tracked('fork made'));
+/** What a fork asks for: where, the agent `changes` or another `team` (a run an external system drives only), the
+ * restore, and its own spend cap (absent: the parent's). */
+export interface ForkAsk {
+  at_seq: number;
+  changes?: Record<string, Change>;
+  restore?: RestoreMode;
+  team?: Team;
+  max_cost_usd?: number;
+}
+
+/** The fork request's body: `team` in place of `changes`, the cap only when one is asked for. */
+export function forkBody({ at_seq, changes = {}, restore = 'exact', team, max_cost_usd }: ForkAsk) {
+  const body = team ? { at_seq, restore, team } : { at_seq, changes, restore };
+  return max_cost_usd == null ? body : { ...body, max_cost_usd };
+}
+
+export const fork = (id: string, ask: ForkAsk) =>
+  post<ForkResponse>(path`/api/branches/${id}/fork`, forkBody(ask)).then(tracked('fork made'));
 
 /** How each part of a fork at `at_seq` would be restored; a 409 names the part that can't be. */
 export const restorePlan = (id: string, at_seq: number, restore: RestoreMode) =>

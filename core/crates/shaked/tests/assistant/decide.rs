@@ -131,10 +131,11 @@ async fn requests(tag: &str, options: Value) -> Vec<String> {
 /// decision models (with no brief, which names the packages installed here), with the
 /// instructions on using the app as they were changed since (doing it on the page, the
 /// addresses' parameters, `<call_result>` named as data, no offer to save what isn't to be saved,
-/// the process view's address, pointing on the page the person is on, and drafts first). Put new hashes here only for a
+/// the process view's address, pointing on the page the person is on, and drafts first), and with main merged in
+/// (its connector operations and fork spend caps change what the model is sent). Put new hashes here only for a
 /// change to a prompt or a tool that is made on purpose: it ends every prompt cache and makes
 /// older measurements differ.
-const BEFORE: [&str; 3] = ["fcb7911944eae9ae", "af6acc67ce3649dd", "7547560e1e4dc83f"];
+const BEFORE: [&str; 3] = ["fcb7911944eae9ae", "260294ec42041b11", "24976244f5d99cf8"];
 
 #[test]
 fn with_both_off_every_request_is_what_it_was_before() {

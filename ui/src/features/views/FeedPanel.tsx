@@ -25,11 +25,11 @@ export default function FeedPanel({ data, at }: { data: FeedData; at: At | null 
         const tone = asTone(c.get(row, 'tone'));
         const chip = c.str(row, 'chip');
         return (
-          <li key={`${c.str(row, 'seq')}-${i}`} className={cn('flex gap-2 border-b border-l-2 border-b-line/70 py-[3px] pr-3 pl-2.5', TONE_RULE[tone])}>
-            <span className="w-[42px] shrink-0 font-mono text-[11px] leading-[17px] text-faint tabular-nums">{feedTime(c.num(row, 'clock_ms'), at, zone)}</span>
+          <li key={`${c.str(row, 'seq')}-${i}`} className={cn('flex gap-2 border-b border-l-2 border-b-line/70 py-1 pr-3 pl-3', TONE_RULE[tone])}>
+            <span className="w-[42px] shrink-0 font-mono text-xs leading-[17px] text-faint tabular-nums">{feedTime(c.num(row, 'clock_ms'), at, zone)}</span>
             <span className="min-w-0 flex-1 text-xs leading-[17px]">
-              <span className="mr-1.5 font-mono text-[10.5px] text-muted">{c.str(row, 'kind')}</span>
-              {chip && <Chip tone={tone} className="mr-1.5">{chip}</Chip>}
+              <span className="mr-2 font-mono text-xs text-muted">{c.str(row, 'kind')}</span>
+              {chip && <Chip tone={tone} className="mr-2">{chip}</Chip>}
               <span className={cn(tone === 'critical' && 'text-tone-critical')}>{c.str(row, 'text')}</span>
             </span>
           </li>

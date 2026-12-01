@@ -56,12 +56,13 @@ describe('runtimes page', () => {
     mockFetch();
     show();
     expect(await screen.findByText(/git@github.com:CopperTide\/tau-world.git · HEAD at 1572b0207596/)).toBeTruthy();
-    expect(screen.getByText('⚠ Runtimes run code on this machine')).toBeTruthy();
+    expect(screen.getByText('Runtimes run code on this machine')).toBeTruthy();
     expect(screen.queryByText(/A runtime is code/)).toBeNull(); // the full warning shows on hovering it
     const table = screen.getAllByRole('table')[0];
     expect(within(table).getByRole('link', { name: 'airline' }).getAttribute('href')).toBe('/worlds/airline');
     expect(within(table).getByText('Check passed')).toBeTruthy();
-    expect(within(table).getByText(/start: no domain/)).toBeTruthy();
+    expect(within(table).getByText('Check failed')).toBeTruthy();
+    expect(within(table).getByText(/no domain/).closest('details')).toBeNull(); // a failure shows in full, not folded
     expect(screen.getByText('postgres')).toBeTruthy();
   });
 

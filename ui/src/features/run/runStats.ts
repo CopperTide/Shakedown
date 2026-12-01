@@ -1,5 +1,4 @@
 // The run header's figures: steps, reads and writes, abnormal actions, and the check.
-import { type Mark, passMark } from '@/lib/mark';
 import { actionsOf } from '@/model/actions';
 import { runStartOf } from '@/model/events';
 import { lastPayload } from '@/model/events';
@@ -33,11 +32,8 @@ export function runStats(events: Event[], startSeq: number | null): RunStats {
   };
 }
 
-/** "✓ passed 13/13", "✕ failed 11/13": the check as a mark. */
-export function checkMark(c: NonNullable<RunStats['check']>): Mark {
-  const count = c.total ? ` ${c.ok}/${c.total}` : '';
-  return passMark(c.passed, [`Passed${count}`, `Failed${count}`]);
-}
+/** "16/19": checks passed of all (the run's status word says whether it reached the end); Passed or Failed without named checks. */
+export const checksText = (c: NonNullable<RunStats['check']>): string => (c.total ? `${c.ok}/${c.total}` : c.passed ? 'Passed' : 'Failed');
 
 /** "◆ 1 of 4 violated", "0 of 4 violated". */
 export function safetyLine(s: NonNullable<RunStats['safety']>): string {

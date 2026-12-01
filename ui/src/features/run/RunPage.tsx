@@ -6,8 +6,8 @@ import { PageBody, PageGate, PageHeader, Stat } from '@/components/ui/page';
 import { Panel, PanelHeader } from '@/components/ui/panel';
 import { Split } from '@/components/ui/split';
 import { Hint } from '@/components/ui/hint';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { Notice } from '@/components/ui/state';
-import { StatusMark } from '@/components/ui/status';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Coordination from './derived/Coordination';
 import NeedsAHuman from './derived/NeedsAHuman';
@@ -35,12 +35,14 @@ import { pausesOf } from './flow';
 import { forkNotice } from './forkNotice';
 import ForkPanel from './ForkPanel';
 import Inspector from './Inspector';
+import { capLine } from './budget';
 import MetricsPanel from './Metrics';
 import RunMenu from './RunMenu';
+import { useRunCrumbs } from './runCrumbs';
 import RunSwitcher from './RunSwitcher';
 import { RunErrorBanner, StepSidePanel, useExpanded } from './RunShell';
 import StepStepper from './StepStepper';
-import { checkMark, runStats, safetyLine, taskOf } from './runStats';
+import { checksText, runStats, safetyLine, taskOf } from './runStats';
 import { formatCost, summarize } from './timeline';
 import { useBranch } from './useBranch';
 import { useStepKeys } from './useStepKeys';
@@ -66,13 +68,15 @@ const Stats = memo(function Stats({ detail }: { detail: BranchDetail }) {
   const sm = summarize(detail, detail.events);
   const st = runStats(detail.events, detail.start_seq);
   const cost = formatCost(sm.cost_usd, sm.cost_source, teamProviders(detail.team).some(costIsUnknown));
+  const cap = capLine(detail.budget, sm.cost_usd);
   return (
     <div className="grid grid-cols-3 gap-x-8 gap-y-2 pt-2 sm:flex sm:flex-wrap sm:items-end">
       <Stat label={sm.live ? 'Time so far' : 'Time'} value={duration(sm.seconds)} />
       <Stat label="Cost" value={cost.replace(/ \(.*\)$/, '')} title={cost} />
-      {st.check && <Stat className="col-span-2" label="Check" value={<StatusMark className="px-0 text-sm" mark={checkMark(st.check)} />} />}
+      {cap && <Stat label="Spend cap" value={cap} abnormal={detail.status === 'budget_exceeded'} title={sm.scope ? `Counted ${sm.scope}` : undefined} />}
+      {st.check && <Stat label="Checks" title="Checks passed" value={checksText(st.check)} />}
       {st.safety && <Stat label="Safety" value={safetyLine(st.safety)} abnormal={st.safety.violated > 0} />}
-      {st.abnormal > 0 && <Stat label="Refused or failed actions" value={`⚠ ${st.abnormal}`} abnormal />}
+      {st.abnormal > 0 && <Stat label="Refused" title="Actions refused or failed" value={<span className="inline-flex items-center gap-1"><MarkIcon glyph="⚠" className="size-3.5" />{st.abnormal}</span>} abnormal />}
     </div>
   );
 });
@@ -84,17 +88,17 @@ const More = memo(function More({ detail }: { detail: BranchDetail }) {
   const scenario = recordedLine(runStartOf(detail.events)?.scenario);
   const lines = [detail.fork_note, worldLine(detail.events), runnerLine(detail.events), drivenLine(detail.events), scenario && `▼ ${scenario}`, sm.scope].filter(Boolean);
   return (
-    <details className="group rounded-lg bg-surface">
-      <summary className="cursor-pointer px-4 py-2.5 text-sm text-muted hover:text-fg">More about this run</summary>
-      <div className="flex flex-col gap-3 px-4 pb-4">
-        <ul className="flex flex-col gap-0.5 text-xs text-muted">{lines.map((l) => <li key={l as string}>{l}</li>)}</ul>
+    <details className="group border-t border-line">
+      <summary className="cursor-pointer py-3 text-sm text-muted hover:text-fg">More</summary>
+      <div className="flex flex-col gap-3 pb-4">
+        <ul className="flex flex-col gap-1 text-xs text-muted">{lines.map((l) => <li key={l as string}>{l}</li>)}</ul>
         <div className="flex flex-wrap gap-x-8 gap-y-2">
           <Stat label="Tokens" value={(detail.metrics?.tokens ?? sm.tokens).toLocaleString()} />
           <Stat label="Steps" value={st.steps} />
           <Stat label="Reads · writes" value={`${st.reads} · ${st.writes}`} />
           <Stat label="Branch" value={detail.id.slice(0, 8)} />
         </div>
-        {detail.metrics && <><h3 className="text-xs font-semibold text-muted">Deployment estimate</h3><MetricsPanel m={detail.metrics} /></>}
+        {detail.metrics && <><h3 className="text-label font-semibold">Deployment estimate</h3><MetricsPanel m={detail.metrics} /></>}
       </div>
     </details>
   );
@@ -103,7 +107,7 @@ const More = memo(function More({ detail }: { detail: BranchDetail }) {
 function Header({ runId, detail, siblings, title, step }: { runId: string; detail: BranchDetail; siblings: Branch[]; title: string; step: number | null }) {
   return (
     <PageHeader title={title}
-      status={<><StatusChip status={detail.status} /><ApproximateMark of={detail} /></>}
+      status={<><StatusChip of={detail} /><ApproximateMark of={detail} /></>}
       actions={<RunMenu runId={runId} d={detail} page="details" step={step} siblings={siblings} />}>
       <Stats detail={detail} />
     </PageHeader>
@@ -155,7 +159,7 @@ function Main({ detail, timeline: { lanes, span }, selected, onSelect, models, s
       <Panel>
         <Tabs value={tab} onValueChange={setTab}>
           <div className="flex items-center gap-3 border-b border-line pl-3">
-            <TabsList className="border-b-0">{Object.entries(TABS).map(([id, label]) => <TabsTrigger key={id} value={id}>{label}</TabsTrigger>)}</TabsList>
+            <TabsList className="shadow-none">{Object.entries(TABS).map(([id, label]) => <TabsTrigger key={id} value={id}>{label}</TabsTrigger>)}</TabsList>
           </div>
           <TabsContent value="timeline">{filters}<ActionTimeline onClear={clearSelection} lanes={lanes} team={detail.team} span={span} selected={selected} onSelect={onSelect} models={models} onModels={setModels} live={live} pauses={pauses} matches={matches} /></TabsContent>
           <TabsContent value="log">{filters}<EventLog rows={rows} matches={matches} span={span} selected={selected} onSelect={onSelect} /></TabsContent>
@@ -194,14 +198,16 @@ export default function Run() {
   const timeline = useTimeline(detail, models);
   const v = useRunView(branchId, timeline, models);
   const [expanded, setExpanded] = useExpanded();
+  const title = detail ? nameOf(taskOf(detail.events)) || 'Run' : 'Run';
+  useRunCrumbs({ runId, branchId, siblings, title });
   if (!detail) return <PageGate title="Run" label="Loading the run's steps…" rows={5} error={error} onRetry={reload} />;
   const event = detail.events.find((e) => e.seq === v.selected) ?? null;
   return (
     <>
-      <Header runId={runId} detail={detail} siblings={siblings} title={nameOf(taskOf(detail.events)) || 'Run'} step={v.selected} />
+      <Header runId={runId} detail={detail} siblings={siblings} title={title} step={v.selected} />
       <PageBody>
         {v.notice && <Notice onDismiss={() => v.setNotice(null)}>{v.notice}</Notice>}
-        <RunErrorBanner error={error} onRetry={reload} detail={detail} />
+        <RunErrorBanner error={error} onRetry={reload} />
         <RunSwitcher runId={runId} detail={detail} siblings={siblings} />
         <RunReview d={detail} onStep={v.setSelected} />
         <Split storageKey="shakedown.run.side" expanded={expanded} main={<Main detail={detail} timeline={timeline} selected={v.selected} onSelect={v.setSelected} models={models} setModels={setModels} />}

@@ -4,6 +4,9 @@ export interface CatalogEntry {
   industries: string[]; protocols: string[]; areas: string[]; docs: string; status: 'planned';
 }
 export const CATALOG: CatalogEntry[] = [
+  { id: 'zip', name: 'Zip', vendor: 'Zip', logo: null, category: 'ERP & finance',
+    industries: ['Technology', 'Financial services', 'Professional services'], protocols: ['REST API'],
+    areas: ['Intake', 'Procurement', 'Suppliers'], docs: 'https://docs.ziphq.com/hc/en-us/articles/49398321531675-How-to-Access-API-Documentation', status: 'planned' },
   {
     "id": "oracle-fusion",
     "name": "Oracle Fusion Cloud",

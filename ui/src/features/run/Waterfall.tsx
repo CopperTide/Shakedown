@@ -1,3 +1,4 @@
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { EmptyState } from '@/components/ui/state';
 import { cn } from '@/lib/cn';
 import type { Event } from '@/model/types';
@@ -13,8 +14,8 @@ function barClass(s: TraceSpan): string {
 
 function Label({ s }: { s: TraceSpan }) {
   return (
-    <span className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: s.depth * 12 }}>
-      {s.abnormal && <span aria-hidden="true" className="text-alarm">⚠</span>}
+    <span className="flex min-w-0 items-center gap-2" style={{ paddingLeft: s.depth * 12 }}>
+      {s.abnormal && <MarkIcon glyph="⚠" className="size-3.5 text-alarm" />}
       <span className={cn('truncate', s.kind === 'overhead' && 'text-faint', s.kind === 'turn' && 'font-medium', s.abnormal && 'text-alarm')} title={s.detail || s.label}>{s.label}</span>
     </span>
   );
@@ -29,16 +30,16 @@ function Row({ s, total, selected, onSelect }: { s: TraceSpan; total: number; se
       style={{ height: small ? 20 : 26 }} onClick={() => s.seq != null && onSelect(s.seq)}>
       <Label s={s} />
       <span className="relative h-full">
-        <span className={cn('absolute top-1/2 -translate-y-1/2 rounded-[1px]', barClass(s), small ? 'h-1.5' : 'h-2.5')} style={{ left: `${left}%`, width: `${width}%`, minWidth: 2 }} />
+        <span className={cn('absolute top-1/2 -translate-y-1/2 rounded-sm', barClass(s), small ? 'h-1.5' : 'h-2.5')} style={{ left: `${left}%`, width: `${width}%`, minWidth: 2 }} />
       </span>
-      <span className={cn('text-right font-mono text-2xs', small ? 'text-faint' : 'text-muted')}>{s.end - s.start > 0 ? spanLength(s.end - s.start) : 'instant'}</span>
+      <span className={cn('text-right font-mono text-xs', small ? 'text-faint' : 'text-muted')}>{s.end - s.start > 0 ? spanLength(s.end - s.start) : 'instant'}</span>
     </div>
   );
 }
 
 function Axis({ trace }: { trace: Trace }) {
   return (
-    <div className="grid grid-cols-[minmax(0,42%)_1fr_64px] gap-2 border-b border-line px-3 py-1 font-mono text-2xs text-faint">
+    <div className="grid grid-cols-[minmax(0,42%)_1fr_64px] gap-2 border-b border-line px-3 py-1 font-mono text-xs text-faint">
       <span className="truncate font-sans">{trace.spans.length - 1} rows · time from the turn's start</span>
       <span className="flex justify-between"><span>0</span><span>{spanLength(trace.total / 2)}</span><span>{spanLength(trace.total)}</span></span>
       <span className="text-right">took</span>

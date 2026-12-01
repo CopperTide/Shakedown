@@ -23,7 +23,7 @@ export function Question({ text, seeing }: Pick<UserItem, 'text' | 'seeing'>) {
   return (
     <div className="mt-3 grid max-w-[88%] justify-items-end gap-1 self-end first:mt-0">
       <p className="rounded-xl rounded-br-sm bg-sunken px-3 py-2 text-sm break-words whitespace-pre-wrap">{text}</p>
-      {seeing && <span className="text-2xs text-faint">About: {seeing}</span>}
+      {seeing && <span className="text-xs text-faint">About: {seeing}</span>}
     </div>
   );
 }
@@ -37,7 +37,7 @@ function Plan({ item }: { item: PlanItem }) {
   const switched = useAssistant((s) => switchesAfter(s.items, item.id).map((to) => `${TIERS[to.tier] ?? to.tier} · ${to.model}`).join(', then '));
   const model = switched ? `${item.model}, then ${switched}` : item.model;
   return (
-    <p className="text-2xs text-faint" title={item.router ? `Chosen by ${item.router} in ${item.seconds.toFixed(1)} s` : undefined}>
+    <p className="text-xs text-faint" title={item.router ? `Chosen by ${item.router} in ${item.seconds.toFixed(1)} s` : undefined}>
       {[TIERS[item.tier] ?? item.tier, model, item.skill && `Skill: ${item.skill}`, read && `read first: ${read}`].filter(Boolean).join(' · ')}
     </p>
   );

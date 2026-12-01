@@ -31,17 +31,17 @@ export default function ImportDialog({ open, onOpenChange, onImported }: { open:
           <button type="button" onClick={() => file.current?.click()}
             onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); read(e.dataTransfer.files[0]); }}
-            className={cn('flex flex-col items-center gap-1.5 rounded-lg border border-dashed px-4 py-6 text-sm text-muted hover:bg-hover', over ? 'border-accent bg-accent-soft' : 'border-line-strong')}>
+            className={cn('flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-6 text-sm text-muted hover:bg-hover', over ? 'border-accent bg-accent-soft' : 'border-line-strong')}>
             <FileUp className="size-5" aria-hidden="true" />
             <span className="font-medium text-fg">Choose a file, or drop it here</span>
           </button>
           <input ref={file} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} />
-          <Textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="Or paste the file's text here" aria-label="The team file's text" className="font-mono text-2xs" />
+          <Textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="Or paste the file's text here" aria-label="The team file's text" className="font-mono text-xs" />
           {error && <ErrorState error={error} hint="Your team was not changed." />}
         </div>
-        <div className="flex justify-end gap-2 border-t border-line px-4 py-2.5">
+        <div className="flex justify-end gap-2 border-t border-line px-4 py-3">
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="primary" onClick={() => take(text)} disabled={!text.trim()}>Import</Button>
+          <Button variant="primary" onClick={() => take(text)} disabled={!text.trim()}>Import team</Button>
         </div>
       </DialogContent>
     </Dialog>

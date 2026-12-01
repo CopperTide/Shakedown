@@ -8,7 +8,7 @@ use std::sync::Arc;
 use axum::{
     extract::{Path, State},
     http::HeaderMap,
-    routing::{delete, get, post},
+    routing::{get, post},
     Json, Router,
 };
 use serde::Deserialize;
@@ -35,7 +35,7 @@ use crate::{
 pub(super) fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/runs", get(list_runs).post(create_run))
-        .route("/api/runs/{id}", delete(delete_run))
+        .route("/api/runs/{id}", get(get_run).delete(delete_run))
         .route("/api/runs/{id}/name", post(names::set))
 }
 
@@ -44,6 +44,16 @@ async fn list_runs(
     Who(caller): Who,
 ) -> ApiResult<Vec<RunSummary>> {
     Ok(Json(state.store.at(&caller).runs().await?))
+}
+
+/// One run with its branches, its result branch and its experiment.
+async fn get_run(
+    State(state): State<Arc<AppState>>,
+    Who(caller): Who,
+    Path(id): Path<String>,
+) -> ApiResult<RunSummary> {
+    let run = state.store.at(&caller).run(&id).await?;
+    Ok(Json(run.ok_or_else(|| ApiError::missing("run", &id))?))
 }
 
 /// True when any branch of the run is running (stored as running, or live in this process).

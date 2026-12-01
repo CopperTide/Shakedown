@@ -248,14 +248,24 @@ pub struct PointsLayer {
 }
 
 /// Docs drawn from one point to another: as arcs, or moving by the world clock from `depart` to
-/// `arrive`.
+/// `arrive`. The ends come from `origin` and `dest` (keys of points layers), else from `path` (a
+/// list of `[lat, lon]`, the way taken: a road route), else from `lat` and `lon` (a doc that
+/// stands still until it has a path).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PathLayer {
     pub id: String,
     pub data: Find,
-    pub origin: Join,
-    pub dest: Join,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Join>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dest: Option<Join>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<Field>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lat: Option<Field>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lon: Option<Field>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub depart: Option<Field>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -355,6 +365,9 @@ pub struct BarsPanel {
     pub unit: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style: Option<String>,
+    /// The order of the bars; by default the fullest first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<Sort>,
     /// The most rows sent (40 by default).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top: Option<usize>,
@@ -509,16 +522,37 @@ fn check_layers(layers: &[Layer]) -> Result<(), (String, String)> {
             Layer::Arcs(p) => (p, false),
             Layer::Moving(p) => (p, true),
         };
-        for (end, join) in [("origin", &path.origin), ("dest", &path.dest)] {
-            if !points.contains(join.layer.as_str()) {
-                let why = format!("there is no points layer {} in this map", join.layer);
-                return Err((format!("/layers/{i}/{end}/layer"), why));
-            }
+        check_path(path, moving, &points).map_err(|(at, why)| (format!("/layers/{i}{at}"), why))?;
+    }
+    Ok(())
+}
+
+/// A path layer's ends: joins (both, on points layers), a path, or a position (both of lat and
+/// lon); a moving one also has its times. The error's pointer is within the layer.
+fn check_path(
+    path: &PathLayer,
+    moving: bool,
+    points: &BTreeSet<&str>,
+) -> Result<(), (String, String)> {
+    let refuse = |why: &str| Err((String::new(), why.to_string()));
+    if path.origin.is_some() != path.dest.is_some() {
+        return refuse("origin and dest go together");
+    }
+    for (end, join) in [("origin", &path.origin), ("dest", &path.dest)] {
+        let Some(join) = join else { continue };
+        if !points.contains(join.layer.as_str()) {
+            let why = format!("there is no points layer {} in this map", join.layer);
+            return Err((format!("/{end}/layer"), why));
         }
-        if moving && (path.depart.is_none() || path.arrive.is_none()) {
-            let why = "a moving layer needs depart and arrive".to_string();
-            return Err((format!("/layers/{i}"), why));
-        }
+    }
+    if path.lat.is_some() != path.lon.is_some() {
+        return refuse("lat and lon go together");
+    }
+    if path.origin.is_none() && path.path.is_none() && path.lat.is_none() {
+        return refuse("a path layer needs origin and dest, a path, or lat and lon");
+    }
+    if moving && (path.depart.is_none() || path.arrive.is_none()) {
+        return refuse("a moving layer needs depart and arrive");
     }
     Ok(())
 }

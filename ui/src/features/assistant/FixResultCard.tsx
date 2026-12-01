@@ -32,7 +32,7 @@ function Side({ title, arm }: { title: string; arm: Arm }) {
       <ul className="flex flex-wrap gap-1">
         {arm.reruns.map((r, i) => <li key={r.branch || i}><RerunMark rerun={r} label={`Rerun ${i + 1} ${title.toLowerCase()}`} /></li>)}
       </ul>
-      <dl className="grid gap-0.5 text-xs">
+      <dl className="grid gap-1 text-xs">
         <div className="flex flex-wrap gap-x-1"><dt className="text-faint">Average cost</dt><dd className="tabular-nums">{cost === null ? '–' : usd(cost)}</dd></div>
         <div className="flex flex-wrap gap-x-1"><dt className="text-faint">Average time</dt><dd className="tabular-nums">{duration(time)}</dd></div>
       </dl>
@@ -45,7 +45,7 @@ export default function FixResultCard({ r }: { r: FixResult }) {
   return (
     <article aria-label="Tested fix" className="min-w-0 overflow-hidden rounded-lg border border-line-strong bg-surface shadow-panel">
       <header className="grid gap-1 px-4 py-3">
-        <p className="flex items-center gap-2 text-2xs font-medium text-faint"><FlaskConical aria-hidden="true" className="size-3.5 text-copper" />Tested fix</p>
+        <p className="flex items-center gap-2 text-xs font-medium text-faint"><FlaskConical aria-hidden="true" className="size-4 text-copper" />Tested fix</p>
         {r.why && <h3 className="text-sm font-semibold break-words">{r.why}</h3>}
         {r.from.step !== null && <p className="text-xs text-muted">Rerun from step {r.from.step}{r.from.why && `: ${r.from.why}`}</p>}
         {r.original && <p className="text-xs text-muted"><PageLink to={r.original.page}>Original run</PageLink>{r.original.status && `: ${markOf(r.original.status).word}`}</p>}
@@ -54,7 +54,7 @@ export default function FixResultCard({ r }: { r: FixResult }) {
         <Side title="With the fix" arm={r.withFix} />
         <Side title="Without the fix" arm={r.withoutFix} />
       </div>
-      <div className="grid gap-2.5 px-4 py-3">
+      <div className="grid gap-3 px-4 py-3">
         {lines.length > 0 && <ChangeList lines={lines} />}
         {r.note && <p className="text-xs break-words text-muted">{r.note}</p>}
       </div>

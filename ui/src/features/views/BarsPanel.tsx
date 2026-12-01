@@ -27,8 +27,8 @@ export default function BarsPanel({ def, data }: { def: BarsDef; data: BarsData 
         const ratio = c.num(row, 'ratio');
         const chip = c.str(row, 'chip');
         return (
-          <div key={`${c.str(row, 'key')}-${i}`} className="grid h-[22px] grid-cols-[minmax(72px,1fr)_minmax(80px,1.6fr)_auto_44px] items-center gap-2.5 px-3 hover:bg-hover">
-            <span className="flex min-w-0 items-center gap-1.5 font-mono text-[11.5px]" title={c.str(row, 'label')}>
+          <div key={`${c.str(row, 'key')}-${i}`} className="grid h-[22px] grid-cols-[minmax(72px,1fr)_minmax(80px,1.6fr)_auto_44px] items-center gap-3 px-3 hover:bg-hover">
+            <span className="flex min-w-0 items-center gap-2 font-mono text-xs" title={c.str(row, 'label')}>
               <span className="truncate">{c.str(row, 'label') || c.str(row, 'key')}</span>
               {chip && <Chip tone={tone}>{chip}</Chip>}
             </span>
@@ -36,8 +36,8 @@ export default function BarsPanel({ def, data }: { def: BarsDef; data: BarsData 
               <span className={cn('absolute inset-y-0 left-0', tone === 'neutral' ? 'bg-tone-neutral/60' : TONE_BG[tone])} style={{ width: `${fillOf(ratio) * 100}%` }} />
               <span className="absolute -top-[3px] -bottom-[3px] w-px bg-fg" style={{ left: `${LIMIT_AT * 100}%` }} />
             </span>
-            <span className="font-mono text-[11px] whitespace-nowrap text-muted tabular-nums">{fmt(c.get(row, 'value'))}<span className="text-faint"> / {fmt(c.get(row, 'limit'))}</span></span>
-            <span className={cn('text-right font-mono text-[11.5px] font-medium tabular-nums', TONE_TEXT[tone])}>{formatValue(ratio, 'ratio_pct')}</span>
+            <span className="font-mono text-xs whitespace-nowrap text-muted tabular-nums">{fmt(c.get(row, 'value'))}<span className="text-faint"> / {fmt(c.get(row, 'limit'))}</span></span>
+            <span className={cn('text-right font-mono text-xs font-medium tabular-nums', TONE_TEXT[tone])}>{formatValue(ratio, 'ratio_pct')}</span>
           </div>
         );
       })}

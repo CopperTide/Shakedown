@@ -19,8 +19,8 @@ export function SubNav({ items, active, onSelect, title }: {
   title?: string;
 }) {
   return (
-    <nav className="sticky top-[72px] flex flex-col gap-0.5" aria-label={title ?? 'Sections'}>
-      {title && <div className="px-2.5 pb-2 font-mono text-2xs uppercase tracking-wider text-faint">{title}</div>}
+    <nav className="sticky top-[72px] flex flex-col gap-1" aria-label={title ?? 'Sections'}>
+      {title && <div className="px-3 pb-2 text-xs font-medium text-muted">{title}</div>}
       {items.map((item) => (
         <button
           key={item.id}
@@ -28,7 +28,7 @@ export function SubNav({ items, active, onSelect, title }: {
           aria-current={item.id === active ? 'page' : undefined}
           onClick={() => onSelect(item.id)}
           className={cn(
-            'relative flex h-[30px] items-center gap-2.5 rounded-md px-2.5 text-left text-sm font-medium text-muted hover:bg-hover hover:text-fg',
+            'relative flex h-[30px] items-center gap-3 rounded-md px-3 text-left text-sm font-medium text-muted hover:bg-hover hover:text-fg',
             item.id === active && 'bg-hover text-fg before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded before:bg-copper',
           )}
         >

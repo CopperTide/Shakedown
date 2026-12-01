@@ -9,7 +9,7 @@ const TONE: Record<DiffKind, string> = { add: 'bg-ok-soft text-fg', remove: 'bg-
 export default function DiffView({ diff }: { diff: string }) {
   const lines = useMemo(() => diffLines(diff), [diff]);
   return (
-    <CodeBlock tabIndex={0} aria-label="The change" className="max-h-72 p-0 py-1.5">
+    <CodeBlock tabIndex={0} aria-label="The change" className="max-h-72 p-0 py-2">
       <code className="block w-max min-w-full">
         {lines.map((l, i) => <span key={i} data-diff={l.kind} className={cn('block min-h-4 px-2', TONE[l.kind])}>{l.text}</span>)}
       </code>

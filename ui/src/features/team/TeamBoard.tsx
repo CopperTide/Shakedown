@@ -18,7 +18,7 @@ const HANDLE = '!size-1.5 !border-0 !bg-line-strong';
 function AgentCard({ data }: NodeProps<CardNode>) {
   const { agent: a, decides, selected } = data;
   return (
-    <div className={cn('flex cursor-pointer flex-col gap-1 rounded-md border bg-raised px-2.5 py-2 shadow-panel hover:border-line-strong', selected ? 'border-accent ring-2 ring-accent' : 'border-line')}
+    <div className={cn('flex cursor-pointer flex-col gap-1 rounded-md border bg-raised px-3 py-2 shadow-panel hover:border-line-strong', selected ? 'border-accent ring-2 ring-accent' : 'border-line')}
       style={{ width: CARD_W, height: CARD_H }} title={`${a.name}: click for its prompt`}>
       <Handle type="target" position={Position.Left} className={HANDLE} isConnectable={false} />
       <span className="truncate text-sm font-medium">{a.name}</span>
@@ -37,7 +37,7 @@ function Zone({ data }: NodeProps<ZoneNode>) {
   const g = data.group;
   return (
     <div className="rounded-lg border border-dashed border-line-strong bg-sunken/60" style={{ width: g.w, height: g.h }}>
-      <span className="block px-2.5 pt-1.5 text-xs font-medium text-muted">{g.label}</span>
+      <span className="block px-3 pt-2 text-xs font-medium text-muted">{g.label}</span>
     </div>
   );
 }
@@ -65,7 +65,7 @@ const ZOOM_MS = 150;
 function Controls({ onExpand }: { onExpand?: () => void }) {
   const rf = useReactFlow();
   return (
-    <Panel position="top-right" className="!m-2 flex items-center gap-0.5 rounded-md border border-line bg-raised p-0.5 opacity-0 shadow-panel transition-opacity group-hover/board:opacity-100 focus-within:opacity-100">
+    <Panel position="top-right" className="!m-2 flex items-center gap-1 rounded-md border border-line bg-raised p-1 opacity-0 shadow-panel transition-opacity group-hover/board:opacity-100 focus-within:opacity-100">
       <Button size="icon" variant="ghost" className="size-6" aria-label="Zoom out" onClick={() => rf.zoomOut({ duration: ZOOM_MS })}><Minus /></Button>
       <Button size="sm" variant="ghost" onClick={() => rf.fitView({ padding: 0.08, duration: ZOOM_MS })} title="Show the whole board">Fit</Button>
       <Button size="icon" variant="ghost" className="size-6" aria-label="Zoom in" onClick={() => rf.zoomIn({ duration: ZOOM_MS })}><Plus /></Button>

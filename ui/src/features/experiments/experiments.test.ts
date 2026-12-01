@@ -43,7 +43,7 @@ describe('experiment columns', () => {
     const c = columnOf(a);
     expect(c.runs.map((r) => r.state)).toEqual(['passed', 'failed', 'passed', 'running', 'pending']);
     expect(c.runs[1]).toMatchObject({ checks: '1/2', denials: 2, violations: 1, href: '/runs/r2/b2' });
-    expect(c.runs[1].title).toBe('Run 2 · Failed · 1/2 checks · 1 safety violation · 2 denials');
+    expect(c.runs[1].title).toBe('Run 2 · Done · 1/2 checks · 1 safety violation · 2 denials');
     expect(c.runs[4].href).toBeNull();
     expect(c.team).toBe('2 agents · Claude Code, Codex · Sonnet, Default model');
   });
@@ -51,7 +51,7 @@ describe('experiment columns', () => {
   it('shows a cloud run waiting for its slot as queued', () => {
     const q = columnOf(report('Q', [row(1, 'running', null), row(2, 'queued', null)], 0));
     expect(q.runs.map((r) => r.state)).toEqual(['running', 'queued']);
-    expect(q.runs[1].title).toBe('Run 2 · Queued for a cloud slot');
+    expect(q.runs[1].title).toBe('Run 2 · Queued');
   });
 
   it('puts a 95% range around the pass rate that narrows with more runs', () => {

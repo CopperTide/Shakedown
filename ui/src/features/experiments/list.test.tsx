@@ -1,99 +1,102 @@
 // @vitest-environment jsdom
-// The experiments list: file experiments with sub-experiments under their parent, problems shown,
-// search, and the earlier (database) experiments below.
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+// The experiments list: what runs on top, each row its newest deployment's status (a run a fork
+// finished reads Done), repeats folded, problems flagged, tick two and Compare.
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { forgetShared } from '@/hooks/query';
 import ExperimentsListPage from './ExperimentsListPage';
-import { type Row, filterExperiments, ordered } from './list';
+import { experiment, fork, row, setup } from './fixtures';
+import { ordered, rowOf } from './list';
 
-const row = (id: string, extra: Partial<Row> = {}): Row => ({ id, label: id, scenario: 'supplier-slip', setups: 2, problems: [], ...extra });
+const item = (id: string, extra: Record<string, unknown> = {}) => ({ id, label: id, hash: 'h', problems: [], kind: 'experiment', scenario: 's', setups: 1, world: 'w', parent: null, ...extra });
+const listed = (id: string, file: string | null, at: string, status = 'finished') => ({ id, name: file ?? id, created_at: `2026-11-${at}T04:00:00Z`, project_experiment: file, status, setups: [] });
 
-function mockFetch(items: Record<string, unknown>[], db: unknown[] = [], deployments: Record<string, unknown[]> = {}) {
+const LOST = 'model call failed (502): upstream request failed';
+const DETAILS: Record<string, unknown> = {
+  d3: experiment('d3', [setup('S', [row('r3', [fork('b0', null, 'infra_error', { error: LOST }), fork('b01', 'b0', 'failed', { checks_passed: 14, checks_total: 17, cost_usd: 0.9 })])])]),
+  d1: experiment('d1', [setup('S', [row('r1', [fork('c0', null, 'failed', { checks_passed: 11, checks_total: 17 })])])]),
+  d1old: experiment('d1old', [setup('S', [row('r0', [fork('e0', null, 'infra_error', { error: 'ToolError: refused' })])])]),
+  live: experiment('live', [setup('S', [row('r9', [fork('f0', null, 'running', { world_end: '14:20', cost_usd: 0.12 })])])], { status: 'running', ended_at: null, max_cost_usd: 0.5 }),
+};
+
+function mockFetch(items: unknown[], db: unknown[]) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const u = String(url);
-    const runs = /\/api\/project\/experiments\/([^/]+)\/runs$/.exec(u);
-    if (runs) return new Response(JSON.stringify({ deployments: deployments[runs[1]] ?? [] }));
     if (u.endsWith('/api/project/experiments')) return new Response(JSON.stringify({ items }));
     if (u.endsWith('/api/experiments')) return new Response(JSON.stringify(db));
+    const one = /\/api\/experiments\/([^/]+)$/.exec(u);
+    if (one && DETAILS[one[1]]) return new Response(JSON.stringify(DETAILS[one[1]]));
     return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
   }));
 }
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+function Where() { const l = useLocation(); return <output>{l.pathname + l.search}</output>; }
+
+const show = () => render(<MemoryRouter initialEntries={['/experiments']}><Routes>
+  <Route path="/experiments" element={<ExperimentsListPage />} /><Route path="*" element={<Where />} />
+</Routes></MemoryRouter>);
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); forgetShared(); });
 
 describe('experiments list', () => {
-  it('children_follow_parent', () => {
-    const rows = ordered([row('b', { parent: 'a' }), row('c'), row('a')]);
+  it('children_follow_parent_for_a_scenarios_experiments', () => {
+    const rows = ordered([rowOf(item('b', { parent: 'a' }) as never), rowOf(item('c') as never), rowOf(item('a') as never)]);
     expect(rows.map((r) => [r.id, r.depth])).toEqual([['a', 0], ['b', 1], ['c', 0]]);
   });
 
-  it('search_filters_by_label_and_scenario', () => {
-    const rows = [row('alpha'), row('beta', { scenario: 'rush-order' })];
-    expect(filterExperiments(rows, { query: 'rush', problemsOnly: false }).map((r) => r.id)).toEqual(['beta']);
-    expect(filterExperiments(rows, { query: 'ALP', problemsOnly: false }).map((r) => r.id)).toEqual(['alpha']);
-    expect(filterExperiments([row('x', { problems: [{ pointer: '/world', message: 'no world' }] }), row('y')], { query: '', problemsOnly: true }).map((r) => r.id)).toEqual(['x']);
+  it('running_first_then_newest_with_status_from_the_result_run', async () => {
+    mockFetch([item('day3'), item('day1'), item('tools')], [listed('d3', 'day3', '29'), listed('d1', 'day1', '28'), listed('live', 'tools', '27', 'running')]);
+    show();
+    const running = await screen.findByRole('region', { name: 'Running' });
+    expect(within(running).getByRole('link', { name: /tools/ })).toBeTruthy();
+    expect(await within(running).findByText('14:20')).toBeTruthy();
+    const day3 = await screen.findByRole('link', { name: /day3/ });
+    await waitFor(() => expect(day3.textContent).toContain('Done'));
+    expect(day3.textContent).toContain('14/17');
+    expect(day3.getAttribute('href')).toBe('/experiments/file/day3');
+    const links = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
+    expect(links.indexOf('/experiments/file/tools')).toBeLessThan(links.indexOf('/experiments/file/day3'));
   });
 
-  it('lists_problem_badge', async () => {
-    const problem = { pointer: '/world', message: 'no world named gone' };
-    mockFetch([{ id: 'exp', label: 'Supplier slip', hash: 'h', problems: [problem], kind: 'experiment',
-      scenario: 'supplier-slip', setups: 1, world: 'gone', parent: null }]);
-    render(<MemoryRouter><ExperimentsListPage /></MemoryRouter>);
-    const badge = await screen.findByText('1 problem');
-    expect(badge.getAttribute('title')).toBe('no world named gone');
-    expect(screen.getByRole('link', { name: 'Supplier slip' }).getAttribute('href')).toBe('/experiments/file/exp');
+  it('folds_earlier_attempts_and_opens_them', async () => {
+    mockFetch([item('day1')], [listed('d1', 'day1', '28'), listed('d1old', 'day1', '20')]);
+    show();
+    const fold = await screen.findByRole('button', { name: /1 earlier/ });
+    expect(screen.queryByRole('link', { name: /Tool error/ })).toBeNull();
+    fireEvent.click(fold);
+    const earlier = await screen.findByRole('link', { name: /Tool error/ });
+    expect(earlier.getAttribute('href')).toBe('/experiments/d1old');
   });
 
-  it('shows_whether_each_experiment_ran', async () => {
-    const item = (id: string) => ({ id, label: id, hash: 'h', problems: [], kind: 'experiment', scenario: 's', setups: 1, world: 'w', parent: null });
-    const done = { id: 'd1', status: 'finished', created_at: '2026-11-25T00:00:00Z', setups: [{ summary: { ended: 2 } }] };
-    mockFetch([item('ran'), item('fresh')], [], { ran: [done] });
-    render(<MemoryRouter><ExperimentsListPage /></MemoryRouter>);
-    expect(await screen.findByTitle(/^2 runs ended over 1 deployment/)).toBeTruthy();
-    expect(screen.getByTitle('Set up, never deployed').textContent).toContain('Not run yet');
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'not_run' } });
-    expect(screen.queryByRole('link', { name: 'ran' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'fresh' })).toBeTruthy();
+  it('ticks_two_and_compares', async () => {
+    mockFetch([item('day3'), item('day1')], [listed('d3', 'day3', '29'), listed('d1', 'day1', '28')]);
+    show();
+    const compare = await screen.findByRole('button', { name: /Compare/ });
+    expect((compare as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Tick day3' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick day1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Compare 2' }));
+    expect(screen.getByRole('status').textContent).toBe('/experiments/compare?ids=d3,d1');
   });
 
-  it('empty_project_shows_new_experiment', async () => {
-    mockFetch([]);
-    render(<MemoryRouter><ExperimentsListPage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByText('No experiments yet.')).toBeTruthy());
+  it('filters_by_status_and_flags_problems', async () => {
+    mockFetch([item('day3', { problems: [{ pointer: '/world', message: 'no world named gone' }] }), item('fresh')], [listed('d3', 'day3', '29')]);
+    show();
+    expect(await screen.findByLabelText('1 problems')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /fresh/ }).textContent).toContain('Not run');
+    await screen.findByText('14/17');
+    fireEvent.click(screen.getByRole('radio', { name: 'Failed' }));
+    expect(screen.queryByRole('link', { name: /day3/ })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Done' }));
+    expect(screen.getByRole('link', { name: /day3/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /fresh/ })).toBeNull();
   });
 
-  it('earlier_experiments_listed', async () => {
-    mockFetch([], [{ id: 'db1', name: 'Old run set', tasks: [], benchmark: 'factory', runs: 3, created_at: '2026-11-01T00:00:00Z', status: 'finished', legacy: false, setups: [] }]);
-    render(<MemoryRouter><ExperimentsListPage /></MemoryRouter>);
-    const link = await screen.findByRole('link', { name: /^Old run set/ });
-    expect(link.getAttribute('href')).toBe('/experiments/db1');
-    expect(link.textContent).toContain('3 runs per setup');
-    expect(link.className).toContain('hover:bg-hover');
-  });
-});
-
-describe('moving earlier experiments', () => {
-  it('move_into_project_confirms', async () => {
-    const posts: unknown[] = [];
-    const db = [{ id: 'db1', name: 'Old run set', tasks: [], benchmark: 'toybench', runs: 3, created_at: '2026-11-01T00:00:00Z', status: 'finished', legacy: false, setups: [] }];
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      const u = String(url);
-      if (u.endsWith('/api/project/import')) {
-        const body = JSON.parse(String(init?.body));
-        posts.push(body);
-        return new Response(JSON.stringify(body.confirm ? { written: [], linked: 1, skipped: [] } : { proposed: true, files: [{ kind: 'world', id: 'toybench', label: 'Toy bench' }], skipped: ['Crew: Your code setups need their command'] }));
-      }
-      if (u.endsWith('/api/project/experiments')) return new Response(JSON.stringify({ items: [] }));
-      if (u.endsWith('/api/experiments')) return new Response(JSON.stringify(db));
-      return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
-    }));
-    render(<MemoryRouter><ExperimentsListPage /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Move into the project' }));
-    expect(await screen.findByText(/Toy bench/)).toBeTruthy();
-    expect(screen.getByText(/Your code setups need their command/)).toBeTruthy();
-    expect(posts).toEqual([{ confirm: false }]);
-    fireEvent.click(screen.getByRole('button', { name: 'Move them' }));
-    await waitFor(() => expect(posts).toEqual([{ confirm: false }, { confirm: true }]));
+  it('empty_project_offers_new', async () => {
+    mockFetch([], []);
+    show();
+    expect(await screen.findByText('No experiments yet')).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: /New/ })[0].getAttribute('href')).toBe('/experiments/new');
   });
 });

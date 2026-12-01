@@ -20,9 +20,9 @@ export default function StepStepper({ order, lanes, selected, onSelect }: { orde
   const step = 'size-7 px-0';
   const place = placeLine(steps, selected);
   return (
-    <div className="flex min-w-0 items-center gap-0.5">
+    <div className="flex min-w-0 items-center gap-1">
       <Button variant="ghost" size="sm" className={step} aria-label="Previous step" title="This agent's previous step (←)" disabled={!steps.length || i === 0} onClick={() => go('prev')}><ChevronLeft /></Button>
-      <span className="min-w-14 max-w-48 truncate text-center text-2xs text-muted tabular-nums" title={lane ? `${lane.name}: step ${place}` : undefined}>{lane ? `${lane.name} · ${place}` : place}</span>
+      <span className="min-w-14 max-w-48 truncate text-center text-xs text-muted tabular-nums" title={lane ? `${lane.name}: step ${place}` : undefined}>{lane ? `${lane.name} · ${place}` : place}</span>
       <Button variant="ghost" size="sm" className={step} aria-label="Next step" title="This agent's next step (→)" disabled={!steps.length || i === steps.length - 1} onClick={() => go('next')}><ChevronRight /></Button>
     </div>
   );

@@ -288,12 +288,18 @@ fn ratio_of(row: &Value) -> f64 {
 }
 
 fn bars(ctx: &Ctx, p: &BarsPanel) -> Result<Value, String> {
-    let docs = ctx.found(&p.data)?;
+    let mut docs = ctx.found(&p.data)?;
+    if let Some(sort) = &p.sort {
+        let by = |d: &Value| first_of(d, &sort.field).cloned().unwrap_or(Value::Null);
+        docs.sort_by(|a, b| sort_order(&by(a.1), &by(b.1), sort.desc));
+    }
     let rows: Result<Vec<Value>, String> = (docs.iter())
         .filter_map(|(k, d)| bar_row(ctx, p, k, d))
         .collect();
     let mut rows = rows?;
-    rows.sort_by(|a, b| ratio_of(b).total_cmp(&ratio_of(a)));
+    if p.sort.is_none() {
+        rows.sort_by(|a, b| ratio_of(b).total_cmp(&ratio_of(a)));
+    }
     rows.truncate(p.top.unwrap_or(BARS_TOP));
     Ok(
         json!({"columns": ["key", "label", "value", "limit", "ratio", "tone", "chip"],

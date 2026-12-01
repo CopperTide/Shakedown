@@ -3,6 +3,8 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { StatusChip } from '@/components/marks';
+import { MarkIcon } from '@/components/ui/mark-icon';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/cn';
 import RunMenu from '@/features/run/RunMenu';
 import { useStepParam } from '@/features/run/useStepParam';
@@ -27,14 +29,11 @@ function useParam(name: string): [string | null, (v: string) => void] {
 function ScreenTabs({ view, screen, onScreen }: { view: ViewDef; screen: ScreenDef | undefined; onScreen: (id: string) => void }) {
   if (view.screens.length < 2) return null;
   return (
-    <nav aria-label="Screens" className="flex h-full items-stretch gap-0.5">
-      {view.screens.map((s) => (
-        <button key={s.id} type="button" aria-current={s.id === screen?.id ? 'page' : undefined} onClick={() => onScreen(s.id)}
-          className={cn('-mb-px border-b-2 px-2.5 text-[13px] font-medium', s.id === screen?.id ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg')}>
-          {s.label}
-        </button>
-      ))}
-    </nav>
+    <Tabs value={screen?.id} onValueChange={onScreen} className="self-stretch">
+      <TabsList aria-label="Screens" className="h-full items-stretch shadow-none">
+        {view.screens.map((s) => <TabsTrigger key={s.id} value={s.id} className="py-0">{s.label}</TabsTrigger>)}
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -42,7 +41,7 @@ function ViewPicker({ views, view, onView }: { views: ViewDef[]; view: ViewDef; 
   if (views.length < 2) return null;
   return (
     <select aria-label="View" value={view.id} onChange={(e) => onView(e.target.value)}
-      className="h-7 rounded-[3px] border border-line bg-raised px-1.5 text-xs text-fg">
+      className="h-7 rounded-sm border border-line bg-raised px-2 text-xs text-fg">
       {views.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
     </select>
   );
@@ -97,19 +96,19 @@ export default function ViewsWorld({ runId, d, defs }: { runId: string; d: Branc
   const live = isLive(d.status);
   const screenId = screen?.id ?? null;
   const s = useStops(d, view.id, screenId);
-  const sd = useScreen(d.id, view.id, screenId, s.point.at, live, d.events.length);
+  const sd = useScreen(d.id, view.id, screenId, s.point.at, live, d.events.length, s.play.playing);
   const shown = useShown(live, sd, s.play);
   const playing = s.play.playing;
   return (
     <ZoneContext.Provider value={shown.zone}>
       <div className="flex flex-col md:h-[calc(100dvh-48px)] md:min-h-[560px]">
-        <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-1 sm:px-5">
-          <h1 className="truncate font-display text-[24px] leading-none" title={defs.world ?? undefined}>{view.label}</h1>
-          <StatusChip status={d.status} />
+        <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-1 sm:px-6">
+          <h1 className="truncate font-display text-display leading-none" title={defs.world ?? undefined}>{view.label}</h1>
+          <StatusChip of={d} />
           <ViewPicker views={defs.views} view={view} onView={setView} />
           <ScreenTabs view={view} screen={screen} onScreen={setScreen} />
           <div className="ml-auto flex min-w-0 items-center gap-3">
-            {sd.error && <span className="truncate text-xs text-tone-critical" title={sd.error}>✕ {sd.error}</span>}
+            {sd.error && <span className="flex min-w-0 items-center gap-1 text-xs text-tone-critical" title={sd.error}><MarkIcon glyph="✕" className="size-3.5" /><span className="truncate">{sd.error}</span></span>}
             <Fallback at={shown.at} />
             <Clock live={live} playing={playing} at={shown.at} fetchedAt={shown.fetchedAt} pending={sd.pending && !playing} />
             <RunMenu runId={runId} d={d} page="world" step={s.point.seq} />
@@ -117,7 +116,7 @@ export default function ViewsWorld({ runId, d, defs }: { runId: string; d: Branc
         </header>
         {screen
           ? <ViewScreen view={view} screen={screen} data={shown.data} fetchedAt={shown.fetchedAt} />
-          : <div className="flex-1 px-5 py-4 text-sm text-muted">No screens</div>}
+          : <div className="flex-1 px-6 py-4 text-sm text-muted">No screens</div>}
         {!live && s.stops.length > 0 && (
           <ViewScrubber stops={s.stops} marks={s.marks} current={s.point.seq} playing={playing} pending={sd.pending}
             rate={s.play.rate} onRate={s.play.setRate}

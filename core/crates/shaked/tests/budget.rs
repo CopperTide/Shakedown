@@ -3,7 +3,9 @@
 //!   turn stopped at once (the process is not waited for), as a budget failure, and its end
 //!   counts the live estimate as its cost;
 //! - an `http` agent that reports a cost over the limit ends its run `budget_exceeded`, scored
-//!   (a failure), with the limit in `RunStart` and in `GET /api/branches/{id}`.
+//!   (a failure), with the limit in `RunStart` and in `GET /api/branches/{id}`;
+//! - a fork may be given its own limit (`max_cost_usd` on the fork), held to its own spend from
+//!   the fork point; without one it keeps its parent's.
 mod support;
 use support::records;
 use support::team_of;
@@ -357,5 +359,87 @@ fn an_http_agents_gateway_calls_are_held_to_the_run_limit() {
             let scored = evs.iter().any(|e| e.kind == EventKind::Check);
             assert!(scored, "{runner}: scored as it stood");
         }
+    });
+}
+
+/// A finished run of the `spender` agent (USD 0.25 a turn) under the limit `cap`: the branch
+/// and the seq of the agent's start (where a fork reruns it).
+async fn spent_run(fx: &support::AppFx, cap: Option<f64>) -> (String, i64) {
+    let team = json!({"id": "t", "name": "T", "agents": [
+        {"id": "remote", "name": "Remote", "kind": "http", "url": spender().await}]});
+    let (st, v) = fx
+        .post(
+            "/api/runs",
+            json!({"task_id": "27", "team": team, "max_cost_usd": cap}),
+        )
+        .await;
+    assert_eq!(st, 200, "{v}");
+    let id = v["branch_id"].as_str().unwrap().to_string();
+    live::ended(&fx.state, &id).await;
+    let evs = records(&fx.state.store).events(&id).await.unwrap();
+    let at = live::first_of(&evs, EventKind::AgentStart, "remote").expect("the agent started");
+    (id, at)
+}
+
+/// Forks `branch` at `at` with `body` added: the new branch once it ended, and its budget as
+/// `GET /api/branches/{id}` shows it.
+async fn ended_fork(fx: &support::AppFx, branch: &str, at: i64, extra: Value) -> (Branch, Value) {
+    let mut body = json!({"at_seq": at});
+    body.as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    let (st, v) = fx.fork(branch, body).await;
+    assert_eq!(st, 200, "{v}");
+    let id = v["branch_id"].as_str().unwrap();
+    let b = live::ended(&fx.state, id).await;
+    let (_, shown) = fx.get(&format!("/api/branches/{id}")).await;
+    (b, shown["budget"].clone())
+}
+
+/// `b` ended over its limit of USD `limit` (as `budget` shows it), scored as it stood.
+async fn assert_over(fx: &support::AppFx, b: &Branch, budget: &Value, limit: f64) {
+    assert_eq!(b.status, BranchStatus::BudgetExceeded, "{:?}", b.error);
+    let why = b.error.as_deref().unwrap_or_default();
+    assert!(why.contains(&format!("limit of USD {limit:.2}")), "{why}");
+    assert_eq!(budget["max_cost_usd"], limit);
+    let evs = records(&fx.state.store).events(&b.id).await.unwrap();
+    let scored = evs.iter().any(|e| e.kind == EventKind::Check);
+    assert!(scored, "scored as it stood");
+}
+
+/// A fork's own limit: a bad one is refused before anything is made; a fork given USD 0.1 of a
+/// run with no limit ends `budget_exceeded` on its own spend, scored; a fork of that fork, given
+/// none, keeps its USD 0.1.
+#[test]
+fn a_fork_is_held_to_its_own_limit() {
+    run(async {
+        let fx = support::AppFx::idle("budget", "fork").start().await;
+        let (free, at) = spent_run(&fx, None).await;
+        for bad in [json!(0), json!(-1), json!("x")] {
+            let body = json!({"at_seq": at, "max_cost_usd": bad});
+            let (st, v) = fx.fork(&free, body).await;
+            assert_eq!(st, 400, "{bad}: {v}");
+        }
+        let (capped, budget) = ended_fork(&fx, &free, at, json!({"max_cost_usd": 0.1})).await;
+        assert_over(&fx, &capped, &budget, 0.1).await;
+        let (again, budget) = ended_fork(&fx, &capped.id, at, json!({})).await;
+        assert_over(&fx, &again, &budget, 0.1).await;
+    });
+}
+
+/// A fork given no limit keeps its run's, shown on the fork's budget.
+#[test]
+fn a_fork_without_a_limit_keeps_its_runs() {
+    run(async {
+        let fx = support::AppFx::idle("budget", "forkkeep").start().await;
+        let (limited, at) = spent_run(&fx, Some(0.3)).await;
+        let (kept, budget) = ended_fork(&fx, &limited, at, json!({})).await;
+        assert_ne!(
+            kept.status,
+            BranchStatus::BudgetExceeded,
+            "{:?}",
+            kept.error
+        );
+        assert_eq!(budget["max_cost_usd"], 0.3, "the parent's limit");
     });
 }

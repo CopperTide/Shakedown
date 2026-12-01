@@ -94,7 +94,7 @@ function StdioFields({ edit, set }: { edit: ServerEdit; set: SetDraft }) {
           placeholder={'-y\n@scope/server-files\n/home/me/notes'} onChange={(e) => set({ args: e.target.value })} />
       </Field>
       {draft.command.trim() && (
-        <p className="grid gap-0.5 text-2xs text-faint">
+        <p className="grid gap-1 text-xs text-faint">
           <span>Runs as ({args.length === 1 ? '1 argument' : `${args.length} arguments`}):</span>
           <code aria-label="Command line" className="font-mono text-xs break-all text-fg">{commandLine(draft.command, args)}</code>
         </p>
@@ -106,7 +106,7 @@ function StdioFields({ edit, set }: { edit: ServerEdit; set: SetDraft }) {
 
 function Conflict({ newer, change }: { newer: ToolServer; change: (f: (e: ServerEdit) => ServerEdit) => void }) {
   return (
-    <div className="grid min-w-0 content-start gap-1.5">
+    <div className="grid min-w-0 content-start gap-2">
       <span className="text-xs font-medium">Saved meanwhile · version {newer.version}</span>
       <div aria-label="The newer settings"><ServerSummary s={newer} /></div>
       <div className="flex flex-wrap gap-2">
@@ -143,7 +143,7 @@ export default function ServerEditor({ server, onDone }: { server: ToolServer | 
   const set: SetDraft = (p) => change((e) => ({ ...e, draft: { ...e.draft, ...p } }));
   const submit = (e: FormEvent) => { e.preventDefault(); if (!newer && !gone) void save(); };
   return (
-    <form aria-label={base ? `Change ${base.name}` : 'Add a tool server'} onSubmit={submit} className="grid min-w-0 gap-3 px-[18px] py-4">
+    <form aria-label={base ? `Change ${base.name}` : 'Add a tool server'} onSubmit={submit} className="grid min-w-0 gap-3 px-4 py-4">
       {newer && (
         <p role="alert" className={cn(alertBox, 'border-warn bg-warn-soft text-warn')}>
           This server was changed while you edited it, so nothing was saved. Keep yours and save again, or use the newer settings.

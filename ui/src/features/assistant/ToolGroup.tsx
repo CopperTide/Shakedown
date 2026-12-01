@@ -13,9 +13,9 @@ export default function ToolGroup({ items }: { items: Folded[] }) {
   const calls = items.filter((i): i is ToolItem => i.kind === 'tool');
   return (
     <div className="min-w-0">
-      <Disclosure open={open} onToggle={toggle} icon={<Layers aria-hidden="true" className="size-3.5 shrink-0 text-faint" />} title={groupTitle(calls)} />
+      <Disclosure open={open} onToggle={toggle} icon={<Layers aria-hidden="true" className="size-4 shrink-0 text-faint" />} title={groupTitle(calls)} />
       {open && (
-        <div className="my-1 ml-1.5 grid gap-0.5 border-l border-line pl-3.5">
+        <div className="my-1 ml-2 grid gap-1 border-l border-line pl-4">
           {items.map((i) => (i.kind === 'tool' ? <ToolCall key={i.id} tool={i} /> : <Thinking key={i.id} item={i} live={false} />))}
         </div>
       )}

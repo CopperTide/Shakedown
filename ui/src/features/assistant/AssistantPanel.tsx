@@ -18,7 +18,7 @@ function Header() {
   const title = useAssistant((s) => (s.items.length ? s.title : ''));
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b border-line pr-2 pl-4">
-      <Sparkles aria-hidden="true" className="mr-1.5 size-4 shrink-0 text-copper" />
+      <Sparkles aria-hidden="true" className="mr-2 size-4 shrink-0 text-copper" />
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold" title={title || undefined}><Hint hint={POLICY}>{title || 'Assistant'}</Hint></h2>
       <Button variant="ghost" size="icon" aria-label="New chat" title="New chat" onClick={() => assistant.start(null)}><SquarePen /></Button>
       <HistoryMenu />
@@ -32,7 +32,7 @@ function Away() {
   const away = useAssistant((s) => s.away);
   return away.map((a) => (
     <button key={a.id} type="button" onClick={() => assistant.start(a.id)}
-      className={`flex shrink-0 items-center gap-2 border-b border-line px-4 py-1.5 text-left text-xs ${a.waiting ? 'bg-warn-soft text-warn' : 'bg-sunken text-muted'} hover:text-fg`}>
+      className={`flex shrink-0 items-center gap-2 border-b border-line px-4 py-2 text-left text-xs ${a.waiting ? 'bg-warn-soft text-warn' : 'bg-sunken text-muted'} hover:text-fg`}>
       <span className="min-w-0 flex-1 truncate">{a.waiting ? 'Needs your decision' : 'Still working'}: {a.title}</span><span className="shrink-0 font-medium">Open</span>
     </button>
   ));

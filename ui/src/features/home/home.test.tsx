@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetShared } from '@/hooks/query';
 import type { RunSummary } from '@/model/types';
-import { attention, weekStats } from './home';
+import { attention, itemsOf, weekStats } from './home';
 import HomePage from './HomePage';
 
 const NOW = Date.parse('2026-11-21T12:00:00Z');
@@ -37,20 +37,40 @@ beforeEach(() => forgetShared());
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('home', () => {
-  it('week_stats_counts_last_7_days', () => {
-    const stats = weekStats([run('a', 1, 'passed'), run('b', 2, 'failed'), run('c', 9, 'passed'), run('d', 0, 'running')], NOW);
-    expect(stats).toEqual({ runs: 3, passed: 1, failed: 1, running: 1, passRate: 0.5 });
+  it('week_stats_count_experiments_by_their_result_runs', () => {
+    const stats = weekStats([run('a', 1, 'passed'), run('b', 2, 'infra_error'), run('c', 9, 'passed'), run('d', 0, 'running')], NOW);
+    expect(stats).toEqual({ items: 3, done: 1, failed: 1, running: 1, doneRate: 0.5 });
   });
 
-  it('attention_lists_failures_newest_first', () => {
-    const list = attention([run('a', 3, 'failed'), run('b', 1, 'failed'), run('c', 0, 'passed')]);
-    expect(list.map((b) => b.run_id)).toEqual(['b', 'a']);
+  it('a_run_a_fork_finished_counts_as_done_not_failed', () => {
+    const r = run('a', 1, 'infra_error');
+    const forked: RunSummary = { ...r, result_branch_id: 'ab2', branches: [...r.branches, { ...r.branches[0], id: 'ab2', parent_id: 'ab', status: 'failed', error: null }] };
+    expect(weekStats([forked], NOW)).toMatchObject({ done: 1, failed: 0, doneRate: 1 });
+    expect(attention([forked])).toEqual([]);
   });
 
-  it('errored_stopped_and_over_budget_runs_count_as_failed', () => {
-    const runs = ['infra_error', 'stopped', 'interrupted', 'budget_exceeded', 'failed', 'passed', 'queued'].map((s, i) => run(s, i / 10, s));
-    expect(weekStats(runs, NOW)).toEqual({ runs: 7, passed: 1, failed: 5, running: 0, passRate: 1 / 6 });
-    expect(attention(runs).map((b) => b.run_id)).toEqual(['infra_error', 'stopped', 'interrupted', 'budget_exceeded', 'failed']);
+  it('attention_names_the_experiment_and_links_to_it', () => {
+    const inExp = (id: string, days: number, status: string, e: RunSummary['experiment']) => ({ ...run(id, days, status), experiment: e });
+    const list = attention([
+      inExp('a', 3, 'infra_error', { id: 'e1', name: 'Day 2: agents alone', file: 'day-2' }),
+      inExp('b', 1, 'budget_exceeded', { id: 'e2', name: 'Old set' }),
+      run('c', 2, 'stopped'),
+      inExp('d', 0, 'passed', { id: 'e3', name: 'Fine' }),
+    ]);
+    expect(list.map((i) => [i.name, i.href, i.said.status])).toEqual([
+      ['Old set', '/experiments/e2', 'stopped'], ['t', '/runs/c/cb', 'stopped'], ['Day 2: agents alone', '/experiments/file/day-2', 'failed']]);
+  });
+
+  it('a_files_deployments_read_as_one_item_worded_by_the_newest', () => {
+    const at = (id: string, days: number, status: string, eid: string) => ({ ...run(id, days, status), experiment: { id: eid, name: 'Day 2', file: 'day-2' } });
+    const items = itemsOf([at('a', 3, 'infra_error', 'd1'), at('b', 2, 'stopped', 'd2'), at('c', 1, 'passed', 'd3')]);
+    expect(items.map((i) => [i.name, i.href, i.said.status])).toEqual([['Day 2', '/experiments/file/day-2', 'done']]);
+  });
+
+  it('an_experiments_runs_read_as_one_item', () => {
+    const e = { id: 'e1', name: 'Five runs' };
+    const runs = [run('a', 1, 'passed'), run('b', 1, 'infra_error')].map((r) => ({ ...r, experiment: e }));
+    expect(weekStats(runs, NOW)).toMatchObject({ items: 1, done: 1, failed: 0 });
   });
 
   it('home_without_project', async () => {
@@ -75,7 +95,7 @@ describe('home', () => {
     await waitFor(() => expect(screen.getByText('Start from an example')).toBeTruthy());
     expect(screen.queryByText(/tiny retail order desk/)).toBeNull(); // what it adds shows on hovering the title
     expect(screen.queryByText('Open them below')).toBeNull();
-    expect(screen.getByText('Pass rate')).toBeTruthy();
+    expect(screen.getByText('Done')).toBeTruthy();
     expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/api/project/example'))).toBe(false);
   });
 

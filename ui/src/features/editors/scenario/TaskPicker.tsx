@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { useQuery } from '@/hooks/useQuery';
 import { cn } from '@/lib/cn';
 import type { TaskSummary } from '@/model/types';
-import { TextField } from '../fields';
+import { FieldError, FieldLabel, TextField } from '../fields';
 import { taskGroups } from './tasks';
 
 const LABEL = 'Task';
@@ -33,12 +33,12 @@ function TaskList({ tasks, value, onPick, onClose }: { tasks: TaskSummary[]; val
     if (e.key === 'Enter' && groups[0]) { e.preventDefault(); onPick(groups[0].tasks[0].id); }
   };
   return (
-    <div className="grid gap-1.5 rounded-md border border-line bg-raised p-1.5">
+    <div className="grid gap-2 rounded-md border border-line bg-raised p-2">
       <Input type="search" autoFocus aria-label="Search tasks" placeholder="Search by id or reason" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} />
       <div role="listbox" aria-label="Tasks" className="max-h-72 overflow-y-auto">
         {groups.map((g) => (
           <div key={g.group ?? ''} role="group" aria-label={g.group ?? 'Tasks'}>
-            {g.group && <div className="px-2 pt-1.5 pb-0.5 text-2xs font-medium text-muted">{g.group}</div>}
+            {g.group && <div className="px-2 pt-2 pb-1 text-xs font-medium text-muted">{g.group}</div>}
             {g.tasks.map((t) => (
               <button key={t.id} type="button" role="option" aria-selected={t.id === value} onClick={() => onPick(t.id)}
                 className={cn('flex w-full rounded-sm px-2 py-1 text-left text-sm hover:bg-hover', t.id === value && 'bg-hover')}>
@@ -61,13 +61,13 @@ function Picker({ name, tasks, value, onChange }: { name: string; tasks: TaskSum
   const pick = (id: string) => { onChange(id); setOpen(false); };
   return (
     <div className="grid gap-1 text-sm">
-      <span id={`${id}-label`} className="text-muted"><Hint hint={HINT}>{LABEL}</Hint></span>
+      <FieldLabel id={`${id}-label`} hint={HINT}>{LABEL}</FieldLabel>
       <button type="button" aria-labelledby={`${id}-label ${id}-value`} aria-expanded={open} onClick={() => setOpen((o) => !o)}
         className="flex h-7 min-w-0 items-center gap-2 rounded-md border border-line bg-raised px-2 text-left hover:border-line-strong">
         <span id={`${id}-value`} className="min-w-0 flex-1">{value ? <TaskLine id={value} reason={current?.reason} /> : <span className="text-faint">Choose a task</span>}</span>
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted" />
       </button>
-      {value && !current && <span className="text-xs text-tone-warn">{`Not a task of ${name}.`}</span>}
+      {value && !current && <FieldError>{`Not a task of ${name}. Choose one from the list.`}</FieldError>}
       {open && <TaskList tasks={tasks} value={value} onPick={pick} onClose={() => setOpen(false)} />}
     </div>
   );

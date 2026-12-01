@@ -17,7 +17,7 @@ import { useAssistant } from './useAssistant';
 function ConfirmDelete({ s, onDone, onKeep }: { s: SessionSummary; onDone: () => void; onKeep: () => void }) {
   const { busy, error, run } = useAction(async () => { await assistant.remove(s.id); onDone(); });
   return (
-    <div className="grid gap-2 rounded-sm bg-sunken px-2 py-1.5">
+    <div className="grid gap-2 rounded-sm bg-sunken px-2 py-2">
       <p className="text-xs break-words">Delete “{s.title}”? Can’t be undone.</p>
       {error && <p role="alert" className="text-xs break-words text-alarm">{error}</p>}
       <div className="flex gap-2">
@@ -32,9 +32,9 @@ function Entry({ s, onOpen, onDelete }: { s: SessionSummary; onOpen: () => void;
   const isOpen = useAssistant((a) => a.id === s.id);
   return (
     <div className={cn('flex items-center gap-1 rounded-sm hover:bg-hover', isOpen && 'bg-accent-soft')}>
-      <button type="button" aria-current={isOpen || undefined} onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left">
+      <button type="button" aria-current={isOpen || undefined} onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left">
         <span className="min-w-0 flex-1 truncate" title={s.title}>{s.title}</span>
-        <span className="shrink-0 text-2xs text-faint" title={formatTime(s.updated_at)}>{ago(s.updated_at)}</span>
+        <span className="shrink-0 text-xs text-faint" title={formatTime(s.updated_at)}>{ago(s.updated_at)}</span>
       </button>
       <Button variant="ghost" size="icon" className="size-7" aria-label={`Delete ${s.title}`} onClick={onDelete}><Trash2 /></Button>
     </div>
@@ -46,9 +46,9 @@ function Sessions({ onClose }: { onClose: () => void }) {
   const [deleting, setDeleting] = useState<string | null>(null);
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return <LoadingState label="Loading…" rows={2} className="p-1" />;
-  if (!data.length) return <p className="px-2 py-1.5 text-xs text-muted">No earlier chats</p>;
+  if (!data.length) return <p className="px-2 py-2 text-xs text-muted">No earlier chats</p>;
   return (
-    <ul className="grid gap-0.5">
+    <ul className="grid gap-1">
       {data.map((s) => (
         <li key={s.id}>
           {deleting === s.id
