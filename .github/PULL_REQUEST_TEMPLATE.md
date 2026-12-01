@@ -4,6 +4,7 @@
 
 ## How it was checked
 
+- [ ] One change, small enough to review in one sitting (larger work is split into a series)
 - [ ] A test that fails without this change
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test` pass in this folder and in `core/`
 - [ ] Python (`uv run --with pytest pytest -q`) and UI (`npm test && npm run build`) checks pass, or not affected
