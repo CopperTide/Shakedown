@@ -8,7 +8,7 @@ use std::path::Path;
 use crate::assistant::prompt::SYSTEM;
 
 /// Parameters the instructions leave out, each with why.
-const LEFT_OUT: [(&str, &str); 7] = [
+const LEFT_OUT: [(&str, &str); 8] = [
     ("core", "it points the UI at another Shakedown core"),
     (
         "run",
@@ -25,6 +25,10 @@ const LEFT_OUT: [(&str, &str); 7] = [
     ),
     ("view", "the world page's view, which its own picker sets"),
     ("screen", "the world page's screen, which its own tabs set"),
+    (
+        "select",
+        "in a vendor's own address that connection help shows, not a page here",
+    ),
 ];
 
 /// Every parameter the UI reads from or writes to a page's address.
