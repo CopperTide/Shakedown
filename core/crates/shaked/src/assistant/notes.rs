@@ -179,7 +179,7 @@ impl Reader<'_> {
             schema: Some(&schema),
         };
         let bytes = bytes_of(SYSTEM, std::slice::from_ref(&schema), &messages);
-        let prompt = Measured::default().prompt(self.model, bytes);
+        let prompt = Measured::default().tokens(bytes);
         let hold = self
             .spending
             .hold(estimate(self.model, prompt, MAX_TOKENS))?;

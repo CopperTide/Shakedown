@@ -14,7 +14,6 @@ use tokio::sync::oneshot;
 
 use super::fake_claude::FakeClaude;
 use super::fake_decisions::Decisions;
-use super::fake_prices::Prices;
 
 /// A request the server got.
 #[derive(Debug, Clone)]
@@ -34,8 +33,6 @@ pub struct FakeLlm {
     pub answers: Arc<Mutex<Vec<(u16, Value)>>>,
     /// Its decisions API, which counts in none of the above.
     pub decisions: Decisions,
-    /// Its lists of the hosts of a model and their prices; in none of the above either.
-    pub prices: Prices,
     /// The status Claude's own API (`/v1/messages`) answers with, for [`fake_streaming_llm`]:
     /// 401 until it is set. [`fake_streaming_llm_and_claude`] doesn't use it.
     pub claude: Arc<AtomicU16>,
@@ -89,8 +86,8 @@ async fn serve_with(
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}/v1", l.local_addr().unwrap());
     let (stop, stopped) = oneshot::channel::<()>();
-    let (decisions, prices) = (Decisions::default(), Prices::default());
-    let app = app.merge(decisions.router()).merge(prices.router());
+    let decisions = Decisions::default();
+    let app = app.merge(decisions.router());
     let serve = axum::serve(l, app).with_graceful_shutdown(async {
         let _ = stopped.await;
     });
@@ -100,7 +97,6 @@ async fn serve_with(
         seen,
         answers,
         decisions,
-        prices,
         claude,
         _stop: stop,
     }

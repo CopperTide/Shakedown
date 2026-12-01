@@ -233,7 +233,7 @@ async fn ask(
         cache: false,
         schema: None,
     };
-    let prompt = Measured::default().prompt(model, bytes_of(SYSTEM, &tools, messages));
+    let prompt = Measured::default().tokens(bytes_of(SYSTEM, &tools, messages));
     let hold = spending.hold(estimate(model, prompt, MAX_TOKENS))?;
     let mut heard = false;
     let mut hear = |_| heard = true;

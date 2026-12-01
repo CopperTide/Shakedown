@@ -298,8 +298,8 @@ fn a_subagent_reports_at_its_limit_or_says_why_not() {
 
 /// Subagents share the question's limit: the parent's spending counts against theirs, theirs
 /// against the parent's. At it a subagent makes no further call, not even to report. A model
-/// without a known price is held at the dearest listed one's, so after the parent's $2.90 no
-/// subagent call fits beside what the parent keeps back, and the question ends within its limit.
+/// without a known price is held at the stand-in's, so after the parent's $2.90 no further
+/// call fits, and the question ends within its limit.
 #[test]
 fn subagents_and_the_parent_share_one_limit() {
     run(async {
@@ -355,7 +355,7 @@ fn a_free_local_model_is_never_held_back() {
 
 /// With a known price, each model call first holds what it may cost from the question's total,
 /// in one step, so three subagents at once can't take the question over its limit together. At
-/// it they make no further call, and enough is kept back for the parent's own last call.
+/// it they make no further call.
 #[test]
 fn calls_at_once_never_take_the_question_over_its_limit() {
     run(async {
@@ -375,20 +375,13 @@ fn calls_at_once_never_take_the_question_over_its_limit() {
         let end = of(&view, "end")[0];
         let cost = end["usage"]["cost_usd"].as_f64().unwrap();
         assert!(cost <= 3.0, "{end}");
-        let said = of(&view, "text");
-        assert_eq!(
-            said.last().unwrap()["text"],
-            "Done.",
-            "its last call was kept back"
-        );
     });
 }
 
-/// Four long reads in one reply make the next call dearer than what is left. The question
-/// still gets its last answer: that call is made with only how each read ended and its start,
-/// on what was kept back.
+/// Four long reads in one reply make even a last call dearer than what is left: the question
+/// stops at its limit with a notice, and makes no further call.
 #[test]
-fn a_question_always_gets_its_last_answer() {
+fn a_question_that_cant_pay_for_a_last_call_stops_at_its_limit() {
     run(async {
         let queries = [
             ("a", "model provider key"),
@@ -398,8 +391,8 @@ fn a_question_always_gets_its_last_answer() {
         ];
         let reads =
             calls(&queries.map(|(id, q)| (id, "docs_search", json!({"query": q, "limit": 12}))));
-        // $0.25 is left: a last call's 8k answer at Opus ($0.16) fits, its prompt with the four
-        // results (about 25k more tokens, $0.13) does not.
+        // $0.25 is left: a last call's 8k answer at Opus ($0.20) fits, its prompt with the four
+        // results (about 25k more tokens, $0.16) does not.
         let llm = fake_streaming_llm(vec![costing(reads, 2.75), text("Done.")]).await;
         let fx = Fx::via(
             "lastword",
@@ -410,15 +403,9 @@ fn a_question_always_gets_its_last_answer() {
         let fx = with_options(fx, json!({"routing": "off", "tier": "deep"})).await;
         fx.ask("Read about everything").await;
         let view = fx.ended().await;
-        let said = of(&view, "text");
-        assert_eq!(said.last().unwrap()["text"], "Done.", "{view}");
-        let last = &requests_of(&fx, None)[1].1;
-        let told = tool_messages(last);
-        assert!(
-            told.iter().all(|t| t.contains("spending limit")),
-            "{told:?}"
-        );
+        assert_eq!(requests_of(&fx, None).len(), 1, "no further call");
         let end = of(&view, "end")[0];
+        assert_eq!(end["end"], "limit", "{end}");
         assert!(end["usage"]["cost_usd"].as_f64().unwrap() <= 3.0, "{end}");
     });
 }

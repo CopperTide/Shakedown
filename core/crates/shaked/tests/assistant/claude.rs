@@ -432,11 +432,12 @@ fn question() -> Value {
 }
 
 /// A step that lists the worlds and writes so much that the question then has room only for a
-/// last call: 270,000 output tokens of Sonnet are $2.70.
+/// last call: 285,000 output tokens of Sonnet are $2.85, and a normal call holds $0.16 for its
+/// answer alone.
 fn lists_at_length() -> Step {
     let thinks = Message::thinks("I'll list the worlds.");
     let listed = thinks.call("t1", "use_operation", worlds());
-    Step::Answer(listed.usage([10, 0, 0, 270_000]))
+    Step::Answer(listed.usage([10, 0, 0, 285_000]))
 }
 
 /// A last call that `last` answers, after [`lists_at_length`]: the conversation once it ended.

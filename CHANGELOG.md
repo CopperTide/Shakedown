@@ -298,6 +298,13 @@
 
 ### Changed
 
+- **The assistant's $3.00 per question is simpler.** Each call still holds a cautious estimate before it runs, and
+  settles at its real cost. Gone: pricing tokens as cache reads while the provider's cache may be warm, OpenRouter's
+  per-host price lookup (a model without a table price is held at Claude Fable's, then charged what the provider
+  reports), the room kept back for a last answer, and the shortened results a last call was sent. Near the limit the
+  next call is still made the last, with a shorter answer; when not even that fits, the question stops with a
+  notice. Opus with a 150,000-token prompt gets 14 calls before its last instead of 17.
+
 - **One design spec for the whole UI** (`ui/DESIGN.md`): five text sizes (nothing under 12px; body 16px on phones), the 4px spacing scale, 4px and 8px corners, one filled button per screen, tabs for views (Watch / Timeline / Compare, Settings pages), cards only for things you open (sections are headings and dividers), failures first with passes folded, Lucide icons for every status mark, copper only for selection, green only for passed. Buttons and inputs are 44px tall on phones; form errors sit under their field and say how to fix them. ESLint rejects sizes off the scale.
 - **Needs a human is one line**: a chip per moment (Message #1606) that opens its step; the message shows on hovering the chip and in full in the step panel.
 - **No heavy scrollbars**: tab rows, chip rows and the builder's steps scroll sideways with no scrollbar; every other scroll area has a thin scrollbar in the theme's line colour.
