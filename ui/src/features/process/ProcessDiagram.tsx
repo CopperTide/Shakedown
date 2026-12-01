@@ -38,10 +38,10 @@ function ShapeGlyph({ shape }: { shape: EquipShape }) {
 function UnitBox({ data }: NodeProps<UnitNode>) {
   const u = data.unit;
   return (
-    <div className={cn('flex flex-col gap-0.5 rounded-md border bg-raised px-2.5 py-1.5 shadow-panel', abnormal(u) ? 'border-alarm' : 'border-line-strong')} style={{ width: UNIT_W }}>
+    <div className={cn('flex flex-col gap-1 rounded-md border bg-raised px-3 py-2 shadow-panel', abnormal(u) ? 'border-alarm' : 'border-line-strong')} style={{ width: UNIT_W }}>
       <span className="truncate text-sm font-medium" title={u.id}>{u.name}</span>
-      <span className="flex flex-wrap items-center gap-1.5 text-xs">
-        <StatusMark mark={STATE[u.state]} /><span className="font-mono text-2xs text-muted">{countsLine(u)}</span><Alarm c={u} />
+      <span className="flex flex-wrap items-center gap-2 text-xs">
+        <StatusMark mark={STATE[u.state]} /><span className="font-mono text-xs text-muted">{countsLine(u)}</span><Alarm c={u} />
       </span>
       <Handle type="source" position={Position.Right} className="!size-1.5 !border-0 !bg-line-strong" isConnectable={false} />
     </div>
@@ -51,12 +51,12 @@ function UnitBox({ data }: NodeProps<UnitNode>) {
 function EquipBox({ data }: NodeProps<EquipNode>) {
   const e = data.equipment;
   return (
-    <div className={cn('flex items-start gap-2 rounded-sm border bg-surface px-2 py-1.5', abnormal(e) ? 'border-alarm' : 'border-equip-line')} style={{ width: EQUIP_W }} title={systemLine(e.system)}>
+    <div className={cn('flex items-start gap-2 rounded-sm border bg-surface px-2 py-2', abnormal(e) ? 'border-alarm' : 'border-equip-line')} style={{ width: EQUIP_W }} title={systemLine(e.system)}>
       <Handle type="target" position={Position.Left} className="!size-1.5 !border-0 !bg-line-strong" isConnectable={false} />
       <ShapeGlyph shape={equipShape(e.system?.kind)} />
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="flex items-center gap-1.5"><span className="text-sm font-semibold">{kindWord(e.system)}</span><span className="font-mono text-2xs text-muted">{e.part}</span>{e.system?.simulated && <Tag>simulated</Tag>}</span>
-        <span className="flex flex-wrap items-center gap-1.5"><span className="font-mono text-2xs text-muted">{countsLine(e)}</span><Alarm c={e} /></span>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="flex items-center gap-2"><span className="text-sm font-semibold">{kindWord(e.system)}</span><span className="font-mono text-xs text-muted">{e.part}</span>{e.system?.simulated && <Tag>simulated</Tag>}</span>
+        <span className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs text-muted">{countsLine(e)}</span><Alarm c={e} /></span>
       </div>
     </div>
   );

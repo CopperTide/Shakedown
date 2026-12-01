@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { along, bearing, fraction, placeMoving, route, worldNow } from './geo';
+import { along, alongPath, bearing, cumulative, fraction, pathAhead, placeMoving, route, worldNow } from './geo';
 import { arcRoute, hasMoving, layerSummary, mapLayers, movingAt } from './mapLayers';
 import { inkFor } from './mapStyle';
 import type { MapData, MapDef } from './types';
@@ -102,5 +102,29 @@ describe('base map ink', () => {
     expect(inkFor('line', 'highway_major', ink)).toEqual([['line-color', 'R']]);
     expect(inkFor('symbol', 'place_city', ink)?.[0]).toEqual(['text-color', 'T']);
     expect(inkFor('raster', 'x', ink)).toBeNull();
+  });
+
+  it('a_doc_on_a_road_path_is_placed_by_distance_and_heads_along_its_segment', () => {
+    // An L: 1 km east, then 3 km north (near the equator, degrees are about 111 km).
+    const path: [number, number][] = [[0, 0], [0.009, 0], [0.009, 0.027]];
+    const cum = cumulative(path);
+    expect(cum[2] / cum[1]).toBeCloseTo(4, 1);
+    const early = alongPath(path, 0.125, cum);
+    expect(early.at[0]).toBeCloseTo(0.0045, 4);
+    expect(early.heading).toBeCloseTo(90, 0);
+    const late = alongPath(path, 0.625, cum);
+    expect(late.at[0]).toBeCloseTo(0.009, 6);
+    expect(late.at[1]).toBeCloseTo(0.0135, 3);
+    expect(late.heading).toBeCloseTo(0, 0);
+    expect(alongPath(path, 2, cum).at).toEqual(path[2]);
+  });
+
+  it('a_path_with_repeated_points_still_has_a_heading_and_the_way_ahead_starts_where_the_doc_is', () => {
+    const path: [number, number][] = [[0, 0], [0, 0], [0, 0.01]];
+    expect(alongPath(path, 0).heading).toBeCloseTo(0, 0);
+    const ahead = pathAhead(path, 0.5);
+    expect(ahead[0][1]).toBeCloseTo(0.005, 5);
+    expect(ahead.at(-1)).toEqual([0, 0.01]);
+    expect(alongPath([[1, 2]], 0.5).at).toEqual([1, 2]);
   });
 });

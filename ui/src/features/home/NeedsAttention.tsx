@@ -1,29 +1,29 @@
-import { XCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Card } from '@/components/ui/card';
+import { SaidMark } from '@/components/marks';
+import { Section } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/state';
-import { runMark } from '@/lib/mark';
-import type { Branch } from '@/model/types';
+import { when } from '@/lib/format';
+import type { Item } from './home';
 
-/** Runs that did not pass (checks failed, an error, stopped), newest first, each a link to its run. */
-export default function NeedsAttention({ branches }: { branches: Branch[] }) {
+/** Experiments that failed or stopped, newest first: status, name and when, each a link to it. */
+export default function NeedsAttention({ items }: { items: Item[] }) {
   return (
-    <Card title="Needs attention" hint="Runs that did not pass, newest first">
-      {branches.length === 0 ? (
-        <EmptyState title="All clear" />
+    <Section title="Needs attention" hint="Experiments that failed or stopped, newest first">
+      {items.length === 0 ? (
+        <EmptyState title="All clear" className="py-6" />
       ) : (
-        <ul className="divide-y divide-line">
-          {branches.map((b) => (
-            <li key={b.id}>
-              <Link to={`/runs/${b.run_id}/${b.id}`} className="flex items-center gap-3 px-[18px] py-3 hover:bg-hover">
-                <XCircle className="size-4 text-alarm" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{b.error ?? (b.status === 'failed' ? 'Checks failed' : runMark(b.status).word)}</span>
-                <span className="font-mono text-2xs text-faint">{new Date(b.created_at).toLocaleString()}</span>
+        <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+          {items.map((i) => (
+            <li key={i.key}>
+              <Link to={i.href} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-hover">
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{i.name}</span>
+                <SaidMark said={i.said} />
+                <span className="w-14 text-right text-xs text-muted tabular-nums">{when(i.at)}</span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </Card>
+    </Section>
   );
 }

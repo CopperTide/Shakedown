@@ -1,18 +1,15 @@
 // A world at a glance: its group, each section's state a click away, and the scenarios in it.
-import { Card } from '@/components/ui/card';
 import type { ItemSummary, WorldBody } from '@/model/project';
 import { setIn } from '../edit';
-import { SectionHead } from '../fields';
+import { EditorSection } from '../fields';
 import RelatedItems from '../RelatedItems';
 import GroupField from './GroupField';
 
 function Summary({ title, text, onOpen }: { title: string; text: string; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} className="text-left">
-      <Card className="h-full p-[18px] hover:border-line-strong">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        <p className="mt-1 text-sm text-muted">{text}</p>
-      </Card>
+    <button type="button" onClick={onOpen} className="rounded-lg border border-line bg-surface p-4 text-left shadow-panel transition-colors hover:border-line-strong">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      <p className="mt-1 text-sm text-muted">{text}</p>
     </button>
   );
 }
@@ -29,8 +26,7 @@ export default function WorldOverview({ world, onOpen, onChange, groups, scenari
   scenarios: ItemSummary[];
 }) {
   return (
-    <div className="grid gap-4">
-      <SectionHead title="Overview" about="The production systems as they are before any agent. Open a section to change it." />
+    <EditorSection title="Overview" about="The production systems as they are before any agent. Open a section to change it.">
       <GroupField value={world.group} groups={groups} onChange={(g) => onChange(setIn(world, ['group'], g))} />
       <div className="grid gap-3 md:grid-cols-2">
         <Summary title="Connectors" text={count(world.connectors?.length, 'connector', 'connectors')} onOpen={() => onOpen('connectors')} />
@@ -41,6 +37,6 @@ export default function WorldOverview({ world, onOpen, onChange, groups, scenari
         <Summary title="Runtime" text={world.package ? `Runs on ${world.package}` : 'No runtime yet'} onOpen={() => onOpen('runtime')} />
       </div>
       <RelatedItems title="Scenarios" noun="scenario" items={scenarios} to={(id) => `/scenarios/${id}`} empty="No scenarios yet." />
-    </div>
+    </EditorSection>
   );
 }

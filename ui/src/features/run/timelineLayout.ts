@@ -25,11 +25,10 @@ export function shapeOf(m: TimelineMark): Shape {
   }
 }
 
-/** The text a mark carries when there is room: the system kind of an action ("ERP"; its shape says read or write), "→ quality", "check passed". */
+/** The text a mark carries when there is room: the system kind of an action ("ERP"; its shape says read or write), "check passed". A message carries none: whom it went to is in its hover text and the step panel. */
 export function shortLabel(m: TimelineMark): string {
   if (m.system && (m.kind === 'action' || m.kind === 'interlock')) return m.system;
-  if (m.kind === 'message') return `→ ${m.to === '*' ? 'everyone' : m.to ?? 'next'}`;
-  if (m.kind === 'model' || m.kind === 'start') return '';
+  if (m.kind === 'message' || m.kind === 'model' || m.kind === 'start') return '';
   if (m.kind === 'end') return m.outcome === 'ok' ? '' : 'Failed';
   return m.label;
 }

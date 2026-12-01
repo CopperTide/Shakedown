@@ -8,7 +8,7 @@ const GAP_X = 72;
 const GAP_Y = 24;
 
 export default function TeamGraph({ graph }: { graph: MadlGraph }) {
-  if (graph.agents.length === 0) return <p className="px-[18px] py-4 text-sm text-faint">No agents to draw.</p>;
+  if (graph.agents.length === 0) return <p className="px-4 py-4 text-sm text-faint">No agents to draw.</p>;
   const { nodes, columns } = layout(graph);
   const at = new Map(nodes.map((n) => [n.id, { x: 16 + n.column * (W + GAP_X), y: 16 + n.row * (H + GAP_Y) }]));
   const height = 32 + Math.max(...nodes.map((n) => n.row + 1)) * (H + GAP_Y);

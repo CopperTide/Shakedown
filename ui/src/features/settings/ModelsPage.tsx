@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { addKey, deleteKey, type KeyKind, type KeyRow, listKeys, type NewKey, testKey } from '@/api/models';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
-import { Panel, PanelHeader } from '@/components/ui/panel';
+import { Section } from '@/components/ui/card';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { useAction } from '@/hooks/useAction';
@@ -46,10 +47,10 @@ export function keyBody(f: KeyForm): NewKey {
   return { ...base, secret: f.secret, ...url, ...model };
 }
 
-/** A key's last Test, in a few words. */
+/** A key's last Test, in a few words (a failure's mark is drawn beside it). */
 export function checkLine(k: KeyRow): string {
   if (k.checked_ok === null) return 'Not tested';
-  return k.checked_ok ? 'Works' : `⚠ ${k.check_detail}`;
+  return k.checked_ok ? 'Works' : k.check_detail;
 }
 
 function KindFields({ form, set }: { form: KeyForm; set: (p: Partial<KeyForm>) => void }) {
@@ -76,13 +77,13 @@ function KindFields({ form, set }: { form: KeyForm; set: (p: Partial<KeyForm>) =
 function KeyList({ keys, testing, onTest, onDelete }: { keys: KeyRow[]; testing: string | null; onTest: (id: string) => void; onDelete: (id: string) => void }) {
   if (keys.length === 0) return <EmptyState title="No keys yet." hint="Agents use the keys in shaked's environment until you add one." />;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="divide-y divide-line border-y border-line">
       {keys.map((k) => (
-        <li key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
+        <li key={k.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
           <span className="font-medium">{k.name}</span>
           <span className="text-xs text-muted">{KINDS.find((x) => x.id === k.kind)?.label ?? k.kind}</span>
           {k.key_last4 && <code className="font-mono text-xs text-muted">…{k.key_last4}</code>}
-          <span className={k.checked_ok === false ? 'text-xs text-alarm' : 'text-xs text-muted'}>{checkLine(k)}</span>
+          <span className={k.checked_ok === false ? 'inline-flex items-center gap-1 text-xs text-alarm' : 'text-xs text-muted'}>{k.checked_ok === false && <MarkIcon glyph="⚠" className="size-3.5" />}{checkLine(k)}</span>
           <span className="flex-1" />
           <Button variant="ghost" size="sm" disabled={testing === k.id} onClick={() => onTest(k.id)}>{testing === k.id ? 'Testing…' : 'Test'}</Button>
           <Button variant="ghost" size="sm" onClick={() => onDelete(k.id)}>Delete</Button>
@@ -96,16 +97,16 @@ function KeyList({ keys, testing, onTest, onDelete }: { keys: KeyRow[]; testing:
 export function AddKeyForm({ form, error, onChange, onAdd }: { form: KeyForm; error: string | null; onChange: (f: KeyForm) => void; onAdd: () => void }) {
   const set = (p: Partial<KeyForm>) => onChange({ ...form, ...p });
   return (
-        <form className="flex flex-col gap-3 p-4" onSubmit={(e) => { e.preventDefault(); onAdd(); }}>
-          <Segmented label="Kind" value={form.kind} options={KINDS} onChange={(kind) => onChange(withKind(form, kind))} />
-          <Field label="Name" hint={form.kind === 'custom' ? `Agents pick it as custom:${form.name || '<name>'}` : 'Lowercase letters, digits, - and _'}>
-            <Input value={form.name} placeholder="my-key" onChange={(e) => set({ name: keyName(e.target.value) })} />
-          </Field>
-          <KindFields form={form} set={set} />
-          <Field label="Model" hint="Optional: the model Test calls"><Input value={form.model} onChange={(e) => set({ model: e.target.value })} /></Field>
-          {error && <p className="text-xs text-alarm">⚠ {error}</p>}
-          <Button type="submit" disabled={!form.name.trim()} className="self-start">Save</Button>
-        </form>
+    <form className="flex max-w-xl flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onAdd(); }}>
+      <Segmented label="Kind" value={form.kind} options={KINDS} onChange={(kind) => onChange(withKind(form, kind))} />
+      <Field label="Name" hint={form.kind === 'custom' ? `Agents pick it as custom:${form.name || '<name>'}` : 'Lowercase letters, digits, - and _'}>
+        <Input value={form.name} placeholder="my-key" onChange={(e) => set({ name: keyName(e.target.value) })} />
+      </Field>
+      <KindFields form={form} set={set} />
+      <Field label="Model" hint="Optional: the model Test calls"><Input value={form.model} onChange={(e) => set({ model: e.target.value })} /></Field>
+      {error && <p role="alert" className="flex items-center gap-1 text-xs text-alarm"><MarkIcon glyph="⚠" className="size-3.5" />{error}</p>}
+      <Button type="submit" disabled={!form.name.trim()} className="self-start">Add key</Button>
+    </form>
   );
 }
 
@@ -115,14 +116,12 @@ export function ModelsView({ keys, form, testing, error, onChange, onAdd, onTest
 }) {
   return (
     <>
-      <Panel>
-        <PanelHeader title="Add a key or server" />
+      <Section title="Add a key or server">
         <AddKeyForm form={form} error={error} onChange={onChange} onAdd={onAdd} />
-      </Panel>
-      <Panel>
-        <PanelHeader title="Your keys" />
+      </Section>
+      <Section title="Your keys">
         <KeyList keys={keys} testing={testing} onTest={onTest} onDelete={onDelete} />
-      </Panel>
+      </Section>
     </>
   );
 }

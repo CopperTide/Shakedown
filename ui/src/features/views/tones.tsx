@@ -25,7 +25,7 @@ export const toneVar = (t: Tone) => `--tone-${t}`;
 /** A status chip: the tone's ink on its tint, square-cut, mono. */
 export function Chip({ tone, children, className, title }: { tone: Tone; children: string; className?: string; title?: string }) {
   return (
-    <span title={title} className={cn('inline-block max-w-full truncate rounded-[2px] px-1 align-middle font-mono text-[10.5px] leading-[15px] font-medium tabular-nums', TONE_SOFT[tone], className)}>
+    <span title={title} className={cn('inline-block max-w-full truncate rounded-sm px-1 align-middle font-mono text-xs leading-[15px] font-medium tabular-nums', TONE_SOFT[tone], className)}>
       {children}
     </span>
   );

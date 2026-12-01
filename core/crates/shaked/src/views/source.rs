@@ -17,11 +17,12 @@ use super::{eval::FeedEvent, query::WorldDocs};
 use crate::{
     app::AppState,
     auth::Caller,
-    docs_at::{docs_at, restorable_before, save_at, NotThere, Point},
+    docs_at::{behind, docs_at, restorable_before, save_at, saved_docs_at, NotThere, Point},
     model::{Event, EventKind},
     recorded::{clock_at, world_epoch_ms, world_utc_offset_min},
     save_calls::{part_named, world_of},
 };
+use parts::proto::WorldPart;
 
 /// Where a view is evaluated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,6 +67,9 @@ pub struct Moment {
     pub utc_offset_min: Option<i32>,
     /// Set when the step asked for couldn't be restored and an earlier one is shown.
     pub fallback: Option<Fallback>,
+    /// A quick read: the earliest world clock a part's docs are at, when earlier than `clock_ms`
+    /// (its last save, not moved on to the step).
+    pub docs_clock_ms: Option<i64>,
 }
 
 /// A step shown in place of the one asked for, and why.
@@ -82,6 +86,9 @@ impl Moment {
                "speed": self.speed, "paused": self.paused, "utc_offset_min": self.utc_offset_min});
         if let Some(f) = &self.fallback {
             v["fallback"] = json!({"asked": f.asked, "why": f.why});
+        }
+        if let Some(c) = self.docs_clock_ms {
+            v["docs_clock_ms"] = json!(c);
         }
         v
     }
@@ -176,11 +183,21 @@ pub async fn read(
     events: &[Event],
     parts: &BTreeSet<String>,
     at: At,
+    quick: Quick,
 ) -> Result<Read> {
     match at {
         At::Live => read_live(state, branch, events, parts).await,
-        At::Recorded(point) => read_recorded(state, branch, events, parts, point).await,
+        At::Recorded(point) => read_recorded(state, branch, events, parts, point, quick).await,
     }
+}
+
+/// How a recorded step is read: `Exact` moves a clock part on from its save to the step (seconds:
+/// a scratch instance); `Quick` reads the save as it is (milliseconds), for scrubbing and play.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Quick {
+    #[default]
+    Exact,
+    Quick,
 }
 
 async fn read_live(
@@ -205,6 +222,7 @@ async fn read_live(
         paused: ctx.clock.is_paused(),
         utc_offset_min: world_utc_offset_min(events),
         fallback: None,
+        docs_clock_ms: None,
     };
     Ok(Read {
         docs,
@@ -241,29 +259,61 @@ fn readable_point(
     }
 }
 
-/// The docs of `parts` (those the world has) at a recorded `point`.
+/// The docs of `parts` (those the world has) at a recorded `point`, and (a quick read) the
+/// earliest clock a part's docs are at when earlier than the point's.
 async fn recorded_docs(
     state: &AppState,
     branch: &str,
     events: &[Event],
     parts: &BTreeSet<String>,
     point: Point,
-) -> Result<WorldDocs> {
+    quick: Quick,
+) -> Result<(WorldDocs, Option<i64>)> {
     let world = world_of(&state.hub, events).await?;
     let mut docs = WorldDocs::new();
+    let mut lag: Option<i64> = None;
     for name in parts {
         let Some(part) = part_named(&world, name) else {
             continue;
         };
-        let key = (branch.to_string(), format!("{point:?}"), name.clone());
-        let read = match cached(&key) {
-            Some(d) => d,
-            None => Arc::new(docs_at(&state.hub, branch, events, part, point, &[]).await?),
-        };
-        keep(key, read.clone());
+        let (read, behind) = part_docs(state, branch, events, part, point, quick).await?;
+        if let Some(c) = behind {
+            lag = Some(lag.map_or(c, |l| l.min(c)));
+        }
         docs.insert(name.clone(), (*read).clone());
     }
-    Ok(docs)
+    Ok((docs, lag))
+}
+
+/// One part's docs at `point`, from memory when read before: exact (moved on to the step), or
+/// quick (its save as it is, and the clock it lags at). A quick read takes the exact docs when
+/// they are in memory.
+async fn part_docs(
+    state: &AppState,
+    branch: &str,
+    events: &[Event],
+    part: &WorldPart,
+    point: Point,
+    quick: Quick,
+) -> Result<(PartDocs, Option<i64>)> {
+    let exact = (branch.to_string(), format!("{point:?}"), part.part.clone());
+    if let Some(d) = cached(&exact) {
+        keep(exact, d.clone());
+        return Ok((d, None));
+    }
+    if quick == Quick::Exact {
+        let d = Arc::new(docs_at(&state.hub, branch, events, part, point, &[]).await?);
+        keep(exact, d.clone());
+        return Ok((d, None));
+    }
+    let key = (exact.0, format!("{point:?}~"), exact.2);
+    let d = match cached(&key) {
+        Some(d) => d,
+        None => Arc::new(saved_docs_at(&state.hub, branch, events, part, point).await?),
+    };
+    keep(key, d.clone());
+    let lag = behind(&state.hub, branch, events, part, point).await?;
+    Ok((d, lag))
 }
 
 /// The point `parts` (those the world has) are read at for `asked`, and the fallback when it isn't
@@ -297,9 +347,10 @@ async fn read_recorded(
     events: &[Event],
     parts: &BTreeSet<String>,
     asked: Point,
+    quick: Quick,
 ) -> Result<Read> {
     let (point, fallback) = point_for(state, branch, events, parts, asked).await?;
-    let docs = recorded_docs(state, branch, events, parts, point).await?;
+    let (docs, docs_clock_ms) = recorded_docs(state, branch, events, parts, point, quick).await?;
     let (name, seq) = match point {
         Point::Step(seq) => ("step", Some(seq)),
         Point::Final => ("final", events.last().map(|e| e.seq)),
@@ -314,6 +365,7 @@ async fn read_recorded(
         paused: false,
         utc_offset_min: world_utc_offset_min(events),
         fallback,
+        docs_clock_ms,
     };
     Ok(Read {
         docs,

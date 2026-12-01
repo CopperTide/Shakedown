@@ -19,10 +19,10 @@ const gridColumns = (chars: number[]) => [...chars.map((w) => `${Math.ceil(w * C
 
 function Filters({ def, counts, on, toggle }: { def: BoardDef; counts: number[]; on: number[]; toggle: (i: number) => void }) {
   return (
-    <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+    <div className="scroll-quiet flex min-w-0 items-center gap-1">
       {(def.filters ?? []).map((f, i) => (
         <button key={f.id} type="button" aria-pressed={on.includes(i)} onClick={() => toggle(i)}
-          className={cn('flex h-6 shrink-0 items-center gap-1.5 rounded-[3px] border px-1.5 text-[11px] whitespace-nowrap transition-colors',
+          className={cn('flex h-6 shrink-0 items-center gap-2 rounded-sm border px-2 text-xs whitespace-nowrap transition-colors',
             on.includes(i) ? 'border-fg bg-fg text-bg' : 'border-line text-muted hover:border-line-strong hover:text-fg')}>
           {f.label}<span className="font-mono tabular-nums opacity-70">{counts[i]}</span>
         </button>
@@ -33,12 +33,12 @@ function Filters({ def, counts, on, toggle }: { def: BoardDef; counts: number[];
 
 function Header({ columns, template, sort, onSort }: { columns: BoardColumn[]; template: string; sort: Sort | null; onSort: (i: number) => void }) {
   return (
-    <div className="sticky top-0 z-10 grid border-b border-line-strong bg-surface pl-[3px]" style={{ gridTemplateColumns: template }}>
+    <div className="sticky top-0 z-10 grid border-b border-line-strong bg-surface pl-1" style={{ gridTemplateColumns: template }}>
       {columns.map((col, i) => (
         <button key={`${i}-${col.label}`} type="button" onClick={() => onSort(i)} disabled={col.name == null}
-          className={cn('flex h-6 min-w-0 items-center gap-1 px-2 text-[11px] font-medium whitespace-nowrap text-muted hover:text-fg', col.numeric && 'justify-end')}>
+          className={cn('flex h-6 min-w-0 items-center gap-1 px-2 text-xs font-medium whitespace-nowrap text-muted hover:text-fg', col.numeric && 'justify-end')}>
           <span className="truncate">{col.label}</span>
-          {sort?.column === i && <span aria-hidden="true" className="font-mono text-[9px] text-accent">{sort.desc ? '▼' : '▲'}</span>}
+          {sort?.column === i && <span aria-hidden="true" className="font-mono text-xs text-accent">{sort.desc ? '▼' : '▲'}</span>}
         </button>
       ))}
     </div>
@@ -54,7 +54,7 @@ const Row = memo(function Row({ c, row, columns, template, zone }: { c: Cols; ro
       {columns.map((col, i) => {
         const text = cellText(c, row, col, zone);
         return (
-          <div key={i} className={cn('flex min-w-0 items-center px-2 font-mono text-[11.5px] leading-none whitespace-nowrap tabular-nums', col.numeric && 'justify-end', i === 0 && 'font-medium')}>
+          <div key={i} className={cn('flex min-w-0 items-center px-2 font-mono text-xs leading-none whitespace-nowrap tabular-nums', col.numeric && 'justify-end', i === 0 && 'font-medium')}>
             {col.format === 'chip' && col.name != null ? <Chip tone={tone}>{text}</Chip> : <span className="truncate" title={text}>{text}</span>}
           </div>
         );
@@ -91,7 +91,7 @@ export default function BoardPanel({ id, def, data }: { id: string; def: BoardDe
     <>
       <Filters def={def} counts={b.counts} on={b.on} toggle={b.toggle} />
       <input type="search" value={b.search} onChange={(e) => b.setSearch(e.target.value)} placeholder="Search" aria-label={`Search ${def.title ?? id}`}
-        className="h-6 w-32 shrink-0 rounded-[3px] border border-line bg-raised px-1.5 font-mono text-[11px] text-fg placeholder:font-sans placeholder:text-faint" />
+        className="h-6 w-32 shrink-0 rounded-sm border border-line bg-raised px-2 font-mono text-xs text-fg placeholder:font-sans placeholder:text-faint" />
     </>
   );
   return (

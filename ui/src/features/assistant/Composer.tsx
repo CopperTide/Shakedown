@@ -47,7 +47,7 @@ function SelectedText() {
   const { pathname } = useLocation();
   if (!text || !shared || isPrivatePage(pathname)) return null;
   return (
-    <span className="inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-line pl-2 text-2xs text-muted" title={text}>
+    <span className="inline-flex h-6 max-w-full min-w-0 items-center gap-2 rounded-full border border-line pl-2 text-xs text-muted" title={text}>
       <TextQuote aria-hidden="true" className="size-3 shrink-0" />
       <span className="max-w-48 truncate"><span className="sr-only">Selected text: </span>{text}</span>
       <button type="button" aria-label="Leave out the selected text" onClick={screenWatch.clearSelection} className="rounded-full p-1 hover:text-fg"><X className="size-3" /></button>
@@ -62,7 +62,7 @@ function SendOrStop({ canSend, onSend }: { canSend: boolean; onSend: () => void 
   // The second click of a double click on Send lands on Stop.
   const onClick = (e: { detail: number }) => { if (!busy) onSend(); else if (e.detail < 2) void assistant.stop(); };
   return (
-    <Button variant={busy ? 'default' : 'primary'} size="icon" className="absolute right-1.5 bottom-1.5 size-7 rounded-md"
+    <Button variant={busy ? 'default' : 'primary'} size="icon" className="absolute right-2 bottom-2 size-7 rounded-md"
       aria-label={busy ? 'Stop' : 'Send'} title={busy ? 'Stop the answer' : 'Send (Enter)'} disabled={busy ? !canStop : !canSend} onClick={onClick}>
       {busy ? <Square className="fill-current" /> : <ArrowUp />}
     </Button>
@@ -93,13 +93,13 @@ export default function Composer() {
   };
   return (
     <div className="grid gap-2 border-t border-line p-3">
-      {lost && <p role="status" className="text-2xs text-faint">Reconnecting…</p>}
+      {lost && <p role="status" className="text-xs text-faint">Reconnecting…</p>}
       {error && <p role="alert" className="text-xs break-words text-alarm">{error}</p>}
-      <div className="flex min-w-0 flex-wrap gap-1.5"><ScreenChip /><SelectedText /></div>
+      <div className="flex min-w-0 flex-wrap gap-2"><ScreenChip /><SelectedText /></div>
       <div className="relative">
         {skills.popup}
         <Textarea ref={field} rows={2} aria-label="Ask the assistant" placeholder="Ask, or type / for a skill" value={draft} {...skills.fieldProps}
-          className="block resize-none py-2 pr-11 pl-3 font-sans text-sm" onChange={(e) => { assistant.setDraft(e.target.value); assistant.clearError(); }} onKeyDown={onKeyDown} />
+          className="block resize-none py-2 pr-10 pl-3 font-sans text-sm" onChange={(e) => { assistant.setDraft(e.target.value); assistant.clearError(); }} onKeyDown={onKeyDown} />
         <SendOrStop canSend={canSend} onSend={send} />
       </div>
     </div>

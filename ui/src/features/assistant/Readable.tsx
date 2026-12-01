@@ -27,10 +27,10 @@ export default function Readable({ value, label }: { value: unknown; label: stri
   const fields = Object.entries(asRecord(value)).filter(([, v]) => v != null);
   if (!fields.length) return <p className="text-xs text-faint">Nothing</p>;
   return (
-    <dl className="grid gap-1.5 text-xs">
+    <dl className="grid gap-2 text-xs">
       {fields.map(([name, v]) => (
-        <div key={name} className="grid gap-0.5">
-          <dt className="text-2xs text-faint">{humanized(name)}</dt>
+        <div key={name} className="grid gap-1">
+          <dt className="text-xs text-faint">{humanized(name)}</dt>
           <dd className="min-w-0"><Value name={name} value={v} /></dd>
         </div>
       ))}

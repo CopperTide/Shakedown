@@ -89,7 +89,7 @@ restore, so confirming restores that delete even if another delete came in betwe
 after a delete and under Project settings → Deleted files (`project.deleted` names the most recent delete). A world's
 data folder and a setup's own folder (a MADL team file) stay where they are: only the item's YAML file goes. The
 deployments of a deleted experiment are unlinked from it (`project_experiment` set to null) and noted in the delete's
-trash (`runs.json`), so its runs list under Earlier experiments, a new file with the same id starts with none, and
+trash (`runs.json`), so the Experiments page lists them by name (folded under a file of the same name), a new file with the same id starts with no deployments of its own, and
 undoing the delete links them again (`runs_relinked`). The files have moved by then, so a database failure answers
 `runs_unlinked: false` (or `runs_relinked: false`) and is logged rather than failing the request. The delete
 dialog, and the assistant's delete card, show all of this before anything is deleted. The Worlds page opens each world
@@ -425,6 +425,19 @@ again); the others wait for work; the
   refused (400), and so is an empty list, which would mean every tool rather than none (make the agent `read_only`
   or list what it keeps). Tools the fork gives an agent beyond its setup's list are named in the fork note.
 
+### Result runs
+
+A run and its forks are one fork tree, and one branch of it says what the run came to: its **result run**
+(`core/crates/shaked/src/result_run.rs`). It is the newest branch that reached the end (it passed, or it failed its
+checks with no error); else the newest branch still running or queued; else the newest branch. Only branches that ran the run's own setup
+count: a fork that changed a prompt, a model or the team (or left the world unrestored) is shown in the tree but
+never scores the run, so an experiment's figures stay its setups'. So a run whose first
+branch lost its connection and whose fork finished the day is done, and scored from that fork. An experiment's
+run rows, rates and summaries count each run by its result run, and `GET /api/runs` names it
+(`result_branch_id`). The web UI words every run, fork and experiment the same way: ○ Queued, ● Running, ✓ Done
+(the world reached the end; checks passed is a number beside it), ■ Stopped (by you, or at the spend cap) and
+✗ Failed (with a short reason; the full error on hover).
+
 ## External designs
 
 A design that lives in its own code (or in CopperTide) drives a run itself, and Shakedown records it:
@@ -465,8 +478,8 @@ is counted as overhead (`pause`), so the estimate in production leaves it out. `
 ## Spend limits
 
 A run may have a model-spend limit, `max_cost_usd` (on `POST /api/runs`, `/api/suites` and `/api/experiments`, for
-each of their runs; else `SHAKEDOWN_MAX_COST_USD`, else none). It is recorded in `RunStart` and enforced while agents
-work, not after:
+each of their runs; else `SHAKEDOWN_MAX_COST_USD`, else none). It is recorded in `RunStart` and with the branch's rules,
+and enforced while agents work, not after:
 - Each model call is priced as shaked sees it, at the list prices of `docs/prices.toml` (with their cache and
   long-context rates): a Claude Code agent's calls from its stream-json `usage` (dispatch sessions), an API-mode
   agent's calls through the gateway (the provider's own cost when it reports one). The sum is the run's running
@@ -479,8 +492,14 @@ work, not after:
 - Agents whose usage shaked sees only at a turn's end (`claude -p` in a chain or concurrent run, Codex, the cost
   an `http` agent reports) are checked when that turn ends. An `http` agent's own model calls through the gateway
   are held to the limit as they are made: past it the gateway refuses the next call (402, recorded once as
-  `budget/limit_reached`) and shaked stops waiting for the agent, on every runner. A fork starts its own estimate
-  from zero under the same limit.
+  `budget/limit_reached`) and shaked stops waiting for the agent, on every runner.
+- A fork starts its own estimate from zero, so its limit holds only what it spends from the fork point. Its limit
+  is the one `POST /api/branches/{id}/fork` gives it (`max_cost_usd`, any positive number, above or below its
+  parent's; in the app, **Spend cap (USD)** in "Change and rerun", which shows the run's cap while it is empty),
+  else its parent's (a fork of a fork keeps its parent's own). `SHAKEDOWN_MAX_COST_USD` is only the limit of a run
+  that names none, not a ceiling: a fork that asks for more gets more, and one that asks for nothing keeps the limit
+  its parent was recorded with. Past its limit a fork ends `budget_exceeded`, as a run does. The run page shows a
+  branch's limit as **Spend cap**, with its spend of it (the live estimate while it runs, then its own steps' cost).
 - A run an external system drives (or a Code connection's driver) keeps its limit too: once the estimate is past
   it, the gateway answers each further model call 402 `{error}` without sending it upstream, and the first refusal
   is recorded as the world event `budget/limit_reached`. The run goes on (its driver decides to stop) and is scored

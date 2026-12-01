@@ -35,6 +35,23 @@ export interface RunOutcome {
   tokens: number;
   cost_usd: number | null;
   peak_context: number | null;
+  /** The world's local time ("HH:MM") at its last step on the world clock. */
+  world_end?: string | null;
+}
+
+/** One branch of a run's fork tree (the run's first branch, then its forks), oldest first. */
+export interface ForkLine {
+  branch_id: string;
+  parent_id: string | null;
+  status: BranchStatus;
+  error: string | null;
+  created_at: string;
+  scored: boolean;
+  checks_passed: number;
+  checks_total: number;
+  /** This branch's own model calls (a fork's inherited calls are its parent's). */
+  cost_usd: number | null;
+  world_end: string | null;
 }
 
 /** `pending`, `starting`, `error` (could not start), `missing` (run deleted), or the branch's status. */
@@ -46,7 +63,12 @@ export interface RunRow {
   variant?: number;
   repeat: number;
   run_id: string | null;
+  /** The run's first branch. */
   branch_id: string | null;
+  /** The branch `status` and `outcome` are of: `branch_id`, or a fork of it that finished the run. */
+  result_branch_id?: string | null;
+  /** Every branch of the run, oldest first. */
+  forks?: ForkLine[];
   status: RunRowStatus;
   error: string | null;
   outcome: RunOutcome | null;

@@ -17,15 +17,15 @@ import { useAssistant } from './useAssistant';
 /** Scrolls when it is long, so that the buttons under it stay in view. */
 function What({ ask }: { ask: Ask }) {
   return (
-    <div tabIndex={0} role="group" aria-label="What would happen" className="grid max-h-[45dvh] min-w-0 gap-2.5 overflow-y-auto px-3 py-2.5 -outline-offset-2">
-      {ask.warning && <p role="alert" className="rounded-md bg-alarm-soft px-2 py-1.5 text-xs font-medium text-alarm">{ask.warning}</p>}
+    <div tabIndex={0} role="group" aria-label="What would happen" className="grid max-h-[45dvh] min-w-0 gap-3 overflow-y-auto px-3 py-3 -outline-offset-2">
+      {ask.warning && <p role="alert" className="rounded-md bg-alarm-soft px-2 py-2 text-xs font-medium text-alarm">{ask.warning}</p>}
       {ask.facts.length > 0 && (
         // Steps on the page come numbered, in the order they are done; two may read the same.
         <ul className="grid gap-1 text-xs break-words">{ask.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
       )}
       {ask.changes.map((c, i) => (
         <section key={i} className="grid min-w-0 gap-1">
-          <h4 className="text-2xs font-medium text-faint">{c.name ?? 'Changes'}</h4>
+          <h4 className="text-xs font-medium text-faint">{c.name ?? 'Changes'}</h4>
           {c.lines.length ? <ChangeList lines={c.lines} /> : <p className="text-xs text-faint">No changes</p>}
         </section>
       ))}
@@ -94,9 +94,9 @@ export default function ApprovalCard({ tool }: { tool: ToolItem }) {
   return (
     <section ref={card} data-waiting="" aria-labelledby={title} className="min-w-0 overflow-hidden rounded-lg border border-warn bg-surface shadow-panel">
       <header className="flex items-start gap-2 bg-warn-soft px-3 py-2">
-        <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
+        <CircleAlert aria-hidden="true" className="mt-1 size-4 shrink-0 text-warn" />
         <div className="min-w-0">
-          <p className="text-2xs font-medium text-warn">Needs your decision</p>
+          <p className="text-xs font-medium text-warn">Needs your decision</p>
           <h3 id={title} className="text-sm font-semibold break-words">{ask.title}</h3>
         </div>
       </header>

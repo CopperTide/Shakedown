@@ -63,7 +63,7 @@ export default function RunMenu({ runId, d, page, step, siblings = [] }: {
         {reruns.map(({ branch: b, depth }) => (
           <DropdownMenuItem key={b.id} onSelect={() => nav(path`/runs/${runId}/${b.id}`)} className={b.id === branchId ? 'bg-accent-soft' : ''}>
             <span style={{ paddingLeft: depth * 12 }} className="min-w-0 flex-1 truncate text-xs">{depth ? `↳ ${b.fork_note ?? 'Rerun'}` : 'Original'}</span>
-            <StatusChip status={b.status} />
+            <StatusChip of={b} />
           </DropdownMenuItem>
         ))}
         <DropdownMenuLabel>Advanced</DropdownMenuLabel>

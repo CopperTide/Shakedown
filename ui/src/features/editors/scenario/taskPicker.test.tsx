@@ -62,7 +62,7 @@ describe('task picker', () => {
     show({ ...BODY, preset: 'gone-9' });
     const button = await screen.findByRole('button', { name: new RegExp(LABEL) });
     expect(button.textContent).toContain('gone-9');
-    expect(screen.getByText('Not a task of retail.')).toBeTruthy();
+    expect(screen.getByText('Not a task of retail. Choose one from the list.')).toBeTruthy();
   });
 
   it('falls_back_to_free_text_when_the_tasks_cant_be_read', async () => {

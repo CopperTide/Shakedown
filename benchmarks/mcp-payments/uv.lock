@@ -1,0 +1,19 @@
+version = 1
+revision = 3
+requires-python = ">=3.10"
+
+[[package]]
+name = "shakedown-mcp-payments"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "shakedown-part" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "shakedown-part", editable = "../../kits/python" }]
+
+[[package]]
+name = "shakedown-part"
+version = "0.1.0"
+source = { editable = "../../kits/python" }

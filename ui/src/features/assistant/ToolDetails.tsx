@@ -14,7 +14,7 @@ function Sections({ sections }: { sections: DocSection[] }) {
       {sections.map((s, i) => (
         <li key={i} className="grid min-w-0 gap-1">
           <span className="text-xs font-medium">{s.heading}</span>
-          <span className="font-mono text-2xs break-all text-faint">{s.where}</span>
+          <span className="font-mono text-xs break-all text-faint">{s.where}</span>
           <Markdown text={s.text} className="text-xs text-muted" />
         </li>
       ))}
@@ -23,7 +23,7 @@ function Sections({ sections }: { sections: DocSection[] }) {
 }
 
 function Part({ label, children }: { label: string; children: React.ReactNode }) {
-  return <section className="grid min-w-0 gap-1"><h4 className="text-2xs font-medium text-faint">{label}</h4>{children}</section>;
+  return <section className="grid min-w-0 gap-1"><h4 className="text-xs font-medium text-faint">{label}</h4>{children}</section>;
 }
 
 function Input({ input }: { input: unknown }) {
@@ -41,7 +41,7 @@ function Input({ input }: { input: unknown }) {
 export default function ToolDetails({ tool }: { tool: ToolItem }) {
   const sections = asDocSections(tool.result);
   return (
-    <div className="my-1 ml-1.5 grid gap-3 border-l border-line py-1 pl-3.5">
+    <div className="my-1 ml-2 grid gap-3 border-l border-line py-1 pl-4">
       <Input input={tool.input} />
       {tool.state === 'failed' && <Part label="Error"><p className="text-xs break-words whitespace-pre-wrap text-alarm">{typeof tool.result === 'string' ? tool.result : 'It failed without saying why.'}</p></Part>}
       {tool.state === 'done' && tool.result !== undefined && (

@@ -52,7 +52,7 @@ describe('Models', () => {
     expect(html).toContain('placeholder="http://127.0.0.1:8000/v1"');
     expect(html).toContain('>Test<');
     expect(checkLine(key)).toBe('Works');
-    expect(checkLine({ ...key, checked_ok: false, check_detail: 'the provider turned the key down (401)' })).toBe('⚠ the provider turned the key down (401)');
+    expect(checkLine({ ...key, checked_ok: false, check_detail: 'the provider turned the key down (401)' })).toBe('the provider turned the key down (401)');
     expect(checkLine({ ...key, checked_ok: null })).toBe('Not tested');
   });
   it('never renders a key secret after saving', () => {

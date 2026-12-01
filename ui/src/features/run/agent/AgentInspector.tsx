@@ -17,7 +17,7 @@ const tok = (n: number) => n.toLocaleString();
 function Summary({ s }: { s: AgentStats }) {
   const cost = s.costUsd == null ? 'unknown' : `${usd(s.costUsd)}${s.uncosted ? ` + ${s.uncosted} unpriced` : ''}`;
   return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2 px-3 py-2.5">
+    <div className="flex flex-wrap gap-x-8 gap-y-2 px-3 py-3">
       <Stat label="Turns" value={s.turns} />
       <Stat label="Model calls" value={s.calls.length} />
       <Stat label="Tokens in · out" value={`${tok(s.tokens.input)} · ${tok(s.tokens.output)}`} />
@@ -36,7 +36,7 @@ function Summary({ s }: { s: AgentStats }) {
 function Section({ title, hint, meta, children }: { title: string; hint?: string; meta?: ReactNode; children: ReactNode }) {
   return (
     <section className="border-t border-line">
-      <h3 className="flex items-baseline gap-2 px-3 pt-2 text-xs font-semibold text-muted"><Hint hint={hint}>{title}</Hint>{meta != null && <span className="font-normal text-faint">{meta}</span>}</h3>
+      <h3 className="flex items-baseline gap-2 px-3 pt-3 text-label font-semibold"><Hint hint={hint}>{title}</Hint>{meta != null && <span className="text-xs font-normal text-faint">{meta}</span>}</h3>
       {children}
     </section>
   );

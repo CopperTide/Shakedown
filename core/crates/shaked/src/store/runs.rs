@@ -147,9 +147,34 @@ impl Scoped<'_> {
         let sql = format!("SELECT {RUN_COLS} FROM runs ORDER BY created_at DESC, id");
         let runs = self.query(&sql, &[]).await?;
         let mut by_run = self.branches_by_run().await?;
+        let mut of_run = self.run_experiments(None).await?;
         Ok(runs
             .iter()
-            .map(|r| summary_from(r, by_run.remove(r.get::<_, &str>("id")).unwrap_or_default()))
+            .map(|r| {
+                let id = r.get::<_, &str>("id");
+                summary_from(r, by_run.remove(id).unwrap_or_default(), of_run.remove(id))
+            })
+            .collect())
+    }
+
+    /// The experiment of each run that is one (of run `only`, when given), by run id.
+    async fn run_experiments(&self, only: Option<&str>) -> Result<HashMap<String, RunExperiment>> {
+        let sql = "SELECT sr.run_id, coalesce(e.id, s.id) AS id, coalesce(e.name, s.name) AS name,
+                          e.project_experiment
+                   FROM suite_runs sr JOIN suites s ON s.id = sr.suite_id
+                   LEFT JOIN experiments e ON e.id = s.experiment_id
+                   WHERE sr.run_id IS NOT NULL AND ($1::text IS NULL OR sr.run_id = $1)";
+        let rows = self.query(sql, &[&only]).await?;
+        Ok(rows
+            .iter()
+            .map(|r| {
+                let e = RunExperiment {
+                    id: r.get("id"),
+                    name: r.get("name"),
+                    file: r.get("project_experiment"),
+                };
+                (r.get("run_id"), e)
+            })
             .collect())
     }
 
@@ -164,7 +189,8 @@ impl Scoped<'_> {
         );
         let rows = self.query(&sql, &[&id]).await?;
         let branches = rows.iter().map(branch_from).collect::<Result<_>>()?;
-        Ok(Some(summary_from(&r, branches)))
+        let experiment = self.run_experiments(Some(id)).await?.remove(id);
+        Ok(Some(summary_from(&r, branches, experiment)))
     }
 
     /// The `limit` newest branches, newest first, each with its run's task. Only these come
@@ -229,14 +255,17 @@ impl Scoped<'_> {
     }
 }
 
-/// The run of row `r` (of [`RUN_COLS`]) with its `branches`.
-fn summary_from(r: &Row, branches: Vec<Branch>) -> RunSummary {
+/// The run of row `r` (of [`RUN_COLS`]) with its `branches`, its result branch and its
+/// experiment.
+fn summary_from(r: &Row, branches: Vec<Branch>, experiment: Option<RunExperiment>) -> RunSummary {
     RunSummary {
         id: r.get("id"),
         name: r.get("name"),
         task_id: r.get("task_id"),
         created_at: r.get("created_at"),
+        result_branch_id: crate::result_run::result_of(&branches).map(|b| b.id.clone()),
         branches,
+        experiment,
     }
 }
 

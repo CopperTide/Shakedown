@@ -33,7 +33,7 @@ const Spacer = () => <span className="size-6 shrink-0" aria-hidden="true" />;
 const remove = (kind: ItemKind, item: ItemSummary) => <DeleteItemDialog compact kind={kind} id={item.id} label={item.label} onDeleted={() => {}} />;
 
 function Empty({ depth, children }: { depth: number; children: ReactNode }) {
-  return <li className="py-2 pr-3 text-xs text-faint" style={{ paddingLeft: 18 + depth * 24 + 30 }}>{children}</li>;
+  return <li className="py-2 pr-3 text-xs text-muted" style={{ paddingLeft: 16 + depth * 24 + 32 }}>{children}</li>;
 }
 
 function ScenarioRows({ scenario, experiments }: { scenario: ItemSummary; experiments: ItemSummary[] }) {
@@ -68,11 +68,11 @@ function GroupHeader({ group, groups, onDrop }: { group: WorldGroup; groups: str
   const [over, setOver] = useState(false);
   const name = group.name ?? 'Ungrouped';
   return (
-    <div data-group={name} className={cn('flex items-center gap-2 border-b border-line bg-sunken px-[18px] py-2 transition-colors', over && 'bg-accent-soft')}
+    <div data-group={name} className={cn('flex items-center gap-2 border-b border-line bg-sunken px-4 py-2 transition-colors', over && 'bg-accent-soft')}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); onDrop(); }}>
-      <h3 className="font-display text-lg leading-tight">{name}</h3>
-      <span className="text-2xs text-faint">{group.worlds.length} world{group.worlds.length === 1 ? '' : 's'}</span>
+      <h3 className="text-sm font-semibold">{name}</h3>
+      <span className="text-xs text-faint">{group.worlds.length} world{group.worlds.length === 1 ? '' : 's'}</span>
       {group.name && <RenameGroupDialog name={group.name} count={group.worlds.length} groups={groups} />}
     </div>
   );
@@ -96,7 +96,7 @@ export default function WorldTree({ worlds, scenarios, experiments }: { worlds: 
   const groups = groupNames(worlds);
   return (
     <div className="divide-y divide-line">
-      {error && <p role="alert" className="px-[18px] py-2 text-sm text-alarm">{error}</p>}
+      {error && <p role="alert" className="px-4 py-2 text-sm text-alarm">{error}</p>}
       {groupWorlds(worlds).map((g) => (
         <section key={g.name ?? ''}>
           <GroupHeader group={g} groups={groups} onDrop={() => drop(g.name)} />

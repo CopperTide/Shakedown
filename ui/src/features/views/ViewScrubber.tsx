@@ -21,21 +21,21 @@ export function WorldTime({ ms, seconds = false, className }: { ms: number | nul
   if (ms == null) return <span className={cn('font-mono text-xs text-faint', className)}>No world clock</span>;
   return (
     <span className={cn('flex items-baseline gap-2 whitespace-nowrap', className)} title={new Date(ms).toISOString()}>
-      <span className="font-mono text-[15px] font-medium tabular-nums">{timeIn(ms, zone, seconds)}</span>
-      {zone.label !== 'Z' && <span className="font-mono text-[11px] text-muted" title="World local time">{zone.label}</span>}
-      <span className="text-[11px] text-muted tabular-nums">{dateIn(ms, zone)}</span>
+      <span className="font-mono text-sm font-medium tabular-nums">{timeIn(ms, zone, seconds)}</span>
+      {zone.label !== 'Z' && <span className="font-mono text-xs text-muted" title="World local time">{zone.label}</span>}
+      <span className="text-xs text-muted tabular-nums">{dateIn(ms, zone)}</span>
     </span>
   );
 }
 
 /** "Live 2,880×" (world time per real time), "Playing" (its rate is on the scrubber) or "Paused": the running clock's state. */
 function ClockState({ at, label }: { at: At | null; label: string }) {
-  if (at?.paused) return <span className="flex items-center gap-1.5 text-xs"><span aria-hidden="true" className="font-mono">‖</span>Paused</span>;
+  if (at?.paused) return <span className="flex items-center gap-2 text-xs"><Pause aria-hidden="true" className="size-3.5" />Paused</span>;
   const speed = label === 'Live' && at && at.speed > 0 ? `${Math.round(at.speed).toLocaleString('en-US')}×` : null;
   return (
-    <span className="flex items-center gap-1.5 text-xs">
-      <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-copper" />{label}
-      {speed && <span className="font-mono text-[11px] text-faint tabular-nums" title="World time per real time">{speed}</span>}
+    <span className="flex items-center gap-2 text-xs">
+      <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-fg" />{label}
+      {speed && <span className="font-mono text-xs text-faint tabular-nums" title="World time per real time">{speed}</span>}
     </span>
   );
 }
@@ -67,8 +67,8 @@ function Track({ stops, marks, current, onStep }: { stops: Stop[]; marks: TrackM
       <div className="absolute inset-x-0 top-[17px] h-px bg-line-strong" />
       {current != null && <div className="absolute left-0 top-[16px] h-[3px] bg-accent" style={{ width: pct(current) }} />}
       {stops.map((s) => <div key={s.seq} className={cn('absolute top-[13px] h-[9px] w-px', s.at === 'final' ? 'bg-fg' : 'bg-line-strong')} style={{ left: pct(s.seq) }} />)}
-      {marks.map((m) => <span key={`${m.kind}-${m.seq}`} title={m.label} className={cn('absolute top-0 -translate-x-1/2 font-mono text-[10px] leading-3', MARK[m.kind].cls)} style={{ left: pct(m.seq) }}>{MARK[m.kind].glyph}</span>)}
-      {current != null && <div className="absolute top-[11px] h-[13px] w-[5px] -translate-x-1/2 rounded-[1px] border border-surface bg-accent" style={{ left: pct(current) }} />}
+      {marks.map((m) => <span key={`${m.kind}-${m.seq}`} title={m.label} className={cn('absolute top-0 -translate-x-1/2 font-mono text-xs leading-3', MARK[m.kind].cls)} style={{ left: pct(m.seq) }}>{MARK[m.kind].glyph}</span>)}
+      {current != null && <div className="absolute top-[11px] h-[13px] w-[5px] -translate-x-1/2 rounded-sm border border-surface bg-accent" style={{ left: pct(current) }} />}
     </div>
   );
 }
@@ -87,16 +87,16 @@ export interface ScrubProps {
   onMove: (dir: 'prev' | 'next') => void;
 }
 
-const BTN = 'flex size-7 shrink-0 items-center justify-center rounded-[3px] border border-line bg-raised text-muted hover:border-line-strong hover:text-fg [&_svg]:size-3.5';
+const BTN = 'flex size-7 shrink-0 items-center justify-center rounded-sm border border-line bg-raised text-muted hover:border-line-strong hover:text-fg [&_svg]:size-3.5';
 
 /** Play's rate: 1× (an hour of world time in 10 s), 4×, 16×. */
 function Rates({ rate, onRate }: { rate: number; onRate: (rate: number) => void }) {
   return (
-    <div className="flex items-center rounded-[3px] border border-line" role="group" aria-label="Playback rate">
+    <div className="flex items-center rounded-sm border border-line" role="group" aria-label="Playback rate">
       {RATES.map((r) => (
         <button key={r.label} type="button" aria-pressed={r.worldMsPerMs === rate} onClick={() => onRate(r.worldMsPerMs)}
           title={`${r.label}: ${Math.round(r.worldMsPerMs / 360) === 1 ? 'an hour' : `${r.worldMsPerMs / 360} hours`} of world time in 10 s`}
-          className={cn('h-[26px] px-1.5 font-mono text-[11px] tabular-nums', r.worldMsPerMs === rate ? 'bg-raised text-fg' : 'text-faint hover:text-fg')}>
+          className={cn('h-[26px] px-2 font-mono text-xs tabular-nums', r.worldMsPerMs === rate ? 'bg-raised text-fg' : 'text-faint hover:text-fg')}>
           {r.label}
         </button>
       ))}
@@ -117,7 +117,7 @@ export default function ViewScrubber(p: ScrubProps) {
         <Rates rate={p.rate} onRate={p.onRate} />
       </div>
       <Track stops={p.stops} marks={p.marks} current={p.current} onStep={p.onStep} />
-      <span className={cn('w-[124px] shrink-0 text-right font-mono text-[11px] text-muted tabular-nums', p.pending && 'text-faint')} title={`Point ${index + 1} of ${p.stops.length}`}>
+      <span className={cn('w-[124px] shrink-0 text-right font-mono text-xs text-muted tabular-nums', p.pending && 'text-faint')} title={`Point ${index + 1} of ${p.stops.length}`}>
         {stop ? (stop.at === 'final' ? 'Final state' : `Step ${stop.seq}`) : 'No steps'}
         <span className="text-faint"> · {index + 1}/{p.stops.length}</span>
       </span>

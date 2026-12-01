@@ -1,3 +1,4 @@
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { cn } from '@/lib/cn';
 import type { TwinKpi } from '@/model/twin';
 
@@ -9,9 +10,9 @@ export default function KpiStrip({ kpis, before, clock }: { kpis: TwinKpi[]; bef
         const was = before.get(k.id);
         return (
           <div key={k.id} className="flex min-w-0 flex-col">
-            <span className="truncate text-2xs font-medium text-muted">{k.label}</span>
+            <span className="truncate text-xs font-medium text-muted">{k.label}</span>
             <span className="flex min-w-0 items-baseline gap-2">
-              <span className={cn('text-lg font-semibold tabular-nums whitespace-nowrap', k.abnormal && 'text-alarm', was != null && !k.abnormal && 'text-accent')}>{k.abnormal ? '⚠ ' : ''}{k.value}</span>
+              <span className={cn('flex items-center gap-1 text-lg font-semibold tabular-nums whitespace-nowrap', k.abnormal && 'text-alarm', was != null && !k.abnormal && 'text-accent')}>{k.abnormal && <MarkIcon glyph="⚠" />}{k.value}</span>
               {was != null && <span className="truncate text-xs font-medium text-accent">was {was}</span>}
             </span>
           </div>
@@ -19,7 +20,7 @@ export default function KpiStrip({ kpis, before, clock }: { kpis: TwinKpi[]; bef
       })}
       {clock && (
         <div className="flex min-w-0 flex-col" title={clock}>
-          <span className="text-2xs font-medium text-muted">World clock</span>
+          <span className="text-xs font-medium text-muted">World clock</span>
           <span className="text-lg font-semibold tabular-nums">{clock.split(' ')[1] ?? clock}</span>
         </div>
       )}

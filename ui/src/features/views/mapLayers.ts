@@ -1,11 +1,16 @@
 // A map panel's layers as marks to draw: points, arcs and moving docs, read by column name.
 import { toMs } from './format';
-import { type LonLat, placeMoving, route } from './geo';
+import { type LonLat, alongPath, cumulative, fraction, placeMoving, route } from './geo';
 import { cols } from './rows';
 import { type MapData, type MapDef, type MapLayerDef, type Rows, type Tone, asTone } from './types';
 
+/** A point; `label` is empty when the layer names no label (its `key` still shows on hover). */
 export interface PointMark { key: string; label: string; at: LonLat; tone: Tone; chip: string }
-export interface PathMark { key: string; label: string; o: LonLat; d: LonLat; depart: number | null; arrive: number | null; tone: Tone; chip: string }
+/** A path from `o` to `d`; with `path` (the way taken, a road route) it follows that, `cum` its distances. */
+export interface PathMark {
+  key: string; label: string; o: LonLat; d: LonLat; depart: number | null; arrive: number | null; tone: Tone; chip: string;
+  path?: LonLat[]; cum?: number[];
+}
 
 export type Layer =
   | { id: string; kind: 'points'; marks: PointMark[] }
@@ -19,9 +24,17 @@ function points(r: Rows): PointMark[] {
   for (const row of r.rows) {
     const lat = c.num(row, 'lat'), lon = c.num(row, 'lon');
     if (!finite(lat, lon)) continue;
-    out.push({ key: c.str(row, 'key'), label: c.str(row, 'label') || c.str(row, 'key'), at: [lon!, lat!], tone: asTone(c.get(row, 'tone')), chip: c.str(row, 'chip') });
+    out.push({ key: c.str(row, 'key'), label: c.str(row, 'label'), at: [lon!, lat!], tone: asTone(c.get(row, 'tone')), chip: c.str(row, 'chip') });
   }
   return out;
+}
+
+/** Core's `[lat, lon]` list as map points, or undefined unless at least two are readable. */
+function lonLats(v: unknown): LonLat[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const pts = v.filter((p): p is [number, number] => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+    .map(([lat, lon]) => [lon, lat] as LonLat);
+  return pts.length >= 2 ? pts : undefined;
 }
 
 function paths(r: Rows): PathMark[] {
@@ -34,6 +47,8 @@ function paths(r: Rows): PathMark[] {
       key: c.str(row, 'key'), label: c.str(row, 'label'), o: [olon!, olat!], d: [dlon!, dlat!],
       depart: toMs(c.get(row, 'depart')), arrive: toMs(c.get(row, 'arrive')), tone: asTone(c.get(row, 'tone')), chip: c.str(row, 'chip'),
     });
+    const path = lonLats(c.get(row, 'path'));
+    if (path) Object.assign(out[out.length - 1], { path, cum: cumulative(path) });
   }
   return out;
 }
@@ -77,8 +92,41 @@ export function arcRoute(m: PathMark): LonLat[] {
   return r;
 }
 
-/** A moving doc's place and heading at world time `now`. */
-export const movingAt = (m: PathMark, now: number) => placeMoving(m.o, m.d, m.depart, m.arrive, now);
+/** A moving doc's place and heading at world time `now`: along its road path when it has one, else its great circle. */
+export const movingAt = (m: PathMark, now: number) =>
+  (m.path ? alongPath(m.path, fraction(now, m.depart, m.arrive), m.cum) : placeMoving(m.o, m.d, m.depart, m.arrive, now));
+
+/** What the map's colours mean: each tone a layer drew with a style label, the most urgent first. */
+export function legendOf(layers: Layer[]): { tone: Tone; label: string }[] {
+  const seen = new Map<string, { tone: Tone; label: string }>();
+  for (const l of layers) for (const m of l.marks) {
+    if (!m.chip || m.tone === 'neutral') continue;
+    const k = `${m.tone}|${m.chip}`;
+    if (!seen.has(k)) seen.set(k, { tone: m.tone, label: m.chip });
+  }
+  return [...seen.values()].sort((a, b) => URGENCY[a.tone] - URGENCY[b.tone]);
+}
+
+/** Tones by how much they ask for attention, most first (label placement and the legend use it). */
+export const URGENCY: Record<Tone, number> = { critical: 0, warn: 1, accent: 2, active: 3, done: 4, neutral: 5 };
 
 /** "14 p1 · 20 m1": how many marks each layer has, by layer id. */
 export const layerSummary = (layers: Layer[]) => layers.map((l) => `${l.marks.length.toLocaleString('en-US')} ${l.id}`).join(' · ');
+
+/** What a hovered mark says: its name (else its key) and its style's label. */
+export interface Hovered { x: number; y: number; name: string; chip: string; tone: Tone }
+
+/** The mark nearest screen point (x, y) within `radius` px, moving docs placed at world time `now`; null when none is. */
+export function nearestMark(layers: Layer[], project: (ll: LonLat) => [number, number], now: number, x: number, y: number, radius = 10): Hovered | null {
+  let best: Hovered | null = null, bestD = radius * radius;
+  const consider = (at: LonLat, key: string, label: string, chip: string, tone: Tone) => {
+    const [px, py] = project(at);
+    const d = (px - x) ** 2 + (py - y) ** 2;
+    if (d <= bestD) { bestD = d; best = { x: px, y: py, name: label || key, chip, tone }; }
+  };
+  for (const l of layers) {
+    if (l.kind === 'points') for (const m of l.marks) consider(m.at, m.key, m.label, m.chip, m.tone);
+    else if (l.kind === 'moving') for (const m of l.marks) consider(movingAt(m, now).at, m.key, m.label, m.chip, m.tone);
+  }
+  return best;
+}

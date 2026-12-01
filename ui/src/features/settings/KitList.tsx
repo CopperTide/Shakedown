@@ -16,9 +16,9 @@ const HINT = 'Skills say how to do one kind of work; start a question with /name
 
 function Section({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
   return (
-    <section className="grid gap-1.5">
-      <h4 className="px-[18px] text-2xs font-medium text-faint">{title}</h4>
-      {children.length ? <ul className="divide-y divide-line border-y border-line">{children}</ul> : <p className="px-[18px] text-sm text-muted">{empty}</p>}
+    <section className="grid gap-2">
+      <h4 className="px-4 text-xs font-medium text-faint">{title}</h4>
+      {children.length ? <ul className="divide-y divide-line border-y border-line">{children}</ul> : <p className="px-4 text-sm text-muted">{empty}</p>}
     </section>
   );
 }
@@ -27,13 +27,13 @@ function Section({ title, empty, children }: { title: string; empty: string; chi
 function Entry({ kind, item, extra }: { kind: 'skill' | 'agent'; item: KitSkill; extra?: string }) {
   const file = kitFile(kind, item);
   return (
-    <li className="grid min-w-0 gap-0.5 px-[18px] py-2.5">
+    <li className="grid min-w-0 gap-1 px-4 py-3">
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="font-mono text-sm font-medium break-all">{kind === 'skill' ? `/${item.name}` : item.name}</span>
         <Tag>{item.from || 'unknown'}</Tag>
       </span>
       {item.description && <span className="text-sm text-muted">{item.description}</span>}
-      <span className="text-2xs break-all text-faint">{[file ?? 'Ships with Shakedown', extra].filter(Boolean).join(' · ')}</span>
+      <span className="text-xs break-all text-faint">{[file ?? 'Ships with Shakedown', extra].filter(Boolean).join(' · ')}</span>
     </li>
   );
 }
@@ -42,7 +42,7 @@ const agentExtra = (a: KitAgent) => [a.tier && `${a.tier} tier`, a.tools.length 
 
 function Problem({ p }: { p: KitProblem }) {
   return (
-    <li className="grid min-w-0 gap-0.5 px-[18px] py-2.5">
+    <li className="grid min-w-0 gap-1 px-4 py-3">
       <span className="font-mono text-xs break-all">{p.path}</span>
       <span className="text-sm text-warn">{p.problem}</span>
     </li>
@@ -51,7 +51,7 @@ function Problem({ p }: { p: KitProblem }) {
 
 export function KitView({ kit }: { kit: Kit }) {
   return (
-    <div className="grid gap-5 py-4">
+    <div className="grid gap-4 py-4">
       <Section title="Skills" empty="No skills.">{kit.skills.map((s) => <Entry key={s.name} kind="skill" item={s} />)}</Section>
       <Section title="Subagents" empty="No subagents.">{kit.agents.map((a) => <Entry key={a.name} kind="agent" item={a} extra={agentExtra(a)} />)}</Section>
       {kit.problems.length > 0 && (
@@ -68,7 +68,7 @@ export default function KitList() {
   return (
     <Card title="Skills and subagents" hint={HINT} description={where || undefined}>
       {kit.error && !kit.data ? <ErrorState error={errorMessage(kit.error)} onRetry={kit.retry} className="m-4" />
-        : !kit.data ? <LoadingState label="Loading skills and subagents…" className="px-[18px] py-4" />
+        : !kit.data ? <LoadingState label="Loading skills and subagents…" className="px-4 py-4" />
         : <KitView kit={kit.data} />}
     </Card>
   );

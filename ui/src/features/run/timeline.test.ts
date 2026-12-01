@@ -51,8 +51,16 @@ describe('changedFields', () => {
   it('ignores whitespace prompt edits and unchanged values', () => {
     expect(changedFields(agents, { triage: { prompt: ' p ' }, resolver: { model: 'sonnet', kind: 'claude_code' } })).toEqual({});
   });
-  it('a cleared model that was set is an explicit clear', () => {
-    expect(changedFields(agents, { triage: { model: '  ' } })).toEqual({ triage: { model: '' } });
+  it('an emptied model box keeps the agent\'s model, never the provider default', () => {
+    expect(changedFields(agents, { triage: { model: '  ' } })).toEqual({});
+    // A mode or provider changed and changed back leaves an empty box: still the parent's model.
+    expect(changedFields(agents, { triage: { kind: 'claude_code', model: '' } })).toEqual({});
+    const open = agents.map((a) => ({ ...a, kind: 'open' as const, provider: 'openrouter', model: 'deepseek/x' }));
+    expect(changedFields(open, { triage: { provider: 'openrouter', model: '' } })).toEqual({});
+  });
+  it('a new provider with an empty box takes that provider\'s default', () => {
+    const open = agents.map((a) => ({ ...a, kind: 'open' as const, provider: 'openrouter', model: 'deepseek/x' }));
+    expect(changedFields(open, { triage: { provider: 'anthropic', model: '' } })).toEqual({ triage: { provider: 'anthropic', model: '' } });
   });
   it('blank model on an unset model is no change', () => {
     const unset = agents.map((a) => ({ ...a, model: null }));

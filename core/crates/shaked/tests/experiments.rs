@@ -547,3 +547,89 @@ fn an_experiments_seed_and_window_are_checked() {
         .await;
     });
 }
+
+/// Fills setup A's one slot with a run whose first branch lost its connection and a fork of it
+/// that finished the day with 1 of 2 checks: the run's and the fork's ids.
+async fn forked_run(store: &Store, exp: &str) -> (String, String) {
+    let db = records(store);
+    let suite = db.experiment_suites(exp).await.unwrap().remove(0);
+    let team = data_team("a");
+    let run = db.create_run("t1", &team).await.unwrap();
+    let first = db
+        .create_branch(&run, None, &team, &json!([]), None)
+        .await
+        .unwrap();
+    db.fill_slot(&suite.id, 0, &run, &first).await.unwrap();
+    let lost = Some("model call failed (502)".to_string());
+    db.set_status(&first, BranchStatus::InfraError, lost)
+        .await
+        .unwrap();
+    let fork = db
+        .create_branch(&run, Some((&first, 1)), &team, &json!([]), None)
+        .await
+        .unwrap();
+    let checks = json!([{"name": "a", "passed": true}, {"name": "b", "passed": false}]);
+    let check =
+        json!({"passed": false, "gold_db": null, "differing_rows": ["b"], "checks": checks});
+    db.append(&fork, None, EventKind::Check, check)
+        .await
+        .unwrap();
+    db.set_status(&fork, BranchStatus::Failed, None)
+        .await
+        .unwrap();
+    (run, fork)
+}
+
+/// The experiment's one run is scored from `fork`; its row lists both branches.
+fn assert_scored_from(e: &Value, fork: &str) {
+    assert_eq!(e["project_experiment"], Value::Null, "{e}");
+    let row = &e["setups"][0]["runs"][0];
+    assert_eq!(
+        (&row["result_branch_id"], &row["status"]),
+        (&json!(fork), &json!("failed")),
+        "{row}"
+    );
+    assert_eq!(
+        (&row["outcome"]["scored"], &row["outcome"]["checks_passed"]),
+        (&json!(true), &json!(1))
+    );
+    let forks = row["forks"].as_array().unwrap();
+    assert_eq!(forks.len(), 2, "{row}");
+    assert_eq!(
+        (&forks[0]["status"], &forks[1]["parent_id"]),
+        (&json!("infra_error"), &forks[0]["branch_id"])
+    );
+    assert_eq!(
+        e["setups"][0]["summary"]["scored"], 1,
+        "the run counts as scored"
+    );
+}
+
+/// A run whose first branch failed and whose fork finished is scored from the fork: the
+/// experiment's row names the fork as its result and lists both branches, and the runs list
+/// gives the run's result branch and its experiment.
+#[test]
+fn a_fork_that_finished_the_day_scores_the_run() {
+    run(async {
+        let fx = setup("xresult", app::NOWHERE).await;
+        let (_, exp) = stored(&fx.state.store).await;
+        let (run_id, fork) = forked_run(&fx.state.store, &exp).await;
+        let (_, e) = fx.get(&format!("/api/experiments/{exp}")).await;
+        assert_scored_from(&e, &fork);
+        let (_, runs) = fx.get("/api/runs").await;
+        let listed = runs
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == json!(run_id))
+            .unwrap();
+        assert_eq!(listed["result_branch_id"], json!(fork));
+        let (status, one) = fx.get(&format!("/api/runs/{run_id}")).await;
+        assert_eq!((status, &one), (200, listed), "one run reads as it lists");
+        assert_eq!(
+            (&one["experiment"]["id"], &one["experiment"]["name"]),
+            (&json!(exp), &json!("A vs B"))
+        );
+        assert_eq!(fx.get("/api/runs/nope").await.0, 404);
+    });
+}

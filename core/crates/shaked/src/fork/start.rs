@@ -87,38 +87,67 @@ pub async fn fork_with(
     let schedule = schedule.map_err(ForkError::Disruptions)?;
     let task_id = task_of(records, &events, &parent).await?;
     let team = new_team(&parent.team, &events, &req)?;
-    let new_id = create_child(records, &parent, &rerun, &team, &req).await?;
+    let rules = fork_rules(records, &parent.id, &events, req.max_cost_usd).await?;
+    let new_id = create_child(records, &parent, &rerun, (&team, &rules), &req).await?;
     let child = (parent.id.as_str(), new_id.as_str());
     let (world, restore_ms) =
         start_child_world(state, records, &events, child, &rerun, world).await?;
     let ctx = BranchCtx::new(new_id, Arc::new(world), team, task_id.clone());
-    let ctx = child_ctx(state, ctx, &events, &rerun, scope, restore_ms);
+    let ctx = child_ctx(state, ctx, rules, &rerun, scope, restore_ms);
     reschedule(state, &ctx, &schedule).await?;
     if ctx.rules.runner == Runner::External {
-        let conn = ctx.rules.connection.clone();
-        let mut res = live_child(state, ctx, &rerun.plan, &events).await;
-        crate::window::watch(state, &res.branch_id);
-        if let Some(conn) = conn {
-            let ids = (parent.run_id.as_str(), parent.id.as_str(), task_id.as_str());
-            res.driver = Some(relaunch(state, scope, &conn, ids, &res.branch_id).await);
-        }
-        return Ok(res);
+        let ids = (parent.run_id.as_str(), parent.id.as_str(), task_id.as_str());
+        return Ok(external_child(state, scope, ctx, &rerun.plan, &events, ids).await);
     }
     Ok(spawn_child(state, ctx, rerun.plan))
 }
 
-/// The new branch's context: the run's rules, the clock at the fork point, the caller, and the
-/// time restoring took.
+/// Makes the new branch of a run an external system drives live, its world time window watched,
+/// and for a run a Code connection drove starts its driver again (`ids`: run, parent, task).
+async fn external_child(
+    state: &Arc<AppState>,
+    scope: &Caller,
+    ctx: BranchCtx,
+    plan: &ForkPlan,
+    events: &[Event],
+    ids: (&str, &str, &str),
+) -> ForkResponse {
+    let conn = ctx.rules.connection.clone();
+    let mut res = live_child(state, ctx, plan, events).await;
+    crate::window::watch(state, &res.branch_id);
+    if let Some(conn) = conn {
+        res.driver = Some(relaunch(state, scope, &conn, ids, &res.branch_id).await);
+    }
+    res
+}
+
+/// The rules a fork runs under: its run's (from `RunStart`), with the spend limit `asked`, else
+/// the parent's limit on record (so a fork of a fork keeps its parent's), else the run's. The
+/// limit holds the fork's own spend from the fork point: its estimate starts from zero.
+async fn fork_rules(
+    records: Scoped<'_>,
+    parent_id: &str,
+    events: &[Event],
+    asked: Option<f64>,
+) -> anyhow::Result<Rules> {
+    let mut rules = recorded::rules(events);
+    let parents = records.rules_on_record(parent_id).await?;
+    let inherited = parents.map_or(rules.max_cost_usd, |r| r.max_cost_usd);
+    rules.max_cost_usd = asked.and_then(crate::budget::positive).or(inherited);
+    Ok(rules)
+}
+
+/// The new branch's context: its rules, the clock at the fork point, the caller, and the time
+/// restoring took.
 fn child_ctx(
     state: &AppState,
     ctx: BranchCtx,
-    events: &[Event],
+    rules: Rules,
     rerun: &Rerun,
     scope: &Arc<Caller>,
     restore_ms: f64,
 ) -> BranchCtx {
     let store = StoreRecords::new(state.store.clone(), scope.clone(), ctx.branch_id.clone());
-    let rules = recorded::rules(events);
     let clock = BranchClock::for_rules(&rules, rerun.clock_ms);
     let ctx = ctx
         .with_rules(rules)
@@ -252,13 +281,13 @@ async fn finished_branch(records: Scoped<'_>, branch_id: &str) -> Result<Branch,
     }
 }
 
-/// Records the new branch: the parent's run, the fork point, the effective team, the changes,
-/// and how its world is restored.
+/// Records the new branch: the parent's run, the fork point, the effective team and rules, the
+/// changes, and how its world is restored.
 async fn create_child(
     store: Scoped<'_>,
     parent: &Branch,
     rerun: &Rerun,
-    team: &Team,
+    (team, rules): (&Team, &Rules),
     req: &ForkRequest,
 ) -> anyhow::Result<String> {
     let changes_json = serde_json::to_value(&req.changes)?;
@@ -272,7 +301,7 @@ async fn create_child(
     store
         .set_restore(&id, req.restore, &rerun.restored())
         .await?;
-    store.inherit_rules(&id, &parent.id).await?;
+    store.set_rules(&id, rules).await?;
     Ok(id)
 }
 

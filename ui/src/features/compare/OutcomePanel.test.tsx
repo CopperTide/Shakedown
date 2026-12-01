@@ -17,7 +17,10 @@ describe('outcome panel', () => {
       <MemoryRouter><OutcomePanel a={{ detail: v1Detail, side: comparison.a }} b={{ detail: v2Detail, side: comparison.b }} /></MemoryRouter>,
     );
     const html = text(raw);
-    expect(html).toContain('Checks passed ✕ 8/9 ✓ 9/9 B better');
+    expect(html).toContain('Checks passed 8/9 9/9 B better');
+    expect(raw).toContain('lucide-x');
+    expect(raw).toContain('lucide-check');
+    expect(html).not.toMatch(/[✓✕]/);
     expect(html).toContain('Escalations 3 3 same');
     expect(raw).toContain('title="the goal checks (not safety) that passed"');
     expect(html).toContain('Demo: Coordinated team v2');
@@ -42,13 +45,16 @@ describe('scenario builder', () => {
   });
   it('shows nothing when the benchmark offers no disruptions, and the problem that blocks starting', () => {
     expect(renderToStaticMarkup(<ScenarioBuilder s={state({ options: null })} busy={false} />)).toBe('');
-    expect(text(renderToStaticMarkup(<ScenarioBuilder s={state({ problem: 'nope' })} busy={false} />))).toContain('⚠ nope');
+    const problem = renderToStaticMarkup(<ScenarioBuilder s={state({ problem: 'nope' })} busy={false} />);
+    expect(text(problem)).toContain('nope');
+    expect(problem).toContain('lucide-triangle-alert');
   });
 });
 
 describe('twin tile', () => {
   it('carries a glyph and a word, and what changed', () => {
-    const html = text(renderToStaticMarkup(<TwinTile item={{ id: 'CVX-2611', label: 'CVX-2611', status: 'on hold', abnormal: true, qty: 3600, unit: 'syr' }} change="quarantined → on hold" />));
-    expect(html).toContain('CVX-2611 ■ On hold 3,600 syr ▸ quarantined → on hold');
+    const markup = renderToStaticMarkup(<TwinTile item={{ id: 'CVX-2611', label: 'CVX-2611', status: 'on hold', abnormal: true, qty: 3600, unit: 'syr' }} change="quarantined → on hold" />);
+    expect(text(markup)).toContain('CVX-2611 On hold 3,600 syr ▸ quarantined → on hold');
+    expect(markup).toContain('lucide-square');
   });
 });

@@ -38,6 +38,7 @@ panels:
         depart: off
         arrive: [on, eta]
         style: move
+      - {id: vans, kind: moving, data: {find: "van/*"}, path: route, lat: lat, lon: lon, depart: from_ms, arrive: to_ms}
   board:
     kind: board
     data: {find: "trip/*"}
@@ -64,6 +65,13 @@ panels:
     value: {since: report}
     limit: max
     style: load
+  duty_by_id:
+    kind: bars
+    data: {find: "crew/*"}
+    label: id
+    value: {since: report}
+    limit: max
+    sort: {field: id, desc: true}
   feed:
     kind: feed
     kinds: [alert]
@@ -86,7 +94,7 @@ panels:
     data: {part: other, find: "x/*"}
     columns: [{field: a, label: A}]
 screens:
-  - {id: all, label: All, areas: ["figures map", "board lanes", "duty feed", "talk talk_by_turn"]}
+  - {id: all, label: All, areas: ["figures map", "board lanes", "duty feed", "talk talk_by_turn", "duty_by_id duty_by_id"]}
 "#;
 
 fn view() -> ViewFile {
@@ -106,6 +114,10 @@ fn docs() -> WorldDocs {
         "crew/c1": {"id": "c1", "report": "1970-01-01T00:00:00Z", "max": 120},
         "crew/c2": {"id": "c2", "report": "1970-01-01T01:00:00Z", "max": 120},
         "score": {"pct": 91.5},
+        "van/1": {"lat": 1.0, "lon": 2.0, "from_ms": 0, "to_ms": 60_000,
+                  "route": [[1.0, 2.0], {"lat": 1.5, "lon": 2.5}, [2.000004, 3.0]]},
+        "van/2": {"lat": 5.0, "lon": 6.0, "from_ms": null, "to_ms": null},
+        "van/3": {"route": [[1.0, 2.0]]},
         "msg/2": {"role": "agent", "content": "Which order?", "turn": 3},
         "msg/10": {"role": "customer", "text": "W1, please.\nThanks", "turn": 1, "flagged": true},
         "msg/1": {"role": "customer", "content": "Hi", "turn": 2},
@@ -157,7 +169,35 @@ fn a_moving_layer_joins_its_ends_on_a_points_layer() {
     assert_eq!(trips.len(), 1, "trip/2 goes to a site the map lacks");
     assert_eq!(
         trips[0],
-        json!(["trip/1", null, 1.0, 2.0, 3.0, 4.0, 600_000, 4_200_000, "warn", "Late"])
+        json!(["trip/1", null, 1.0, 2.0, 3.0, 4.0, 600_000, 4_200_000, "warn", "Late", null])
+    );
+}
+
+#[test]
+fn a_moving_layer_follows_its_path_or_stands_at_its_own_position() {
+    let out = &evaluated()["map"]["layers"]["vans"];
+    assert_eq!(out["columns"][10], "path");
+    let rows = out["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2, "van/3 has one point and no position");
+    assert_eq!(
+        rows[0],
+        json!([
+            "van/1",
+            null,
+            1.0,
+            2.0,
+            2.000004,
+            3.0,
+            0,
+            60_000,
+            "neutral",
+            null,
+            [[1.0, 2.0], [1.5, 2.5], [2.0, 3.0]]
+        ])
+    );
+    assert_eq!(
+        rows[1],
+        json!(["van/2", null, 5.0, 6.0, 5.0, 6.0, null, null, "neutral", null, null])
     );
 }
 
@@ -202,6 +242,15 @@ fn bars_measure_since_a_time_by_the_world_clock_worst_first() {
         rows[1],
         json!(["crew/c2", "c2", 60.0, 120.0, 0.5, "active", null])
     );
+}
+
+#[test]
+fn bars_keep_the_order_they_are_told() {
+    let rows = evaluated()["duty_by_id"]["rows"].clone();
+    let keys: Vec<&str> = (rows.as_array().unwrap().iter())
+        .map(|r| r[0].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["crew/c2", "crew/c1"]);
 }
 
 #[test]

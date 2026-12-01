@@ -5,7 +5,7 @@ import { createToken, listTokens, type Minted, revokeToken, type TokenRow, type 
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
 import { Field, Input } from '@/components/ui/input';
-import { Panel, PanelHeader } from '@/components/ui/panel';
+import { Section } from '@/components/ui/card';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, ErrorState, Notice } from '@/components/ui/state';
 import { useAction } from '@/hooks/useAction';
@@ -24,9 +24,9 @@ export interface TokenForm { name: string; scope: TokenScope }
 function TokenList({ tokens, onRevoke }: { tokens: TokenRow[]; onRevoke: (id: string) => void }) {
   if (tokens.length === 0) return <EmptyState title="No tokens yet." />;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="divide-y divide-line border-y border-line">
       {tokens.map((t) => (
-        <li key={t.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+        <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
           <span className="font-medium">{t.name}</span>
           <code className="font-mono text-xs text-muted">{t.prefix}…</code>
           <span className="text-xs text-muted">{t.scopes.join(', ')}</span>
@@ -50,20 +50,18 @@ export function TokensView({ tokens, fresh, form, onChange, onCreate, onRevoke, 
           <code className="mt-1 block break-all font-mono text-xs">{fresh.token}</code>
         </Notice>
       )}
-      <Panel>
-        <PanelHeader title="New token" />
-        <form className="flex flex-col gap-3 p-4" onSubmit={(e) => { e.preventDefault(); onCreate(); }}>
+      <Section title="New token">
+        <form className="flex max-w-xl flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onCreate(); }}>
           <Field label="Name"><Input value={form.name} placeholder="ci" onChange={(e) => onChange({ ...form, name: e.target.value })} /></Field>
           <Hint hint={SCOPES.map((s) => s.allows).join('\n')} className="self-start">
             <Segmented label="Scope" value={form.scope} options={SCOPES} onChange={(s) => onChange({ ...form, scope: s })} />
           </Hint>
           <Button type="submit" disabled={!form.name.trim()} className="self-start">Create token</Button>
         </form>
-      </Panel>
-      <Panel>
-        <PanelHeader title="Tokens" />
+      </Section>
+      <Section title="Tokens">
         <TokenList tokens={tokens} onRevoke={onRevoke} />
-      </Panel>
+      </Section>
     </>
   );
 }

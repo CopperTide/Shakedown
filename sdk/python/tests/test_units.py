@@ -372,8 +372,9 @@ class _Forkable:
     def record(self):
         return type("Rec", (), {"team": Team([Agent.claude_code("support"), Agent.claude_code("billing")])})()
 
-    def fork(self, at_seq, changes=None, restore="exact", team=None):
+    def fork(self, at_seq, changes=None, restore="exact", team=None, max_cost_usd=None):
         self.asked = (at_seq, changes, restore, team)
+        self.cap = max_cost_usd
         return "fork"
 
 
@@ -388,6 +389,9 @@ def test_rewind_fork_changes_every_agent_or_the_named_ones():
     assert b.asked == (7, {"billing": Change(prompt="Be brief.")}, "approximate", None)
     Rewind(b, 7).fork(team=[Agent.external("x")])
     assert b.asked[1] is None and b.asked[3] == [Agent.external("x")]
+    assert b.cap is None
+    Rewind(b, 7).fork(max_cost_usd=0.5)
+    assert b.cap == 0.5, "the fork's own spend limit"
     with pytest.raises(ValueError, match="no agent nobody"):
         Rewind(b, 7).fork(model="haiku", agents=["nobody"])
 

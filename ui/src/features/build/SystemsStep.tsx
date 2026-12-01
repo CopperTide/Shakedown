@@ -1,6 +1,6 @@
 import { Hint } from '@/components/ui/hint';
 import { Checkbox } from '@/components/ui/input';
-import { Panel, PanelHeader } from '@/components/ui/panel';
+import { Section } from '@/components/ui/card';
 import { Segmented } from '@/components/ui/segmented';
 import { Tag } from '@/components/ui/status';
 import type { SystemForm, TemplateForm } from '@/model/world';
@@ -21,11 +21,10 @@ function Options({ s, d, onDraft }: { s: SystemForm; d: Draft; onDraft: (d: Draf
 export default function SystemsStep({ form, d, onDraft }: { form: TemplateForm; d: Draft; onDraft: (d: Draft) => void }) {
   return (
     <>
-      <Panel>
-        <PanelHeader title="Systems" meta={`${d.systems.length} of ${form.systems.length}`} />
-        <ul className="divide-y divide-line">
+      <Section title="Systems" description={`${d.systems.length} of ${form.systems.length}`}>
+        <ul className="divide-y divide-line border-y border-line">
           {form.systems.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
+            <li key={s.id} className="flex flex-wrap items-start gap-3 px-2 py-3">
               <Checkbox className="mt-1" checked={d.systems.includes(s.id)} disabled={s.required} aria-label={s.label}
                 title={s.required ? 'Every world of this template has it' : undefined} onChange={(e) => onDraft(toggleSystem(d, form, s.id, e.target.checked))} />
               <div className="min-w-0 flex-1">
@@ -35,7 +34,7 @@ export default function SystemsStep({ form, d, onDraft }: { form: TemplateForm; 
             </li>
           ))}
         </ul>
-      </Panel>
+      </Section>
       <div className="text-xs text-muted">{memoryLine(form, d)}</div>
     </>
   );

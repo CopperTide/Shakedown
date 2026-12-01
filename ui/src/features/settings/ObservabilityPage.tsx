@@ -9,7 +9,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
 import { Field, Input, Textarea } from '@/components/ui/input';
-import { Panel, PanelHeader } from '@/components/ui/panel';
+import { Section } from '@/components/ui/card';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state';
 import { Toggle } from '@/components/ui/toggle';
@@ -65,10 +66,10 @@ export function targetBody(f: TargetForm): NewTarget {
   return { ...base, endpoint: f.endpoint.trim(), headers: parseHeaders(f.headers) };
 }
 
-/** A target's last Test, in a few words. */
+/** A target's last Test, in a few words (a failure's mark is drawn beside it). */
 export function checkLine(t: TargetRow): string {
   if (t.checked_ok === null) return 'Not tested';
-  return t.checked_ok ? 'Works' : `⚠ ${t.check_detail}`;
+  return t.checked_ok ? 'Works' : t.check_detail;
 }
 
 function PresetFields({ form, set }: { form: TargetForm; set: (p: Partial<TargetForm>) => void }) {
@@ -115,12 +116,12 @@ function TargetItem({ t, testing, onTest, onFlags, onDelete }: {
   t: TargetRow; testing: boolean; onTest: () => void; onFlags: (f: Partial<TargetFlags>) => void; onDelete: () => void;
 }) {
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 text-sm">
+    <li className="flex flex-col gap-2 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-medium">{t.name}</span>
         <span className="text-xs text-muted">{KINDS.find((k) => k.id === t.kind)?.label ?? t.kind}</span>
         <code className="truncate font-mono text-xs text-muted">{t.endpoint}</code>
-        <span className={t.checked_ok === false ? 'text-xs text-alarm' : 'text-xs text-muted'}>{checkLine(t)}</span>
+        <span className={t.checked_ok === false ? 'inline-flex items-center gap-1 text-xs text-alarm' : 'text-xs text-muted'}>{t.checked_ok === false && <MarkIcon glyph="⚠" className="size-3.5" />}{checkLine(t)}</span>
         <span className="flex-1" />
         <Button variant="ghost" size="sm" disabled={testing} onClick={onTest}>{testing ? 'Testing…' : 'Test'}</Button>
         <Button variant="ghost" size="sm" onClick={onDelete}>Delete</Button>
@@ -137,9 +138,9 @@ function TargetItem({ t, testing, onTest, onFlags, onDelete }: {
 function ExportList({ exports }: { exports: ExportRow[] }) {
   if (exports.length === 0) return <EmptyState title="Nothing exported yet." hint="Runs are sent when they end." />;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="divide-y divide-line border-y border-line">
       {exports.map((x) => (
-        <li key={`${x.target_id}-${x.branch_id}`} className="flex flex-wrap items-center gap-3 px-4 py-2 text-xs">
+        <li key={`${x.target_id}-${x.branch_id}`} className="flex flex-wrap items-center gap-3 py-2 text-xs">
           <code className="font-mono text-muted">{x.branch_id.slice(0, 8)}</code>
           <span>{x.target}</span>
           <span className={x.state === 'failed' ? 'text-alarm' : 'text-muted'}>
@@ -163,11 +164,9 @@ function ExportStatus({ targets }: { targets: TargetRow[] }) {
   const automatic = targets.filter((t) => t.auto_export).length;
   const n = targets.length;
   return (
-    <section className="rounded-lg border border-line bg-raised px-4 py-3" aria-label="Telemetry status">
-      <h2 className="text-base font-semibold">
-        <Hint hint={statusHint(targets)}>{n ? `${n} destination${n === 1 ? '' : 's'} · ${automatic} automatic` : 'No destinations'}</Hint>
-      </h2>
-    </section>
+    <p className="text-sm text-muted">
+      <Hint hint={statusHint(targets)}>{n ? `${n} destination${n === 1 ? '' : 's'} · ${automatic} automatic` : 'No destinations'}</Hint>
+    </p>
   );
 }
 
@@ -180,30 +179,27 @@ export function ObservabilityView({ targets, exports, form, testing, error, onCh
   return (
     <>
       <ExportStatus targets={targets} />
-      <Panel>
-        <PanelHeader title="Send runs to" />
-        <form className="flex flex-col gap-3 p-4" onSubmit={(e) => { e.preventDefault(); onAdd(); }}>
+      <Section title="Send runs to">
+        <form className="flex max-w-xl flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onAdd(); }}>
           <Segmented label="Kind" value={form.kind} options={KINDS} onChange={(kind) => set({ kind })} />
           <Field label="Name"><Input value={form.name} placeholder={form.kind} onChange={(e) => set({ name: e.target.value })} /></Field>
           <PresetFields form={form} set={set} />
-          {error && <p className="text-xs text-alarm">⚠ {error}</p>}
-          <Button type="submit" disabled={!form.name.trim()} className="self-start">Save</Button>
+          {error && <p role="alert" className="flex items-center gap-1 text-xs text-alarm"><MarkIcon glyph="⚠" className="size-3.5" />{error}</p>}
+          <Button type="submit" disabled={!form.name.trim()} className="self-start">Add destination</Button>
         </form>
-      </Panel>
-      <Panel>
-        <PanelHeader title="Targets" />
+      </Section>
+      <Section title="Targets">
         {targets.length === 0 ? <EmptyState title="No targets yet." hint="Add a destination above. Prometheus can also scrape /metrics." /> : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-line border-y border-line">
             {targets.map((t) => (
               <TargetItem key={t.id} t={t} testing={testing === t.id} onTest={() => onTest(t.id)} onFlags={(f) => onFlags(t.id, f)} onDelete={() => onDelete(t.id)} />
             ))}
           </ul>
         )}
-      </Panel>
-      <Panel>
-        <PanelHeader title="Recent exports" />
+      </Section>
+      <Section title="Recent exports">
         <ExportList exports={exports} />
-      </Panel>
+      </Section>
     </>
   );
 }

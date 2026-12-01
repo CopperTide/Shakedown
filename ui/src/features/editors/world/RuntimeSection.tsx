@@ -3,12 +3,11 @@
 import { Link } from 'react-router-dom';
 import { type Runtimes, runtimes } from '@/api/runtimes';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { useQuery } from '@/hooks/useQuery';
 import type { WorldBody } from '@/model/project';
 import InstallRuntime from '../../runtimes/InstallRuntime';
 import { setIn } from '../edit';
-import { ChoiceField, SectionHead } from '../fields';
+import { ChoiceField, EditorSection } from '../fields';
 
 /** The runtimes a world can name: `None yet`, then every installed benchmark (each install's, then those installed with Shakedown). */
 export function runtimeOptions(listed: Runtimes | null) {
@@ -23,13 +22,14 @@ export const useRuntimes = () => useQuery('runtimes', runtimes);
 export default function RuntimeSection({ world, onChange }: { world: WorldBody; onChange: (w: WorldBody) => void }) {
   const installed = useRuntimes();
   return (
-    <div className="grid gap-4">
-      <SectionHead title="Runtime" about="The installed runtime (a benchmark package or a built world) that runs this world: its parts, its tasks and its scoring. Deploying an experiment needs one." />
-      <Card footer={<><span className="flex-1" /><InstallRuntime onInstalled={installed.reload} trigger={<Button size="sm">Install a runtime</Button>} /><Link to="/runtimes" className="text-primary">Manage runtimes</Link></>}>
-        <div className="p-[18px]">
-          <ChoiceField label="Runtime package" hint="Not listed? Install it, then pick it here." value={world.package ?? ''} options={runtimeOptions(installed.data)} onChange={(v) => onChange(setIn(world, ['package'], v || undefined))} />
+    <EditorSection title="Runtime" about="The installed runtime (a benchmark package or a built world) that runs this world: its parts, its tasks and its scoring. Deploying an experiment needs one.">
+      <div className="grid max-w-xl gap-4">
+        <ChoiceField label="Runtime package" hint="Not listed? Install it, then pick it here." value={world.package ?? ''} options={runtimeOptions(installed.data)} onChange={(v) => onChange(setIn(world, ['package'], v || undefined))} />
+        <div className="flex flex-wrap items-center gap-4">
+          <InstallRuntime onInstalled={installed.reload} trigger={<Button size="sm">Install a runtime</Button>} />
+          <Link to="/runtimes" className="text-sm text-muted underline underline-offset-2 hover:text-fg">Manage runtimes</Link>
         </div>
-      </Card>
-    </div>
+      </div>
+    </EditorSection>
   );
 }

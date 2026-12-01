@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { chooseWorld, worlds as fetchWorlds } from '@/api/worlds';
 import { NativeSelect } from '@/components/ui/input';
+import { MarkIcon } from '@/components/ui/mark-icon';
 import { useAction } from '@/hooks/useAction';
 import { useQuery } from '@/hooks/useQuery';
 import type { BuiltWorld } from '@/model/world';
@@ -29,7 +30,7 @@ export function CurrentWorldPicker({ busy }: { busy: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <WorldPicker value={current} worlds={all} onChoose={(n) => void choose.run(n)} busy={busy || choose.busy} />
-      {choose.error && <span role="status" className="text-sm text-alarm">{`⚠ ${choose.error}`}</span>}
+      {choose.error && <span role="status" className="flex items-center gap-2 text-sm text-alarm"><MarkIcon glyph="⚠" />{choose.error}</span>}
     </div>
   );
 }

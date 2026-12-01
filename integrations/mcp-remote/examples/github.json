@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "github": {
+      "preset": "github",
+      "token_file": "/absolute/private/path/github-token",
+      "read_tools": ["get_me", "search_repositories"],
+      "write_tools": []
+    }
+  }
+}

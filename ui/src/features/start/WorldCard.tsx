@@ -9,7 +9,7 @@ import { CurrentWorldPicker } from './WorldPicker';
 export function TaskPicker({ tasks, task, onTask, busy }: { tasks: Task[] | null; task: Task | null; onTask: (id: string) => void; busy: boolean }) {
   const tip = task ? [ticketTitle(task.ticket), task.reason].filter(Boolean).join('\n') : undefined;
   return (
-    <NativeSelect value={task?.id ?? ''} onChange={(e) => onTask(e.target.value)} disabled={busy || !tasks?.length} title={tip} aria-label="Task" className="h-10 text-base">
+    <NativeSelect value={task?.id ?? ''} onChange={(e) => onTask(e.target.value)} disabled={busy || !tasks?.length} title={tip} aria-label="Task" className="h-10 text-sm">
       {!tasks && <option>Loading tasks…</option>}
       {tasks?.map((t) => <option key={t.id} value={t.id}>{taskName(t)}</option>)}
     </NativeSelect>
@@ -21,7 +21,7 @@ function Chosen({ s }: { s: ScenarioState }) {
   const on = chosen(s.options, s.sel);
   if (!on.length) return null;
   return (
-    <ul className="flex flex-col gap-0.5 text-sm">
+    <ul className="flex flex-col gap-1 text-sm">
       {on.map((d) => {
         const w = optionWords(d, s.sel[d.id]?.params ?? {});
         return <li key={d.id} title={w.description}><span className="font-mono text-warn" aria-hidden="true">▼ </span>{w.label}</li>;
@@ -37,7 +37,7 @@ export default function WorldCard({ benchmark, title, tasks, task, onTask, scena
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="text-xl font-semibold">{worldName(benchmark, title)}</h1>
+      <h1 className="text-lg font-semibold">{worldName(benchmark, title)}</h1>
       <CurrentWorldPicker busy={busy} />
       <TaskPicker tasks={tasks} task={task} onTask={onTask} busy={busy} />
       <Chosen s={scenario} />

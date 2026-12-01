@@ -2,14 +2,14 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Hint } from './hint';
 
-const control = 'h-7 w-full min-w-0 rounded-md border border-line bg-raised px-2 text-sm text-fg placeholder:text-faint disabled:opacity-50';
+const control = 'h-9 w-full min-w-0 rounded-sm border border-line bg-raised px-3 text-sm max-sm:h-11 text-fg placeholder:text-faint disabled:opacity-50';
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(control, className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
-  return <textarea className={cn(control, 'h-auto py-1.5 font-mono text-xs leading-5', className)} {...props} />;
+  return <textarea className={cn(control, 'h-auto py-2 font-mono text-xs leading-5', className)} {...props} />;
 }
 
 /** The platform select, styled: right on every device, and keyboard-complete. */
@@ -25,7 +25,7 @@ export function Checkbox({ className, ...props }: Omit<ComponentProps<'input'>, 
 export function Field({ label, hint, className, children }: { label: ReactNode; hint?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <label className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <span className="text-2xs font-medium text-muted"><Hint hint={hint}>{label}</Hint></span>
+      <span className="text-xs font-medium text-muted"><Hint hint={hint}>{label}</Hint></span>
       {children}
     </label>
   );

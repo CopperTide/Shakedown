@@ -30,3 +30,20 @@ export function duration(s: number | null): string {
 
 /** A string as it is; anything else as indented JSON (`null` for nothing). */
 export const pretty = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v ?? null, null, 2));
+
+/** A length of time in two units at most: "45 s", "12 min", "5h50". */
+export function span(s: number | null): string {
+  if (s == null) return '–';
+  if (s < 90) return `${Math.round(s)} s`;
+  const min = Math.round(s / 60);
+  if (min < 90) return `${min} min`;
+  return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
+}
+
+/** When something happened, as short as it can be: "07:44" today, "Nov 28" this year, else "Nov 28, 2025". */
+export function when(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  const sameYear = d.getFullYear() === now.getFullYear();
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+}

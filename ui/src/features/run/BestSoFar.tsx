@@ -56,10 +56,10 @@ function Axes({ s, f }: { s: Study; f: Frame }) {
       {ticks(f.lo, f.hi).map((t) => (
         <g key={t}>
           <line x1={M.l} x2={M.l + f.pw} y1={f.y(t)} y2={f.y(t)} stroke="var(--line)" />
-          <text x={M.l - 6} y={f.y(t)} dy="0.35em" textAnchor="end" className="fill-faint text-2xs tabular-nums">{tickText(t, s.objective.unit)}</text>
+          <text x={M.l - 6} y={f.y(t)} dy="0.35em" textAnchor="end" className="fill-faint text-xs tabular-nums">{tickText(t, s.objective.unit)}</text>
         </g>
       ))}
-      {xt.map((t) => <text key={t} x={f.x(t)} y={H - 6} textAnchor="middle" className="fill-faint text-2xs tabular-nums">{t}</text>)}
+      {xt.map((t) => <text key={t} x={f.x(t)} y={H - 6} textAnchor="middle" className="fill-faint text-xs tabular-nums">{t}</text>)}
     </>
   );
 }
@@ -74,11 +74,11 @@ function Lines({ s, f }: { s: Study; f: Frame }) {
     <>
       {ty != null && <>
         <line x1={M.l} x2={M.l + f.pw} y1={ty} y2={ty} stroke="var(--line-strong)" strokeDasharray="4 3" />
-        {label(tyLabel!, `Target ${objectiveText(s.target, s.objective.unit)}`, 'fill-muted text-2xs')}
+        {label(tyLabel!, `Target ${objectiveText(s.target, s.objective.unit)}`, 'fill-muted text-xs')}
       </>}
       {vy != null && <>
         <path d={`M${M.l + f.pw},${vy - 4.5}l4.5,4.5l-4.5,4.5l-4.5,-4.5z`} fill="var(--fg)" />
-        {label(vy, `Verified ${objectiveText(s.verified, s.objective.unit)}`, 'fill-fg text-2xs font-semibold')}
+        {label(vy, `Verified ${objectiveText(s.verified, s.objective.unit)}`, 'fill-fg text-xs font-semibold')}
       </>}
     </>
   );

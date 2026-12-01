@@ -2,7 +2,7 @@
 // use Shakedown from an agent, and undoing the last delete.
 import { useEffect, useState } from 'react';
 import { updateSettings } from '@/api/project';
-import { Card } from '@/components/ui/card';
+import { Section } from '@/components/ui/card';
 import { FormRow } from '@/components/ui/form-row';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
@@ -19,33 +19,29 @@ const SECTIONS = [{ id: 'project', label: 'Project' }, { id: 'assistant', label:
 
 function Permissions({ f, set }: { f: SettingsForm; set: (p: Partial<SettingsForm>) => void }) {
   return (
-    <Card title="Permissions" hint="What agents may do without asking. Applies to the assistant and to every MCP client.">
-      <div className="px-[18px]">
-        <FormRow label="Edit project files" help="Worlds, scenarios, setups, experiments. Changes stay with the current project.">
-          <Segmented label="Edits" value={f.edit} onChange={(v) => set({ edit: v })} options={[{ id: 'diff_first', label: 'Show a diff first' }, { id: 'apply_then_tell', label: 'Apply, then tell me' }]} />
-        </FormRow>
-        <FormRow label="Start runs or spend money" help="Deploys, forks, dry runs, acceptance tests.">
-          <Segmented label="Spending" value={f.spendMode} onChange={(v) => set({ spendMode: v })} options={[{ id: 'always_ask', label: 'Always ask' }, { id: 'under_cap', label: 'Allow under a daily cap' }]} />
-          {f.spendMode === 'under_cap' && <Input aria-label="Daily cap in US dollars" value={f.cap} onChange={(e) => set({ cap: e.target.value })} className="max-w-[200px]" placeholder="USD a day" />}
-        </FormRow>
-        <FormRow label="Delete" help="Worlds, scenarios, setups, experiments."><span className="text-sm text-muted">Always asks</span></FormRow>
-      </div>
-    </Card>
+    <Section title="Permissions" hint="What agents may do without asking. Applies to the assistant and to every MCP client.">
+      <FormRow label="Edit project files" help="Worlds, scenarios, setups, experiments. Changes stay with the current project.">
+        <Segmented label="Edits" value={f.edit} onChange={(v) => set({ edit: v })} options={[{ id: 'diff_first', label: 'Show a diff first' }, { id: 'apply_then_tell', label: 'Apply, then tell me' }]} />
+      </FormRow>
+      <FormRow label="Start runs or spend money" help="Deploys, forks, dry runs, acceptance tests.">
+        <Segmented label="Spending" value={f.spendMode} onChange={(v) => set({ spendMode: v })} options={[{ id: 'always_ask', label: 'Always ask' }, { id: 'under_cap', label: 'Allow under a daily cap' }]} />
+        {f.spendMode === 'under_cap' && <Input aria-label="Daily cap in US dollars" value={f.cap} onChange={(e) => set({ cap: e.target.value })} className="max-w-[200px]" placeholder="USD a day" />}
+      </FormRow>
+      <FormRow label="Delete" help="Worlds, scenarios, setups, experiments."><span className="text-sm text-muted">Always asks</span></FormRow>
+    </Section>
   );
 }
 
-function Section({ id, f, set }: { id: string; f: SettingsForm; set: (p: Partial<SettingsForm>) => void }) {
+function SectionFor({ id, f, set }: { id: string; f: SettingsForm; set: (p: Partial<SettingsForm>) => void }) {
   if (id === 'permissions') return <Permissions f={f} set={set} />;
   if (id === 'mcp') return <UseFromAgent />;
   if (id === 'trash') return <LastDelete />;
   if (id === 'assistant') return (
-    <Card title="Assistant" hint="The chat on every page, on your own model key.">
-      <div className="px-[18px]">
-        <FormRow label="Model" help="Empty: the default provider's default model."><Input aria-label="Model" value={f.model} onChange={(e) => set({ model: e.target.value })} placeholder="claude-sonnet" /></FormRow>
-        <FormRow label="Provider" help="anthropic, openai, openrouter or local:<name>."><Input aria-label="Provider" value={f.provider} onChange={(e) => set({ provider: e.target.value })} /></FormRow>
-      </div>
-    </Card>);
-  return <Card title="Project"><div className="px-[18px]"><FormRow label="Name" help="Shown in the sidebar and on reports."><Input aria-label="Project name" value={f.name} onChange={(e) => set({ name: e.target.value })} /></FormRow></div></Card>;
+    <Section title="Assistant" hint="The chat on every page, on your own model key.">
+      <FormRow label="Model" help="Empty: the default provider's default model."><Input aria-label="Model" value={f.model} onChange={(e) => set({ model: e.target.value })} placeholder="claude-sonnet" /></FormRow>
+      <FormRow label="Provider" help="anthropic, openai, openrouter or local:<name>."><Input aria-label="Provider" value={f.provider} onChange={(e) => set({ provider: e.target.value })} /></FormRow>
+    </Section>);
+  return <Section title="Project"><FormRow label="Name" help="Shown in the sidebar and on reports."><Input aria-label="Project name" value={f.name} onChange={(e) => set({ name: e.target.value })} /></FormRow></Section>;
 }
 
 export default function ProjectSettingsPage() {
@@ -60,7 +56,7 @@ export default function ProjectSettingsPage() {
   return (
     <EditorFrame title="Settings" nav={<SettingsTabs />} sections={SECTIONS} active={active} onSelect={setActive} dirty={JSON.stringify(f) !== JSON.stringify(formFrom(settings))}
       onSave={() => { void save(); }} onDiscard={() => setF(formFrom(settings))} saving={false} error={error ? { message: error } : null}>
-      <Section id={active} f={f} set={(p) => setF({ ...f, ...p })} />
+      <SectionFor id={active} f={f} set={(p) => setF({ ...f, ...p })} />
     </EditorFrame>
   );
 }

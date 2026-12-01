@@ -34,11 +34,11 @@ export function TwinTile({ item, change, style, className }: { item: TwinItem; c
       <span className={cn('truncate text-xs font-semibold', isIdLike(item.label) && 'font-mono')}>{item.label}</span>
       <span className="flex min-w-0 items-center gap-1"><StatusMark className="-ml-1 min-w-0" mark={statusMark(item)} /></span>
       {parts.length > 0 && (
-        <span className="line-clamp-2 text-2xs leading-[14px] text-muted">
+        <span className="line-clamp-2 text-xs leading-[14px] text-muted">
           {parts.map((p, i) => <span key={i}>{i > 0 && ' · '}<span className="whitespace-nowrap">{p}</span></span>)}
         </span>
       )}
-      {change && <span className="-mx-2 mt-auto -mb-1 truncate bg-accent-soft px-2 py-px text-2xs font-medium text-accent">▸ {change}</span>}
+      {change && <span className="-mx-2 mt-auto -mb-1 truncate bg-accent-soft px-2 py-px text-xs font-medium text-accent">▸ {change}</span>}
     </div>
   );
 }

@@ -36,6 +36,9 @@ pub struct Head {
     pub world_minutes: Option<f64>,
     /// Each run's model-spend limit in USD.
     pub max_cost_usd: Option<f64>,
+    /// The project experiment file it was deployed from (None for a legacy suite, an experiment
+    /// made before the project, or one whose file was deleted).
+    pub project_experiment: Option<String>,
 }
 
 impl Head {
@@ -53,6 +56,7 @@ impl Head {
             created_at: e.created_at,
             status: e.status(),
             legacy: false,
+            project_experiment: e.project_experiment.clone(),
         }
     }
 
@@ -69,6 +73,7 @@ impl Head {
             created_at: s.created_at,
             status,
             legacy: true,
+            project_experiment: None,
         }
     }
 }

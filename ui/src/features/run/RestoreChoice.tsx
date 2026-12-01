@@ -52,7 +52,7 @@ function PlanLines({ plan }: { plan: Plan }) {
   if (plan.state === 'failed') return <span className="text-xs text-muted">No restore plan: {plan.error}</span>;
   return (
     <>
-      <ul className="flex flex-col gap-0.5">{plan.parts.map((p) => <li key={p.part} className="font-mono text-2xs">{planLine(p)}</li>)}</ul>
+      <ul className="flex flex-col gap-1">{plan.parts.map((p) => <li key={p.part} className="font-mono text-xs">{planLine(p)}</li>)}</ul>
     </>
   );
 }
@@ -60,11 +60,11 @@ function PlanLines({ plan }: { plan: Plan }) {
 /** The "Restore" choice (Exact or Approximate) and, per part, how it would be restored. */
 export function RestoreChoice({ mode, onMode, plan }: { mode: RestoreMode; onMode: (m: RestoreMode) => void; plan: Plan }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3 text-sm" role="radiogroup" aria-label="Restore">
-        <span className="text-2xs font-medium text-muted"><Hint hint={RESTORE_HINT}>Restore</Hint></span>
+        <span className="text-xs font-medium text-muted"><Hint hint={RESTORE_HINT}>Restore</Hint></span>
         {MODES.map((m) => (
-          <label key={m.id} className="flex items-center gap-1.5" title={m.hint}>
+          <label key={m.id} className="flex items-center gap-2" title={m.hint}>
             <input type="radio" name="restore" value={m.id} checked={mode === m.id} onChange={() => onMode(m.id)} className="accent-[var(--accent)]" />
             {m.label}
           </label>

@@ -89,12 +89,12 @@ function Option({ id, skill, active, onPick }: { id: string; skill: KitSkill; ac
   return (
     // The field keeps the focus: a click picks without taking it.
     <li id={id} role="option" aria-selected={active} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(skill)}
-      className={cn('grid cursor-pointer gap-0.5 px-3 py-1.5', active ? 'bg-hover' : 'hover:bg-hover')}>
+      className={cn('grid cursor-pointer gap-1 px-3 py-2', active ? 'bg-hover' : 'hover:bg-hover')}>
       <span className="flex min-w-0 items-baseline gap-2">
         <span className="truncate font-mono text-xs font-medium text-fg">/{skill.name}</span>
-        {skill.from && <span className="shrink-0 text-2xs text-faint">{skill.from}</span>}
+        {skill.from && <span className="shrink-0 text-xs text-faint">{skill.from}</span>}
       </span>
-      {skill.description && <span className="line-clamp-2 text-2xs text-muted">{skill.description}</span>}
+      {skill.description && <span className="line-clamp-2 text-xs text-muted">{skill.description}</span>}
     </li>
   );
 }
@@ -104,7 +104,7 @@ function Problems({ problems }: { problems: KitProblem[] }) {
   if (!problems.length) return null;
   const more = problems.length - PROBLEMS_SHOWN;
   return (
-    <div className="grid gap-0.5 border-t border-line px-3 py-1.5 text-2xs text-faint">
+    <div className="grid gap-1 border-t border-line px-3 py-2 text-xs text-faint">
       <p>{plural(problems.length, 'file')} left out:</p>
       {problems.slice(0, PROBLEMS_SHOWN).map((p, i) => <p key={i} className="break-words"><span className="font-mono">{p.path}</span>: {p.problem}</p>)}
       {more > 0 && <p>and {more} more, listed in Settings › Assistant</p>}

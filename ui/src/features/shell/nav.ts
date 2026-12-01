@@ -42,10 +42,8 @@ export function isActive(item: NavItem, pathname: string): boolean {
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
-/** The breadcrumb trail for `pathname`: the section, then the page when it is deeper. */
-export function crumbsFor(pathname: string): string[] {
-  for (const item of [...NAV.flatMap((g) => g.items), ...FOOTER]) {
-    if (isActive(item, pathname)) return [item.label];
-  }
-  return [];
+/** The section `pathname` belongs to, as the breadcrumb's first step: its name and address. */
+export function sectionOf(pathname: string): { label: string; to: string } | null {
+  const item = [...NAV.flatMap((g) => g.items), ...FOOTER].find((i) => isActive(i, pathname));
+  return item ? { label: item.label, to: item.to } : null;
 }

@@ -61,10 +61,10 @@ export default function ProcessPage() {
   const info = worldInfo(d.events);
   return (
     <>
-      <PageHeader title={<Hint hint={info.known ? undefined : 'Recorded before Shakedown kept each tool\'s system and effect: those are shown as unknown.'}>{`Process · ${nameOf(task) || 'Run'}`}</Hint>} status={<StatusChip status={d.status} />}
+      <PageHeader title={<Hint hint={info.known ? undefined : 'Recorded before Shakedown kept each tool\'s system and effect: those are shown as unknown.'}>{`Process · ${nameOf(task) || 'Run'}`}</Hint>} status={<StatusChip of={d} />}
         actions={<RunMenu runId={runId} d={d} page="process" step={selected} />} />
       <PageBody>
-        <RunErrorBanner error={error} onRetry={reload} detail={d} />
+        <RunErrorBanner error={error} onRetry={reload} />
         <Split storageKey="shakedown.process.side" expanded={expanded} main={<Main d={d} timeline={timeline} selected={selected} onSelect={setSelected} models={models} setModels={setModels} />}
           side={<StepSidePanel nav={<StepStepper order={timeline.order} lanes={timeline.lanes} selected={selected} onSelect={setSelected} />} expanded={expanded} onExpand={setExpanded}><Inspector branchId={d.id} event={d.events.find((e) => e.seq === selected) ?? null} team={d.team} events={d.events} /></StepSidePanel>} />
       </PageBody>

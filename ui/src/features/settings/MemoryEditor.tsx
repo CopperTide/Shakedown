@@ -59,7 +59,7 @@ function useMemoryEdit(loaded: Memory | null) {
 function Counter({ id, edit }: { id: string; edit: MemoryEdit }) {
   const used = bytesOf(edit.draft);
   return (
-    <p id={id} className="flex flex-wrap justify-between gap-x-4 text-2xs text-faint">
+    <p id={id} className="flex flex-wrap justify-between gap-x-4 text-xs text-faint">
       <span className={cn(used > MAX_MEMORY && 'font-medium text-alarm')}>{used.toLocaleString('en-US')} of {MAX_MEMORY.toLocaleString('en-US')} bytes</span>
       <span>{edit.base.version ? `Version ${edit.base.version}` : 'Nothing kept yet'}</span>
     </p>
@@ -69,7 +69,7 @@ function Counter({ id, edit }: { id: string; edit: MemoryEdit }) {
 /** The newer memory beside the person's, and the two ways on. */
 function Newer({ newer, onKeep, onTake }: { newer: Memory; onKeep: () => void; onTake: () => void }) {
   return (
-    <div className="grid min-w-0 content-start gap-1.5">
+    <div className="grid min-w-0 content-start gap-2">
       <span className="text-xs font-medium">Saved meanwhile · version {newer.version}</span>
       <pre aria-label="The newer memory" className="max-h-64 min-h-20 overflow-auto rounded-md border border-line bg-sunken px-3 py-2 font-sans text-sm break-words whitespace-pre-wrap">
         {newer.text || <span className="text-faint">Empty</span>}
@@ -86,14 +86,14 @@ function Editor({ edit, error, change }: Pick<ReturnType<typeof useMemoryEdit>, 
   const counter = useId();
   const { newer } = edit;
   return (
-    <div className="grid gap-3 px-[18px] py-4">
+    <div className="grid gap-3 px-4 py-4">
       {newer && (
         <p role="alert" className="rounded-md border border-warn bg-warn-soft px-3 py-2 text-sm text-warn">
           The memory changed while you edited it, so nothing was saved. Keep yours and save it again, or use the newer text.
         </p>
       )}
       <div className={cn('grid min-w-0 gap-3', newer && 'md:grid-cols-2')}>
-        <label className="grid min-w-0 content-start gap-1.5">
+        <label className="grid min-w-0 content-start gap-2">
           <span className={cn('text-xs font-medium', !newer && 'sr-only')}>{newer ? 'Yours' : 'Memory'}</span>
           <Textarea rows={8} value={edit.draft} aria-describedby={counter} aria-invalid={bytesOf(edit.draft) > MAX_MEMORY}
             placeholder="For example: I prefer the cheapest model that passes. Call the order desk world “the desk”."
@@ -114,8 +114,8 @@ export default function MemoryEditor() {
   return (
     <Card title="Memory" hint={HINT} description={folder ? `For ${folder}` : undefined}>
       {memory.error && !memory.data ? <ErrorState error={errorMessage(memory.error)} onRetry={memory.retry} className="m-4" />
-        : !edit ? <LoadingState label="Loading the memory…" className="px-[18px] py-4" />
-        : !folder ? <p className="px-[18px] py-4 text-sm text-muted">No project folder is open. The memory is kept for a project folder: open one, then come back here.</p>
+        : !edit ? <LoadingState label="Loading the memory…" className="px-4 py-4" />
+        : !folder ? <p className="px-4 py-4 text-sm text-muted">No project folder is open. The memory is kept for a project folder: open one, then come back here.</p>
         : <Editor edit={edit} error={error} change={change} />}
       <SaveBar dirty={!!edit && !!folder && isDirty(edit)} summary="Unsaved changes to the memory" saving={saving}
         onSave={() => { void save(); }} onDiscard={() => change((e) => editing(e.newer ?? e.base))} />
