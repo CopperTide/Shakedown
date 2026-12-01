@@ -94,12 +94,24 @@ async fn recorded(
     Recorded { branch, run }
 }
 
+/// `text`, a request as JSON, without its project brief: the brief names the packages installed
+/// here and the runs made, so the hashes stay those of the requests without one.
+fn without_brief(text: &str) -> String {
+    let Some(start) = text.find("<project_brief>\\n") else {
+        return text.to_string();
+    };
+    let close = "\\n</project_brief>\\n\\n";
+    let end = text[start..].find(close).expect("a brief ends") + start + close.len();
+    format!("{}{}", &text[..start], &text[end..])
+}
+
 async fn failed(fx: &Fx) -> Recorded {
     recorded(fx, steps(), (BranchStatus::Failed, failed_check())).await
 }
 
+/// The hash of a request's `text`, without the project brief.
 fn hash(text: &str) -> String {
-    let hash = Sha256::digest(text.as_bytes());
+    let hash = Sha256::digest(without_brief(text).as_bytes());
     hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
 
@@ -128,7 +140,7 @@ async fn requests(tag: &str, options: Value) -> Vec<String> {
 }
 
 /// What the router, the model and the model after a read were sent by commit 673e57e1, before
-/// decision models (with no brief, which names the packages installed here), with the
+/// decision models (without the brief, see [`without_brief`]), with the
 /// instructions on using the app as they were changed since (doing it on the page, the
 /// addresses' parameters, `<call_result>` named as data, no offer to save what isn't to be saved,
 /// the process view's address, pointing on the page the person is on, and drafts first), and with main merged in
@@ -140,8 +152,8 @@ const BEFORE: [&str; 3] = ["fcb7911944eae9ae", "260294ec42041b11", "24976244f5d9
 #[test]
 fn with_both_off_every_request_is_what_it_was_before() {
     run(async {
-        let off = json!({"brief": false, "step_checks": false, "decide_skill": false});
-        assert_eq!(requests("golden", json!({"brief": false})).await, BEFORE);
+        let off = json!({"step_checks": false, "decide_skill": false});
+        assert_eq!(requests("golden", json!({})).await, BEFORE);
         assert_eq!(requests("goldenoff", off).await, BEFORE);
     });
 }
@@ -233,8 +245,7 @@ const OTHER_WAYS: [&str; 6] = [
 #[test]
 fn with_both_off_the_other_ways_are_what_they_were_before() {
     run(async {
-        let off = json!({"brief": false, "routing": "off", "step_checks": false,
-            "decide_skill": false});
+        let off = json!({"routing": "off", "step_checks": false, "decide_skill": false});
         assert_eq!(other_ways("otherways", off).await, OTHER_WAYS);
     });
 }
@@ -526,7 +537,7 @@ fn the_hints_of_a_run_read_first_come_in_their_own_block() {
     run(async {
         let plan = json!({"tier": "main", "read_first": ["notes"], "docs_query": "", "skill": ""});
         let llm = fake_streaming_llm(vec![call("route", plan), text("Done.")]).await;
-        let options = json!({"step_checks": true, "cache": false, "brief": false});
+        let options = json!({"step_checks": true, "cache": false});
         let fx = with_options(Fx::via("hintsfirst", llm, CLAUDE).await, options).await;
         let decisions = &fx.llm.decisions;
         decisions.answer(|body| ok(&whole(nouls(body, |_| 0.9))));

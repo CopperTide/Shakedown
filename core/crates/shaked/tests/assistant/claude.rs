@@ -46,7 +46,7 @@ async fn fx(tag: &str, claude: &FakeClaude, openrouter: Vec<(u16, Value)>, optio
 
 /// Routing off, so each model call is the answer's own.
 fn unrouted() -> Value {
-    json!({"routing": "off", "brief": false})
+    json!({"routing": "off"})
 }
 
 /// The blocks of a request, in order.
@@ -126,7 +126,7 @@ async fn escalated(tag: &str) -> (Fx, FakeClaude, Value) {
         answers("Hello again."),
     ]);
     let routes = vec![routed("fast"), routed("fast")];
-    let fx = fx(tag, &claude, routes, json!({"brief": false})).await;
+    let fx = fx(tag, &claude, routes, json!({})).await;
     fx.ask("Why did it fail?").await;
     let view = fx.ended().await;
     (fx, claude, view)
