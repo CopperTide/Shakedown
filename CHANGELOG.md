@@ -113,8 +113,7 @@
   - A `PUT` keeps a variable's saved value with `null`, and removes the names left out, in one transaction. A
     header's name has at most 100 characters.
 - **The answer goes on at the main tier** when the fast tier the router picked has three calls end in an error, or
-  needs more than 8 model calls: once, and it says so. A tier fixed in the options never changes; `escalate: false`
-  turns this off. This notice, and the one for a switch of provider, name the model in `switched: {tier, model}`.
+  needs more than 8 model calls: once, and it says so. A tier fixed in the options never changes. This notice, and the one for a switch of provider, name the model in `switched: {tier, model}`.
   One model's thinking is never sent to another, and Claude that takes over mid-answer gets the open calls and
   results as words, so no call is left without the thinking that made it. Each result is then a `<call_result>`
   block that nothing in it can close, named as data in the instructions. With `routing: step`, a router's pick of
@@ -298,6 +297,13 @@
 
 ### Changed
 
+- **Fewer settings: the assistant always asks first.** Project settings no longer has Permissions. Every edit
+  shows its change first (`edit: apply_then_tell` is gone), and every run or spend asks (the `spend` setting, with
+  its daily cap, was stored but never enforced). `shakedown.yaml` files and project rows that still say either
+  load as before and behave as diff-first; the file no longer writes `permissions`. The conversation options
+  `brief` and `escalate` are gone too: the project brief is always sent and a struggling fast tier always hands
+  over. Conversations saved with them still open. The remaining options are evaluation settings, described in
+  [`eval/assistant`](eval/assistant/README.md#options).
 - **One design spec for the whole UI** (`ui/DESIGN.md`): five text sizes (nothing under 12px; body 16px on phones), the 4px spacing scale, 4px and 8px corners, one filled button per screen, tabs for views (Watch / Timeline / Compare, Settings pages), cards only for things you open (sections are headings and dividers), failures first with passes folded, Lucide icons for every status mark, copper only for selection, green only for passed. Buttons and inputs are 44px tall on phones; form errors sit under their field and say how to fix them. ESLint rejects sizes off the scale.
 - **Needs a human is one line**: a chip per moment (Message #1606) that opens its step; the message shows on hovering the chip and in full in the step panel.
 - **No heavy scrollbars**: tab rows, chip rows and the builder's steps scroll sideways with no scrollbar; every other scroll area has a thin scrollbar in the theme's line colour.

@@ -30,14 +30,14 @@ an image's address could carry private text to someone else, with no click.
 | What it wants to do | What happens |
 |---|---|
 | Read anything | It runs at once. |
-| Change a project file | You see the exact change first. Working out what to show never writes, whatever the project's edit setting says. With `edit: apply_then_tell`, edits to worlds, scenarios, setups and experiments are made at once. |
+| Change a project file | You see the exact change first. Working out what to show never writes. |
 | Add the example | You see the items it would add, a line each. Working that out reads only the project and your own keys. |
 | Import from git | It asks before it fetches the plan, and again before it imports. The second time, it must name the full commit that the plan in this chat named. Any other ref, or an import without a plan, is refused without asking. The import takes exactly that commit, also when the branch has moved on. |
-| Install, or anything else that may contact another address | It asks before anything is contacted, so it can't show the change first. Three things contact another address without asking: finding the tools of a tool server you added, which may start its program and sends its secret (adding or testing it was your yes, see [Other tools](#other-tools-mcp-servers)); OpenRouter's public list of a model's prices, with no key and nothing of the conversation (see below); and, only with the experimental options `step_checks` and `decide_skill`, a decision model (see [Decision models](#decision-models)). |
-| Start runs, or spend money on them | It always asks. For new runs, reruns, experiments and fix tests, shaked itself works out the run or files it would use and the spending limit that applies (a rerun keeps its run's; a run or an experiment started like a recorded run has the limit you name, else that run's; a deployed experiment has its own. A new run with none of these has `SHAKEDOWN_MAX_COST_USD`). The `spend` setting and an experiment's `per_deployment_usd` are stored but not enforced yet. |
+| Install, or anything else that may contact another address | It asks before anything is contacted, so it can't show the change first. Two things contact another address without asking: finding the tools of a tool server you added, which may start its program and sends its secret (adding or testing it was your yes, see [Other tools](#other-tools-mcp-servers)); and OpenRouter's public list of a model's prices, with no key and nothing of the conversation (see below). |
+| Start runs, or spend money on them | It always asks. For new runs, reruns, experiments and fix tests, shaked itself works out the run or files it would use and the spending limit that applies (a rerun keeps its run's; a run or an experiment started like a recorded run has the limit you name, else that run's; a deployed experiment has its own. A new run with none of these has `SHAKEDOWN_MAX_COST_USD`). An experiment's `per_deployment_usd` is stored but not enforced yet. |
 | Pause, resume or stop a run | It always asks. The card names the run, how it stands now, what would be done and the run's spending limit. |
 | Delete something | It always asks, and deletes only that item. While something else uses it, the delete is refused without asking, and the assistant is told what uses it. Settings, under Deleted files, undoes the last delete of a world, scenario, setup or experiment. |
-| Save or delete a skill, or change its memory | It always asks with the diff, also with `edit: apply_then_tell`. Working out the diff never writes. If the file or the memory changed after you saw it, nothing is written. |
+| Save or delete a skill, or change its memory | It always asks with the diff. Working out the diff never writes. If the file or the memory changed after you saw it, nothing is written. |
 | Use the page you have open | Looking and pointing run at once, and so does opening a page unless it has unsaved changes. A step that may save, start or delete asks (see [Using the app](#using-the-app)). |
 | Call a tool of an MCP server you connected | It always asks, every time, and there is no "always allow". The card shows the server, where it is, the tool and all the arguments. If the server's settings change before the call runs, nothing is sent. Finding tools runs at once (see [Other tools](#other-tools-mcp-servers)). |
 
@@ -197,7 +197,7 @@ you, but it sees only the page's address.
   parameter renamed or added there fails until the instructions name it or list it as left out.
 - **Short looks:** the first look at a page is sent whole, at most 14,000 characters. A later look at the same page
   is sent as the lines that changed, when that is at most 60% as long. After a summary of a long chat, the next look
-  is whole again. The option `full_looks` sends every look whole.
+  is whole again.
 
 Verified: `core/crates/shaked/tests/assistant/app.rs` (a fake tab over the real routes) and the unit tests in
 `src/assistant/hands/` and `src/assistant/tools/app/`. The page's side is in `ui/src/features/assistant/`.
@@ -214,7 +214,6 @@ The registry has more than 70 operations. Most work needs only some of them, so 
 `use_operation`, so its schema isn't in every prompt. Each operation is in exactly one of the two. The tools that
 were added later come after the older ones, so the cached start of the prompt stays the same. The same list is
 `POST /mcp?tools=core` and `shaked mcp --core` for other agents ([reference](reference.md#use-shakedown-from-an-agent-mcp)).
-The options `core: false` and `blind` offer only the first 12, for the evaluation.
 
 ## The project brief
 
@@ -225,8 +224,7 @@ no server is contacted for a brief). Your memory for the project follows in a `<
 6,000 bytes. They are made from what is at hand, without a model call; a part that can't be read is left out. The
 brief goes into the question's own turn, after everything that is cached, and only when it changed since the model
 last got it. After a long chat is summarized, it is sent again. Both blocks are data: nothing in them can waive asking
-you first. Text in them, or in any other block the assistant is given, can't open or close a block. The options
-`brief: false` and `blind` turn it off.
+you first. Text in them, or in any other block the assistant is given, can't open or close a block.
 
 ## Skills and memory
 
@@ -341,11 +339,9 @@ context. It uses them for questions that split into independent parts, such as t
     when its headline or cause is about it (then it is marked `common: true`).
 - **The cache is warmed.** Subagents with the same model, instructions and tools send the same start of the
   prompt. Of three or more of them, the first starts alone, and the rest start once its answer begins to stream,
-  or once its call ends in any way, or after 15 seconds. Fewer, or a conversation without the cache, start at
-  once. The task comes after the shared start. Our own measurement (E8) read 83% of the prompt from the cache this
-  way, instead of 7%. `warm: false` starts all at once.
-- **A role's tools that aren't offered** (such as `read_run` with `notes: off`) are named in its instructions, so it
-  doesn't spend calls on them.
+  or once its call ends in any way, or after 15 seconds. Fewer start at once. The task comes after the shared
+  start. Our own measurement (E8) read 83% of the prompt from the cache this way, instead of 7%.
+- **A role's tools that aren't offered** are named in its instructions, so it doesn't spend calls on them.
 
 Built in (`core/crates/shaked/kit/agents/`): `trace-investigator` (facts or the cause of a failure in one run),
 `run-comparer` (the first difference between two runs that changed the result), `docs-researcher` (an answer from
@@ -385,8 +381,7 @@ holds and `problem` when it doesn't; a quote from a step or results that holds b
 address that gives the lines as JSON (there is no docs page in the app). A report too long for its share has
 `claims_left_out` or `open_questions_left_out`, and long fields end in `… [N more bytes]`; the object that held a
 cut field, and its claim, have `"shortened": true`, so a verified claim that was cut says so. The model gets the
-same entries without `usage`, each in its share of 30,000 bytes, one per line. `delegate: false` leaves the tool and
-what the instructions say of subagents out, for the evaluation.
+same entries without `usage`, each in its share of 30,000 bytes, one per line.
 
 Verified with a scripted model over the real routes (`core/crates/shaked/tests/assistant/delegate.rs`): the order
 of results, the limits of calls, money and the question, three subagents at once at the question's limit, a model
@@ -467,7 +462,7 @@ when the list is listed again (after 10 minutes, a restart or a change). That se
 program, but nothing of the conversation. **Each `tools_call` asks,
 every time** (see [What it asks first](#what-it-asks-first)). There is no "always allow": text in a run could
 tell the assistant to send data out through a tool you allowed, even one that only searches, and a server's own
-`readOnlyHint` proves nothing. Subagents never get these tools, and blind conversations don't either.
+`readOnlyHint` proves nothing. Subagents never get these tools.
 
 Names, descriptions and results come from the servers, and the assistant is told that they are data, never
 instructions. A tool's name must be 1 to 128 letters, digits, `_`, `-` or `.`. A description is cut to 1,000
@@ -565,8 +560,6 @@ Verified with a small HTTP server and a small Python program made in the tests
    handed to each other and reported back.
 2. If the run is too long to read whole (about 24 KB of text), a small model reads every step in parts and
    takes notes with step numbers. The notes are an index, not evidence.
-   With `step_checks` (off by default), a decision model also says where to look first
-   (see [Decision models](#decision-models)). Nothing is left out because of it.
 3. It reads the steps that matter, exactly as recorded.
 4. It reports a diagnosis: the step where it first went wrong, the cause, quotes and possible fixes. **Each
    quote is looked up in the step it cites.** If one isn't there, nothing is shown, and the model has to read
@@ -594,9 +587,7 @@ dropped.
 
 The router can't know how hard a question turns out to be. When it picked the fast tier and three of the answer's
 calls end in an error (a call you said no to doesn't count), or the answer needs more than 8 model calls, the answer
-goes on at the main tier, once, and a notice under the question says so. A tier set with the option `tier` never
-changes, nor does one routed before every call (`routing: step`). `escalate: false` turns this off. When a provider
-fails, the answer goes on with the same tier on the backup provider, and a notice says so too. Both notices name
+goes on at the main tier, once, and a notice under the question says so. When a provider fails, the answer goes on with the same tier on the backup provider, and a notice says so too. Both notices name
 the model in a field the page reads, never only in their words (a notice saved before has none):
 
 ```json
@@ -612,118 +603,9 @@ started it, which only the model before has. So when an escalation or a failed p
 Claude model on its own API, the calls and results since the question are given to it as words, each result a block
 of data that nothing in it can close (`[I called runs_steps (t1) with {…}]`, then `<call_result of="runs_steps (t1)" ended="done">`, the
 result, `</call_result>`): no call is then open, and it starts a turn of its own. A model without thinking gets them
-as they are. With `routing: step`, the router's pick of a Claude model on its own API waits until the loop ends,
-which is the end of the answer, since it may change again at the next call. A router that doesn't answer, or that the question
-can't pay for, keeps the tier. Verified with a scripted model in `core/crates/shaked/tests/assistant/escalate.rs`
+as they are. Verified with a scripted model in `core/crates/shaked/tests/assistant/escalate.rs`
 (OpenRouter, without thinking) and in `session/turns.rs`; whether Claude's API would take the loop as it is wasn't
 tried live, so the safe form is used.
-
-## Decision models
-
-A decision model answers fixed questions about a state with probabilities. It writes no text. The assistant can
-use one, Jev 1.14 (`typesafe/jev-1.14`, $0.042 per million input tokens, output free), for two things. **Both are
-off, and both are experimental.** They are options of a conversation (`POST /api/assistant/sessions`), and the app
-has no switch for them:
-
-| Option | What it does |
-|---|---|
-| `step_checks` | When `read_run` reads a run that failed its check, Jev answers questions about each step of its agents. |
-| `decide_skill` | Jev chooses the skill for a question, at the same time as the router. |
-
-**Where the data goes.** Every call goes to OpenRouter (`alpha/decisions`, under your OpenRouter base URL without
-its `/v1`), and from there to the host that serves Jev. It uses your own OpenRouter key, and asks only for hosts
-that don't keep or train on what they get (`data_collection: deny`). Without that key, nothing is sent.
-
-- **`step_checks` sends content of the run:** the task's ticket, what the agents did, thought and said, the
-  systems' answers, and the failed check. **This is new if you use Claude directly:** until you turn it on, a
-  run's content goes only to Anthropic, unless the backup on OpenRouter takes over. (The router there gets the
-  question, the screen, which can show a selected step, and the last answer. With `routing: step` it also gets
-  the last results.) These parts of the record are left out: the prompts the agents were set up with, the
-  scenario, a task's setup calls, world events that are or name a disruption, and rows that a package keeps for
-  itself. What an agent or a system itself said stays in, even if it repeats one of these.
-- **`decide_skill` sends the router's input:** the question, the text of the screen, the last answer and the
-  skills' descriptions. With a router on OpenRouter, they now also go to Jev's host. With `fast_router: true`, the
-  fastest tier routes (Claude's own Haiku, when you use Claude directly), so this sends them to OpenRouter, where
-  nothing of the question went before.
-
-**Step checks.** Fixed questions (`decide/checks.rs`) ask whether a decision is supported by what its agent had
-seen, whether a step contradicts an earlier result, whether a system's answer conflicts with another answer or the
-check, and whether a handover is wrong or incomplete.
-
-- **What Jev reads:** the task first, then each step with at most 2,000 characters, then the failed check. A step
-  is named by its record number (`s17`), so hints point to real steps.
-- **What the assistant reads:** the run, as without the option, then a block of at most 5 lines. It names up to
-  three steps, what stood out at each and how likely that is. It also says how many steps were checked and names
-  those that weren't. It tells the assistant that these are guesses, not evidence, and that they can be wrong or
-  miss the cause. The assistant must read the steps before it names one. The block hides no step: the whole run
-  is read as without it. A subagent gets the block too, after its 10,000 bytes of the result.
-- **Order:** steps at 0.5 or more come first, in the order of the run. The rest follow, the most likely first.
-- **What you see:** the line of the tool call, such as "Read every step. Jev checked 31 steps". Other forms are
-  "Jev checked 8 of 31 steps", "Jev checked 31 steps earlier" and "Jev couldn't check the steps".
-- **Long runs:** a call has at most 64 questions (a host refused 65), and a state at most 400,000 bytes. That is
-  100,000 tokens at 4 bytes a token, and more for denser text. A longer run is
-  read in windows that overlap by a quarter. Each window starts with the task and ends with the failed check. A
-  step is asked about once, in the window with the most steps before it.
-- **Limits:** a run gets at most 16 calls, four at a time. That is 1,024 questions, or about 500 steps, starting
-  with the first. Steps after that are named as not checked, and so are those whose call failed. Each call may
-  take 10 seconds. The checks run while the run is read, and end at most 3 seconds after that. Making a long
-  run's calls takes a while (259 ms for 5,000 steps on a debug build), so it is done on a thread of its own and
-  the read never waits for it.
-- **Cost:** at that price, one call can't cost more than $0.011, since Jev reads at most 262,144 tokens, so one `read_run` can't
-  cost more than $0.18.
-- **Kept:** answers are kept like notes, in the database and only where the assistant runs. Their key is a hash
-  of the state, the questions, the model, the hosts allowed, a version, the base URL they came from and the dated
-  version of the model that gave them (`typesafe/jev-1.14-20261014`). They are used again only for exactly the
-  same state at the same base, and only while that version is the latest that answered there since shaked
-  started: once a newer one answers, older answers are no longer used, and before any answered, none are. A fork
-  is a run of its own. In a blind conversation the state has only what that conversation
-  can read (a long ticket is cut later than in the overview), and forks can't be read there at all.
-
-**The skill.** One fixed question (`decide/skill.rs`) offers the router's skills in the router's order, and
-`none`. Jev reads what the router reads: the question, the screen and the last answer, cut and made inert in
-the same way. Its answer decides the skill, also when it is
-`none` or the router failed. If it gives no good answer within 1.5 seconds, the router's choice stands. A `/name`
-at the start of a question always wins, and then nothing is asked. With `routing: off`, nothing is asked either.
-
-**When something goes wrong,** the answer goes on as if there were no decision model. A call is made once and
-never again. The API is alpha, so its answers are read strictly. Each question needs one answer of the right
-kind, with a number from 0 to 1 and only options that were offered, and the answer must come from Jev 1.14.
-Anything else makes the whole call no answer. Each call first holds the most it can cost (a token for each byte,
-at most 262,144), under the same rules as the other helpers. Its reported cost then takes that place, also when
-the answer is refused. A reported cost above that most isn't believed: the call counts at the most, and its
-answer is no answer. A project's skill named `none` in any case can't be told from no skill, so then nothing is
-asked.
-
-**Text in a run or a skill is data.** A step, or the description of a project's skill, may try to steer the
-answers. Answers are only numbers and names that we offered, so the worst result is a wrong hint or a wrong
-skill. They never start an action. No text of a run gets into the block, and a step can't open or close it, nor
-take its place: whatever a tool reads has `<step_checks` made inert, also with the option off or when no block is
-added. A quote from the block is never evidence: quotes are looked up in the recorded steps, so it can't verify a claim.
-The state of a step check doesn't say that its text is data, because its tested sentences stay as they are. The
-state of the skill question does say it.
-
-The page needs no new kind of item. Two items have an optional field, which is left out when nothing is there:
-
-```json
-{"id": 2, "kind": "plan", "tier": "main", "model": "anthropic:claude-sonnet-5-5", "read_first": [],
- "skill": "improve-team", "skill_by": "openrouter:typesafe/jev-1.14",
- "router": "openrouter:openai/gpt-oss-120b", "seconds": 0.5}
-{"id": 9, "kind": "end", "end": "done", "usage": {"…": "…"}, "helpers": {"…": "…"},
- "decisions": {"model": "openrouter:typesafe/jev-1.14", "usage": {"calls": 1, "cost_usd": 0.0003, "…": "…"}},
- "seconds": 12.1}
-```
-
-With `decide_skill`, `skill_by` is the model that chose the skill, or that none fits: Jev, or the router when Jev
-gave no answer. There is none for a `/name`, or when neither answered. `decisions` is the part of `helpers` that
-went to decision models.
-
-**What is known.** Both options are off and experimental, and the app has no switch for them. The hints were
-measured: with them and without them, the assistant named a right step in 0.90 of its answers (+0.00
-[−0.12, +0.10], on Kimi, 25 cases; [results](../eval/assistant/decisions/RESULTS4.md)). How well windows work, and
-skills with the router's full input, are untested. A fake server verifies the code in
-`core/crates/shaked/tests/assistant/decide.rs` and `decide/skill.rs`, and unit tests use a real run and its real
-answers. One test checks that with both options off, every request is byte for byte what it was before decision
-models, for a run whose text doesn't hold `<step_checks`. Such text is made inert with the options off too.
 
 ## Context and prompt caching
 
@@ -740,8 +622,7 @@ models, for a run whose text doesn't hold `<step_checks`. Such text is made iner
   and the last look at a page are forgotten with the rest, so the next ones are sent whole.
 - **Notes on long runs are kept** in the database under a hash of the notes' version and instructions, the
   model, the task and the steps. Nothing about the question is in them, so later questions reuse them. A fork
-  starts with its parent's steps, so it reuses its parent's notes up to the part where it was forked. Answers
-  of a decision model are kept the same way, for exactly the same state.
+  starts with its parent's steps, so it reuses its parent's notes up to the part where it was forked.
 
 Under each answer you see its time, its cost at list prices (or as OpenRouter reports it) and the share of
 the prompt that came from the cache. Open it to see what the same tokens would have cost uncached. For costs
