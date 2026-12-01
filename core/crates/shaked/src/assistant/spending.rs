@@ -1,37 +1,24 @@
 //! What one question has used so far: its own model calls, and those of the helpers and
 //! subagents it starts.
 //!
-//! The limit holds before a call, not after: each model call first holds a cautious estimate of
-//! what it may cost from the shared total, in one step, so calls made at the same time can't all
-//! pass a check that only one of them fits. When the call ends its real cost takes the estimate's
-//! place. A call the provider surely didn't bill (it couldn't be reached, or turned the call away
-//! before answering) costs nothing; any other failure, a cut-off or a stop keeps its estimate,
-//! since what it was billed isn't known. Helpers and subagents leave room for the answer's own
-//! last call.
+//! The limit holds before a call, not after: each model call first holds the most it may cost
+//! from the shared total, in one step, so calls made at the same time can't all pass a check that
+//! only one of them fits. When the call ends its real cost takes the estimate's place. A call the
+//! provider surely didn't bill (it couldn't be reached, or turned the call away before answering)
+//! costs nothing; any other failure, a cut-off or a stop keeps its estimate, since what it was
+//! billed isn't known.
 //!
-//! An estimate prices the tokens the provider's cache served or was given in the last call of
-//! the same conversation, to the same model and within [`WARM`] of when that call started, at
-//! the cache-read rate, less a margin ([`CACHED_SHARE`]); every other prompt token as a cache
-//! write, the dearest way to send it; and the whole answer. A model on OpenRouter that
-//! `docs/prices.toml` doesn't list is priced from OpenRouter's own list ([`listed`]). Any
-//! other model without a known price is priced like Claude Fable, the table's stand-in
-//! ([`prices::Prices::stand_in`]), before and after its call; a listed model that costs more is
-//! priced at its own. A server on the person's own
-//! machine (`local:<name>`) costs its declared rate, or nothing.
-//!
-//! The answer's calls ask for [`MAX_TOKENS`], and each keeps back what a last call after it
-//! may cost; the last asks for [`LAST_TOKENS`].
+//! An estimate is simple and cautious: every prompt token at the dearest input rate (a cache
+//! write), and the whole answer. A model without a price in the tables is priced like Claude
+//! Fable, the table's stand-in ([`prices::Prices::stand_in`]); a listed model that costs more is
+//! priced at its own. A server on the person's own machine (`local:<name>`) costs its declared
+//! rate, or nothing.
 
-use std::{
-    sync::{Arc, LazyLock, Mutex, MutexGuard},
-    time::{Duration, Instant},
-};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 
 use super::{
-    listed,
     llm::{Failure, Model, Usage},
     models::list_price,
-    tools::MAX_RESULT,
 };
 use crate::{
     prices::{self, CallTokens, Price},
@@ -48,18 +35,9 @@ pub const MAX_TOKENS: u64 = 16_000;
 /// answer's own calls together wrote fewer than 8,000 tokens in all 717 questions not on Kimi
 /// K3.1 Pro, and in 100 of 102 on it (the others: 8,832 and 9,219, over many calls).
 pub const LAST_TOKENS: u64 = 8_000;
-/// The most bytes a whole answer adds to what is sent: [`MAX_TOKENS`] at six bytes a token,
-/// for JSON's escapes and a thinking block's signature.
-const REPLY_BYTES: usize = MAX_TOKENS as usize * 6;
 /// How many bytes of a prompt are taken as one token when nobody counted them. Text and JSON in
 /// English take about four; three leaves room.
 const BYTES_PER_TOKEN: usize = 3;
-/// How long the provider's cache is taken to stay warm after a call. Claude's lasts five minutes
-/// from its last use; one is left as a margin.
-const WARM: Duration = Duration::from_secs(4 * 60);
-/// The share of the tokens the cache had that is taken to be read from it; the rest is priced as
-/// written again.
-const CACHED_SHARE: f64 = 0.9;
 
 /// A question's running total, shared by everything that works on it. A part of it (a
 /// subagent's) also keeps its own total.
@@ -106,8 +84,6 @@ struct Spent {
     decisions: Usage,
     /// The estimates of the calls under way.
     held: f64,
-    /// What the answer keeps back for its own last call: no helper may use it.
-    kept: f64,
 }
 
 impl Spent {
@@ -167,7 +143,7 @@ impl Spending {
     }
 
     /// Holds `estimate` for a helper's or a subagent's call, if it fits beside the calls under
-    /// way and what the answer keeps back; `None` at the limit.
+    /// way; `None` at the limit.
     pub fn hold(&self, estimate: Estimate) -> Option<Hold> {
         self.hold_for(estimate, By::Helper)
     }
@@ -177,23 +153,16 @@ impl Spending {
         self.hold_for(Estimate::of_reading(most), By::Decision)
     }
 
-    fn hold_for(&self, estimate: Estimate, by: By) -> Option<Hold> {
-        let mut spent = self.spent();
-        let kept = spent.kept;
-        spent
-            .fits(estimate.most + kept)
-            .then(|| self.held(&mut spent, estimate, by))
+    /// The same for a call of the answer's own.
+    pub fn hold_own(&self, estimate: Estimate) -> Option<Hold> {
+        self.hold_for(estimate, By::Answer)
     }
 
-    /// Holds `estimate` for the answer's own call and keeps `then` back for its last one, or,
-    /// for the last (`then: None`), uses what was kept; `None` when that doesn't fit.
-    pub fn hold_own(&self, estimate: Estimate, then: Option<f64>) -> Option<Hold> {
+    fn hold_for(&self, estimate: Estimate, by: By) -> Option<Hold> {
         let mut spent = self.spent();
-        let then = then.unwrap_or(0.0);
-        spent.fits(estimate.most + then).then(|| {
-            spent.kept = then;
-            self.held(&mut spent, estimate, By::Answer)
-        })
+        spent
+            .fits(estimate.most)
+            .then(|| self.held(&mut spent, estimate, by))
     }
 
     /// True when a call of the answer's own that may cost `cost` fits now.
@@ -319,19 +288,9 @@ impl Estimate {
     }
 }
 
-/// A prompt as a call will send it: its tokens, and how many of them the provider's cache holds.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Prompt {
-    pub tokens: i64,
-    pub cached: i64,
-}
-
 /// How a model's calls are priced for the limit.
 enum Rates {
     Listed(&'static Price),
-    /// A model on OpenRouter the table doesn't list: OpenRouter's own list, at its dearest host.
-    /// A call that reports no cost counts at it too.
-    OpenRouter(Arc<Price>),
     /// A server the person runs (`local:<name>`): its declared rate, or free.
     Local(Option<Rate>),
     /// No known price: the stand-in's, Claude Fable's.
@@ -343,18 +302,16 @@ impl Rates {
         if model.provider.kind == ProviderKind::Local {
             return Rates::Local(model.provider.rate);
         }
-        match (list_price(model), listed::price(model)) {
-            (Some(price), _) => Rates::Listed(price),
-            (None, Some(price)) => Rates::OpenRouter(price),
-            (None, None) => Rates::Unknown(STAND_IN.clone()),
+        match list_price(model) {
+            Some(price) => Rates::Listed(price),
+            None => Rates::Unknown(STAND_IN.clone()),
         }
     }
 
     fn cost(&self, t: &CallTokens) -> f64 {
         match self {
-            // Two arms for one rule: a `&'static Price` and an `Arc<Price>` can't share a pattern.
             Rates::Listed(p) => p.call_cost(t),
-            Rates::OpenRouter(p) | Rates::Unknown(p) => p.call_cost(t),
+            Rates::Unknown(p) => p.call_cost(t),
             Rates::Local(None) => 0.0,
             Rates::Local(Some(r)) => {
                 let per = |n: i64, p: f64| n as f64 * p / 1_000_000.0;
@@ -366,7 +323,7 @@ impl Rates {
     /// The price a call that reports no cost is counted at, when it isn't the table's.
     fn unreported(self) -> Option<Arc<Price>> {
         match self {
-            Rates::OpenRouter(price) | Rates::Unknown(price) => Some(price),
+            Rates::Unknown(price) => Some(price),
             Rates::Listed(_) | Rates::Local(_) => None,
         }
     }
@@ -382,65 +339,32 @@ static STAND_IN: LazyLock<Arc<Price>> = LazyLock::new(|| {
     )
 });
 
-/// The most a call to `model` with `prompt` and at most `max_tokens` of answer can cost: the
-/// tokens the cache holds at the cache-read rate, every other prompt token as a cache write,
-/// and at the long-context rates when the prompt is over their threshold.
-pub fn estimate(model: &Model, prompt: Prompt, max_tokens: u64) -> Estimate {
-    let cached = prompt.cached.clamp(0, prompt.tokens.max(0));
-    let tokens = CallTokens {
-        cache_read: cached,
-        cache_write: prompt.tokens - cached,
-        output: max_tokens as i64,
+/// The most a call to `model` with a prompt of `tokens` and at most `max_tokens` of answer can
+/// cost: every prompt token as a cache write, at the long-context rates when the prompt is over
+/// their threshold.
+pub fn estimate(model: &Model, tokens: i64, max_tokens: u64) -> Estimate {
+    let prompt = CallTokens {
+        cache_write: tokens.max(0),
         ..CallTokens::default()
     };
-    let rates = Rates::of(model);
-    let read = CallTokens {
-        output: 0,
-        ..tokens
+    let tokens = CallTokens {
+        output: max_tokens as i64,
+        ..prompt
     };
+    let rates = Rates::of(model);
     Estimate {
         most: rates.cost(&tokens),
-        prompt: rates.cost(&read),
+        prompt: rates.cost(&prompt),
         unpriced: rates.unreported(),
     }
 }
 
-/// What the answer's next call may cost: as one that leaves room for a last call after it, and
-/// as the last; and what a last call after it may cost.
-#[derive(Debug, Clone)]
-pub struct Next {
-    pub now: Estimate,
-    pub last: Estimate,
-    pub then: f64,
-}
-
-/// What the answer's next call, to `model` with a prompt of `bytes` as `measured` counts it,
-/// may cost; and what a last call after it may cost, after a whole answer and a whole result
-/// more, at the dearest of the models it may use by then (`later`).
-pub fn next(measured: &Measured, (model, bytes): (&Model, usize), later: &[&Model]) -> Next {
-    let cost = |model: &Model, bytes, max| estimate(model, measured.prompt(model, bytes), max);
-    let after = bytes + REPLY_BYTES + MAX_RESULT;
-    let then = (later.iter())
-        .map(|model| cost(model, after, LAST_TOKENS).most)
-        .fold(0.0, f64::max);
-    Next {
-        now: cost(model, bytes, MAX_TOKENS),
-        last: cost(model, bytes, LAST_TOKENS),
-        then,
-    }
-}
-
-/// A conversation's prompt as the provider last counted it: its tokens, its size in bytes then,
-/// what its cache held after that call, which model made it, and when that call started (the
-/// cache's minutes count from when it read the prompt). A later prompt is that, and the bytes
-/// added since at [`BYTES_PER_TOKEN`].
+/// A conversation's prompt as the provider last counted it: its tokens and its size in bytes
+/// then. A later prompt is that, and the bytes added since at [`BYTES_PER_TOKEN`].
 #[derive(Debug, Clone, Default)]
 pub struct Measured {
     tokens: i64,
     bytes: usize,
-    cached: i64,
-    model: String,
-    at: Option<Instant>,
 }
 
 impl Measured {
@@ -449,29 +373,12 @@ impl Measured {
         self.tokens + (bytes.saturating_sub(self.bytes) / BYTES_PER_TOKEN) as i64
     }
 
-    /// A prompt of `bytes` to `model`: the tokens the cache can still hold are those of the last
-    /// call, to the same model, while it is warm, less a margin; none once the prompt shrank.
-    pub fn prompt(&self, model: &Model, bytes: usize) -> Prompt {
-        let warm = self.at.is_some_and(|at| at.elapsed() < WARM);
-        let same = warm && self.model == model.label() && bytes >= self.bytes;
-        Prompt {
-            tokens: self.tokens(bytes),
-            cached: match same {
-                true => (self.cached as f64 * CACHED_SHARE) as i64,
-                false => 0,
-            },
-        }
-    }
-
-    /// Takes the count of a call to `model` whose prompt had `bytes`, made at `started`.
-    pub fn counted(&mut self, model: &Model, usage: &Usage, (bytes, started): (usize, Instant)) {
+    /// Takes the count of a call whose prompt had `bytes`.
+    pub fn counted(&mut self, usage: &Usage, bytes: usize) {
         if usage.prompt_tokens() > 0 {
             *self = Measured {
                 tokens: usage.prompt_tokens(),
                 bytes,
-                cached: usage.cache_read_tokens + usage.cache_write_tokens,
-                model: model.label(),
-                at: Some(started),
             };
         }
     }

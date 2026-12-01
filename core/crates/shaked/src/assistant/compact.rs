@@ -71,7 +71,7 @@ async fn summary_of(
         cache: false,
         schema: None,
     };
-    let prompt = Measured::default().prompt(model, bytes_of(SYSTEM, &[], &turn));
+    let prompt = Measured::default().tokens(bytes_of(SYSTEM, &[], &turn));
     let hold = spending.hold(estimate(model, prompt, MAX_TOKENS))?;
     let reply = llm::call(&state.http, &call, &mut |_| {}).await;
     hold.ended(reply.as_ref().map(|r| &r.usage));

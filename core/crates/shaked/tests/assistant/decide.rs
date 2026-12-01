@@ -608,7 +608,7 @@ fn without_a_key_or_a_failure_nothing_is_asked() {
     });
 }
 
-/// A call the question can't pay for, beside what its last answer needs, isn't made.
+/// A call the question can't pay for isn't made.
 #[test]
 fn a_question_at_its_limit_asks_no_decision_model() {
     run(async {
@@ -618,7 +618,7 @@ fn a_question_at_its_limit_asks_no_decision_model() {
             .answer(|body| ok(&whole(suspects_step_3(body))));
         let failed = failed(&fx).await;
         let mut first = call("read_run", json!({"branch": failed.branch}));
-        first.1["usage"]["cost"] = json!(2.99);
+        first.1["usage"]["cost"] = json!(3.0);
         let answers = [first, text("Done.")];
         fx.llm.answers.lock().unwrap().extend(answers);
         fx.ask("Read it").await;

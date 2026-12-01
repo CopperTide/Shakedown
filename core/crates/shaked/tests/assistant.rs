@@ -241,16 +241,6 @@ impl Fx {
         std::fs::write(&config, old).unwrap();
     }
 
-    /// Says yes to each of the `n` calls that wait for a decision, in turn.
-    async fn agree_to_each(&self, n: usize) {
-        let mut decided = vec![];
-        for _ in 0..n {
-            let item = self.waiting_besides(&decided).await;
-            self.decide(&item, true, None).await;
-            decided.push(item["id"].clone());
-        }
-    }
-
     fn scenario(&self) -> String {
         let file = self.dir.path().join("scenarios/supplier-slip.yaml");
         std::fs::read_to_string(file).unwrap()

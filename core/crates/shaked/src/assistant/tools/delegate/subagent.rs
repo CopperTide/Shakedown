@@ -350,7 +350,7 @@ impl Subagent<'_> {
     /// answer begins, or once it ends in any way.
     async fn call(&self, w: &mut Work, warm: &mut Warm) -> Result<Reply, Missed> {
         let bytes = bytes_of(&self.system, &self.specs, &w.messages);
-        let prompt = w.measured.prompt(&self.model, bytes);
+        let prompt = w.measured.tokens(bytes);
         let held = self
             .tools
             .spending
@@ -361,7 +361,6 @@ impl Subagent<'_> {
         };
         let call = self.request(&w.messages);
         let mut heard = |_: Delta| warm.go();
-        let started = Instant::now();
         let reply = llm::call(&self.tools.state.stream_http, &call, &mut heard).await;
         warm.go();
         hold.ended(reply.as_ref().map(|r| &r.usage));
@@ -369,8 +368,7 @@ impl Subagent<'_> {
             self.show(w);
             return reply.map_err(Missed::Failed);
         };
-        w.measured
-            .counted(&self.model, &reply.usage, (bytes, started));
+        w.measured.counted(&reply.usage, bytes);
         w.steps += 1;
         self.show(w);
         Ok(reply)

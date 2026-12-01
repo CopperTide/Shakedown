@@ -33,7 +33,7 @@ an image's address could carry private text to someone else, with no click.
 | Change a project file | You see the exact change first. Working out what to show never writes. |
 | Add the example | You see the items it would add, a line each. Working that out reads only the project and your own keys. |
 | Import from git | It asks before it fetches the plan, and again before it imports. The second time, it must name the full commit that the plan in this chat named. Any other ref, or an import without a plan, is refused without asking. The import takes exactly that commit, also when the branch has moved on. |
-| Install, or anything else that may contact another address | It asks before anything is contacted, so it can't show the change first. Two things contact another address without asking: finding the tools of a tool server you added, which may start its program and sends its secret (adding or testing it was your yes, see [Other tools](#other-tools-mcp-servers)); and OpenRouter's public list of a model's prices, with no key and nothing of the conversation (see below). |
+| Install, or anything else that may contact another address | It asks before anything is contacted, so it can't show the change first. One thing contacts another address without asking: finding the tools of a tool server you added, which may start its program and sends its secret (adding or testing it was your yes, see [Other tools](#other-tools-mcp-servers)). |
 | Start runs, or spend money on them | It always asks. For new runs, reruns, experiments and fix tests, shaked itself works out the run or files it would use and the spending limit that applies (a rerun keeps its run's; a run or an experiment started like a recorded run has the limit you name, else that run's; a deployed experiment has its own. A new run with none of these has `SHAKEDOWN_MAX_COST_USD`). An experiment's `per_deployment_usd` is stored but not enforced yet. |
 | Pause, resume or stop a run | It always asks. The card names the run, how it stands now, what would be done and the run's spending limit. |
 | Delete something | It always asks, and deletes only that item. While something else uses it, the delete is refused without asking, and the assistant is told what uses it. Settings, under Deleted files, undoes the last delete of a world, scenario, setup or experiment. |
@@ -47,100 +47,39 @@ aren't compared.) The operation itself checks a deploy and a change that was pre
 then uses: a deploy is built from the files it just compared, and an edit of an item, a group or the settings
 compares again as it writes. Only a program that writes the same file at the very moment of the write isn't seen. Otherwise it runs exactly what you saw, and the model is told that it is done. Work you agreed
 to may still finish if you stop the answer. If you say
-no, you can say what you want instead. **Its own model calls don't ask first.** One question may make at most 40
-of them and cost at most $3.00, with its subagents, the routers, the summary of a long chat, the helpers that
-read runs and the decision models (`spending.rs`). Before each model call, the most it can cost is held from that total, in one step, so
-calls at the same time can't all pass. The estimate prices the whole answer at its limit, and the prompt in two
-parts. The tokens that the provider's cache served or was given in the last call of the same conversation, to the
-same model, are priced at the cache-read rate when that call started less than 4 minutes ago (the cache's 5
-minutes count from when it read the prompt); 10% of them are priced as a write, as a margin. Every other prompt
-token is priced as a cache write (at the long-context rate above its threshold). The prompt is what the provider
-counted at the last call, plus each byte added since as a third of a token.
+no, you can say what you want instead.
 
-When the call ends, its real cost takes the estimate's place. A call that the provider surely didn't bill costs
-nothing: one that couldn't connect, or that got 401, 429 or 529 before anything streamed, on every try. So the
-backup provider can still answer. Any other failure, a cut-off or a stop keeps the estimate, since what it was
-billed isn't known. A router that doesn't answer within its 2.5 seconds, and said nothing before, keeps only what
-its prompt may cost. A call that doesn't fit isn't made: a router's or a summary's is then skipped, and the answer
-goes on without it.
+## What it may spend
 
-**A question gets its last answer, with one known exception (below).** The answer's calls ask for at most 16,000 tokens, and its last call
-for at most 8,000, thinking included: it only writes the answer from what was found. Each call of the answer's own keeps back what a last call after it can cost:
-after a whole answer (16,000 tokens, counted as 96 KB) and a whole result (30 KB) more, at the dearest model the
-answer may use by then. That is every tier with `routing: step`, the main tier too when the fast one may hand
-over, and the same tiers on the backup provider. Helpers and subagents can't use what is kept back. A call for
-which that doesn't fit is made the last instead, also right after a provider failed (its estimate is kept) and
-when the prompt grew a little since the last check. When even the last call can't pay to read the results of the
-step before (several long results at once), the results of calls that only read are shortened: each keeps how its
-call ended (done or failed) and its first 200 characters, and, if that is still too much, only how it ended, in
-one line. Only then are the results of calls that change something or call a tool server shortened too, never to
-a line: each keeps how it ended, the line that says you agreed, and the first 200 characters after it. Results are
-shortened only in what that last call is sent. The conversation keeps them whole, so the next question, and the
-conversation after a restart, reads all of them. Only when not even that fits does the question stop at its limit
-without a last answer. **The known exception:** what is kept back counts on the provider's cache still being warm.
-When one step takes more than about four minutes near the limit (`delegate`, waiting for runs, or `test_fix`), the
-last call can cost more than that, and the question can then stop without its answer. Pricing it as cold would
-take away more than half of Opus's steps with a long prompt (8 instead of 17 at 150,000 tokens). A last answer that runs out of its 8,000 tokens (Claude's thinking counts toward them) keeps
-the words it wrote, and a notice says that the last answer ran out of room and that you can ask again to go on;
-with no words at all, it says that.
+**Its own model calls don't ask first.** One question may make at most 40 of them and cost at most $3.00, with
+its subagents, the routers, the summary of a long chat, the helpers that read runs and the decision models
+(`spending.rs`). Runs it starts are separate: each asks first, with its own limit.
 
-**A model without a price in `docs/prices.toml`** that you use through OpenRouter is priced from OpenRouter's own
-list of the hosts that serve it (`GET <base>/models/<author>/<slug>/endpoints`, with no key sent): at the
-highest price of any listed host for input, output, cache reads and cache writes, so the limit holds whichever host
-answers. A host that lists no cache price is taken to charge 1.25 times its input for a write and 0.1 times for a
-read, as `docs/prices.toml` does. The list is asked for at the start of a question, beside the look at your
-screen, and again after an hour; only for the models this question may use (a router only when the question is
-routed). Only a question that a model without a price may answer waits for it, at most 2 seconds. A router's list
-comes in the background, so a question on Claude or a local model never waits: until it is there, the router is
-priced as below. That request also ends after 2 seconds, so a slower list isn't used. A price found once counts until a new one comes, so it never lapses in the middle of a question,
-and a failed fetch never takes it away. A host with an odd price (missing, zero, negative
-or above $1,000 per million tokens) may hide a dearer one: beside it, each kind of price is the dearer of the other
-hosts' highest and Claude Fable's. A list that can't be had in time, or whose hosts are
-all odd, leaves the model at the last price found or, without one, priced as below; it is asked for again a minute
-later. What OpenRouter reports a call cost still settles each call. A Claude tier on OpenRouter is priced as on Claude's API.
+- **Before each call**, the most it can cost is held from that total, in one step, so calls at the same time
+  can't all pass. The estimate is cautious: every prompt token at the cache-write rate, and the whole answer.
+- **When the call ends**, its real cost takes the estimate's place. A call the provider surely didn't bill (it
+  couldn't connect, or got 401, 429 or 529 before anything streamed) costs nothing, so the backup provider can
+  still answer. Any other failure, a cut-off or a stop keeps the estimate.
+- **Near the limit**, when a normal call (up to 16,000 tokens) no longer fits, the model is told its next call is
+  the last, and that call asks for at most 8,000. When not even that fits, the question stops with a notice:
+  ask again to go on.
+- **Prices** come from `docs/prices.toml`, and for OpenAI's models called directly from
+  `docs/prices-assistant.toml` (the assistant only). A model in neither is held at Claude Fable's price
+  ($10 in, $50 out a million tokens); when the provider reports what a call cost, as OpenRouter does, that is what
+  counts. A model on your own server (`local:<name>`) costs its declared rate (`SHAKEDOWN_LOCAL_PRICE_<NAME>`), or
+  nothing.
 
-**OpenAI's models called directly** have their Standard list prices in `docs/prices-assistant.toml`, with the long-context
-rates above 272,000 input tokens. Only the assistant uses that file, beside `docs/prices.toml`: for its limit and
-the costs it shows. Runs don't, because an agent of a run may ask for a dearer service tier, which these prices
-would count too low. The assistant asks for none; if your OpenAI project's own setting is a dearer tier, its limit
-counts too little. A cache write is priced at the 12-hour rate, the dearer of the two (shaked asks
-for no cache duration), and a model without a cached price reads its cache at the full input price.
+How many calls an answer gets before its last one, from `spending/tests.rs` (a prompt that grows 4,000 tokens a
+step, answers of 1,000 tokens, list prices; at most 39, as the 40th is the last):
 
-**Any other model without a known price** (one called directly that neither file lists) is priced like
-Claude's dearest model, Claude Fable 5.1 ($10 in and $50 out per million tokens), before its call and after it,
-for the tokens it used (`Prices::stand_in`). A listed model that costs more, such as OpenAI's pro models, is
-priced at its own price. An unknown model's cost is still shown as unknown; only the limit counts it. An unknown
-model dearer than Fable can cost more than the limit says. A model on your own server (`local:<name>`) costs its declared rate
-(`SHAKEDOWN_LOCAL_PRICE_<NAME>`), or nothing, so a free local model is never held back, and is never looked up.
-Runs it starts cost extra.
+| Prompt | Sonnet 5.5 | Haiku 5.5 | Opus 5.5 | GPT-6.1 Sol | A model with no price |
+|---|---|---|---|---|---|
+| 20,000 tokens | 39 | 39 | 33 | 39 | 13 |
+| 60,000 tokens | 39 | 39 | 27 | 39 | 6 |
+| 150,000 tokens | 39 | 39 | 14 | 31 | 1 |
 
-The worst case, from the code: $3.00, plus what a provider bills above an estimate. That can happen in four ways:
-a prompt with more than one token per three bytes (text in some scripts), a cache that the provider dropped before
-its 5 minutes, so tokens priced as reads are written again, a model called directly that neither file
-lists and that is dearer than Fable, and an OpenAI project set to a dearer service tier or on a regional endpoint (10% more). How many calls an answer gets before its last one, counted by the answer's own code (`spending/tests.rs`)
-with a prompt that grows 4,000 tokens a step, a cold cache on the first call and a warm one after, and answers of
-1,000 tokens (at most 39: the 40th call is the last). Claude is billed at its list price; Kimi is held at its
-dearest host's ($4.60 in and $23.00 out a million) and billed at its cheapest's ($0.60, $0.15 cached, $2.50):
-
-| Prompt | Sonnet 5.5 | Haiku 5.5 | Opus 5.5 | Kimi on OpenRouter |
-|---|---|---|---|---|
-| 20,000 tokens | 39 | 39 | 35 | 39 |
-| 60,000 tokens | 39 | 39 | 29 | 39 |
-| 150,000 tokens | 39 | 39 | 17 | 39 |
-
-OpenAI called directly reports no cache writes: it is billed at its list price, the new part of the prompt as fresh
-input, and held with that part at the 12-hour cache write. A model the table doesn't list is held and counted at
-Fable's price:
-
-| Prompt | GPT-6.1 Sol | GPT-5.1 | GPT-4.1 mini | An unlisted model |
-|---|---|---|---|---|
-| 20,000 tokens | 39 | 39 | 39 | 9 |
-| 60,000 tokens | 39 | 39 | 39 | 0 |
-| 150,000 tokens | 31 | 39 | 39 | 0 |
-
-A subagent's call at its largest prompt (about 170,000 tokens: 9 replies of 4,000 tokens and 4 results of 10,000
-bytes each) and 4,000 tokens out holds about $0.46 on Sonnet without a warm cache. Held amounts are let go as each
-call ends, so they only matter near the limit.
+What a provider bills can exceed an estimate in two ways: text with more than one token per three bytes, and an
+OpenAI project set to a dearer service tier or a regional endpoint.
 
 Only a person on their own shaked can use it. An agent with a token could agree to its own calls; agents have
 the same operations over [MCP](reference.md#use-shakedown-from-an-agent-mcp). Where shaked serves others
