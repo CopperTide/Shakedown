@@ -761,3 +761,36 @@ fn with_no_save_point_the_fork_falls_back_to_the_base() {
     let moved = (p.start_seq, p.moved_from, p.restore["box"].as_str());
     assert_eq!(moved, (3, Some(5), "b"));
 }
+
+/// 1 RunStart{box: b}, 2 the setup's write to box, 3 SavePoint{box: s3} after the setup, 4 a
+/// world event; no agent began (a provider error ended the run first).
+fn never_began(runner: &str) -> Vec<Event> {
+    let mut setup = box_write(2);
+    setup.agent = Some(crate::exec::SETUP_ACTOR.into());
+    let saved = ev(
+        3,
+        None,
+        EventKind::SavePoint,
+        json!({"reason": "setup", "saves": {"box": "s3"}, "paused_ms": 0}),
+    );
+    let world = ev(4, None, EventKind::WorldEvent, json!({"kind": "advance"}));
+    vec![run_start(runner), setup, saved, world]
+}
+
+#[test]
+fn a_run_whose_agents_never_began_reruns_from_after_its_setup() {
+    let cli = Team {
+        agents: vec![spec("a", AgentKind::ClaudeCode)],
+        ..solo()
+    };
+    for (runner, team) in [
+        ("chain", solo()),
+        ("chain", cli),
+        ("dispatch", solo()),
+        ("concurrent", solo()),
+    ] {
+        let p = plan_fork(&never_began(runner), &team, 1, &HashMap::new()).unwrap();
+        let at = (p.start_seq, p.agent_index, p.restore["box"].as_str());
+        assert_eq!(at, (4, 0, "s3"), "{runner} {:?}", team.agents[0].kind);
+    }
+}

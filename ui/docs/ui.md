@@ -121,7 +121,9 @@ Stopped, else Failed (`combine`, `features/experiments/summary.ts`).
   what blocks starting, and **Run experiment**.
 - **Experiment** (`/experiments/:id`, `features/experiments/ExperimentPage.tsx`): one deployment as the file's page
   shows its newest, with **Configuration** (`ExperimentConfig.tsx`) folded under it; the breadcrumb names its file and
-  when it ran. An id that is an experiment file's opens the file's page; an unknown one says Not found.
+  when it ran. An id that is an experiment file's opens the file's page; an unknown one says Not found. Once it
+  stops running, **Retry N runs** (`RetryRuns.tsx`) in the header retries every run the platform failed, each as a
+  fork of its first branch at the run's start; the retries count in this experiment as they finish.
 - **Compare experiments** (`/experiments/compare?ids=`): the setups side by side. The page is as wide as its setups need (two fit a narrow page, four a
   wide one; more wrap, four to a row, and the checks scroll sideways). One card per setup (`features/experiments/Results.tsx`, model in `features/experiments/model.ts`): name
   and team; the pass rate at 40 px over one bar (passes in the result ink, failures in the alarm
@@ -154,7 +156,9 @@ Stopped, else Failed (`combine`, `features/experiments/summary.ts`).
   them; the trace once a step is picked; **More about this run**.
 - **A run's ⋯** (`features/run/RunMenu.tsx`, on the run page, the world view, the process view and the live
   result): its other views, Compare with another run, its reruns, and under **Advanced** the only way
-  to rewind: "Rewind to step N and rerun…" opens the fork panel in the step panel (`?fork=1`).
+  to rewind: "Rewind to step N and rerun…" opens the fork panel in the step panel (`?fork=1`). A run whose result
+  status is `infra_error` or `interrupted` gets **Retry** beside the ⋯ (`features/run/RetryButton.tsx`,
+  `features/run/retry.ts`): a fork at its `run_start` with no change, which opens on the new branch.
 - **Connect your agent** (`/connect`, `connect/`): from **Connect an agent** on Agent setups, Settings › Advanced, a
   setup's team picker ("Connect your agent…") or Run once's Options (**Connect**). **HTTP | Bedrock**; a URL and optional headers (one `Name: value`
   per line, masked unless focused), or a Bedrock model and region; **Test connection**

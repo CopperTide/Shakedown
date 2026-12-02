@@ -8,6 +8,7 @@ use super::changes::changes_kind;
 pub(super) use super::changes::is_change;
 use super::ForkError;
 use crate::{
+    exec::SETUP_ACTOR,
     model::*,
     recorded::{self, run_info, saves_at_except},
     world::{models::is_world_actor, Saves},
@@ -106,10 +107,24 @@ impl<'a> Planner<'a> {
             .ok_or(ForkError::UnknownSeq)
     }
 
-    /// The first AgentStart of any agent, or right after `RunStart` if none began.
+    /// The first AgentStart of any agent, or [`Self::after_setup`] if none began.
     fn first_agent_start(&self) -> i64 {
         let first = self.events.iter().find(|e| e.kind == EventKind::AgentStart);
-        first.map_or(self.at_seq + 1, |e| e.seq)
+        first.map_or_else(|| self.after_setup(), |e| e.seq)
+    }
+
+    /// Where agents that never began start: right after the fork point's setup steps and the save
+    /// made after them, so the world restored keeps what the setup armed. A run that ended before
+    /// its first agent (a provider error) is rerun from here.
+    fn after_setup(&self) -> i64 {
+        let setup =
+            |e: &&Event| e.agent.as_deref() == Some(SETUP_ACTOR) || e.kind == EventKind::SavePoint;
+        let later = self.events.iter().skip_while(|e| e.seq <= self.at_seq);
+        later
+            .take_while(setup)
+            .last()
+            .map_or(self.at_seq, |e| e.seq)
+            + 1
     }
 
     /// An agent has finished at `at_seq` once its AgentEnd is at or before it.
@@ -215,13 +230,14 @@ impl<'a> Planner<'a> {
         if changes.get(&spec.id).is_some_and(|c| changes_kind(c, spec)) {
             return self.restart(a, REASON_KIND);
         }
-        if spec.kind != AgentKind::Open {
+        let at_run_start = self.at.kind == EventKind::RunStart;
+        if spec.kind != AgentKind::Open && !(at_run_start && self.first_start(a).is_err()) {
             return self.restart(a, REASON_CLI);
         }
         match self.at.kind {
-            // Begin with the first agent (or right after RunStart if it never began).
+            // Begin with the first agent (or right after the setup if it never began).
             EventKind::RunStart => {
-                let seq = self.first_start(0).unwrap_or(self.at_seq + 1);
+                let seq = self.first_start(0).unwrap_or_else(|_| self.after_setup());
                 Ok(Start::at(seq, Some(REASON_RUN_START), a))
             }
             EventKind::AgentStart => self.restart(a, REASON_AGENT_RESTART),

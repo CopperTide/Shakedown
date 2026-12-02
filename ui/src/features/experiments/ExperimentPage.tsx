@@ -24,6 +24,7 @@ import { measureRows } from './measureData';
 import { columnOf } from './model';
 import { Checks, Setups } from './Results';
 import ResultView, { PassedChecks, compareIds, headerOf } from './ResultView';
+import RetryRuns from './RetryRuns';
 import StopButton from './StopButton';
 import { summaryOf } from './summary';
 
@@ -59,7 +60,7 @@ function Deployment({ e, reload }: { e: Experiment; reload: () => void }) {
   return (
     <>
       <PageHeader width="default" title={e.name} meta={headerOf(e).meta}
-        actions={e.status === 'running' && <StopButton id={e.id} onStopped={reload} />} />
+        actions={e.status === 'running' ? <StopButton id={e.id} onStopped={reload} /> : <RetryRuns e={e} onRetried={reload} />} />
       <PageBody width="default" className="gap-6">
         <ResultView e={e} compare={compareIds(e)} />
         <Folds>

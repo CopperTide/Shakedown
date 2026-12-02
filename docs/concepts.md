@@ -434,7 +434,9 @@ count: a fork that changed a prompt, a model or the team (or left the world unre
 never scores the run, so an experiment's figures stay its setups'. So a run whose first
 branch lost its connection and whose fork finished the day is done, and scored from that fork. An experiment's
 run rows, rates and summaries count each run by its result run, and `GET /api/runs` names it
-(`result_branch_id`). The web UI words every run, fork and experiment the same way: ○ Queued, ● Running, ✓ Done
+(`result_branch_id`). That is how a run the platform failed (`infra_error` or `interrupted`) is retried: a fork at its
+`RunStart` (step 1) with no change runs it again from the start, right after the task's setup when no agent began,
+and becomes its result. The app's **Retry** does this, on the run and for every such run of an experiment. The web UI words every run, fork and experiment the same way: ○ Queued, ● Running, ✓ Done
 (the world reached the end; checks passed is a number beside it), ■ Stopped (by you, or at the spend cap) and
 ✗ Failed (with a short reason; the full error on hover).
 
