@@ -5,7 +5,7 @@ import { branchTree } from '@/features/runs/tree';
 import { fmt, span, when } from '@/lib/format';
 import { type Said, combine, goesOn, reasonOf, saidOf } from '@/lib/status';
 import type { Experiment } from '@/model/experiment';
-import type { ForkLine, RunRow } from '@/model/report';
+import type { ForkLine, RunOutcome, RunRow } from '@/model/report';
 import type { BranchStatus } from '@/model/types';
 
 /** A run row's result branch: its first branch, or the fork that finished it. */
@@ -14,15 +14,31 @@ export const resultOf = (r: RunRow) => r.result_branch_id ?? r.branch_id;
 /** What a run row says, from its result run. */
 export const rowSaid = (r: RunRow): Said => saidOf({ status: r.status, error: r.outcome?.error ?? r.error });
 
+/**
+ * A run's checks passed of all it was scored on, safety ones included, as its run page counts them.
+ * shaked's own `checks_passed`/`checks_total` leave the safety checks out; they stand in only when
+ * the outcome lists no checks.
+ */
+export function checkCount(o: Pick<RunOutcome, 'checks' | 'checks_passed' | 'checks_total'>): { passed: number; total: number } {
+  const list = o.checks ?? [];
+  return list.length ? { passed: list.filter((c) => c.passed).length, total: list.length } : { passed: o.checks_passed, total: o.checks_total };
+}
+
+const countLine = (o: RunOutcome) => {
+  const { passed, total } = checkCount(o);
+  return { checks_passed: passed, checks_total: total };
+};
+
 /** What a row's outcome says of its branch, for a shaked that lists no forks. */
 function outcomeLine(o: RunRow['outcome']): Pick<ForkLine, 'scored' | 'checks_passed' | 'checks_total' | 'cost_usd' | 'world_end'> {
   if (!o) return { scored: false, checks_passed: 0, checks_total: 0, cost_usd: null, world_end: null };
-  return { scored: o.scored, checks_passed: o.checks_passed, checks_total: o.checks_total, cost_usd: o.cost_usd, world_end: o.world_end ?? null };
+  return { scored: o.scored, ...countLine(o), cost_usd: o.cost_usd, world_end: o.world_end ?? null };
 }
 
-/** A row's fork tree; a shaked that lists no forks gives the row as its only branch. */
+/** A row's fork tree, its result counted from the row's outcome; a shaked that lists no forks gives the row as its only branch. */
 export function forksOf(r: RunRow): ForkLine[] {
-  if (r.forks?.length) return r.forks;
+  const o = r.outcome;
+  if (r.forks?.length) return o ? r.forks.map((f) => (f.branch_id === resultOf(r) ? { ...f, ...countLine(o) } : f)) : r.forks;
   if (!r.branch_id) return [];
   const status = (r.outcome?.status ?? r.status) as BranchStatus;
   return [{ branch_id: r.branch_id, parent_id: null, status, error: r.outcome?.error ?? r.error, created_at: '', ...outcomeLine(r.outcome) }];
@@ -83,7 +99,8 @@ function placeOf(r: RunRow | undefined) {
 /** Checks passed and total over `rows`; null without any. */
 function checksOver(rows: RunRow[]): Summary['checks'] {
   if (!rows.length) return null;
-  return { passed: sum(rows.map((r) => r.outcome?.checks_passed)) ?? 0, total: sum(rows.map((r) => r.outcome?.checks_total)) ?? 0 };
+  const counts = rows.flatMap((r) => (r.outcome ? [checkCount(r.outcome)] : []));
+  return { passed: sum(counts.map((c) => c.passed)) ?? 0, total: sum(counts.map((c) => c.total)) ?? 0 };
 }
 
 function secondsOf(e: Experiment): number | null {
