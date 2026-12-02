@@ -69,19 +69,32 @@ function Imported({ done }: { done: GitImport }) {
   return <p role="status" className="flex items-center gap-1 text-xs"><MarkIcon glyph="✓" className="size-3.5 text-ok" /><Hint hint={hint}>{`Imported · ${done.packages.length} packages ${how}${removed}`}</Hint></p>;
 }
 
+/** When another import holds every clashing package (the repo moved or was copied): update that one. */
+function UpdateInstead({ plan, busy, onPick }: { plan: GitImport; busy: boolean; onPick: (id: string) => void }) {
+  const of = plan.update_of;
+  if (!of || plan.conflicts.length === 0) return null;
+  return (
+    <Hint hint={`Its packages came from the import ${of}: this repo becomes that import's new version.`}>
+      <Button className="justify-self-start" disabled={busy} onClick={() => onPick(of)}>{`Update ${of} instead`}</Button>
+    </Hint>
+  );
+}
+
 export default function ImportFromGit({ onImported }: { onImported: () => void }) {
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState({ url: '', ref: '' });
+  // Set by "Update … instead": the earlier import this repo replaces.
+  const [id, setId] = useState<string | undefined>();
   const [plan, setPlan] = useState<GitImport | null>(null);
   const [done, setDone] = useState<GitImport | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const reset = (o: boolean) => { setOpen(o); setPlan(null); setDone(null); setError(null); };
-  const edit = (next: Partial<typeof source>) => { setSource({ ...source, ...next }); setPlan(null); setDone(null); };
-  const run = async (confirm: boolean) => {
+  const reset = (o: boolean) => { setOpen(o); setId(undefined); setPlan(null); setDone(null); setError(null); };
+  const edit = (next: Partial<typeof source>) => { setSource({ ...source, ...next }); setId(undefined); setPlan(null); setDone(null); };
+  const run = async (confirm: boolean, as = id) => {
     setBusy(true); setError(null);
     try {
-      const out = await importGit(source.url.trim(), source.ref.trim(), confirm);
+      const out = await importGit(source.url.trim(), source.ref.trim(), confirm, as);
       if (confirm) { setDone(out); onImported(); } else setPlan(out);
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
@@ -99,6 +112,7 @@ export default function ImportFromGit({ onImported }: { onImported: () => void }
           </div>
           {done && <Imported done={done} />}
           {shown && <ImportPlan plan={shown} />}
+          {!done && plan && <UpdateInstead plan={plan} busy={busy} onPick={(as) => { setId(as); void run(false, as); }} />}
           {error && <p role="alert" className="text-alarm">{error}</p>}
         </div>
         <DialogActions onCancel={() => reset(false)} onGo={go} disabled={blocked || !source.url.trim()} label={label} />

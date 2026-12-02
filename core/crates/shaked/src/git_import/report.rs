@@ -40,6 +40,7 @@ pub fn plan_json(p: &Prepared) -> Value {
         "notes": p.sources.notes,
         "problems": problems,
         "conflicts": p.conflicts,
+        "update_of": p.update_of,
         "previous_commit": p.last.as_ref().map(|r| r.commit.clone()),
     })
 }

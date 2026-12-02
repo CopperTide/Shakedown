@@ -30,17 +30,18 @@ const PLAN: GitImport = {
   previous_commit: null,
 };
 
-const posted: { url: string; ref?: string; confirm: boolean }[] = [];
+const posted: { url: string; ref?: string; id?: string; confirm: boolean }[] = [];
 
-function mockFetch(plan: GitImport = PLAN) {
+function mockFetch(plan: GitImport = PLAN, asId?: (id: string) => GitImport) {
   posted.length = 0;
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url);
     if (u.endsWith('/api/project/worlds')) return new Response(JSON.stringify({ items: [] }));
     if (u.endsWith('/api/project/import-git')) {
-      const body = JSON.parse(String(init?.body)) as { url: string; ref?: string; confirm: boolean };
+      const body = JSON.parse(String(init?.body)) as { url: string; ref?: string; id?: string; confirm: boolean };
       posted.push(body);
-      const out = body.confirm ? { ...plan, proposed: undefined, registered: true } : plan;
+      const p = body.id && asId ? asId(body.id) : plan;
+      const out = body.confirm ? { ...p, proposed: undefined, registered: true } : p;
       return new Response(JSON.stringify(out));
     }
     return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
@@ -86,5 +87,19 @@ describe('import from git', () => {
     await check('/repos/airline-world');
     expect((await screen.findByRole('alert')).textContent).toContain('installed already');
     expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('a_repo_whose_packages_another_import_holds_offers_to_update_that_import', async () => {
+    const clash = { ...PLAN, id: 'airline-copy', conflicts: ['a package named airline-driver is installed already, from /x'], update_of: 'airline-world' };
+    mockFetch(clash, (id) => ({ ...PLAN, id, previous_commit: 'b0b0b0b0b0b0b0b0' }));
+    await check('/repos/airline-copy');
+    fireEvent.click(await screen.findByRole('button', { name: 'Update airline-world instead' }));
+    const imp = await screen.findByRole('button', { name: 'Import' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Update airline-world instead' })).toBeNull();
+    expect(posted[1]).toEqual({ url: '/repos/airline-copy', ref: 'main', id: 'airline-world', confirm: false });
+    fireEvent.click(imp);
+    await screen.findByRole('status');
+    expect(posted[2]).toEqual({ url: '/repos/airline-copy', ref: 'main', id: 'airline-world', confirm: true });
   });
 });

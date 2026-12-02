@@ -108,6 +108,14 @@ impl Hub {
         sources.get(source).map(|s| s.version.clone())
     }
 
+    /// The import that registered the package `name`, if an import did.
+    pub fn source_of(&self, name: &str) -> Option<String> {
+        let sources = self.sources.read().unwrap();
+        (sources.iter())
+            .find(|(_, s)| s.names.iter().any(|n| n == name))
+            .map(|(id, _)| id.clone())
+    }
+
     /// The folder of the installed package `name` when it is not `source`'s own (None: free, or
     /// registered by `source`).
     pub fn taken(&self, source: &str, name: &str) -> Option<PathBuf> {
@@ -421,6 +429,20 @@ mod tests {
             .unwrap_err();
         assert!(e.to_string().contains("mine is installed already"), "{e}");
         assert!(hub.source_version("other").is_none());
+        let _ = std::fs::remove_dir_all(&empty);
+    }
+
+    #[tokio::test]
+    async fn the_import_that_registered_a_name_is_known() {
+        let empty = temp("source_of");
+        let installed = pkg_dir("src-of-installed", "own");
+        let registry = Registry::scan(&[installed.parent().unwrap().to_path_buf()]).unwrap();
+        let hub = Hub::new(registry, empty.clone(), empty.clone());
+        let m = Manifest::load(&pkg_dir("src-of-a", "alpha")).unwrap();
+        hub.replace_source("repo", "c1", vec![m]).await.unwrap();
+        assert_eq!(hub.source_of("alpha").as_deref(), Some("repo"));
+        assert_eq!(hub.source_of("own"), None);
+        assert_eq!(hub.source_of("nothing"), None);
         let _ = std::fs::remove_dir_all(&empty);
     }
 }

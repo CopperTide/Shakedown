@@ -111,6 +111,8 @@ export interface GitImport {
   notes: string[];
   problems: string[];
   conflicts: string[];
+  /** The one other import every clashing package came from: importing under its id updates it instead. */
+  update_of?: string | null;
   previous_commit: string | null;
   registered?: boolean;
   /** Once imported: the items removed because the repo no longer has them. */
@@ -118,8 +120,8 @@ export interface GitImport {
 }
 
 /** Imports a git repo (a URL or a local path) at a ref; without `confirm`, only the plan. */
-export const importGit = (url: string, ref: string, confirm: boolean) =>
-  post<GitImport>('/api/project/import-git', { url, ref: ref || undefined, confirm });
+export const importGit = (url: string, ref: string, confirm: boolean, id?: string) =>
+  post<GitImport>('/api/project/import-git', { url, ref: ref || undefined, id, confirm });
 /** The files in a world's data folder, relative to it. */
 export const worldDataFiles = (id: string) =>
   get<{ files: { path: string; size: number }[]; truncated: boolean }>(path`/api/project/worlds/${id}/data`);
