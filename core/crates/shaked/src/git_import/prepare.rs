@@ -31,6 +31,9 @@ pub struct Prepared {
     pub envs: Vec<Env>,
     pub sources: python::Sources,
     pub conflicts: Vec<String>,
+    /// The one other import every taken package name came from: importing under its id updates
+    /// that import instead of clashing with it (a repo that moved or was copied).
+    pub update_of: Option<String>,
     /// The last import of this id.
     pub last: Option<Record>,
 }
@@ -56,7 +59,7 @@ pub async fn prepare(
     let items =
         (found.project.as_ref()).map_or(vec![], |repo| items::plan(repo, project, last.as_ref()));
     let (envs, sources) = python_plan(&dir, &commit, &checkout, &found);
-    let conflicts = conflicts(&id, &found, hub);
+    let (conflicts, update_of) = (conflicts(&id, &found, hub), update_of(&id, &found, hub));
     Ok(Prepared {
         id,
         source,
@@ -71,6 +74,7 @@ pub async fn prepare(
         envs,
         sources,
         conflicts,
+        update_of,
         last,
     })
 }
@@ -240,4 +244,21 @@ fn conflicts(id: &str, found: &detect::Found, hub: Option<&Hub>) -> Vec<String> 
         }
     }
     out
+}
+
+/// The import to update instead, when every package name this repo would take is held by that
+/// one other import (and the repo itself has no duplicate names).
+fn update_of(id: &str, found: &detect::Found, hub: Option<&Hub>) -> Option<String> {
+    let hub = hub?;
+    let names: Vec<&String> = found.packages.iter().map(|p| &p.manifest.name).collect();
+    let unique: std::collections::HashSet<_> = names.iter().collect();
+    if unique.len() != names.len() {
+        return None;
+    }
+    let owners: Option<std::collections::BTreeSet<String>> = (names.iter())
+        .filter(|n| hub.taken(id, n).is_some())
+        .map(|n| hub.source_of(n))
+        .collect();
+    let owners = owners?;
+    (owners.len() == 1).then(|| owners.into_iter().next().unwrap())
 }
