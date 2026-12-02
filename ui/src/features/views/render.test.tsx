@@ -57,6 +57,12 @@ describe('view screen', () => {
     expect(html.indexOf('Rate')).toBeLessThan(html.indexOf('State'));
   });
 
+  it('kpi_values_wrap_or_cut_short_with_the_full_value_on_hover', () => {
+    expect(html).toContain('title="$1,234"');
+    expect(html).toContain('title="Bad"');
+    expect(html).not.toMatch(/data-panel="k1"[^]*?whitespace-nowrap[^]*?data-panel="b1"/);
+  });
+
   it('draws_the_board_its_count_filters_and_chips', () => {
     expect(html).toContain('2 of 5');
     expect(html).toContain('Odd');
