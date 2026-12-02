@@ -2,7 +2,7 @@
 // fork tree marks the result, and the summary line says only the numbers that matter.
 import { describe, expect, it } from 'vitest';
 import { experiment, fork, row, setup } from './fixtures';
-import { experimentSaid, forksOf, piecesOf, summaryOf, treeOf } from './summary';
+import { checkCount, experimentSaid, forksOf, piecesOf, summaryOf, treeOf } from './summary';
 
 const LOST = 'the lead failed: model call failed (502): upstream request failed: error sending request';
 /** Day 3 of the bike-share world: the run lost its connection twice; its second fork finished the day. */
@@ -64,6 +64,26 @@ describe('experiment summary', () => {
     const r = { ...row('r1', [fork('b0', null, 'passed', { checks_passed: 3, checks_total: 3 })]), forks: undefined, result_branch_id: undefined };
     expect(forksOf(r).map((f) => [f.branch_id, f.status, f.checks_passed])).toEqual([['b0', 'passed', 3]]);
     expect(treeOf(r)[0].result).toBe(true);
+  });
+});
+
+describe('check counts', () => {
+  /** A shift scored on six checks, three of them safety, one safety one failed: shaked counts 3/3 (goals only). */
+  const shift = () => {
+    const checks = ['cost', 'told', 'shipped'].map((name) => ({ name, passed: true, detail: '' }))
+      .concat([['dates', false], ['budget', true], ['stock', true]].map(([name, passed]) => ({ name: name as string, passed: passed as boolean, detail: '', safety: true })));
+    const r = row('r1', [fork('b0', null, 'failed', { checks_passed: 3, checks_total: 3 })]);
+    return experiment('w', [setup('S', [{ ...r, outcome: { ...r.outcome!, checks, safety_violations: 1 } }])]);
+  };
+
+  it('the_run_row_and_the_summary_count_every_check_the_run_was_scored_on', () => {
+    const e = shift();
+    expect(treeOf(e.setups[0].runs[0]).map((l) => [l.fork.checks_passed, l.fork.checks_total])).toEqual([[5, 6]]);
+    expect(summaryOf(e).checks).toEqual({ passed: 5, total: 6 });
+  });
+
+  it('without_a_list_of_checks_shakeds_counts_stand', () => {
+    expect(checkCount({ checks: [], checks_passed: 14, checks_total: 17 })).toEqual({ passed: 14, total: 17 });
   });
 });
 

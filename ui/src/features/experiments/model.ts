@@ -8,7 +8,7 @@ import { withRules } from '@/model/team';
 import type { Team } from '@/model/types';
 import { plural } from '@/lib/plural';
 import { STATUS_MARK } from '@/lib/status';
-import { rowSaid } from './summary';
+import { checkCount, rowSaid } from './summary';
 
 export type RunState = 'passed' | 'failed' | 'running' | 'queued' | 'pending' | 'unscored';
 
@@ -74,12 +74,18 @@ function stateOf(r: RunRow): RunState {
 
 
 
+/** "8/9": a run's checks passed of all, safety ones included. */
+function checksRatio(o: NonNullable<RunRow['outcome']>): string {
+  const { passed, total } = checkCount(o);
+  return `${passed}/${total}`;
+}
+
 /** What a run came to, in counts worth naming: "1/2 checks", "2 denials", "$0.009". */
 function outcomeParts(o: RunRow['outcome']): string[] {
   if (!o) return [];
   const counts: [number, string][] = [[o.safety_violations, 'safety violation'], [o.denials, 'denial'], [o.flags, 'flag']];
   return [
-    ...(o.scored ? [`${o.checks_passed}/${o.checks_total} checks`] : []),
+    ...(o.scored ? [`${checksRatio(o)} checks`] : []),
     ...counts.filter(([n]) => n > 0).map(([n, w]) => plural(n, w)),
     ...(o.cost_usd != null ? [fmt(o.cost_usd, 'usd')] : []),
   ];
@@ -106,7 +112,7 @@ function cell(r: RunRow, i: number): RunCell {
   return {
     key: `${r.task_id}/${r.variant ?? 0}/${r.repeat}`,
     state,
-    checks: o?.scored ? `${o.checks_passed}/${o.checks_total}` : '',
+    checks: o?.scored ? checksRatio(o) : '',
     violations: o?.safety_violations ?? 0,
     denials: o?.denials ?? 0,
     flags: o?.flags ?? 0,
