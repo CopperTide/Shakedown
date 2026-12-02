@@ -35,7 +35,7 @@ pub(super) fn ops() -> Vec<Operation> {
     vec![
         op("runs.start", "Runs", "Starts a run: a recorded branch's task and team again, with changes if you name some. Costs money",
             Access::Spend, "POST", "/api/runs/start", schema::<StartInput>, start as OpFn),
-        op("runs.fork", "Runs", "Puts every system back as it was just before a step of a finished branch and runs on from there, with a change to an agent if you name one. The cheapest way to test one fix. Keeps the run's spending limit, if it has one. Costs money",
+        op("runs.fork", "Runs", "Puts every system back as it was just before a step of a finished branch and runs on from there, with a change to an agent if you name one. The cheapest way to test one fix. At step 1 (the run's start) with no change, it retries a run a provider error ended, and the retry counts in its experiment. Keeps the run's spending limit, if it has one. Costs money",
             Access::Spend, "POST", "/api/branches/{id}/rerun", schema::<ForkInput>, fork),
         op("experiments.start", "Experiments", "Compares changed teams with the team of a recorded branch on the same task: every team runs the same number of times on paired seeds. Use it to see whether a change helps beyond one lucky run. Costs money",
             Access::Spend, "POST", "/api/experiments/start", schema::<TrialInput>, trial),

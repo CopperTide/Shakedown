@@ -25,6 +25,11 @@
 
 ### Added
 
+- **Retry a run the platform failed.** A run that ended `infra_error` or `interrupted` (a provider error, a lost
+  sandbox, shaked restarting) has **Retry** beside its ⋯, and its experiment's page has **Retry N runs** for all of
+  them. A retry is a rerun from the run's start with no change, so it lands in the same experiment and counts there
+  in place of the failure. A fork at the run's start of a run whose agents never began now starts right after the
+  task's setup, keeping what the setup armed; a Claude Code or Codex agent that never began no longer refuses it.
 - **The assistant can use the app.** With your screen shared, it reads the page you have open, opens pages, acts on
   them and points at controls while you watch (`app_look`, `app_open`, `app_act`, `app_point`). The page that asked
   does the work, with your access. A step that may save, start or delete asks first, and so does every step while the
