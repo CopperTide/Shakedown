@@ -77,6 +77,9 @@ Stopped, else Failed (`combine`, `features/experiments/summary.ts`).
   experiment (`/experiments/file/order-desk-first-run`) with a toast saying what a run of it shows, so the next
   click is **Deploy**. A refusal (409: an id is taken; 422: no model can be worked out) shows under the button.
   The assistant can add the same, once the person agrees.
+  **Examples** (`ShippedExamples.tsx`) lists the example projects this shaked ships (`project.examples`; hosted
+  ships the operations desks), each with its worlds on hover and **Add**, which calls `project.add_example`
+  (`confirm: true`) and then opens Experiments. A refusal shows under its row; nothing shows where none are shipped.
 - **Experiments** (`/experiments`, `features/experiments/ExperimentsListPage.tsx`): a row per experiment
   (`groups.ts`): an experiment file with its deployments (`project_experiment`), the newest the row and the rest
   folded under it as "3 earlier ▸" (each a line to `/experiments/:id`); an experiment with no file folds under the

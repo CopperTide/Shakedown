@@ -11,6 +11,7 @@ import ExampleCard from './ExampleCard';
 import { attention, greeting, weekStats } from './home';
 import NeedsAttention from './NeedsAttention';
 import ProjectCard from './ProjectCard';
+import ShippedExamples from './ShippedExamples';
 import Stats from './Stats';
 
 function NoProject({ message }: { message: string }) {
@@ -35,6 +36,7 @@ export default function HomePage() {
         {project.error && <ErrorState error={String(project.error)} onRetry={project.reload} />}
         {project.data && !project.data.open && <NoProject message={project.data.message} />}
         {project.data?.open && !project.data.status.counts.worlds && <ExampleCard />}
+        {project.data?.open && <ShippedExamples />}
         <Stats stats={weekStats(all, now)} />
         <div className="@container"><div className="grid gap-4 @min-[720px]:grid-cols-[minmax(0,1fr)_340px]">
           <NeedsAttention items={attention(all)} />

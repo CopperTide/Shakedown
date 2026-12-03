@@ -67,6 +67,14 @@ export const addExample = (confirm: boolean, choice: { key?: string; model?: str
   post<ExampleAdded>('/api/project/example', { ...choice, confirm }).then(tracked('example added'));
 
 /** Deploys a file experiment: the engine experiment it started. */
+/** An example project shipped with this shaked (project.examples), and the worlds it would add here. */
+export interface ShippedExample { id: string; name: string; worlds: string[] }
+export interface ShippedAdded { id: string; written: { kind: ItemKind; id: string; label: string }[] }
+
+export const shippedExamples = () => get<{ examples: ShippedExample[] }>('/api/project/examples').then((r) => r.examples);
+export const addShippedExample = (id: string) =>
+  post<ShippedAdded>('/api/project/examples', { id, confirm: true }).then(tracked('example added'));
+
 export const deployExperiment = (id: string) => post<Experiment>(path`/api/project/experiments/${id}/deploy`, {}).then(tracked('experiment deployed'));
 
 /** A file experiment's deployments, newest first. */

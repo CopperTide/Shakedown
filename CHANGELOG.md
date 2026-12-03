@@ -25,6 +25,11 @@
 
 ### Added
 
+- **Shipped example projects** (`SHAKEDOWN_EXAMPLES`): `project.examples` lists them and `project.add_example` adds
+  one's worlds, scenarios, setups and experiments in one change, leaving out worlds whose package isn't installed
+  and, on hosted, world data files (runs use the package's own data). Home shows them under **Examples**.
+- **The sandbox template carries extra project repositories** (`build-template.sh` `EXTRA_PROJECTS`, e.g.
+  CopperTide/ops-desks): their packages are installed and synced for offline runs.
 - **Retry a run the platform failed.** A run that ended `infra_error` or `interrupted` (a provider error, a lost
   sandbox, shaked restarting) has **Retry** beside its ⋯, and its experiment's page has **Retry N runs** for all of
   them. A retry is a rerun from the run's start with no change, so it lands in the same experiment and counts there

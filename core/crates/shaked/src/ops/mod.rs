@@ -12,6 +12,7 @@ mod deploy_ops;
 pub(crate) mod docs_ops;
 mod error;
 mod example_ops;
+mod examples_ops;
 mod explore_ops;
 mod group_ops;
 mod history_ops;
@@ -197,6 +198,7 @@ pub fn all() -> &'static [Operation] {
         ops.extend(madl_ops::ops());
         ops.extend(import_ops::ops());
         ops.extend(example_ops::ops());
+        ops.extend(examples_ops::ops());
         ops.extend(import_git_ops::ops());
         ops.extend(runtime_ops::ops());
         ops.extend(step_ops::ops());
