@@ -28,6 +28,7 @@ check 'for i in $(awk "\$1 == \"image:\" { print \$2 }" /opt/shakedown/benchmark
   docker system df --format "{{.Type}}: {{.Size}}" | head -1'
 # Each extra project's benchmarks describe themselves offline, from their own folder (as the worker starts them).
 check 'for m in /opt/projects/*/benchmarks/*/shakedown-package.toml; do
+    case $m in /opt/projects/Shakedown/*) continue ;; esac  # the link to the kit, not a project
     [ -e "$m" ] || continue
     cd "$(dirname "$m")"
     python3 -c "import json, subprocess, tomllib

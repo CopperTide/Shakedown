@@ -17,13 +17,15 @@ sync_packages() {
   done
 }
 
-# Each extra project's environment (build-template.sh EXTRA_PROJECTS), every workspace member in it. A
-# project takes the kit from a Shakedown checkout beside it (../Shakedown/kits/python): that is this one.
+# Each extra project's environment (build-template.sh EXTRA_PROJECTS), every workspace member in it, and its
+# dev group: its manifests start programs with a plain `uv run`, which syncs that group too and must find it all
+# here (runs are offline). A project takes the kit from a Shakedown checkout beside it (../Shakedown/kits/python):
+# that is this one.
 sync_projects() {
   ln -sfn /opt/shakedown /opt/projects/Shakedown
   for lock in /opt/projects/*/uv.lock; do
     [ -e "$lock" ] && [ "${lock%/uv.lock}" != /opt/projects/Shakedown ] || continue
-    (cd "$(dirname "$lock")" && UV_OFFLINE=0 uv sync --frozen --no-dev --all-packages --quiet)
+    (cd "$(dirname "$lock")" && UV_OFFLINE=0 uv sync --frozen --all-packages --quiet)
   done
 }
 
