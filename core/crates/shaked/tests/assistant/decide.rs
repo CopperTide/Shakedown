@@ -144,10 +144,11 @@ async fn requests(tag: &str, options: Value) -> Vec<String> {
 /// instructions on using the app as they were changed since (doing it on the page, the
 /// addresses' parameters, `<call_result>` named as data, no offer to save what isn't to be saved,
 /// the process view's address, pointing on the page the person is on, and drafts first), and with main merged in
-/// (its connector operations and fork spend caps change what the model is sent). Put new hashes here only for a
+/// (its connector operations and fork spend caps change what the model is sent), and `runs.fork` saying a fork
+/// at step 1 retries a run a provider error ended. Put new hashes here only for a
 /// change to a prompt or a tool that is made on purpose: it ends every prompt cache and makes
 /// older measurements differ.
-const BEFORE: [&str; 3] = ["fcb7911944eae9ae", "260294ec42041b11", "24976244f5d99cf8"];
+const BEFORE: [&str; 3] = ["fcb7911944eae9ae", "ecff59f3b68e4eb0", "92d36f1ebd33799d"];
 
 #[test]
 fn with_both_off_every_request_is_what_it_was_before() {
