@@ -25,7 +25,7 @@
 
 ### Added
 
-- **Shipped example projects** (`SHAKEDOWN_EXAMPLES`): `project.examples` lists them and `project.add_example` adds
+- **Shipped example projects** (`SHAKEDOWN_EXAMPLES`): `examples.list` lists them and `examples.add` adds
   one's worlds, scenarios, setups and experiments in one change, leaving out worlds whose package isn't installed
   and, on hosted, world data files (runs use the package's own data). Home shows them under **Examples**.
 - **The sandbox template carries extra project repositories** (`build-template.sh` `EXTRA_PROJECTS`, e.g.

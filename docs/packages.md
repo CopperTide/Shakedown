@@ -123,8 +123,8 @@ which serves the world and scores each task by its checks (`shakedown_part.expec
   a GitHub twin with Actions CI, Jira, three services in Docker Compose on `live-service`, an observability stack,
   Slack, PagerDuty and simulated engineers).
 - `SHAKEDOWN_TEMPLATES`: `:`-separated folders of more templates (each `<id>/template.yaml`).
-- `SHAKEDOWN_EXAMPLES`: `:`-separated project folders shipped as examples (hosted ships a checkout of
-  [CopperTide/ops-desks](https://github.com/CopperTide/ops-desks)); `project.add_example` adds one's worlds, scenarios,
+- `SHAKEDOWN_EXAMPLES`: `:`-separated project folders, or folders holding project folders, shipped as examples (hosted ships a checkout of
+  [CopperTide/ops-desks](https://github.com/CopperTide/ops-desks)); `examples.add` adds one's worlds, scenarios,
   setups and experiments to the project. Their packages must be installed already: a project folder ships no programs.
 - `SHAKEDOWN_WORLDS`: where built worlds are written (default `<repo>/core/worlds`, git-ignored), scanned at start like
   `SHAKEDOWN_PACKAGES`. A built world's command names `${SHAKEDOWN_DIR}`, the repository folder: by default the one

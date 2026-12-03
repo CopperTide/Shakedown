@@ -1,6 +1,7 @@
-//! `project.examples` and `project.add_example`: example projects shipped beside shaked, added to
-//! the project when someone asks. `SHAKEDOWN_EXAMPLES` names their project folders (hosted ships a
-//! checkout of CopperTide/ops-desks); an example's id is its folder's name. Adding one writes its
+//! `examples.list` and `examples.add`: example projects shipped beside shaked, added to
+//! the project when someone asks. `SHAKEDOWN_EXAMPLES` names their project folders, or folders
+//! holding project folders (hosted ships CopperTide/ops-desks in one); an example's id is its
+//! folder's name. Adding one writes its
 //! worlds, scenarios, setups and experiments as one change ([`Project::import_files`]); its
 //! packages must be installed here already. A world whose package this shaked doesn't list is left
 //! out, with the scenarios and experiments on it and the setups only they use. Where runs go to
@@ -31,7 +32,7 @@ const PROJECT_FILES: [&str; 2] = ["shakedown.yaml", ".gitignore"];
 
 pub(super) fn ops() -> Vec<Operation> {
     let list = Operation {
-        name: "project.examples",
+        name: "examples.list",
         area: "Project",
         summary: "Lists the example projects shipped with this shaked and the worlds each would add",
         access: Access::Read,
@@ -42,7 +43,7 @@ pub(super) fn ops() -> Vec<Operation> {
         run: list,
     };
     let add = Operation {
-        name: "project.add_example",
+        name: "examples.add",
         area: "Project",
         summary: "Adds a shipped example project's worlds, scenarios, setups and experiments; shows what it would write first",
         access: Access::Edit,
@@ -55,10 +56,10 @@ pub(super) fn ops() -> Vec<Operation> {
     vec![list, add]
 }
 
-/// What `project.add_example` takes.
+/// What `examples.add` takes.
 #[derive(Deserialize, JsonSchema)]
 struct AddInput {
-    /// The example's id, from `project.examples`.
+    /// The example's id, from `examples.list`.
     id: String,
     /// Write now; without it, nothing is written and what would be is answered.
     #[serde(default, deserialize_with = "flag")]
@@ -252,7 +253,22 @@ fn without_data(example: &Project, id: &Id, files: &mut Files) -> anyhow::Result
 
 /// `SHAKEDOWN_EXAMPLES`: the example project folders shipped beside shaked (none when unset).
 fn examples_from_env() -> Vec<PathBuf> {
-    parts::settings::var_os("SHAKEDOWN_EXAMPLES")
-        .map(|v| std::env::split_paths(&v).filter(|p| !p.as_os_str().is_empty()).collect())
-        .unwrap_or_default()
+    let listed = parts::settings::var_os("SHAKEDOWN_EXAMPLES")
+        .map(|v| std::env::split_paths(&v).collect::<Vec<_>>())
+        .unwrap_or_default();
+    listed.iter().flat_map(|d| project_folders(d)).collect()
+}
+
+/// `dir` when it is a project folder (it has `shakedown.yaml`), else the project folders in it.
+pub(crate) fn project_folders(dir: &Path) -> Vec<PathBuf> {
+    let is_project = |d: &Path| d.join(PROJECT_FILES[0]).is_file();
+    if is_project(dir) {
+        return vec![dir.to_path_buf()];
+    }
+    let mut found: Vec<PathBuf> = (std::fs::read_dir(dir).into_iter().flatten().flatten())
+        .map(|e| e.path())
+        .filter(|d| is_project(d))
+        .collect();
+    found.sort();
+    found
 }

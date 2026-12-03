@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use shakedown_project::format::{Kind, WorldFile};
 use shakedown_project::{Id, Project};
 
-use super::{checked, example_files, kept, Here};
+use super::{checked, example_files, kept, project_folders, Here};
 
 const WORLD_A: &str = "format: shakedown-world/3\nlabel: A\npackage: listed\nconnectors:\n- {id: retail, label: R, mode: stand-in}\ndata:\n- {file: data/x.json, seeds: retail, default_state: true}\nviews: [views/v.yaml]\n";
 const WORLD_B: &str = "format: shakedown-world/3\nlabel: B\npackage: elsewhere\nconnectors:\n- {id: retail, label: R, mode: stand-in}\n";
@@ -139,4 +139,18 @@ fn a_shipped_example_adds_without_problems() {
     eprintln!("added: {} worlds, {} scenarios, {} setups, {} experiments; left out {:?}",
         count(Kind::World), count(Kind::Scenario), count(Kind::Setup), count(Kind::Experiment),
         kept(&example, &here).dropped);
+}
+
+#[test]
+fn an_examples_folder_is_a_project_folder_or_holds_some() {
+    let (dir, _ex) = example();
+    assert_eq!(project_folders(dir.path()), [dir.path().to_path_buf()]);
+    let parent = tempfile::tempdir().unwrap();
+    for name in ["b", "a"] {
+        Project::init(&parent.path().join(name), name, false).unwrap();
+    }
+    std::fs::create_dir(parent.path().join("not-a-project")).unwrap();
+    let found = project_folders(parent.path());
+    assert_eq!(found, [parent.path().join("a"), parent.path().join("b")]);
+    assert!(project_folders(&parent.path().join("missing")).is_empty());
 }

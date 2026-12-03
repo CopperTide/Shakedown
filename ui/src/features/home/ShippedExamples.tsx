@@ -1,4 +1,4 @@
-// Example projects shipped with this shaked (project.examples, e.g. the operations desks on hosted):
+// Example projects shipped with this shaked (examples.list, e.g. the operations desks on hosted):
 // one Add per example writes its worlds, scenarios, setups and experiments, then opens Experiments.
 // Nothing shows where none are shipped.
 import { Plus } from 'lucide-react';
