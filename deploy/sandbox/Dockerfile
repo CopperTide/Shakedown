@@ -3,6 +3,7 @@
 #   bin/        shaked and the package programs, release builds for Linux x86_64
 #   shakedown/  the packages (integrations/, benchmarks/), kits/python, designs/software-factory
 #               (its workbench image) and tools/worldclock-gateway/Dockerfile
+#   projects/   the EXTRA_PROJECTS repositories (project folders with their own packages), maybe none
 #   sandbox/    this folder: start.sh, bake.sh, agent-network.sh, worker.env, images.txt, agent/
 # The sandbox holds no key: its only credential is the branch's worker token, from its ticket.
 FROM ubuntu:24.04
@@ -20,6 +21,7 @@ RUN curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" \
 
 COPY bin/ /opt/shakedown/bin/
 COPY shakedown/ /opt/shakedown/
+COPY projects/ /opt/projects/
 COPY sandbox/ /opt/shakedown/sandbox/
 RUN install -D -m 0644 /opt/shakedown/sandbox/worker.env /etc/shaked/worker.env \
     && chmod 0755 /opt/shakedown/bin/* /opt/shakedown/sandbox/*.sh \

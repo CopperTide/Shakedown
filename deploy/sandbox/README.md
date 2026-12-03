@@ -12,6 +12,13 @@ control box talk is in [docs/internals/sandbox-runs.md](../../docs/internals/san
   environment is synced at build time, so `uv` runs offline. `benchmarks/` includes the prebuilt
   worlds (`software-factory`); `SHAKEDOWN_DIR=/opt/shakedown` (`worker.env`) is what their
   `${SHAKEDOWN_DIR}/benchmarks/world` command names.
+- The extra projects it was built with (`EXTRA_PROJECTS`, for example
+  [CopperTide/ops-desks](https://github.com/CopperTide/ops-desks)): project repositories that bring
+  their own packages. Each one's committed tree is in `/opt/projects/<name>` with its environment
+  synced, its `benchmarks/` and `parts/` are on `SHAKEDOWN_PACKAGES`, and `SHAKED_PROJECTS` names
+  each one's commit. A project takes the Python kit from `../Shakedown/kits/python`, which
+  `/opt/projects/Shakedown` points at. The control box must list the same packages, with each
+  benchmark's `describe.json`, from the same commits.
 - Python 3.12 with `uv`, and Node 22.
 - PostgreSQL 16 on `127.0.0.1:5544`, the server packages reach at `SHAKEDOWN_PG_URL` (retail's
   parts use it). Its login is a local one: nothing outside the sandbox reaches it.
@@ -90,13 +97,14 @@ template and its id. It takes these variables:
 | `SHAKED_LINK` | `wss://sd.coppertide.ai/worker` | The control box's `/worker`. A test template names a tunnel. |
 | `TEMPLATE` | `shakedown-worker-<rev>` | The template's name. `<rev>` is the commit, `-dirty` with uncommitted changes. |
 | `CPU_COUNT`, `MEMORY_MB` | `2`, `4096` | Each sandbox's size. software-factory takes about 3 GiB (`platform/budget.yaml`). |
+| `EXTRA_PROJECTS` | none | Space-separated git checkouts of project repositories whose packages the template carries. Only committed files are copied; a checkout with uncommitted changes stops the build. |
 
 The build takes about two and a half minutes. Unchanged layers come from E2B's cache.
 
 `check-template.sh [template]` is the template's live check. It makes a sandbox from the template
 and checks that dockerd answers, that the agent and world images are there (software-factory's
-included), that retail's Postgres answers, that the worker is
-waiting for its ticket, and that a container on the agent network, as uid 1000, reaches the agent
+included), that retail's Postgres answers, that each extra project's benchmarks describe themselves
+offline, that the worker is waiting for its ticket, and that a container on the agent network, as uid 1000, reaches the agent
 port and nothing else. Then it kills the sandbox, also on failure.
 
 ## Change it

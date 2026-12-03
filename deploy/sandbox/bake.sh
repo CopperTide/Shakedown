@@ -17,6 +17,16 @@ sync_packages() {
   done
 }
 
+# Each extra project's environment (build-template.sh EXTRA_PROJECTS), every workspace member in it. A
+# project takes the kit from a Shakedown checkout beside it (../Shakedown/kits/python): that is this one.
+sync_projects() {
+  ln -sfn /opt/shakedown /opt/projects/Shakedown
+  for lock in /opt/projects/*/uv.lock; do
+    [ -e "$lock" ] && [ "${lock%/uv.lock}" != /opt/projects/Shakedown ] || continue
+    (cd "$(dirname "$lock")" && UV_OFFLINE=0 uv sync --frozen --no-dev --all-packages --quiet)
+  done
+}
+
 # Ubuntu's server, at the port and with the login SHAKEDOWN_PG_URL names (retail's parts use it).
 postgres_server() {
   login=${SHAKEDOWN_PG_URL#postgres://}
@@ -67,5 +77,6 @@ images() {
 }
 
 sync_packages
+sync_projects
 postgres_server
 images

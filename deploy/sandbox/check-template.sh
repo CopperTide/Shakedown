@@ -26,6 +26,16 @@ check 'for i in $(awk "\$1 == \"image:\" { print \$2 }" /opt/shakedown/benchmark
     docker image inspect "$i" >/dev/null && echo "world template image ${i%%@*}" || exit 1
   done
   docker system df --format "{{.Type}}: {{.Size}}" | head -1'
+# Each extra project's benchmarks describe themselves offline, from their own folder (as the worker starts them).
+check 'for m in /opt/projects/*/benchmarks/*/shakedown-package.toml; do
+    [ -e "$m" ] || continue
+    cd "$(dirname "$m")"
+    python3 -c "import json, subprocess, tomllib
+cmd = tomllib.load(open(\"shakedown-package.toml\", \"rb\"))[\"run\"][\"command\"]
+req = json.dumps({\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"describe\", \"params\": {}})
+out = subprocess.run(cmd, input=req + \"\\n\", capture_output=True, text=True, timeout=120)
+print(\"project benchmark\", json.loads(out.stdout.splitlines()[0])[\"result\"][\"name\"], \"describes itself\")" || exit 1
+  done; echo "projects: ${SHAKED_PROJECTS:-none}"'
 check 'pgrep -f "shaked worker --link" >/dev/null && echo "shaked worker runs, link $SHAKED_LINK"'
 check 'test -d /run/shaked && ! test -e /run/shaked/ticket && echo "it waits for /run/shaked/ticket"'
 # The worker listens on the agent port only once it has its branch: stand-ins listen there and on
